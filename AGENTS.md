@@ -24,13 +24,13 @@ Why the layers and what was decided: `docs/decisions/`. Where the engine is goin
 | `src/llm/` | Model backends behind one interface: `openai-compatible` (vLLM, self-hosted), `claude-cli` (the Claude subscription, plumbing tests only), `scripted` (tests and controls) |
 | `src/agent/` | The mind: observation → prompt → one JSON action, validated (`actions.ts`), with a retry and bounded memory |
 | `src/world/minecraft/` | The body (Mineflayer: perceive, act) and the server control (Docker, RCON) |
-| `src/sim/` | Scenario schema, the runner (one loop per agent, budgets), the run log, the CLI |
+| `src/sim/` | Scenario schema, the runner (one loop per agent, budgets), the Minecraft run and staging, the run log, run comparison, the CLI |
 | `scenarios/` | Scenario files. `hello-world.json` is a plumbing check, not an experiment |
 | `infra/minecraft/compose.yml` | The vanilla server, localhost only |
 | `infra/models/serve-vllm.sh` | The model server |
 | `tests/` | Unit tests (`pnpm test`); `*.e2e.test.ts` need the server (`pnpm test:e2e`) |
 
-Runs, the world and job state live in `SIM_HOME` (default `~/.cache/sim-society`), never in
+Runs, the world, snapshots and job state live in `SIM_HOME` (default `~/.cache/sim-society`), never in
 the repo and never in `/tmp`: `runs/<run-id>/manifest.json` (code commit, scenario hash,
 backend, seed, world), `events.jsonl` (every observation, model call, action and result),
 `summary.json`.
@@ -68,6 +68,10 @@ The world and the model, when you want a live run:
     pnpm sim run scenarios/hello-world.json --backend claude     # plumbing via the subscription
     pnpm sim run scenarios/hello-world.json --backend scripted   # no model at all
     pnpm mc:reset                 # fresh world, same seed
+    pnpm mc:snapshot base         # save the world as it is (no players)
+    pnpm sim stage scenarios/hello-world.json hello-world --world base   # place agents once, save
+    pnpm sim run scenarios/hello-world.json --backend scripted --world hello-world  # identical start
+    pnpm sim compare <run-id> <run-id>   # where two runs part
 
 ## Long-term repo health
 <!-- base:health -->
