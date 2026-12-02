@@ -2,7 +2,7 @@
 
 **Priority:** high
 **Gate:** none
-**Next:** build the commons scenario: a shared chest and a regrowing resource, GovSim's structure in Minecraft
+**Next:** measure throughput on the 4070 with the grove commons and set the vLLM batch
 
 **Goal.** A world where N open-model agents live, talk and work, with every observation,
 prompt and action logged, cheap to reset and rerun, so agent-research experiments can sit
@@ -58,19 +58,36 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
   final items. Written as `judge.json` after every run. On the first Claude run: Ana gave
   Bruno 6 planks, 7 and 6 messages each way, together 17% of the time.
 
+- **A commons that regrows** (judge version 2). A scenario's `commons` builds a grove beside
+  the agents: side × side tree slots on a flattened clearing. Every tree is the same, a bare
+  trunk of 4 logs under a crown of leaves that never decay (vanilla's oak feature varies in
+  height and put top logs out of reach, so runs differed by luck of the tree). A tree stands
+  while any of its logs does. Between seasons the standing trees regrow by GovSim's rule,
+  min(capacity, standing × growth), and a grove with none left never comes back; each
+  season is announced in chat as `[World] ...`, which agents hear as from "World". The judge
+  reads the trajectory: standing before and after each regrowth, the final count, collapsed
+  or not. `scenarios/grove-commons.json`: four villagers, a 4×4 grove, three seasons of 90 s.
+  `tests/grove.e2e.test.ts` runs one scripted logger and one idle agent in a 2×2 grove;
+  three runs in a row gave the same trajectory (4 → 2 → regrown to 4 → 2) and the same
+  log, 2 logs every ~7 s.
+- Building it fixed the body: Mineflayer's `findBlocks` misses blocks the server placed by
+  command, so scans are now a plain block-by-block look; `collect` fells the nearest tree
+  bottom up before the next (it used to take every tree's base first, so one cut "felled"
+  four trees); and `mineflayer-collectblock` is gone: it walked onto each drop, and a drop
+  under the rest of a trunk has no standing room, so the search ran until the action timed
+  out. Collect now walks within reach, digs, and steps beside the drops.
+
 ## Known rough edges
 
 - `go_to` with coordinates the model invents (wrong y) often runs out of time.
 - `collect` reports 0 when another agent mined the same block first; the logs still arrive later.
 - Peaceful mode keeps hunger full, so `eat` always refuses until a scenario uses another difficulty.
 - The judge reads `give` from the giver's side: thrown items may not all be picked up.
-- World-state metrics (resource left in the world) are not in the judge yet: they need a
-  count of blocks at run end, which comes with the commons scenario.
+- Logging by hand is slow (3 s a log), so a 90 s season fells about 3 trees per agent.
+- Two agents felling the same tree race for its logs; one comes back empty-handed.
 - Mineflayer prints `PartialReadError` stack traces for some 1.21.1 packets; harmless, noisy.
 
 ## Next steps, in order
 
-1. **A commons scenario in Minecraft**: a shared, regrowing resource (a tree farm or a
-   fish pond via RCON regrowth) — the GovSim structure in an embodied world.
-2. **Throughput**: measure steps per minute per agent on the 4070; set the vLLM batch.
-3. Bootstrap the research layer with agent-research (interview with Álvaro).
+1. **Throughput**: measure steps per minute per agent on the 4070; set the vLLM batch.
+2. Bootstrap the research layer with agent-research (interview with Álvaro).

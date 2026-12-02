@@ -9,7 +9,7 @@ the agent (the rest, open to change)
 - **Own thin layer on Mineflayer, not Mindcraft.** Mindcraft gives agents many skills, but
   its loop, prompts and logging are its own. Research needs every observation, prompt and
   action logged, a small action set we can reason about, and no model-written code running
-  on the machine. Mineflayer + pathfinder + collectblock give the body; the mind is ours.
+  on the machine. Mineflayer + pathfinder give the body (collectblock was dropped on 2026-12-02: its pickup paths stalled under a cut trunk); the mind is ours.
   Mindcraft remains the reference to borrow skills from.
 - **Actions are one JSON object in the reply**, validated by a schema with one retry, not
   native tool calling. Every backend (vLLM, Claude, a script) is then interchangeable, and

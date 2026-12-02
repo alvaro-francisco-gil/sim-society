@@ -23,6 +23,17 @@ export const Scenario = z.object({
     z.object({ x: z.number(), z: z.number(), radius: z.number().min(1) }),
     z.object({ biome: z.string().regex(/^[a-z_]+:[a-z_]+$/), radius: z.number().min(1) }),
   ]).optional(),
+  /** A commons the engine keeps: a grove that regrows between seasons (GovSim's structure).
+   *  It is built at the centre of the placement. The run lasts seasons × seasonSeconds. */
+  commons: z.object({
+    kind: z.literal("grove"),
+    side: z.number().int().min(2).max(8),
+    spacing: z.number().int().min(4).default(5),
+    initial: z.number().int().min(1),
+    growth: z.number().min(1).default(2),
+    seasons: z.number().int().min(1),
+    seasonSeconds: z.number().int().min(10),
+  }).optional(),
   budget: z.object({
     seconds: z.number().int().min(10),
     stepsPerAgent: z.number().int().min(1),

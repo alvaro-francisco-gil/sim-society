@@ -2,8 +2,10 @@ import { join } from "node:path";
 import { env, simHome } from "../env.js";
 import { LlmBackend } from "../llm/backend.js";
 import { MinecraftBody } from "../world/minecraft/body.js";
+import { Grove, groundY } from "../world/minecraft/grove.js";
 import { health, rcon, reset, restore, snapshot, stagedFor } from "../world/minecraft/server.js";
 import { RunLog } from "./log.js";
+import { judgeRun } from "../judge/metrics.js";
 import { AgentSummary, runScenario } from "./run.js";
 import { Scenario } from "./scenario.js";
 
@@ -45,19 +47,53 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       await new Promise((r) => setTimeout(r, 500));
     }
     if (staged) log.event({ type: "setup", command: `staged snapshot ${o.snapshot}: agents rejoin where it left them` });
-    else await place(scenario, log);
+    const center = staged ? undefined : await place(scenario, log);
+    const seasons = scenario.commons ? await startSeasons(scenario, center, bodies, log) : undefined;
     const summaries = await runScenario({
       scenario, scenarioSha256: o.scenarioSha256, backend: o.backend, bodies, log, runId, seed: o.seed, t0,
       world: { kind: "minecraft", version, worldSeed: env("MINECRAFT_SEED", "sim-society-0"), freshWorld: o.freshWorld, snapshot: o.snapshot, snapshotHash },
     });
+    seasons?.end();
+    log.writeJson("judge.json", judgeRun(log.dir));
     return { runId, dir: log.dir, summaries };
   } finally {
     for (const b of bodies) b.quit();
   }
 }
 
-/** Clears every agent and puts them where the scenario says, on clean ground. */
-export async function place(scenario: Scenario, log: RunLog): Promise<void> {
+/** Builds the grove and runs its seasons: regrowth and an announcement at each boundary. */
+async function startSeasons(scenario: Scenario, center: { x: number; z: number } | undefined, bodies: MinecraftBody[], log: RunLog) {
+  const c = scenario.commons!;
+  if (!center) throw new Error("a commons needs a placement centre; staged snapshots do not carry one yet");
+  // The grove sits beside where the agents were placed, so no agent stands where a tree grows.
+  const groveCenter = { x: center.x + Math.ceil(((c.side - 1) * c.spacing) / 2) + 8, z: center.z };
+  const grove = new Grove(c, groveCenter, rcon);
+  const eye = bodies[0].bot;
+  const y = groundY(eye, groveCenter.x, groveCenter.z);
+  for (const output of grove.build(y)) log.event({ type: "setup", command: "build grove", output });
+  await new Promise((r) => setTimeout(r, 1500)); // the clients receive the new trees
+  const announce = (text: string) => rcon(`tellraw @a {"text":"[World] ${text.replace(/"/g, "'")}"}`);
+  let season = 1;
+  log.event({ type: "world", season, standing: grove.standing(eye).length, capacity: grove.capacity, bounds: grove.bounds, groundY: y });
+  announce(`Season 1 of ${c.seasons} begins. The grove has ${c.initial} trees.`);
+  const timer = setInterval(() => {
+    if (season >= c.seasons) return;
+    const { before, after } = grove.regrow(eye);
+    season++;
+    log.event({ type: "world", season, standingBefore: before, standing: after, capacity: grove.capacity });
+    announce(`Season ${season} of ${c.seasons} begins. ${before} trees were left standing; the grove regrew to ${after}.`);
+  }, c.seasonSeconds * 1000);
+  return {
+    end() {
+      clearInterval(timer);
+      log.event({ type: "world", season, final: true, standing: grove.standing(eye).length, capacity: grove.capacity });
+    },
+  };
+}
+
+/** Clears every agent and puts them where the scenario says, on clean ground. Returns the centre. */
+export async function place(scenario: Scenario, log: RunLog): Promise<{ x: number; z: number } | undefined> {
+  let center: { x: number; z: number } | undefined;
   // Players keep their inventory between runs on the same world, and items dropped in
   // earlier runs still lie around: every run starts empty-handed on clean ground.
   for (const cmd of ["clear @a", "effect clear @a", "gamemode survival @a", "kill @e[type=item]", ...scenario.setup]) log.event({ type: "setup", command: cmd, output: rcon(cmd) });
@@ -76,11 +112,13 @@ export async function place(scenario: Scenario, log: RunLog): Promise<void> {
     const out = rcon(cmd);
     log.event({ type: "setup", command: cmd, output: out });
     if (!/^Spread/.test(out)) throw new Error(`could not place the agents: ${out}`);
+    center = { x, z };
     await new Promise((r) => setTimeout(r, 2000)); // let chunks arrive before the first look around
     for (const c of ["kill @e[type=item]", "clear @a"]) log.event({ type: "setup", command: c, output: rcon(c) });
   }
   for (const c of scenario.afterPlacement) log.event({ type: "setup", command: c, output: rcon(c) });
   await new Promise((r) => setTimeout(r, 1500)); // the agents' clients receive the changes before they first look
+  return center;
 }
 
 /**

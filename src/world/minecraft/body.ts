@@ -1,6 +1,5 @@
 import mineflayer, { Bot } from "mineflayer";
 import pathfinderPkg from "mineflayer-pathfinder";
-import * as collectBlockPkg from "mineflayer-collectblock";
 import minecraftData from "minecraft-data";
 import { Vec3 } from "vec3";
 import { Action } from "../../agent/actions.js";
@@ -8,7 +7,6 @@ import { ChatLine, Observation } from "../../agent/observation.js";
 
 const { pathfinder, Movements, goals } = pathfinderPkg;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const collectBlock = (collectBlockPkg as any).plugin ?? (collectBlockPkg as any).default?.plugin;
 
 const NOTABLE = /(_log|_ore|crafting_table|chest|furnace|water|lava|wheat|carrots|potatoes|_bed|sugar_cane|pumpkin|melon)$/;
 
@@ -30,6 +28,10 @@ export class MinecraftBody {
     const now = () => Date.now() - t0;
     bot.on("chat", (from, text) => {
       if (from !== bot.username) this.inbox.push({ from, text, t: now() });
+    });
+    // Announcements from the world itself (seasons, the state of a commons).
+    bot.on("messagestr", (text) => {
+      if (text.startsWith("[World] ")) this.inbox.push({ from: "World", text: text.slice(8), t: now() });
     });
     bot.on("whisper", (from, text) => {
       if (from !== bot.username) this.inbox.push({ from, text, t: now(), private: true });
@@ -68,7 +70,6 @@ export class MinecraftBody {
       bot.once("spawn", () => {
         clearTimeout(timer);
         bot.loadPlugin(pathfinder);
-        bot.loadPlugin(collectBlock);
         const moves = new Movements(bot);
         moves.allowParkour = false; // fewer falls, more predictable paths
         bot.pathfinder.setMovements(moves);
@@ -85,9 +86,9 @@ export class MinecraftBody {
     const inventory: Record<string, number> = {};
     for (const it of b.inventory.items()) inventory[it.name] = (inventory[it.name] ?? 0) + it.count;
     const nearbyBlocks: Record<string, number> = {};
-    for (const p of b.findBlocks({ matching: (blk) => NOTABLE.test(blk.name), maxDistance: 16, count: 400 })) {
-      const n = b.blockAt(p)?.name;
-      if (n) nearbyBlocks[n] = (nearbyBlocks[n] ?? 0) + 1;
+    for (const p of this.scan((n) => NOTABLE.test(n), 16, 8)) {
+      const n = b.blockAt(p)!.name;
+      nearbyBlocks[n] = (nearbyBlocks[n] ?? 0) + 1;
     }
     const nearbyPlayers = Object.values(b.players)
       .filter((p) => p.username !== b.username && p.entity)
@@ -118,13 +119,23 @@ export class MinecraftBody {
     return { ok: false, message: `${a.action} took too long (over ${Math.round(timeoutMs / 1000)} s) and was stopped` };
   }
 
+  /** Goes toward a goal for at most ms; stops where it got to. Never throws. */
+  private async walk(goal: InstanceType<typeof goals.GoalNear>, ms: number): Promise<void> {
+    const b = this.bot;
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([
+      b.pathfinder.goto(goal).catch(() => undefined),
+      new Promise<void>((r) => { timer = setTimeout(() => { b.pathfinder.stop(); r(); }, ms); }),
+    ]);
+    clearTimeout(timer);
+  }
+
   private cancel(): void {
     const b = this.bot;
     b.pathfinder.stop();
     b.pathfinder.setGoal(null);
     b.stopDigging();
     b.clearControlStates();
-    void b.collectBlock.cancelTask().catch(() => undefined);
   }
 
   private count(item: string): number {
@@ -157,15 +168,31 @@ export class MinecraftBody {
       case "collect": {
         const type = this.mc.blocksByName[a.block];
         if (!type) throw new Error(`there is no block called ${a.block}`);
-        // Blocks within reach of the ground first: a tree's top logs cost a long climb through leaves.
-        const feet = b.entity.position.y;
-        const targets = b.findBlocks({ matching: type.id, maxDistance: 32, count: 64 })
-          .sort((p, q) => Number(p.y > feet + 3) - Number(q.y > feet + 3))
+        // As a person fells a tree: within reach of the ground first (top logs cost a long climb
+        // through leaves), then the nearest column to the end, bottom up, before the next one.
+        const me = b.entity.position, feet = me.y;
+        const flat = (p: Vec3) => Math.round(Math.hypot(p.x - me.x, p.z - me.z));
+        const targets = this.scan((n) => n === a.block, 32, 12)
+          .sort((p, q) => Number(p.y > feet + 3) - Number(q.y > feet + 3) || flat(p) - flat(q) || p.x - q.x || p.z - q.z || p.y - q.y)
           .slice(0, a.count)
           .map((p) => b.blockAt(p)).filter((x): x is NonNullable<typeof x> => !!x);
         if (!targets.length) throw new Error(`no ${a.block} within 32 blocks`);
         const before = this.count(a.block);
-        await b.collectBlock.collect(targets, { ignoreNoPath: true });
+        // Walk within reach, dig, then step to the drops. Not mineflayer-collectblock: it paths
+        // onto each drop, and a drop under the rest of the trunk has no standing room, so its
+        // search ran until the action timed out.
+        for (const target of targets) {
+          const block = b.blockAt(target.position);
+          if (block?.name !== a.block) continue;
+          if (!b.canDigBlock(block)) await this.walk(new goals.GoalNear(block.position.x, block.position.y, block.position.z, 2), 15_000);
+          if (b.canDigBlock(block)) await b.dig(block, true);
+        }
+        await new Promise((r) => setTimeout(r, 400)); // the drops land
+        const drops = Object.values(b.entities)
+          .filter((e) => e.name === "item" && e.position.distanceTo(b.entity.position) < 6)
+          .sort((p, q) => p.position.distanceTo(b.entity.position) - q.position.distanceTo(b.entity.position));
+        for (const d of drops) if (d.isValid) await this.walk(new goals.GoalNear(d.position.x, d.position.y, d.position.z, 1), 3_000);
+        await new Promise((r) => setTimeout(r, 300)); // the pickup arrives
         const got = this.count(a.block) - before;
         return { ok: got > 0, message: `you collected ${got} ${a.block}` };
       }
@@ -205,8 +232,8 @@ export class MinecraftBody {
       case "store":
       case "take":
       case "look_in_chest": {
-        const chestType = this.mc.blocksByName.chest;
-        const chest = b.findBlock({ matching: chestType.id, maxDistance: 16 });
+        const chestAt = this.scan((n) => n === "chest", 16, 6)[0];
+        const chest = chestAt ? b.blockAt(chestAt) : null;
         if (!chest) throw new Error("there is no chest within 16 blocks");
         await b.pathfinder.goto(new goals.GoalNear(chest.position.x, chest.position.y, chest.position.z, 2));
         const box = await b.openContainer(chest);
@@ -228,7 +255,8 @@ export class MinecraftBody {
       case "craft": {
         const item = this.mc.itemsByName[a.item];
         if (!item) throw new Error(`there is no item called ${a.item}`);
-        const table = b.findBlock({ matching: this.mc.blocksByName.crafting_table.id, maxDistance: 4 });
+        const tableAt = this.scan((n) => n === "crafting_table", 4, 3)[0];
+        const table = tableAt ? b.blockAt(tableAt) : null;
         const recipe = b.recipesFor(item.id, null, 1, table ?? null)[0];
         if (!recipe) throw new Error(`you cannot craft ${a.item} with what you have${table ? "" : " (no crafting_table near)"}`);
         const times = Math.ceil(a.count / recipe.result.count);
@@ -237,6 +265,29 @@ export class MinecraftBody {
         return { ok: true, message: `you crafted ${this.count(a.item) - before} ${a.item}` };
       }
     }
+  }
+
+  /**
+   * Positions of blocks whose name matches, within radius horizontally and dy vertically,
+   * nearest first. A plain scan, not Mineflayer's findBlocks: findBlocks skips chunk sections
+   * it last saw as all air, so it misses blocks the server places later (a regrown grove).
+   */
+  private scan(match: (name: string) => boolean, radius: number, dy: number): Vec3[] {
+    const b = this.bot, me = b.entity.position.floored(), found: Vec3[] = [];
+    const cache = new Map<number, boolean>();
+    for (let x = -radius; x <= radius; x++)
+      for (let z = -radius; z <= radius; z++) {
+        if (x * x + z * z > radius * radius) continue;
+        for (let y = -dy; y <= dy; y++) {
+          const p = me.offset(x, y, z);
+          const blk = b.blockAt(p, false);
+          if (!blk) continue;
+          let hit = cache.get(blk.type);
+          if (hit === undefined) cache.set(blk.type, (hit = match(blk.name)));
+          if (hit) found.push(p);
+        }
+      }
+    return found.sort((p, q) => p.distanceTo(me) - q.distanceTo(me));
   }
 
   /** A solid block next to the agent with air above it, to place a block on. */

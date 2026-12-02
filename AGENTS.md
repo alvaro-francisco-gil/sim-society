@@ -26,7 +26,7 @@ Why the layers and what was decided: `docs/decisions/`. Where the engine is goin
 | `src/world/minecraft/` | The body (Mineflayer: perceive, act) and the server control (Docker, RCON) |
 | `src/judge/` | **The frozen judge**: every reported number, computed from a run's log alone (`judge.json` per run, `pnpm sim judge <run>`) |
 | `src/sim/` | Scenario schema, the runner (one loop per agent, budgets), the Minecraft run and staging, the run log, run comparison, the CLI |
-| `scenarios/` | Scenario files. `hello-world.json` is a plumbing check, not an experiment |
+| `scenarios/` | Scenario files. `hello-world.json` and `grove-commons.json` (GovSim's regrowing commons as a grove of trees) are plumbing checks, not experiments |
 | `infra/minecraft/compose.yml` | The vanilla server, localhost only |
 | `infra/models/serve-vllm.sh` | The model server |
 | `tests/` | Unit tests (`pnpm test`); `*.e2e.test.ts` run real agents in Minecraft from snapshot `base`, one file at a time (`pnpm test:e2e`, needs Docker) |
