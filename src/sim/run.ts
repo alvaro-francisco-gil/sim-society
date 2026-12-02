@@ -54,7 +54,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   const loop = async (body: Body, idx: number): Promise<AgentSummary> => {
     const persona = s.agents.find((a) => a.name === body.name)!;
     const mind = new LlmMind(o.backend, {
-      persona, world: s.world, memorySteps: s.mind.memorySteps, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100,
+      persona, world: s.world, memorySteps: s.mind.memorySteps, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: s.actions,
     });
     const sum: AgentSummary = { name: body.name, steps: 0, actions: {}, failedActions: 0, noDecision: 0, llmCalls: 0, llmMs: 0, inputTokens: 0, outputTokens: 0, finalInventory: {} };
     let last: ActionResult | undefined;

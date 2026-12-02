@@ -2,7 +2,7 @@
 
 **Priority:** high
 **Gate:** none
-**Next:** measure throughput on the 4070 with the grove commons and set the vLLM batch
+**Next:** bootstrap the research layer with agent-research, in an interview with Álvaro
 
 **Goal.** A world where N open-model agents live, talk and work, with every observation,
 prompt and action logged, cheap to reset and rerun, so agent-research experiments can sit
@@ -77,6 +77,18 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
   under the rest of a trunk has no standing room, so the search ran until the action timed
   out. Collect now walks within reach, digs, and steps beside the drops.
 
+- **Scenarios choose their actions** (`actions` in the scenario file; all when absent). The
+  first grove run on Qwen3-4B offered every action: agents spent 57 turns looking for a
+  chest that did not exist and crafting without planks, and one used its 60 steps in 94 s.
+  The grove now offers say, whisper, go_to_player, go_to, collect, give and wait, and the
+  budget is time (270 s), not steps.
+- **Throughput on the RTX 4070 SUPER** (Qwen3-4B AWQ, vLLM, 2026-12-02): with 4 agents a
+  model call takes ~0.42 s; with 8, p50 0.46 s, p90 0.88 s, 10.5 GB of GPU memory in use.
+  Either way an agent takes about 4–5 steps a minute: the body (walking, 3 s per log by
+  hand) is the limit, not the model, so the batch settings stay. A 90 s season is ~7 turns
+  per agent. Plumbing runs on the grove: 16 trees → 8 → regrown 16 → 7 → 14, final 8; then,
+  with the trimmed actions, 16 → 10 → 16 → 11 → 16, final 11, no collapse.
+
 ## Known rough edges
 
 - `go_to` with coordinates the model invents (wrong y) often runs out of time.
@@ -84,10 +96,10 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
 - Peaceful mode keeps hunger full, so `eat` always refuses until a scenario uses another difficulty.
 - The judge reads `give` from the giver's side: thrown items may not all be picked up.
 - Logging by hand is slow (3 s a log), so a 90 s season fells about 3 trees per agent.
-- Two agents felling the same tree race for its logs; one comes back empty-handed.
+- Two agents felling the same tree race for its logs; one comes back empty-handed. In the
+  second grove run agents stood together 94–100% of the time and 42 collects got nothing.
 - Mineflayer prints `PartialReadError` stack traces for some 1.21.1 packets; harmless, noisy.
 
 ## Next steps, in order
 
-1. **Throughput**: measure steps per minute per agent on the 4070; set the vLLM batch.
-2. Bootstrap the research layer with agent-research (interview with Álvaro).
+1. Bootstrap the research layer with agent-research (interview with Álvaro).

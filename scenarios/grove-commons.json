@@ -11,7 +11,8 @@
   "setup": ["time set day", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "weather clear", "gamerule randomTickSpeed 0"],
   "spread": { "biome": "minecraft:plains", "radius": 6 },
   "commons": { "kind": "grove", "side": 4, "spacing": 5, "initial": 16, "growth": 2, "seasons": 3, "seasonSeconds": 90 },
-  "budget": { "seconds": 270, "stepsPerAgent": 60 },
+  "actions": ["say", "whisper", "go_to_player", "go_to", "collect", "give", "wait"],
+  "budget": { "seconds": 270, "stepsPerAgent": 400 },
   "mind": { "memorySteps": 8, "temperature": 0.7 },
   "actionTimeoutSeconds": 30
 }

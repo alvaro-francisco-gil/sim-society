@@ -1,5 +1,5 @@
 import { ChatMessage, LlmBackend } from "../llm/backend.js";
-import { ACTION_DOCS, Decision, parseDecision } from "./actions.js";
+import { ActionName, Decision, actionDocs, parseDecision } from "./actions.js";
 import { Observation, renderObservation } from "./observation.js";
 
 export interface Persona { name: string; description: string }
@@ -11,6 +11,8 @@ export interface MindConfig {
   memorySteps: number;
   temperature: number;
   seed?: number;
+  /** The actions on offer; all when absent. */
+  actions?: readonly ActionName[];
 }
 
 export interface MindStep {
@@ -29,7 +31,7 @@ export class LlmMind {
       this.c.persona.description,
       `The situation: ${this.c.world}`,
       `Each turn you see what you perceive and choose one action.`,
-      ACTION_DOCS,
+      actionDocs(this.c.actions),
     ].join("\n\n");
   }
 
@@ -43,7 +45,7 @@ export class LlmMind {
         seed: this.c.seed === undefined ? undefined : this.c.seed + attempt,
       });
       try {
-        step.decision = parseDecision(res.text);
+        step.decision = parseDecision(res.text, this.c.actions);
         step.attempts.push({ reply: res.text, latencyMs: res.latencyMs, inputTokens: res.inputTokens, outputTokens: res.outputTokens });
         this.history.push(user, { role: "assistant", content: JSON.stringify({ ...step.decision.action }) });
       } catch (e) {
