@@ -7,12 +7,14 @@ import { helloPolicy } from "../llm/scripted.js";
 import { runInMinecraft, stage } from "./minecraft-run.js";
 import { loadScenario } from "./scenario.js";
 import { compareRuns, readTraces } from "./compare.js";
+import { judgeRun } from "../judge/metrics.js";
 import { join } from "node:path";
 
 loadEnv();
 
 const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <snapshot>]
        pnpm sim compare <run-id> <run-id>
+       pnpm sim judge <run-id>
        pnpm sim run <scenario.json> [--backend openai|claude|scripted] [--seed N] [--reset]
 
   --backend openai    the self-hosted model server at LLM_BASE_URL (default)
@@ -45,9 +47,13 @@ async function main(): Promise<void> {
     console.log(`staged ${positionals[2]} (${hash}): run with --world ${positionals[2]}`);
     return;
   }
+  const runDir = (id: string) => (id.includes("/") ? id : join(simHome(), "runs", id));
+  if (positionals[0] === "judge" && positionals[1]) {
+    console.log(JSON.stringify(judgeRun(runDir(positionals[1])), null, 2));
+    return;
+  }
   if (positionals[0] === "compare" && positionals[2]) {
-    const dir = (id: string) => (id.includes("/") ? id : join(simHome(), "runs", id));
-    for (const d of compareRuns(readTraces(dir(positionals[1])), readTraces(dir(positionals[2]))))
+    for (const d of compareRuns(readTraces(runDir(positionals[1])), readTraces(runDir(positionals[2]))))
       console.log(`${d.agent}: ${d.firstDifferentStep ? `first differs at step ${d.firstDifferentStep}` : "same actions and results"}, ${d.sameFinalInventory ? "same" : "different"} final inventory, positions up to ${d.maxPositionGap.toFixed(1)} blocks apart`);
     return;
   }
@@ -61,6 +67,8 @@ async function main(): Promise<void> {
   });
   for (const s of summaries)
     console.log(`  ${s.name}: ${s.steps} steps, actions ${JSON.stringify(s.actions)}, ${s.failedActions} failed, ${s.noDecision} without a decision, inventory ${JSON.stringify(s.finalInventory)}`);
+  const j = judgeRun(dir);
+  console.log(`  judge v${j.judgeVersion}: gifts ${JSON.stringify(j.gifts)}, conversation ${JSON.stringify(j.conversation)}, together ${JSON.stringify(j.copresence)}, commons ${JSON.stringify(j.commons)}, inequality ${j.inequality}`);
   console.log(`log: ${dir}`);
 }
 

@@ -10,6 +10,7 @@ import { RunLog } from "../src/sim/log.js";
 import { Body, runScenario } from "../src/sim/run.js";
 import { Scenario, loadScenario } from "../src/sim/scenario.js";
 import { compareRuns } from "../src/sim/compare.js";
+import { JUDGE_VERSION, gini, judge } from "../src/judge/metrics.js";
 
 const obs = (over: Partial<Observation> = {}): Observation => ({
   t: 0, position: { x: 1.2, y: 64, z: -3.7 }, health: 20, food: 20, timeOfDay: 1000,
@@ -118,5 +119,39 @@ describe("compareRuns", () => {
     const [d] = compareRuns({ Ana: trace(["a"], { a: 1, b: 2 }) }, { Ana: trace(["a"], { b: 2, a: 1 }) });
     expect(d.firstDifferentStep).toBeUndefined();
     expect(d.sameFinalInventory).toBe(true);
+  });
+});
+
+describe("the judge", () => {
+  const o = (players: [string, number][]) => ({ ...obs(), nearbyPlayers: players.map(([name, distance]) => ({ name, distance })) });
+  const events = [
+    { t: 0, type: "observation", agent: "Ana", step: 1, observation: o([["Bruno", 3]]) },
+    { t: 0, type: "observation", agent: "Bruno", step: 1, observation: o([["Ana", 3]]) },
+    { t: 1, type: "llm", agent: "Ana", step: 1, latencyMs: 100, inputTokens: 10, outputTokens: 5 },
+    { t: 2, type: "action", agent: "Ana", step: 1, action: { action: "say", text: "Hi Bruno, take wood" } },
+    { t: 2, type: "result", agent: "Ana", step: 1, ok: true, message: "" },
+    { t: 3, type: "action", agent: "Bruno", step: 1, action: { action: "say", text: "thanks" } },
+    { t: 3, type: "result", agent: "Bruno", step: 1, ok: true, message: "" },
+    { t: 4, type: "observation", agent: "Ana", step: 2, observation: o([["Bruno", 9]]) },
+    { t: 4, type: "observation", agent: "Bruno", step: 2, observation: o([["Ana", 9]]) },
+    { t: 5, type: "action", agent: "Ana", step: 2, action: { action: "give", player: "Bruno", item: "oak_log", count: 2 } },
+    { t: 5, type: "result", agent: "Ana", step: 2, ok: true, message: "" },
+    { t: 6, type: "action", agent: "Bruno", step: 2, action: { action: "store", item: "oak_log", count: 2 } },
+    { t: 6, type: "result", agent: "Bruno", step: 2, ok: false, message: "no chest" },
+  ] as const;
+  it("counts gifts, replies, co-presence, the commons and inequality from the log alone", () => {
+    const j = judge("r", events as never, { Ana: { oak_log: 1 }, Bruno: { oak_log: 3 } });
+    expect(j.judgeVersion).toBe(JUDGE_VERSION);
+    expect(j.gifts).toEqual({ "Ana>Bruno": 2 });
+    expect(j.conversation).toEqual({ "Ana>Bruno": 1, "Bruno>Ana": 1 });
+    expect(j.copresence).toEqual({ "Ana|Bruno": 0.5 });
+    expect(j.commons).toEqual({ stored: 0, taken: 0, net: 0 });
+    expect(j.agents.Bruno.failedActions).toBe(1);
+    expect(j.agents.Ana.llm).toEqual({ calls: 1, meanLatencyMs: 100, inputTokens: 10, outputTokens: 5 });
+    expect(j.inequality).toBe(0.25);
+  });
+  it("gini is 0 for equal shares and grows with concentration", () => {
+    expect(gini([5, 5, 5])).toBe(0);
+    expect(gini([0, 0, 9])).toBeCloseTo(2 / 3);
   });
 });
