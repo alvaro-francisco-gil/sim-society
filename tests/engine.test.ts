@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseDecision } from "../src/agent/actions.js";
+import { actionDocs, parseDecision } from "../src/agent/actions.js";
 import { LlmMind } from "../src/agent/mind.js";
 import { Observation, renderObservation } from "../src/agent/observation.js";
 import { ScriptedBackend } from "../src/llm/scripted.js";
@@ -33,6 +33,13 @@ describe("parseDecision", () => {
     expect(() => parseDecision('{"action":"fly"}')).toThrow(/invalid action/);
     expect(() => parseDecision('{"action":"collect","block":"oak_log","count":99}')).toThrow(/count/);
     expect(() => parseDecision("I will collect wood")).toThrow(/no JSON/);
+  });
+  it("offers and accepts only a scenario's actions", () => {
+    const allowed = ["say", "collect"] as const;
+    expect(actionDocs(allowed)).toContain('"action":"collect"');
+    expect(actionDocs(allowed)).not.toContain("look_in_chest");
+    expect(() => parseDecision('{"action":"look_in_chest"}', allowed)).toThrow(/not possible here; the actions are say, collect/);
+    expect(parseDecision('{"action":"say","text":"hi"}', allowed).action.action).toBe("say");
   });
 });
 
@@ -101,8 +108,9 @@ describe("runScenario", () => {
 });
 
 describe("scenarios", () => {
-  it("hello-world parses", () => {
+  it("every scenario file parses", () => {
     expect(loadScenario(join(import.meta.dirname, "../scenarios/hello-world.json")).scenario.agents).toHaveLength(2);
+    expect(loadScenario(join(import.meta.dirname, "../scenarios/grove-commons.json")).scenario.actions).not.toContain("store");
   });
 });
 

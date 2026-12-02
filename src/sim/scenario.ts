@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { ACTION_NAMES, ActionName } from "../agent/actions.js";
 
 /** A scenario: who lives in the world, what they are told, how the world is set up, the budget. */
 export const Scenario = z.object({
@@ -43,6 +44,9 @@ export const Scenario = z.object({
     temperature: z.number().min(0).max(2).default(0.7),
   }).default({ memorySteps: 8, temperature: 0.7 }),
   actionTimeoutSeconds: z.number().min(5).default(60),
+  /** The actions agents are offered; all when absent. A scenario with no chest leaves out the
+   *  chest actions, or agents spend their turns looking for one. */
+  actions: z.array(z.enum(ACTION_NAMES as [ActionName, ...ActionName[]])).min(1).optional(),
 });
 export type Scenario = z.infer<typeof Scenario>;
 
