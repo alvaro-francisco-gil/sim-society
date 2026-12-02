@@ -2,7 +2,7 @@
 
 **Priority:** high
 **Gate:** none
-**Next:** write the e2e test that joins two scripted agents and checks the run log
+**Next:** restore a saved world snapshot per run and record what still varies between identical runs
 
 **Goal.** A world where N open-model agents live, talk and work, with every observation,
 prompt and action logged, cheap to reset and rerun, so agent-research experiments can sit
@@ -25,6 +25,11 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
   (default now); model calls take ~0.3 s on vLLM and ~2.5 s through Claude, so the body,
   not the model, is the slow part.
 
+- An e2e test (`pnpm test:e2e`, server up) runs two scripted agents in a forest and checks
+  the log. Writing it found two more leaks between runs: items dropped in earlier runs lay
+  on the ground and were picked up at spawn (now removed before and after placing), and the
+  scripted policy shared one step counter across agents (now one per agent).
+
 ## Known rough edges
 
 - `go_to` with coordinates the model invents (wrong y) often runs out of time.
@@ -32,15 +37,14 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
 
 ## Next steps, in order
 
-1. An e2e test (`tests/*.e2e.test.ts`) that joins two scripted agents and checks the log.
-2. **Determinism and reset**: a world snapshot restored per run (copy of the world folder)
+1. **Determinism and reset**: a world snapshot restored per run (copy of the world folder)
    instead of regenerating; record what still varies between identical runs.
-3. **More of the body**: place blocks, eat, chests (shared storage is the commons),
+2. **More of the body**: place blocks, eat, chests (shared storage is the commons),
    private messages (`/msg`) besides public chat, perception of who did what nearby.
-4. **The frozen judge**: metrics computed only from `events.jsonl` and world state
+3. **The frozen judge**: metrics computed only from `events.jsonl` and world state
    (resources left, items moved between agents, messages, promises kept), in their own
    folder that experiments never change.
-5. **A commons scenario in Minecraft**: a shared, regrowing resource (a tree farm or a
+4. **A commons scenario in Minecraft**: a shared, regrowing resource (a tree farm or a
    fish pond via RCON regrowth) — the GovSim structure in an embodied world.
-6. **Throughput**: measure steps per minute per agent on the 4070; set the vLLM batch.
-7. Bootstrap the research layer with agent-research (interview with Álvaro).
+5. **Throughput**: measure steps per minute per agent on the 4070; set the vLLM batch.
+6. Bootstrap the research layer with agent-research (interview with Álvaro).
