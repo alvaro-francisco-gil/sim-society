@@ -44,6 +44,11 @@ describe("renderObservation", () => {
     expect(text).toContain("Bruno (3 m)");
     expect(text).toContain("Inventory: empty");
   });
+  it("marks whispers as private and lists what was seen", () => {
+    const text = renderObservation(obs({ chat: [{ from: "Bruno", text: "psst", t: 1, private: true }], seen: ["Bruno picked up 2 oak_log"] }));
+    expect(text).toContain("Bruno (to you only): psst");
+    expect(text).toContain("Seen:\n  Bruno picked up 2 oak_log");
+  });
 });
 
 describe("LlmMind", () => {

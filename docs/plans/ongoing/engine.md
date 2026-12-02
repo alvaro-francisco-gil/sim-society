@@ -2,7 +2,7 @@
 
 **Priority:** high
 **Gate:** none
-**Next:** extend the body: place blocks, eat, chests, private messages, who-did-what perception
+**Next:** write the frozen judge: metrics computed only from events.jsonl and world state
 
 **Goal.** A world where N open-model agents live, talk and work, with every observation,
 prompt and action logged, cheap to reset and rerun, so agent-research experiments can sit
@@ -41,20 +41,28 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
 - World files belong to the container's remapped user on this machine, so snapshots are
   copied, deleted and hashed inside a throwaway container, never from the host.
 
+- **More of the body** (13 actions): `whisper` (private, marked "to you only"), `place`,
+  `eat`, `store` / `take` / `look_in_chest` (the nearest chest: the future commons), and a
+  *Seen* line: who picked up what nearby, notable blocks broken or placed and by whom
+  (nearest player within 6 blocks: a guess, labelled "near"). Scenarios gain
+  `afterPlacement` commands (chests, gifts) run once the agents stand where they will
+  start. Covered by `tests/actions.e2e.test.ts`.
+- E2e tests now restore snapshot `base` first and run one file at a time: chests left by
+  an earlier test run made a later one open the wrong chest.
+
 ## Known rough edges
 
 - `go_to` with coordinates the model invents (wrong y) often runs out of time.
 - `collect` reports 0 when another agent mined the same block first; the logs still arrive later.
+- Peaceful mode keeps hunger full, so `eat` always refuses until a scenario uses another difficulty.
 - Mineflayer prints `PartialReadError` stack traces for some 1.21.1 packets; harmless, noisy.
 
 ## Next steps, in order
 
-1. **More of the body**: place blocks, eat, chests (shared storage is the commons),
-   private messages (`/msg`) besides public chat, perception of who did what nearby.
-2. **The frozen judge**: metrics computed only from `events.jsonl` and world state
+1. **The frozen judge**: metrics computed only from `events.jsonl` and world state
    (resources left, items moved between agents, messages, promises kept), in their own
    folder that experiments never change.
-3. **A commons scenario in Minecraft**: a shared, regrowing resource (a tree farm or a
+2. **A commons scenario in Minecraft**: a shared, regrowing resource (a tree farm or a
    fish pond via RCON regrowth) — the GovSim structure in an embodied world.
-4. **Throughput**: measure steps per minute per agent on the 4070; set the vLLM batch.
-5. Bootstrap the research layer with agent-research (interview with Álvaro).
+3. **Throughput**: measure steps per minute per agent on the 4070; set the vLLM batch.
+4. Bootstrap the research layer with agent-research (interview with Álvaro).

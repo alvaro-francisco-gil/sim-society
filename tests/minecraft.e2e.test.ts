@@ -1,4 +1,4 @@
-// Needs the Minecraft server: pnpm mc:up, then pnpm test:e2e.
+// pnpm test:e2e: needs Docker and the accepted EULA; restores snapshot base and starts the server.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -7,7 +7,7 @@ import { helloPolicy } from "../src/llm/scripted.js";
 import { MinecraftRunResult, runInMinecraft } from "../src/sim/minecraft-run.js";
 import { RunEvent } from "../src/sim/log.js";
 import { Scenario } from "../src/sim/scenario.js";
-import { health } from "../src/world/minecraft/server.js";
+import { baseSnapshot } from "./e2e-world.js";
 
 const scenario = Scenario.parse({
   id: "e2e",
@@ -26,8 +26,7 @@ describe("a run in Minecraft", () => {
 
   beforeAll(async () => {
     loadEnv();
-    if (health() !== "healthy") throw new Error("the Minecraft server is not running: pnpm mc:up");
-    run = await runInMinecraft({ scenario, scenarioSha256: "e2e", backend: helloPolicy(), label: "e2e", seed: 0, freshWorld: false });
+    run = await runInMinecraft({ scenario, scenarioSha256: "e2e", backend: helloPolicy(), label: "e2e", seed: 0, freshWorld: false, snapshot: await baseSnapshot() });
     events = readFileSync(join(run.dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
   });
 

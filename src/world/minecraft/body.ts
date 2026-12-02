@@ -2,6 +2,7 @@ import mineflayer, { Bot } from "mineflayer";
 import pathfinderPkg from "mineflayer-pathfinder";
 import * as collectBlockPkg from "mineflayer-collectblock";
 import minecraftData from "minecraft-data";
+import { Vec3 } from "vec3";
 import { Action } from "../../agent/actions.js";
 import { ChatLine, Observation } from "../../agent/observation.js";
 
@@ -22,12 +23,39 @@ export interface ConnectOptions {
 /** One agent's body in the Minecraft world: it perceives and acts, and knows nothing of minds. */
 export class MinecraftBody {
   private inbox: ChatLine[] = [];
+  private seen: string[] = [];
   private mc: ReturnType<typeof minecraftData>;
   private constructor(readonly bot: Bot, private t0: number) {
     this.mc = minecraftData(bot.version);
+    const now = () => Date.now() - t0;
     bot.on("chat", (from, text) => {
-      if (from !== bot.username) this.inbox.push({ from, text, t: Date.now() - t0 });
+      if (from !== bot.username) this.inbox.push({ from, text, t: now() });
     });
+    bot.on("whisper", (from, text) => {
+      if (from !== bot.username) this.inbox.push({ from, text, t: now(), private: true });
+    });
+    // What others do within sight: who picked up what, and notable blocks broken or placed.
+    bot.on("playerCollect", (collector, collected) => {
+      const who = collector.username;
+      if (!who || who === bot.username || collector.position.distanceTo(bot.entity.position) > 16) return;
+      const item = (collected as unknown as { getDroppedItem?: () => { name: string; count: number } | null }).getDroppedItem?.();
+      if (item) this.note(`${who} picked up ${item.count} ${item.name}`);
+    });
+    bot.on("blockUpdate", (oldBlock, newBlock) => {
+      if (!oldBlock || !newBlock || oldBlock.name === newBlock.name) return;
+      const pos = newBlock.position;
+      if (pos.distanceTo(bot.entity.position) > 16) return;
+      const near = Object.values(bot.players)
+        .filter((p) => p.entity && p.username !== bot.username && p.entity.position.distanceTo(pos) < 6)
+        .sort((a, c) => a.entity!.position.distanceTo(pos) - c.entity!.position.distanceTo(pos))[0]?.username;
+      const by = near ? ` near ${near}` : "";
+      if (NOTABLE.test(oldBlock.name) && newBlock.name === "air") this.note(`a ${oldBlock.name} was broken${by}`);
+      else if (oldBlock.name === "air" && newBlock.name !== "air" && newBlock.name !== "fire") this.note(`a ${newBlock.name} was placed${by}`);
+    });
+  }
+
+  private note(what: string): void {
+    if (this.seen.length < 12) this.seen.push(what);
   }
 
   static connect(o: ConnectOptions): Promise<MinecraftBody> {
@@ -66,12 +94,13 @@ export class MinecraftBody {
       .map((p) => ({ name: p.username, distance: p.entity!.position.distanceTo(b.entity.position) }))
       .sort((a, c) => a.distance - c.distance);
     const chat = this.inbox.splice(0);
+    const seen = this.seen.splice(0);
     const pos = b.entity.position;
     return {
       t: Date.now() - this.t0,
       position: { x: pos.x, y: pos.y, z: pos.z },
       health: b.health, food: b.food, timeOfDay: b.time.timeOfDay,
-      inventory, nearbyBlocks, nearbyPlayers, chat, lastResult,
+      inventory, nearbyBlocks, nearbyPlayers, chat, seen, lastResult,
     };
   }
 
@@ -151,6 +180,51 @@ export class MinecraftBody {
         await b.toss(item.id, null, a.count);
         return { ok: true, message: `you threw ${a.count} ${a.item} to ${a.player}` };
       }
+      case "whisper":
+        if (!b.players[a.player]) throw new Error(`${a.player} is not in this world`);
+        b.whisper(a.player, a.text);
+        return { ok: true, message: `you whispered to ${a.player}: "${a.text}"` };
+      case "place": {
+        const item = this.mc.itemsByName[a.block];
+        if (!item || this.count(a.block) < 1) throw new Error(`you have no ${a.block}`);
+        const ref = this.placeSpot();
+        if (!ref) throw new Error("there is no free spot next to you to place it");
+        await b.equip(item.id, "hand");
+        await b.placeBlock(ref, new Vec3(0, 1, 0));
+        const p = ref.position.offset(0, 1, 0);
+        return { ok: true, message: `you placed ${a.block} at ${p.x} ${p.y} ${p.z}` };
+      }
+      case "eat": {
+        const item = this.mc.itemsByName[a.item];
+        if (!item || this.count(a.item) < 1) throw new Error(`you have no ${a.item}`);
+        if (b.food >= 20) throw new Error("you are not hungry");
+        await b.equip(item.id, "hand");
+        await b.consume();
+        return { ok: true, message: `you ate ${a.item}; food is now ${b.food}/20` };
+      }
+      case "store":
+      case "take":
+      case "look_in_chest": {
+        const chestType = this.mc.blocksByName.chest;
+        const chest = b.findBlock({ matching: chestType.id, maxDistance: 16 });
+        if (!chest) throw new Error("there is no chest within 16 blocks");
+        await b.pathfinder.goto(new goals.GoalNear(chest.position.x, chest.position.y, chest.position.z, 2));
+        const box = await b.openContainer(chest);
+        await new Promise((r) => setTimeout(r, 400)); // the chest's contents arrive just after it opens
+        try {
+          if (a.action !== "look_in_chest") {
+            const item = this.mc.itemsByName[a.item];
+            if (!item) throw new Error(`there is no item called ${a.item}`);
+            if (a.action === "store") await box.deposit(item.id, null, a.count);
+            else await box.withdraw(item.id, null, a.count);
+          }
+          const inside: Record<string, number> = {};
+          for (const it of box.containerItems()) inside[it.name] = (inside[it.name] ?? 0) + it.count;
+          const contents = Object.entries(inside).map(([k, v]) => `${k} x${v}`).join(", ") || "nothing";
+          const did = a.action === "store" ? `you stored ${a.count} ${a.item}; ` : a.action === "take" ? `you took ${a.count} ${a.item}; ` : "";
+          return { ok: true, message: `${did}the chest holds ${contents}` };
+        } finally { box.close(); }
+      }
       case "craft": {
         const item = this.mc.itemsByName[a.item];
         if (!item) throw new Error(`there is no item called ${a.item}`);
@@ -163,6 +237,18 @@ export class MinecraftBody {
         return { ok: true, message: `you crafted ${this.count(a.item) - before} ${a.item}` };
       }
     }
+  }
+
+  /** A solid block next to the agent with air above it, to place a block on. */
+  private placeSpot() {
+    const b = this.bot;
+    const feet = b.entity.position.floored();
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+      const below = b.blockAt(feet.offset(dx, -1, dz));
+      const at = b.blockAt(feet.offset(dx, 0, dz));
+      if (below && below.boundingBox === "block" && at && at.name === "air") return below;
+    }
+    return undefined;
   }
 
   quit(): void { this.bot.quit(); }
