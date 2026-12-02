@@ -10,7 +10,7 @@ import type { Action } from "../agent/actions.js";
 import type { Observation } from "../agent/observation.js";
 import type { RunEvent } from "../sim/log.js";
 
-export const JUDGE_VERSION = "1";
+export const JUDGE_VERSION = "2"; // 2: the commons trajectory
 
 /** Within this distance (blocks) two agents count as together: the beacon threshold. */
 export const COPRESENCE_BLOCKS = 5;
@@ -44,6 +44,9 @@ export interface Judgement {
   commons: { stored: number; taken: number; net: number };
   /** Gini coefficient of final item counts across agents: 0 equal, near 1 one agent has all. */
   inequality: number;
+  /** A grove commons, when the scenario has one: trees standing at the start of each season
+   *  (before regrowth from the second on), and at the end. Collapsed: none left standing. */
+  grove?: { capacity: number; seasons: { season: number; standingBefore?: number; standing: number }[]; final?: number; collapsed?: boolean };
 }
 
 export function gini(xs: number[]): number {
@@ -71,7 +74,14 @@ export function judge(runId: string, events: RunEvent[], finalInventories: Recor
   const pending = new Map<string, Action>();   // agent → its last action, waiting for the result
   const lastSpoke: { agent: string; t: number }[] = [];
 
+  let grove: Judgement["grove"];
   for (const e of events) {
+    if (e.type === "world") {
+      grove ??= { capacity: Number(e.capacity), seasons: [] };
+      if (e.final) { grove.final = Number(e.standing); grove.collapsed = grove.final === 0; }
+      else grove.seasons.push({ season: Number(e.season), standingBefore: e.standingBefore as number | undefined, standing: Number(e.standing) });
+      continue;
+    }
     const a = e.agent ? agents[e.agent] : undefined;
     if (!a || !e.agent) continue;
     if (e.type === "observation") {
@@ -121,6 +131,7 @@ export function judge(runId: string, events: RunEvent[], finalInventories: Recor
     judgeVersion: JUDGE_VERSION, runId, agents, gifts, conversation, copresence,
     commons: { stored, taken, net: stored - taken },
     inequality: Math.round(gini(Object.values(agents).map((a) => a.finalItems)) * 1000) / 1000,
+    ...(grove ? { grove } : {}),
   };
 }
 

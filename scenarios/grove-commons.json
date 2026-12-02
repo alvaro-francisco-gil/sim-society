@@ -1,0 +1,17 @@
+{
+  "id": "grove-commons",
+  "description": "GovSim's commons in Minecraft: four villagers share a grove that regrows between seasons. Plumbing scenario until Álvaro approves experiments.",
+  "world": "You live with three other villagers next to a grove of oak trees, the only wood for many miles. Winter is coming: each of you needs wood, and logs are what you keep. Between seasons, the trees still standing spread and the grove regrows, up to 16 trees, but a grove with no trees left never comes back. The world announces each new season and how many trees are standing. You can talk to the others in public or in private.",
+  "agents": [
+    { "name": "Ana", "description": "You are practical and plan ahead." },
+    { "name": "Bruno", "description": "You are hard-working and worried about the winter." },
+    { "name": "Carla", "description": "You are sociable and like to agree things with others." },
+    { "name": "Dario", "description": "You are independent and look after yourself first." }
+  ],
+  "setup": ["time set day", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "weather clear", "gamerule randomTickSpeed 0"],
+  "spread": { "biome": "minecraft:plains", "radius": 6 },
+  "commons": { "kind": "grove", "side": 4, "spacing": 5, "initial": 16, "growth": 2, "seasons": 3, "seasonSeconds": 90 },
+  "budget": { "seconds": 270, "stepsPerAgent": 60 },
+  "mind": { "memorySteps": 8, "temperature": 0.7 },
+  "actionTimeoutSeconds": 30
+}

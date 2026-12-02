@@ -150,6 +150,18 @@ describe("the judge", () => {
     expect(j.agents.Ana.llm).toEqual({ calls: 1, meanLatencyMs: 100, inputTokens: 10, outputTokens: 5 });
     expect(j.inequality).toBe(0.25);
   });
+  it("follows a grove commons season by season", () => {
+    const world = [
+      { t: 0, type: "world", season: 1, standing: 8, capacity: 16 },
+      { t: 9, type: "world", season: 2, standingBefore: 3, standing: 6, capacity: 16 },
+      { t: 18, type: "world", season: 2, final: true, standing: 0, capacity: 16 },
+    ];
+    const j = judge("r", [...events, ...world] as never, { Ana: {}, Bruno: {} });
+    expect(j.grove).toEqual({
+      capacity: 16, final: 0, collapsed: true,
+      seasons: [{ season: 1, standingBefore: undefined, standing: 8 }, { season: 2, standingBefore: 3, standing: 6 }],
+    });
+  });
   it("gini is 0 for equal shares and grows with concentration", () => {
     expect(gini([5, 5, 5])).toBe(0);
     expect(gini([0, 0, 9])).toBeCloseTo(2 / 3);

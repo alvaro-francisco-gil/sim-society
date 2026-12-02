@@ -5,7 +5,6 @@ import { Observation } from "../agent/observation.js";
 import { LlmBackend } from "../llm/backend.js";
 import { RunLog } from "./log.js";
 import { Scenario } from "./scenario.js";
-import { judgeRun } from "../judge/metrics.js";
 
 export interface ActionResult { ok: boolean; message: string }
 
@@ -95,6 +94,5 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   const summaries = await Promise.all(o.bodies.map(loop));
   log.writeJson("summary.json", { runId: o.runId, endedAt: new Date().toISOString(), seconds: (Date.now() - o.t0) / 1000, agents: summaries });
   log.event({ type: "run_end" });
-  log.writeJson("judge.json", judgeRun(log.dir));
   return summaries;
 }
