@@ -1,0 +1,38 @@
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { z } from "zod";
+
+/** A scenario: who lives in the world, what they are told, how the world is set up, the budget. */
+export const Scenario = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  description: z.string(),
+  /** The situation every agent is told, in second person or neutral prose. */
+  world: z.string(),
+  agents: z.array(z.object({
+    name: z.string().regex(/^[A-Za-z0-9_]{3,16}$/, "a Minecraft username: 3-16 letters, digits or _"),
+    description: z.string(),
+  })).min(1),
+  /** Server commands run once before the agents act (no leading slash). */
+  setup: z.array(z.string()).default([]),
+  /** Place the agents on the surface within radius blocks of (x, z), or of the nearest biome
+   *  of a kind (e.g. "minecraft:forest") from the world spawn. */
+  spread: z.union([
+    z.object({ x: z.number(), z: z.number(), radius: z.number().min(1) }),
+    z.object({ biome: z.string().regex(/^[a-z_]+:[a-z_]+$/), radius: z.number().min(1) }),
+  ]).optional(),
+  budget: z.object({
+    seconds: z.number().int().min(10),
+    stepsPerAgent: z.number().int().min(1),
+  }),
+  mind: z.object({
+    memorySteps: z.number().int().min(0).default(8),
+    temperature: z.number().min(0).max(2).default(0.7),
+  }).default({ memorySteps: 8, temperature: 0.7 }),
+  actionTimeoutSeconds: z.number().min(5).default(60),
+});
+export type Scenario = z.infer<typeof Scenario>;
+
+export function loadScenario(path: string): { scenario: Scenario; sha256: string } {
+  const raw = readFileSync(path, "utf8");
+  return { scenario: Scenario.parse(JSON.parse(raw)), sha256: createHash("sha256").update(raw).digest("hex") };
+}

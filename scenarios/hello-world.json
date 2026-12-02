@@ -1,0 +1,14 @@
+{
+  "id": "hello-world",
+  "description": "Plumbing check, not an experiment: two agents meet, gather wood and share it. Proves that join, perception, the mind, every action type and the log fit together.",
+  "world": "You and one other person have just arrived in a forest. There is nobody else. You each need some wood, and you can talk to each other.",
+  "agents": [
+    { "name": "Ana", "description": "You are friendly and practical. You like to agree on a plan before working." },
+    { "name": "Bruno", "description": "You are quiet and hard-working. You help others when they ask." }
+  ],
+  "setup": ["time set day", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "weather clear"],
+  "spread": { "biome": "minecraft:forest", "radius": 4 },
+  "budget": { "seconds": 180, "stepsPerAgent": 12 },
+  "mind": { "memorySteps": 8, "temperature": 0.7 },
+  "actionTimeoutSeconds": 45
+}

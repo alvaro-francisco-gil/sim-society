@@ -1,0 +1,28 @@
+# The world the agents live in. Started by `pnpm mc:up`, which sets SIM_MINECRAFT_DATA.
+# Bound to localhost only: the agents join in offline mode, so this must never face a network.
+services:
+  minecraft:
+    image: itzg/minecraft-server:java21
+    container_name: sim-society-mc
+    environment:
+      EULA: ${MINECRAFT_EULA:?read https://www.minecraft.net/eula and set MINECRAFT_EULA=TRUE in .env if you accept it}
+      TYPE: VANILLA
+      VERSION: ${MINECRAFT_VERSION:-1.21.1}
+      SEED: ${MINECRAFT_SEED:-sim-society-0}
+      ONLINE_MODE: "FALSE"
+      ENFORCE_SECURE_PROFILE: "FALSE"
+      DIFFICULTY: peaceful
+      MODE: survival
+      SPAWN_PROTECTION: "0"
+      VIEW_DISTANCE: "6"
+      SIMULATION_DISTANCE: "6"
+      MAX_PLAYERS: "64"
+      ALLOW_NETHER: "FALSE"
+      ENABLE_RCON: "TRUE"
+      # No RCON_PASSWORD: the image generates one, and rcon-cli inside the container reads it.
+      MEMORY: 3G
+    ports:
+      - "127.0.0.1:${MINECRAFT_PORT:-25565}:25565"
+    volumes:
+      - ${SIM_MINECRAFT_DATA:?run through pnpm mc:up}:/data
+    restart: "no"

@@ -1,0 +1,33 @@
+{
+  "name": "sim-society",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "LLM agent societies in Minecraft on self-hosted open models",
+  "license": "MIT",
+  "scripts": {
+    "sim": "tsx src/sim/cli.ts",
+    "mc:up": "tsx src/world/minecraft/server-cli.ts up",
+    "mc:down": "tsx src/world/minecraft/server-cli.ts down",
+    "mc:reset": "tsx src/world/minecraft/server-cli.ts reset",
+    "mc:status": "tsx src/world/minecraft/server-cli.ts status",
+    "model:serve": "sh infra/models/serve-vllm.sh",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts"
+  },
+  "dependencies": {
+    "minecraft-data": "3.119.0",
+    "mineflayer": "4.39.0",
+    "mineflayer-collectblock": "1.6.0",
+    "mineflayer-pathfinder": "2.4.5",
+    "vec3": "^0.2.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

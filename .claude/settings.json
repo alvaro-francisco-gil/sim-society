@@ -1,0 +1,10 @@
+{
+  "extraKnownMarketplaces": {
+    "agent-research": {
+      "source": { "source": "github", "repo": "alvaro-francisco-gil/agent-research" }
+    }
+  },
+  "enabledPlugins": {
+    "agent-research@agent-research": true
+  }
+}

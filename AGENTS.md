@@ -1,0 +1,115 @@
+# AGENTS.md — sim-society
+
+Societies of LLM agents living in Minecraft, run on self-hosted open models, studied the way
+a careful research group would: experiments planned, run and judged by coding agents. The
+sociological questions (commons, norms, division of labour, institutions) come later; today
+the repo is the **engine**.
+
+## The three layers
+
+1. **Method**: the [agent-research](https://github.com/alvaro-francisco-gil/agent-research)
+   plugin (pre-registered records, ledger, skeptic check, frozen judge, knowledge files,
+   orchestrator). Installed, never copied. The research layer is bootstrapped with its
+   `bootstrapping-a-research-repo` skill before the first experiment, with Álvaro.
+2. **Engine** (this repo, `src/`): worlds, bodies, minds, model backends, the runner, logs.
+3. **Research** (this repo, `docs/experiments/`, `docs/knowledge/`, created by the bootstrap).
+
+Why the layers and what was decided: `docs/decisions/`. Where the engine is going:
+`docs/plans/ongoing/engine.md`.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `src/llm/` | Model backends behind one interface: `openai-compatible` (vLLM, self-hosted), `claude-cli` (the Claude subscription, plumbing tests only), `scripted` (tests and controls) |
+| `src/agent/` | The mind: observation → prompt → one JSON action, validated (`actions.ts`), with a retry and bounded memory |
+| `src/world/minecraft/` | The body (Mineflayer: perceive, act) and the server control (Docker, RCON) |
+| `src/sim/` | Scenario schema, the runner (one loop per agent, budgets), the run log, the CLI |
+| `scenarios/` | Scenario files. `hello-world.json` is a plumbing check, not an experiment |
+| `infra/minecraft/compose.yml` | The vanilla server, localhost only |
+| `infra/models/serve-vllm.sh` | The model server |
+| `tests/` | Unit tests (`pnpm test`); `*.e2e.test.ts` need the server (`pnpm test:e2e`) |
+
+Runs, the world and job state live in `SIM_HOME` (default `~/.cache/sim-society`), never in
+the repo and never in `/tmp`: `runs/<run-id>/manifest.json` (code commit, scenario hash,
+backend, seed, world), `events.jsonl` (every observation, model call, action and result),
+`summary.json`.
+
+## Hard stops
+
+- **No experiment beyond a plumbing check without Álvaro's word** (Álvaro, 2026-12-02: "we
+  don't run any big experiment until I say so"). A plumbing check is a short run that
+  proves pieces fit: few agents, a few minutes, no claim drawn from it.
+- **The Claude backend is for checking that pieces fit, never for results.** It bills
+  Álvaro's subscription, ignores seed and temperature, and is not an open model.
+- **The Minecraft server stays on localhost.** Agents join in offline mode, so anyone who
+  reaches the port can join as anyone.
+- `MINECRAFT_EULA=TRUE` is Álvaro's acceptance (2026-12-02); it lives in his `.env`, which
+  is never committed and which agents do not read.
+
+## Branches and commits
+
+Markdown-only changes go straight to `main`. Code goes through a pull request (workspace
+standard). Stage explicit paths only.
+
+## Setup
+
+    mise install
+    pnpm install --frozen-lockfile
+    cp .env.example .env          # set MINECRAFT_EULA=TRUE if you accept the Minecraft EULA
+    pnpm typecheck && pnpm test
+
+The world and the model, when you want a live run:
+
+    pnpm mc:up                    # vanilla server in Docker on 127.0.0.1:25565; first start downloads it
+    uv tool install --python 3.12 vllm    # once per machine (homelab records it)
+    pnpm model:serve              # in its own terminal: Qwen3-4B AWQ on the GPU, port 8000
+    pnpm sim run scenarios/hello-world.json --backend openai
+    pnpm sim run scenarios/hello-world.json --backend claude     # plumbing via the subscription
+    pnpm sim run scenarios/hello-world.json --backend scripted   # no model at all
+    pnpm mc:reset                 # fresh world, same seed
+
+## Long-term repo health
+<!-- base:health -->
+Every change must leave the repo **cheaper to navigate and modify next time**. This goal outranks every other rule below. If anything here conflicts with repo cleanliness, flag it.
+
+In practice: delete rather than deprecate, consolidate duplicates when you spot them, fix stale docs the moment you see them, and leave every file you touch a little better.
+<!-- /base:health -->
+
+## Don't
+<!-- base:dont -->
+- Don't bypass hooks (`--no-verify`) or amend commits unless asked.
+- Don't leave half-finished states. If a change can't land cleanly in this session, revert it — a repo in a transitional shape confuses every future agent.
+<!-- /base:dont -->
+<!-- base:dont-code -->
+- Don't add comments that restate what the code does. No "added for X" / "used by Y" notes.
+- Don't keep dead code "just in case" or mark it `// TODO unused`. Delete it; git remembers.
+<!-- /base:dont-code -->
+
+## Be proactive
+<!-- base:proactive -->
+You're expected to **propose improvements, not just execute tasks**. End your response with a one-line suggestion (or inline diff if the change is under ~10 lines) when you notice:
+
+- **Repeated manual ops (2+ times)** → a script or task-runner target.
+- **Encodable workflow** (a release, a debug recipe, a verification loop) → skill under `.agents/skills/<name>/SKILL.md`.
+- **Convention used in 3+ places but undocumented** → addition to the `AGENTS.md` for that tree, or a new deeper one so agents working there don't load the whole root file.
+- **Single source of truth violated** (a duplicated constant, path, id or enum) → consolidate in the same PR if small, propose a follow-up if not.
+- **Docs contradicting code** → fix or delete the doc; don't work around it.
+- **Shipped plan still in `docs/plans/ongoing/`** → retire it as the `managing-plans-lifecycle` skill says: delete by default, keep only rationale nobody could re-derive.
+- **Code touched without tests** → propose adding the missing coverage.
+- **Friction with tooling** (slow command, repeated permission prompts, missing alias) → propose the fix.
+- **The same correction a second time** → propose the script, lint or check that makes the mistake impossible, before another written rule. Nothing fails when an agent skips a sentence.
+
+Soft proposals are the default — the user accepts or declines. Don't pre-implement large refactors uninvited; surface, then wait.
+<!-- /base:proactive -->
+
+## Shared agent setup
+<!-- base:setup -->
+`AGENTS.md` is the shared instruction entry point. Project skills live in
+`.agents/skills/`; `.claude/skills` points to that directory. See
+[`.agents/README.md`](.agents/README.md) for discovery requirements and dependencies.
+
+Text between `<!-- base:… -->` markers in this file is a copy of a section of
+[agent-skills `base/`](https://github.com/ghostaff-ai/agent-skills/tree/main/base).
+Change it there, never here: the next sync overwrites a local edit.
+<!-- /base:setup -->

@@ -1,0 +1,3 @@
+import { defineConfig } from "vitest/config";
+// End-to-end: needs the Minecraft server up (pnpm mc:up). Not run in CI.
+export default defineConfig({ test: { include: ["tests/**/*.e2e.test.ts"], testTimeout: 180_000, hookTimeout: 120_000 } });
