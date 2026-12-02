@@ -24,6 +24,7 @@ Why the layers and what was decided: `docs/decisions/`. Where the engine is goin
 | `src/llm/` | Model backends behind one interface: `openai-compatible` (vLLM, self-hosted), `claude-cli` (the Claude subscription, plumbing tests only), `scripted` (tests and controls) |
 | `src/agent/` | The mind: observation → prompt → one JSON action, validated (`actions.ts`), with a retry and bounded memory |
 | `src/world/minecraft/` | The body (Mineflayer: perceive, act) and the server control (Docker, RCON) |
+| `src/judge/` | **The frozen judge**: every reported number, computed from a run's log alone (`judge.json` per run, `pnpm sim judge <run>`) |
 | `src/sim/` | Scenario schema, the runner (one loop per agent, budgets), the Minecraft run and staging, the run log, run comparison, the CLI |
 | `scenarios/` | Scenario files. `hello-world.json` is a plumbing check, not an experiment |
 | `infra/minecraft/compose.yml` | The vanilla server, localhost only |
@@ -40,6 +41,8 @@ backend, seed, world), `events.jsonl` (every observation, model call, action and
 - **No experiment beyond a plumbing check without Álvaro's word** (Álvaro, 2026-12-02: "we
   don't run any big experiment until I say so"). A plumbing check is a short run that
   proves pieces fit: few agents, a few minutes, no claim drawn from it.
+- **Experiments never change `src/judge/`.** Changing it is its own reviewed PR that bumps
+  `JUDGE_VERSION`, and numbers from different versions are never compared as equals.
 - **The Claude backend is for checking that pieces fit, never for results.** It bills
   Álvaro's subscription, ignores seed and temperature, and is not an open model.
 - **The Minecraft server stays on localhost.** Agents join in offline mode, so anyone who

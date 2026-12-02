@@ -2,7 +2,7 @@
 
 **Priority:** high
 **Gate:** none
-**Next:** write the frozen judge: metrics computed only from events.jsonl and world state
+**Next:** build the commons scenario: a shared chest and a regrowing resource, GovSim's structure in Minecraft
 
 **Goal.** A world where N open-model agents live, talk and work, with every observation,
 prompt and action logged, cheap to reset and rerun, so agent-research experiments can sit
@@ -50,19 +50,27 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
 - E2e tests now restore snapshot `base` first and run one file at a time: chests left by
   an earlier test run made a later one open the wrong chest.
 
+- **The frozen judge** (`src/judge/`, version 1), from the log alone: per agent steps,
+  actions, failures, messages (public, private, words), items given, received, stored,
+  taken, final items, model calls and tokens; across agents gifts (who to whom),
+  conversation (replies within 15 s or naming the other), co-presence (share of joint
+  observations within 5 blocks: the beacon analogue), the commons balance, and the Gini of
+  final items. Written as `judge.json` after every run. On the first Claude run: Ana gave
+  Bruno 6 planks, 7 and 6 messages each way, together 17% of the time.
+
 ## Known rough edges
 
 - `go_to` with coordinates the model invents (wrong y) often runs out of time.
 - `collect` reports 0 when another agent mined the same block first; the logs still arrive later.
 - Peaceful mode keeps hunger full, so `eat` always refuses until a scenario uses another difficulty.
+- The judge reads `give` from the giver's side: thrown items may not all be picked up.
+- World-state metrics (resource left in the world) are not in the judge yet: they need a
+  count of blocks at run end, which comes with the commons scenario.
 - Mineflayer prints `PartialReadError` stack traces for some 1.21.1 packets; harmless, noisy.
 
 ## Next steps, in order
 
-1. **The frozen judge**: metrics computed only from `events.jsonl` and world state
-   (resources left, items moved between agents, messages, promises kept), in their own
-   folder that experiments never change.
-2. **A commons scenario in Minecraft**: a shared, regrowing resource (a tree farm or a
+1. **A commons scenario in Minecraft**: a shared, regrowing resource (a tree farm or a
    fish pond via RCON regrowth) — the GovSim structure in an embodied world.
-3. **Throughput**: measure steps per minute per agent on the 4070; set the vLLM batch.
-4. Bootstrap the research layer with agent-research (interview with Álvaro).
+2. **Throughput**: measure steps per minute per agent on the 4070; set the vLLM batch.
+3. Bootstrap the research layer with agent-research (interview with Álvaro).

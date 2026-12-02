@@ -73,4 +73,11 @@ describe("a run in Minecraft", () => {
     expect(m.code.commit).toMatch(/^[0-9a-f]{40}$/);
     expect(m.world).toMatchObject({ kind: "minecraft", version: "1.21.1" });
   });
+
+  it("the judge has scored the run from its log", () => {
+    const j = JSON.parse(readFileSync(join(run.dir, "judge.json"), "utf8"));
+    expect(j.judgeVersion).toBeTruthy();
+    expect(Object.keys(j.agents).sort()).toEqual(["E2eAna", "E2eBruno"]);
+    expect(j.agents.E2eAna.messages.public).toBeGreaterThan(0);
+  });
 });
