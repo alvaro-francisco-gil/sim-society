@@ -1,20 +1,25 @@
 import { parseArgs } from "node:util";
-import { env, loadEnv } from "../env.js";
+import { env, loadEnv, simHome } from "../env.js";
 import { LlmBackend } from "../llm/backend.js";
 import { ClaudeCliBackend } from "../llm/claude-cli.js";
 import { OpenAiCompatibleBackend } from "../llm/openai-compatible.js";
 import { helloPolicy } from "../llm/scripted.js";
-import { runInMinecraft } from "./minecraft-run.js";
+import { runInMinecraft, stage } from "./minecraft-run.js";
 import { loadScenario } from "./scenario.js";
+import { compareRuns, readTraces } from "./compare.js";
+import { join } from "node:path";
 
 loadEnv();
 
-const USAGE = `usage: pnpm sim run <scenario.json> [--backend openai|claude|scripted] [--seed N] [--reset]
+const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <snapshot>]
+       pnpm sim compare <run-id> <run-id>
+       pnpm sim run <scenario.json> [--backend openai|claude|scripted] [--seed N] [--reset]
 
   --backend openai    the self-hosted model server at LLM_BASE_URL (default)
   --backend claude    Claude through the logged-in Claude Code subscription (plumbing tests only)
   --backend scripted  a fixed policy, no model: a control, and a check of the world alone
-  --reset             start from a fresh world (same seed) before the run`;
+  --world <snapshot>  restore a saved world first (pnpm mc:snapshot <name>): identical starts
+  --reset             start from a freshly generated world (same seed) before the run`;
 
 function backendFor(name: string): LlmBackend {
   if (name === "claude") return new ClaudeCliBackend(env("CLAUDE_MODEL", "haiku"));
@@ -33,15 +38,26 @@ function backendFor(name: string): LlmBackend {
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { backend: { type: "string", default: "openai" }, seed: { type: "string", default: "0" }, reset: { type: "boolean", default: false }, help: { type: "boolean" } },
+    options: { backend: { type: "string", default: "openai" }, seed: { type: "string", default: "0" }, reset: { type: "boolean", default: false }, world: { type: "string" }, help: { type: "boolean" } },
   });
+  if (positionals[0] === "stage" && positionals[2]) {
+    const hash = await stage(loadScenario(positionals[1]).scenario, positionals[2], values.world);
+    console.log(`staged ${positionals[2]} (${hash}): run with --world ${positionals[2]}`);
+    return;
+  }
+  if (positionals[0] === "compare" && positionals[2]) {
+    const dir = (id: string) => (id.includes("/") ? id : join(simHome(), "runs", id));
+    for (const d of compareRuns(readTraces(dir(positionals[1])), readTraces(dir(positionals[2]))))
+      console.log(`${d.agent}: ${d.firstDifferentStep ? `first differs at step ${d.firstDifferentStep}` : "same actions and results"}, ${d.sameFinalInventory ? "same" : "different"} final inventory, positions up to ${d.maxPositionGap.toFixed(1)} blocks apart`);
+    return;
+  }
   if (values.help || positionals[0] !== "run" || !positionals[1]) { console.log(USAGE); process.exit(values.help ? 0 : 2); }
 
   const { scenario, sha256 } = loadScenario(positionals[1]);
   const backend = backendFor(values.backend!);
   console.log(`${scenario.id}: ${scenario.agents.length} agents, ${backend.id}, up to ${scenario.budget.seconds} s`);
   const { dir, summaries } = await runInMinecraft({
-    scenario, scenarioSha256: sha256, backend, label: values.backend!, seed: Number(values.seed), freshWorld: values.reset!,
+    scenario, scenarioSha256: sha256, backend, label: values.backend!, seed: Number(values.seed), freshWorld: values.reset!, snapshot: values.world,
   });
   for (const s of summaries)
     console.log(`  ${s.name}: ${s.steps} steps, actions ${JSON.stringify(s.actions)}, ${s.failedActions} failed, ${s.noDecision} without a decision, inventory ${JSON.stringify(s.finalInventory)}`);

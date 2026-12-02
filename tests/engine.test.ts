@@ -9,6 +9,7 @@ import { ScriptedBackend } from "../src/llm/scripted.js";
 import { RunLog } from "../src/sim/log.js";
 import { Body, runScenario } from "../src/sim/run.js";
 import { Scenario, loadScenario } from "../src/sim/scenario.js";
+import { compareRuns } from "../src/sim/compare.js";
 
 const obs = (over: Partial<Observation> = {}): Observation => ({
   t: 0, position: { x: 1.2, y: 64, z: -3.7 }, health: 20, food: 20, timeOfDay: 1000,
@@ -96,5 +97,21 @@ describe("runScenario", () => {
 describe("scenarios", () => {
   it("hello-world parses", () => {
     expect(loadScenario(join(import.meta.dirname, "../scenarios/hello-world.json")).scenario.agents).toHaveLength(2);
+  });
+});
+
+describe("compareRuns", () => {
+  const trace = (actions: string[], inv: Record<string, number>, dx = 0) => ({
+    steps: actions.map((a, i) => ({ action: a, ok: true, message: "m", position: { x: i + dx, y: 64, z: 0 } })),
+    finalInventory: inv,
+  });
+  it("finds the first step where two runs part", () => {
+    const [d] = compareRuns({ Ana: trace(["a", "b", "c"], { oak_log: 2 }) }, { Ana: trace(["a", "x", "c"], { oak_log: 2 }, 3) });
+    expect(d).toEqual({ agent: "Ana", firstDifferentStep: 2, sameFinalInventory: true, maxPositionGap: 3 });
+  });
+  it("reports identical runs as identical", () => {
+    const [d] = compareRuns({ Ana: trace(["a"], { a: 1, b: 2 }) }, { Ana: trace(["a"], { b: 2, a: 1 }) });
+    expect(d.firstDifferentStep).toBeUndefined();
+    expect(d.sameFinalInventory).toBe(true);
   });
 });
