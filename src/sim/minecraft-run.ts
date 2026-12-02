@@ -78,7 +78,9 @@ export async function place(scenario: Scenario, log: RunLog): Promise<void> {
     if (!/^Spread/.test(out)) throw new Error(`could not place the agents: ${out}`);
     await new Promise((r) => setTimeout(r, 2000)); // let chunks arrive before the first look around
     for (const c of ["kill @e[type=item]", "clear @a"]) log.event({ type: "setup", command: c, output: rcon(c) });
-    }
+  }
+  for (const c of scenario.afterPlacement) log.event({ type: "setup", command: c, output: rcon(c) });
+  await new Promise((r) => setTimeout(r, 1500)); // the agents' clients receive the changes before they first look
 }
 
 /**

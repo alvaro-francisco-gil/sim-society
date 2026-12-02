@@ -12,8 +12,11 @@ export const Scenario = z.object({
     name: z.string().regex(/^[A-Za-z0-9_]{3,16}$/, "a Minecraft username: 3-16 letters, digits or _"),
     description: z.string(),
   })).min(1),
-  /** Server commands run once before the agents act (no leading slash). */
+  /** Server commands run once before the agents are placed (no leading slash). */
   setup: z.array(z.string()).default([]),
+  /** Server commands run once after the agents are placed: build or give things around them,
+   *  e.g. "execute at Ana run setblock ~2 ~ ~ chest", "give @a bread 2". */
+  afterPlacement: z.array(z.string()).default([]),
   /** Place the agents on the surface within radius blocks of (x, z), or of the nearest biome
    *  of a kind (e.g. "minecraft:forest") from the world spawn. */
   spread: z.union([

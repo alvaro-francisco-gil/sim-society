@@ -28,7 +28,7 @@ Why the layers and what was decided: `docs/decisions/`. Where the engine is goin
 | `scenarios/` | Scenario files. `hello-world.json` is a plumbing check, not an experiment |
 | `infra/minecraft/compose.yml` | The vanilla server, localhost only |
 | `infra/models/serve-vllm.sh` | The model server |
-| `tests/` | Unit tests (`pnpm test`); `*.e2e.test.ts` need the server (`pnpm test:e2e`) |
+| `tests/` | Unit tests (`pnpm test`); `*.e2e.test.ts` run real agents in Minecraft from snapshot `base`, one file at a time (`pnpm test:e2e`, needs Docker) |
 
 Runs, the world, snapshots and job state live in `SIM_HOME` (default `~/.cache/sim-society`), never in
 the repo and never in `/tmp`: `runs/<run-id>/manifest.json` (code commit, scenario hash,
