@@ -17,13 +17,15 @@ const scenario = Scenario.parse({
   agents: [{ name: "RaceAna", description: "" }, { name: "RaceBruno", description: "" }],
   setup: ["time set day", "weather clear", "gamerule randomTickSpeed 0"],
   spread: { biome: "minecraft:plains", radius: 3 },
-  commons: { kind: "grove", side: 2, spacing: 5, initial: 4, growth: 2, seasons: 1, seasonSeconds: 40 },
-  budget: { seconds: 40, stepsPerAgent: 40 },
+  commons: { kind: "grove", side: 2, spacing: 5, initial: 4, growth: 2, seasons: 1, seasonSeconds: 60 },
+  budget: { seconds: 60, stepsPerAgent: 60 },
   actionTimeoutSeconds: 20,
 });
 
 describe("two loggers in one grove", () => {
   let collects: { agent: string; ok: boolean; got: number }[];
+  let heard: string[];
+  let status: string[][];
 
   beforeAll(async () => {
     loadEnv();
@@ -33,7 +35,10 @@ describe("two loggers in one grove", () => {
     collects = events.filter((e) => e.type === "result" && !/took too long|no oak_log within/.test(String(e.message)))
       // the only action is collect; the run end cuts the last, and a felled grove leaves nothing to find
       .map((e) => ({ agent: e.agent!, ok: Boolean(e.ok), got: Number(/collected (\d+)/.exec(String(e.message))?.[1] ?? 0) }));
-    console.log("collects", JSON.stringify(collects));
+    heard = events.filter((e) => e.type === "observation")
+      .flatMap((e) => (e.observation as { chat: { from: string; text: string }[] }).chat)
+      .filter((c) => c.from === "World").map((c) => c.text);
+    status = events.filter((e) => e.type === "observation").map((e) => (e.observation as { world?: string[] }).world ?? []);
   });
 
   it("both gather wood", () => {
@@ -43,5 +48,17 @@ describe("two loggers in one grove", () => {
   it("rarely comes back empty-handed", () => {
     const empty = collects.filter((c) => c.got === 0).length;
     expect(empty).toBeLessThanOrEqual(Math.floor(collects.length / 4));
+  });
+
+  it("hear when the last tree falls", () => {
+    // Two loggers clear 16 logs in ~31 s, inside the 60 s season.
+    // Once for each of the two agents: Mineflayer reports a tellraw twice, and the body drops the echo.
+    expect(heard.filter((t) => t.startsWith("The last tree of the grove has been felled"))).toHaveLength(2);
+  });
+
+  it("see the grove's state at every step", () => {
+    expect(status.every((w) => w.length === 1)).toBe(true);
+    expect(status[0][0]).toMatch(/^the grove has 4 of 4 trees standing/);
+    expect(status.at(-1)![0]).toMatch(/^the grove has no trees left/);
   });
 });

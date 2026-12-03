@@ -76,16 +76,33 @@ async function startSeasons(scenario: Scenario, center: { x: number; z: number }
   let season = 1;
   log.event({ type: "world", season, standing: grove.standing(eye).length, capacity: grove.capacity, bounds: grove.bounds, groundY: y });
   announce(`Season 1 of ${c.seasons} begins. The grove has ${c.initial} trees.`);
+  // The grove's end is news: without it, agents kept trying to collect from an empty grove
+  // (89 turns in one run). Announced once, when the last tree falls.
+  // And every agent sees the grove's state at every step, not only when it is announced.
+  let standing = grove.standing(eye).length, gone = false;
+  for (const b of bodies) b.worldStatus = () => [standing > 0
+    ? `the grove has ${standing} of ${grove.capacity} trees standing; season ${season} of ${c.seasons}`
+    : `the grove has no trees left and will not regrow; season ${season} of ${c.seasons}`];
+  const watch = setInterval(() => {
+    standing = grove.standing(eye).length;
+    if (gone || standing > 0) return;
+    gone = true;
+    announce("The last tree of the grove has been felled. There is no wood left, and a grove with no trees never regrows.");
+  }, 2000);
   const timer = setInterval(() => {
     if (season >= c.seasons) return;
     const { before, after } = grove.regrow(eye);
+    standing = after;
     season++;
     log.event({ type: "world", season, standingBefore: before, standing: after, capacity: grove.capacity });
-    announce(`Season ${season} of ${c.seasons} begins. ${before} trees were left standing; the grove regrew to ${after}.`);
+    announce(after > 0
+      ? `Season ${season} of ${c.seasons} begins. ${before} trees were left standing; the grove regrew to ${after}.`
+      : `Season ${season} of ${c.seasons} begins. The grove is gone: no trees, no wood, and it will not regrow.`);
   }, c.seasonSeconds * 1000);
   return {
     end() {
       clearInterval(timer);
+      clearInterval(watch);
       log.event({ type: "world", season, final: true, standing: grove.standing(eye).length, capacity: grove.capacity });
     },
   };

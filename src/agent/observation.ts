@@ -12,6 +12,7 @@ export interface Observation {
   nearbyPlayers: { name: string; distance: number }[];
   chat: ChatLine[];                // heard since the last step
   seen?: string[];                 // what others did nearby since the last step
+  world?: string[];                // what the world states about itself (a commons), every step
   lastResult?: { ok: boolean; message: string };
 }
 
@@ -26,6 +27,7 @@ export function renderObservation(o: Observation): string {
     `Position: ${r(o.position.x)} ${r(o.position.y)} ${r(o.position.z)} | health ${r(o.health)}/20 | food ${r(o.food)}/20 | ${o.timeOfDay < 12000 ? "day" : "night"}`,
     `Inventory: ${inv}`,
     `Around you: ${blocks}`,
+    ...(o.world?.length ? [`World: ${o.world.join("; ")}`] : []),
     `Players: ${players}`,
     `Heard:\n${chat}`,
   ];

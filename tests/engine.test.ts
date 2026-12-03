@@ -57,6 +57,12 @@ describe("renderObservation", () => {
     expect(text).toContain("Bruno (to you only): psst");
     expect(text).toContain("Seen:\n  Bruno picked up 2 oak_log");
   });
+
+  it("shows what the world states about itself, every step", () => {
+    expect(renderObservation(obs({ world: ["the grove has no trees left and will not regrow; season 2 of 3"] })))
+      .toContain("World: the grove has no trees left and will not regrow; season 2 of 3");
+    expect(renderObservation(obs())).not.toContain("World:");
+  });
 });
 
 describe("LlmMind", () => {
@@ -173,5 +179,14 @@ describe("the judge", () => {
   it("gini is 0 for equal shares and grows with concentration", () => {
     expect(gini([5, 5, 5])).toBe(0);
     expect(gini([0, 0, 9])).toBeCloseTo(2 / 3);
+  });
+});
+
+describe("protocol noise", () => {
+  it("drops only Mineflayer's partial reads", async () => {
+    const { isPartialRead } = await import("../src/world/minecraft/body.js");
+    const partial = Object.assign(new Error("Parse error for play.toClient : Read error"), { partialReadError: true });
+    expect(isPartialRead(partial)).toBe(true);
+    expect(isPartialRead(new Error("connect ECONNREFUSED 127.0.0.1:25565"))).toBe(false);
   });
 });
