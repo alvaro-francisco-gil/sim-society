@@ -19,6 +19,9 @@ export interface ConnectOptions {
 }
 
 /** One agent's body in the Minecraft world: it perceives and acts, and knows nothing of minds. */
+/** Block columns (x,z) an agent is felling right now, by its name. */
+const claims = new Map<string, string>();
+
 export class MinecraftBody {
   private inbox: ChatLine[] = [];
   private seen: string[] = [];
@@ -172,29 +175,39 @@ export class MinecraftBody {
         // through leaves), then the nearest column to the end, bottom up, before the next one.
         const me = b.entity.position, feet = me.y;
         const flat = (p: Vec3) => Math.round(Math.hypot(p.x - me.x, p.z - me.z));
+        // A column another agent is felling is theirs: two agents on one tree race for its logs and
+        // one comes back empty-handed, so each takes a free column first. Every body of a run lives
+        // in this process, so the claims are shared.
+        const col = (p: Vec3) => `${p.x},${p.z}`;
+        const taken = (p: Vec3) => Number((claims.get(col(p)) ?? b.username) !== b.username);
         const targets = this.scan((n) => n === a.block, 32, 12)
-          .sort((p, q) => Number(p.y > feet + 3) - Number(q.y > feet + 3) || flat(p) - flat(q) || p.x - q.x || p.z - q.z || p.y - q.y)
+          .sort((p, q) => Number(p.y > feet + 3) - Number(q.y > feet + 3) || taken(p) - taken(q) || flat(p) - flat(q) || p.x - q.x || p.z - q.z || p.y - q.y)
           .slice(0, a.count)
           .map((p) => b.blockAt(p)).filter((x): x is NonNullable<typeof x> => !!x);
         if (!targets.length) throw new Error(`no ${a.block} within 32 blocks`);
-        const before = this.count(a.block);
-        // Walk within reach, dig, then step to the drops. Not mineflayer-collectblock: it paths
-        // onto each drop, and a drop under the rest of the trunk has no standing room, so its
-        // search ran until the action timed out.
-        for (const target of targets) {
-          const block = b.blockAt(target.position);
-          if (block?.name !== a.block) continue;
-          if (!b.canDigBlock(block)) await this.walk(new goals.GoalNear(block.position.x, block.position.y, block.position.z, 2), 15_000);
-          if (b.canDigBlock(block)) await b.dig(block, true);
-        }
-        await new Promise((r) => setTimeout(r, 400)); // the drops land
-        const drops = Object.values(b.entities)
-          .filter((e) => e.name === "item" && e.position.distanceTo(b.entity.position) < 6)
-          .sort((p, q) => p.position.distanceTo(b.entity.position) - q.position.distanceTo(b.entity.position));
-        for (const d of drops) if (d.isValid) await this.walk(new goals.GoalNear(d.position.x, d.position.y, d.position.z, 1), 3_000);
-        await new Promise((r) => setTimeout(r, 300)); // the pickup arrives
-        const got = this.count(a.block) - before;
-        return { ok: got > 0, message: `you collected ${got} ${a.block}` };
+        const mine = [...new Set(targets.map((t) => col(t.position)))].filter((k) => !claims.has(k));
+        for (const k of mine) claims.set(k, b.username);
+        try {
+          const before = this.count(a.block), dug: Vec3[] = [];
+          // Walk within reach, dig, then step to the drops. Not mineflayer-collectblock: it paths
+          // onto each drop, and a drop under the rest of the trunk has no standing room, so its
+          // search ran until the action timed out.
+          for (const target of targets) {
+            const block = b.blockAt(target.position);
+            if (block?.name !== a.block) continue;
+            if (!b.canDigBlock(block)) await this.walk(new goals.GoalNear(block.position.x, block.position.y, block.position.z, 2), 15_000);
+            if (b.canDigBlock(block)) { await b.dig(block, true); dug.push(block.position); }
+          }
+          await new Promise((r) => setTimeout(r, 400)); // the drops land
+          const drops = Object.values(b.entities)
+            // Only what this agent's own digging dropped: a neighbour's drops are theirs to pick up.
+            .filter((e) => e.name === "item" && e.position.distanceTo(b.entity.position) < 6 && dug.some((p) => Math.hypot(e.position.x - p.x - 0.5, e.position.z - p.z - 0.5) < 2))
+            .sort((p, q) => p.position.distanceTo(b.entity.position) - q.position.distanceTo(b.entity.position));
+          for (const d of drops) if (d.isValid) await this.walk(new goals.GoalNear(d.position.x, d.position.y, d.position.z, 1), 3_000);
+          await new Promise((r) => setTimeout(r, 300)); // the pickup arrives
+          const got = this.count(a.block) - before;
+          return { ok: got > 0, message: `you collected ${got} ${a.block}` };
+        } finally { for (const k of mine) claims.delete(k); }
       }
       case "give": {
         const item = this.mc.itemsByName[a.item];

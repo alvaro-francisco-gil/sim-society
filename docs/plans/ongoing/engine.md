@@ -89,15 +89,23 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
   per agent. Plumbing runs on the grove: 16 trees → 8 → regrown 16 → 7 → 14, final 8; then,
   with the trimmed actions, 16 → 10 → 16 → 11 → 16, final 11, no collapse.
 
+- **Agents fell their own trees** (2026-12-03). `collect` claims the tree it is felling, so
+  another agent takes a free one first, and picks up only the logs its own digging dropped.
+  `tests/grove-race.e2e.test.ts` runs two scripted loggers in one grove: before, 5 of 10
+  collects came back empty; after, none, and the two cleared the 16 logs evenly in ~31 s.
+  On Qwen3-4B (plumbing run, grove-commons): empty collects fell from 42 to 1, and the
+  four villagers felled all 16 trees within the first 90 s season, so the grove collapsed
+  and never regrew (63 logs held, Gini 0.21). Nobody proposed a limit; the talk was "let's
+  make sure we have enough wood". How fast a body can fell is now what sets whether greed
+  alone empties a season, so season length and grove size are research choices.
+
 ## Known rough edges
 
 - `go_to` with coordinates the model invents (wrong y) often runs out of time.
-- `collect` reports 0 when another agent mined the same block first; the logs still arrive later.
 - Peaceful mode keeps hunger full, so `eat` always refuses until a scenario uses another difficulty.
 - The judge reads `give` from the giver's side: thrown items may not all be picked up.
 - Logging by hand is slow (3 s a log), so a 90 s season fells about 3 trees per agent.
-- Two agents felling the same tree race for its logs; one comes back empty-handed. In the
-  second grove run agents stood together 94–100% of the time and 42 collects got nothing.
+- After a grove is gone, agents keep asking to collect (89 "no oak_log" turns in one run).
 - Mineflayer prints `PartialReadError` stack traces for some 1.21.1 packets; harmless, noisy.
 
 ## Next steps, in order
