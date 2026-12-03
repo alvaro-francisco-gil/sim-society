@@ -99,14 +99,23 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
   make sure we have enough wood". How fast a body can fell is now what sets whether greed
   alone empties a season, so season length and grove size are research choices.
 
+- **Rough edges filed off** (2026-12-03). A grove commons now states itself on every step
+  (`World: the grove has 9 of 16 trees standing; season 2 of 3`), and the world announces
+  when the last tree falls: on Qwen3-4B the announcement alone did not stop agents asking to
+  collect from an empty grove (111 such turns in one run), so the state is now in every
+  observation rather than once in chat. World announcements were heard twice (Mineflayer
+  reports one tellraw twice); the echo is dropped. `go_to` walks to the ground at (x, z) when
+  the model invents a height, says so ("the ground there is at y 64, not 250"), and ends
+  before the action times out, reporting how far it got; in that run all 149 `go_to`s
+  succeeded, none needing the height corrected, so the correction is proven by
+  `tests/actions.e2e.test.ts`, not yet by a model. Mineflayer's `PartialReadError` traces (packets read only in part, harmless)
+  are silenced; every other protocol error is still printed.
+
 ## Known rough edges
 
-- `go_to` with coordinates the model invents (wrong y) often runs out of time.
 - Peaceful mode keeps hunger full, so `eat` always refuses until a scenario uses another difficulty.
 - The judge reads `give` from the giver's side: thrown items may not all be picked up.
 - Logging by hand is slow (3 s a log), so a 90 s season fells about 3 trees per agent.
-- After a grove is gone, agents keep asking to collect (89 "no oak_log" turns in one run).
-- Mineflayer prints `PartialReadError` stack traces for some 1.21.1 packets; harmless, noisy.
 
 ## Next steps, in order
 

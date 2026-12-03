@@ -4,11 +4,18 @@ import minecraftData from "minecraft-data";
 import { Vec3 } from "vec3";
 import { Action } from "../../agent/actions.js";
 import { ChatLine, Observation } from "../../agent/observation.js";
+import { groundY } from "./grove.js";
 
 const { pathfinder, Movements, goals } = pathfinderPkg;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 
 const NOTABLE = /(_log|_ore|crafting_table|chest|furnace|water|lava|wheat|carrots|potatoes|_bed|sugar_cane|pumpkin|melon)$/;
+
+/** A packet Mineflayer could read only in part: harmless here. */
+export function isPartialRead(err: unknown): boolean {
+  const e = err as { partialReadError?: boolean; name?: string; message?: string } | undefined;
+  return !!e && (e.partialReadError === true || e.name === "PartialReadError" || /PartialReadError/.test(String(e.message)));
+}
 
 export interface ActionResult { ok: boolean; message: string }
 
@@ -25,6 +32,9 @@ const claims = new Map<string, string>();
 export class MinecraftBody {
   private inbox: ChatLine[] = [];
   private seen: string[] = [];
+  private walkMs = 20_000;
+  /** What the world states about itself at every step (the state of a commons), when it has one. */
+  worldStatus?: () => string[];
   private mc: ReturnType<typeof minecraftData>;
   private constructor(readonly bot: Bot, private t0: number) {
     this.mc = minecraftData(bot.version);
@@ -33,8 +43,12 @@ export class MinecraftBody {
       if (from !== bot.username) this.inbox.push({ from, text, t: now() });
     });
     // Announcements from the world itself (seasons, the state of a commons).
+    // Mineflayer reports one tellraw twice, so a line just heard is not heard again.
     bot.on("messagestr", (text) => {
-      if (text.startsWith("[World] ")) this.inbox.push({ from: "World", text: text.slice(8), t: now() });
+      if (!text.startsWith("[World] ")) return;
+      const line = { from: "World", text: text.slice(8), t: now() }, last = this.inbox.at(-1);
+      if (last?.from === "World" && last.text === line.text && line.t - last.t < 1000) return;
+      this.inbox.push(line);
     });
     bot.on("whisper", (from, text) => {
       if (from !== bot.username) this.inbox.push({ from, text, t: now(), private: true });
@@ -65,13 +79,26 @@ export class MinecraftBody {
 
   static connect(o: ConnectOptions): Promise<MinecraftBody> {
     return new Promise((resolve, reject) => {
-      const bot = mineflayer.createBot({ host: o.host, port: o.port, username: o.username, version: o.version, auth: "offline" });
+      // Mineflayer prints every protocol error by default. Some 1.21.1 packets fail to parse in
+      // part (PartialReadError) and are harmless, so those are dropped; every other error is printed.
+      const bot = mineflayer.createBot({ host: o.host, port: o.port, username: o.username, version: o.version, auth: "offline", logErrors: false });
+      bot.on("error", (err) => { if (!isPartialRead(err)) console.error(err); });
+      // The packet parser prints partial reads itself, outside any event; its parser is rebuilt
+      // at every protocol state change, so it is quietened after each one.
+      const quiet = () => {
+        const parser = (bot._client as unknown as { deserializer?: { noErrorLogging: boolean } }).deserializer;
+        if (parser) parser.noErrorLogging = true;
+      };
+      quiet();
+      bot._client.on("state", quiet);
       const fail = (why: unknown) => reject(new Error(`${o.username} could not join: ${String(why)}`));
       const timer = setTimeout(() => fail("timeout after 60 s"), 60_000);
       bot.once("kicked", fail);
-      bot.once("error", fail);
+      const joinError = (err: unknown) => { if (!isPartialRead(err)) fail(err); };
+      bot.on("error", joinError);
       bot.once("spawn", () => {
         clearTimeout(timer);
+        bot.off("error", joinError);
         bot.loadPlugin(pathfinder);
         const moves = new Movements(bot);
         moves.allowParkour = false; // fewer falls, more predictable paths
@@ -105,12 +132,14 @@ export class MinecraftBody {
       position: { x: pos.x, y: pos.y, z: pos.z },
       health: b.health, food: b.food, timeOfDay: b.time.timeOfDay,
       inventory, nearbyBlocks, nearbyPlayers, chat, seen, lastResult,
+      ...(this.worldStatus ? { world: this.worldStatus() } : {}),
     };
   }
 
   /** Runs one action. On timeout the action is cancelled and allowed to settle, so it never
    *  keeps moving the body while the next action runs. */
   async execute(a: Action, timeoutMs = 60_000): Promise<ActionResult> {
+    this.walkMs = Math.max(1000, timeoutMs - 3000); // a bounded walk ends, and reports, before the action times out
     const running = this.run(a).catch((e: Error): ActionResult => ({ ok: false, message: e.message }));
     let timer: NodeJS.Timeout | undefined;
     const timedOut = new Promise<"timeout">((resolve) => { timer = setTimeout(() => resolve("timeout"), timeoutMs); });
@@ -160,9 +189,21 @@ export class MinecraftBody {
       case "wait":
         await new Promise((r) => setTimeout(r, a.seconds * 1000));
         return { ok: true, message: `you waited ${a.seconds} s` };
-      case "go_to":
-        await b.pathfinder.goto(new goals.GoalNear(a.x, a.y, a.z, 1));
-        return { ok: true, message: `you reached ${a.x} ${a.y} ${a.z}` };
+      case "go_to": {
+        // Models invent coordinates, the height most of all: a y in the air or underground sent the
+        // pathfinder searching until the action timed out. Walk to the ground at (x, z) instead, for
+        // a bounded time, and say where the walk ended.
+        const { x, z } = a;
+        let y = a.y, note = "";
+        try {
+          const ground = groundY(b, Math.floor(x), Math.floor(z)) + 1;
+          if (Math.abs(y - ground) > 2) { note = ` (the ground there is at y ${ground}, not ${a.y})`; y = ground; }
+        } catch { /* not loaded yet: keep the y given */ }
+        await this.walk(new goals.GoalNear(x, y, z, 1), this.walkMs);
+        const left = b.entity.position.distanceTo(new Vec3(x, y, z));
+        if (left > 2.5) return { ok: false, message: `you could not reach ${x} ${y} ${z}${note}; you stopped ${Math.round(left)} blocks away` };
+        return { ok: true, message: `you reached ${x} ${y} ${z}${note}` };
+      }
       case "go_to_player": {
         const p = this.player(a.player).position;
         await b.pathfinder.goto(new goals.GoalNear(p.x, p.y, p.z, 2));

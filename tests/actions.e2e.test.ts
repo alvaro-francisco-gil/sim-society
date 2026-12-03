@@ -23,7 +23,7 @@ const SCRIPTS: Record<string, string[]> = {
     '{"action":"wait","seconds":4}',
     '{"action":"take","item":"oak_planks","count":1}',
     '{"action":"eat","item":"bread"}',
-    '{"action":"wait","seconds":2}',
+    "GO_TO_SKY", // a go_to four blocks away with a y high in the air, as models invent
   ],
 };
 
@@ -50,7 +50,11 @@ describe("every action in Minecraft", () => {
       const name = Object.keys(SCRIPTS).find((n) => req.system.includes(`You are ${n},`))!;
       const n = steps.get(name) ?? 0;
       steps.set(name, n + 1);
-      return SCRIPTS[name][n];
+      const line = SCRIPTS[name][n];
+      if (line !== "GO_TO_SKY") return line;
+      const last = req.messages[req.messages.length - 1].content;
+      const [, x, , z] = /Position: (-?\d+) (-?\d+) (-?\d+)/.exec(last)!.map(Number);
+      return JSON.stringify({ action: "go_to", x: x + 4, y: 250, z });
     });
     const run = await runInMinecraft({ scenario, scenarioSha256: "e2e", backend, label: "e2e", seed: 0, freshWorld: false, snapshot: await baseSnapshot() });
     events = readFileSync(join(run.dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
@@ -79,5 +83,9 @@ describe("every action in Minecraft", () => {
   it("eating fails honestly when the agent is not hungry", () => {
     // Peaceful mode keeps hunger full, so the honest answer is a refusal.
     expect(result("ActBruno", 4)).toMatchObject({ ok: false, message: "you are not hungry" });
+  });
+
+  it("go_to with a made-up height walks to the ground there, and says so", () => {
+    expect(result("ActBruno", 5)).toMatchObject({ ok: true, message: expect.stringMatching(/^you reached .*\(the ground there is at y \d+, not 250\)$/) });
   });
 });
