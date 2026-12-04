@@ -8,7 +8,8 @@ check (`pnpm research:map`); do not edit it by hand.
 The human sets the phase in [directions.md](directions.md).
 - **explore:** a new experiment lands in an empty or thin cell, or tests an `untested` assumption. At most three
   experiments in a row in one cell (the first values of task, method, setting); seeds, re-reads and re-grades count.
-- **exploit `<cells>`:** go deep in the named cells; the limit is lifted there only.
+- **exploit `<cells>`:** go deep in the named cells; the limit is lifted there only. A cell is written as its
+  first values joined by `/`, several comma separated: `**Phase: exploit teach-skill/dialogue/minecraft.**`
 - After three refutes in a row in one cell, move to another cell or task, in either phase.
 
 ## Axes
@@ -45,4 +46,39 @@ The human sets the phase in [directions.md](directions.md).
 
 ## Coverage
 <!-- coverage:start -->
+Phase: explore. 0 experiments tagged, 0 model experiments.
+
+### Last experiments and their cells (task/method/setting)
+
+(none yet)
+
+### task × method (model experiments; * thin, under 2)
+
+| task \ method | dialogue | manual | demonstration | no-teacher | wrong-teacher | structure |
+|---|---|---|---|---|---|---|
+| teach-skill | 0 | 0 | 0 | 0 | 0 | 0 |
+| academy | 0 | 0 | 0 | 0 | 0 | 0 |
+| commons | 0 | 0 | 0 | 0 | 0 | 0 |
+
+### method × setting (model experiments; * thin, under 2)
+
+| method \ setting | minecraft | text |
+|---|---|---|
+| dialogue | 0 | 0 |
+| manual | 0 | 0 |
+| demonstration | 0 | 0 |
+| no-teacher | 0 | 0 |
+| wrong-teacher | 0 | 0 |
+| structure | 0 | 0 |
+
+### Untested assumptions
+
+- A-world-grade-valid: a solo test in Minecraft measures what an agent knows, not how clumsy its body is — task=teach-skill & setting=minecraft (0 experiments)
+- A-skill-not-guessable: the hidden skills cannot be guessed from what models know about Minecraft — task=teach-skill & method=no-teacher (0 experiments)
+- A-small-model-can-follow: a 4B model can carry out a procedure it has been told — task=teach-skill & method=manual (0 experiments)
+- A-learning-is-in-the-notebook: what a student learned reaches the solo test only through its notebook and memory — task=teach-skill & method=dialogue (0 experiments)
+- A-text-twin-equivalent: the text twin gives agents the same information as the Minecraft run, minus the body — setting=text (0 experiments)
+- A-timing-is-noise: real-time races between agents add noise, not bias — setting=minecraft (0 experiments)
+- A-copresence-tracks-interaction: being within 5 blocks of someone tracks interacting with them — task=academy (0 experiments)
+- A-no-theory-performance: agents do not act out a theory because its words are in their prompts — task=academy (0 experiments)
 <!-- coverage:end -->

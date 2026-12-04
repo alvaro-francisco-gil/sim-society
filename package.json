@@ -17,7 +17,9 @@
     "model:serve": "sh infra/models/serve-vllm.sh",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "vitest run --config vitest.e2e.config.ts"
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "research:ledger": "tsx scripts/ledger-check.ts",
+    "research:map": "tsx scripts/research-map.ts"
   },
   "dependencies": {
     "minecraft-data": "3.119.0",
