@@ -4,7 +4,7 @@
 
 | Rank | Direction | Status | Budget | Kill criterion |
 |---|---|---|---|---|
-| 1 | D-teach-skill | approved, gated on the judge | 12 experiments, local GPU | the scripted controls cannot separate (see entry) |
+| 1 | D-teach-skill | approved, gated on a harder skill family | 12 experiments, local GPU | the scripted controls cannot separate (see entry) |
 | 2 | D-embodiment | approved, gated on the text twin | 6 experiments | Minecraft and text rank conditions alike in 3 experiments |
 | 3 | D-academy | approved, gated on D-teach-skill | to set after D-teach-skill | to set with Álvaro |
 
@@ -12,7 +12,7 @@ Done and dropped directions keep their row here; their entries move verbatim to
 [directions-archive.md](directions-archive.md).
 
 ### D-teach-skill: can an agent teach another a skill the world can grade, and which ways of teaching work?
-- **Status:** approved (gated: the judge, `docs/plans/ready/teach-skill-judge.md`)
+- **Status:** approved (judge v3 built 2026-12-04; gated on a skill family hard enough to teach, A-skill-hard-enough)
 - **Approved:** Álvaro, 2026-12-04, "i love everything u propose"
 - **Budget:** 12 experiments on the local GPU (Qwen3-4B AWQ), each at most an hour of runs
 - **Why:** EducationQ measures teaching by a student model's quiz after a dialogue; nobody has measured it by what

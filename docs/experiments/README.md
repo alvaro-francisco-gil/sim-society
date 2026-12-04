@@ -21,7 +21,7 @@ check, Reading, Next. Committed with Status `planned`, its ledger row and its ma
 
 | Task | Version | Judge | Status |
 |---|---|---|---|
-| teach-skill | 1 | `src/judge/` (judge v3: pre and post test scores per student) and the skill family in `src/world/` | to build: `docs/plans/ready/teach-skill-judge.md` |
+| teach-skill | 1 | `src/judge/` v3 (`teaching`: pre and post per student, gain, normalised gain) and the pattern family in `src/sim/teach.ts` | built 2026-12-04; noise floor clean as a plumbing check; skill family too easy, see A-skill-hard-enough |
 | academy | - | to define after teach-skill | - |
 | commons | 1 | `src/judge/` v2: the grove trajectory | built |
 
@@ -42,6 +42,7 @@ confirmation.
 ## Controls every teach-skill experiment carries
 
 - **no-teacher:** the student alone, same time budget: what guessing and exploring give.
-- **manual:** the skill written in the student's prompt: the ceiling a teacher can reach.
+- **manual:** the skill given as text during the lesson, no teacher.
+- **told:** the skill in the student's prompt during the post-test: the ceiling (A-small-model-can-follow).
 - **wrong-teacher:** a teacher with a wrong version: shows the student follows teaching at all.
 - **scripted-knows / scripted-guesses:** the judge's own validity (A-world-grade-valid).

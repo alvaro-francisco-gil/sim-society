@@ -15,6 +15,13 @@ What our results take for granted and no experiment has tested. Tested ones move
 - **Rests on it:** D-teach-skill
 - **Test:** Qwen students with no teacher score near chance on the pre and post tests
 
+### A-skill-hard-enough: a skill needs teaching, not dictation, so conditions can differ
+- **Status:** untested
+- **Cells:** task=teach-skill & method=dialogue
+- **Rests on it:** D-teach-skill, D-embodiment
+- **Test:** with a dialogue teacher, the post-test of Qwen students stays below 0.9 on dev skills. In the first
+  plumbing run (6 slots, 4 kinds) the teacher whispered the list in one line and every student scored 1.0.
+
 ### A-small-model-can-follow: a 4B model can carry out a procedure it has been told
 - **Status:** untested
 - **Cells:** task=teach-skill & method=manual
