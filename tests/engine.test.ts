@@ -214,6 +214,35 @@ describe("the judge", () => {
       seasons: [{ season: 1, standingBefore: undefined, standing: 8 }, { season: 2, standingBefore: 3, standing: 6 }],
     });
   });
+  it("grades each student's pad against the pattern, before and after the lesson", () => {
+    const pattern = ["red_wool", "blue_wool", "red_wool", "yellow_wool"];
+    const world = [
+      { t: 0, type: "world", teach: "setup", condition: "dialogue", seed: 3, kinds: 3, pattern, taught: pattern, teacher: "Tea", students: ["Ana", "Bruno"] },
+      { t: 1, type: "world", teach: "test", test: "pre", agent: "Ana", pad: ["red_wool", "red_wool", "empty", "empty"] },
+      { t: 1, type: "world", teach: "test", test: "pre", agent: "Bruno", pad: ["blue_wool", "blue_wool", "blue_wool", "blue_wool"] },
+      { t: 9, type: "world", teach: "test", test: "post", agent: "Ana", pad: pattern },
+      { t: 9, type: "world", teach: "test", test: "post", agent: "Bruno", pad: ["red_wool", "blue_wool", "empty", "empty"] },
+    ];
+    const j = judge("r", [...events, ...world] as never, { Ana: {}, Bruno: {} });
+    expect(j.grove).toBeUndefined();
+    expect(j.teaching).toMatchObject({ condition: "dialogue", seed: 3, slots: 4, kinds: 3, teacher: "Tea", chance: 0.333 });
+    expect(j.teaching!.students.Ana).toEqual({ pre: { right: 1, score: 0.25, exact: false }, post: { right: 4, score: 1, exact: true }, gain: 0.75, normalisedGain: 1 });
+    expect(j.teaching!.students.Bruno).toEqual({ pre: { right: 1, score: 0.25, exact: false }, post: { right: 2, score: 0.5, exact: false }, gain: 0.25, normalisedGain: 0.333 });
+    expect(j.teaching!.mean).toEqual({ n: 2, pre: 0.25, post: 0.75, gain: 0.5, normalisedGain: 0.667, exactPre: 0, exactPost: 0.5 });
+  });
+  it("leaves the normalised gain out for a perfect pre-test, and counts only students with both tests", () => {
+    const pattern = ["red_wool", "blue_wool"];
+    const world = [
+      { t: 0, type: "world", teach: "setup", condition: "no-teacher", seed: 1, kinds: 2, pattern, taught: pattern, students: ["Ana", "Bruno"] },
+      { t: 1, type: "world", teach: "test", test: "pre", agent: "Ana", pad: pattern },
+      { t: 2, type: "world", teach: "test", test: "post", agent: "Ana", pad: pattern },
+      { t: 2, type: "world", teach: "test", test: "pre", agent: "Bruno", pad: ["empty", "empty"] },
+    ];
+    const t = judge("r", [...events, ...world] as never, { Ana: {}, Bruno: {} }).teaching!;
+    expect(t.students.Ana).toEqual({ pre: { right: 2, score: 1, exact: true }, post: { right: 2, score: 1, exact: true }, gain: 0 });
+    expect(t.mean).toEqual({ n: 1, pre: 1, post: 1, gain: 0, exactPre: 1, exactPost: 1 });
+    expect(t.teacher).toBeUndefined();
+  });
   it("gini is 0 for equal shares and grows with concentration", () => {
     expect(gini([5, 5, 5])).toBe(0);
     expect(gini([0, 0, 9])).toBeCloseTo(2 / 3);

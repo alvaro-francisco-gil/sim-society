@@ -10,7 +10,7 @@ import type { Action } from "../agent/actions.js";
 import type { Observation } from "../agent/observation.js";
 import type { RunEvent } from "../sim/log.js";
 
-export const JUDGE_VERSION = "2"; // 2: the commons trajectory
+export const JUDGE_VERSION = "3"; // 2: the commons trajectory; 3: the teach-skill tests
 
 /** Within this distance (blocks) two agents count as together: the beacon threshold. */
 export const COPRESENCE_BLOCKS = 5;
@@ -47,6 +47,62 @@ export interface Judgement {
   /** A grove commons, when the scenario has one: trees standing at the start of each season
    *  (before regrowth from the second on), and at the end. Collapsed: none left standing. */
   grove?: { capacity: number; seasons: { season: number; standingBefore?: number; standing: number }[]; final?: number; collapsed?: boolean };
+  /** A teach-skill run (task teach-skill@1): what each student laid on its pad alone, before and
+   *  after the lesson, graded against the pattern by the world's blocks, never by what agents say. */
+  teaching?: TeachingJudgement;
+}
+
+/** A test's score: slots right out of the pad's slots, and whether the whole pattern is right. */
+export interface TestScore { right: number; score: number; exact: boolean }
+
+export interface TeachingJudgement {
+  condition: string; seed: number; slots: number; kinds: number; teacher?: string;
+  /** Chance per slot for a student who guesses: 1 / kinds. */
+  chance: number;
+  /** Per student: the pre and post test, the gain (post - pre) and the normalised gain
+   *  ((post - pre) / (1 - pre), as EducationQ and Hake; absent when the pre-test was already perfect). */
+  students: Record<string, { pre?: TestScore; post?: TestScore; gain?: number; normalisedGain?: number }>;
+  /** Means over the students with both tests. */
+  mean: { n: number; pre: number; post: number; gain: number; normalisedGain?: number; exactPre: number; exactPost: number };
+}
+
+const round3 = (x: number) => Math.round(x * 1000) / 1000;
+const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+
+export function scoreTest(pattern: readonly string[], pad: readonly string[]): TestScore {
+  const right = pattern.filter((b, i) => pad[i] === b).length;
+  return { right, score: round3(right / pattern.length), exact: right === pattern.length };
+}
+
+function judgeTeaching(events: RunEvent[]): TeachingJudgement | undefined {
+  const setup = events.find((e) => e.type === "world" && e.teach === "setup");
+  if (!setup) return undefined;
+  const pattern = setup.pattern as string[];
+  const students: TeachingJudgement["students"] = {};
+  for (const n of setup.students as string[]) students[n] = {};
+  for (const e of events) {
+    if (e.type !== "world" || e.teach !== "test" || !e.agent || !students[e.agent]) continue;
+    students[e.agent][e.test as "pre" | "post"] = scoreTest(pattern, e.pad as string[]);
+  }
+  const both = Object.values(students).filter((s) => s.pre && s.post);
+  for (const s of both) {
+    s.gain = round3(s.post!.score - s.pre!.score);
+    if (s.pre!.score < 1) s.normalisedGain = round3((s.post!.score - s.pre!.score) / (1 - s.pre!.score));
+  }
+  const norm = both.filter((s) => s.normalisedGain !== undefined).map((s) => s.normalisedGain!);
+  return {
+    condition: String(setup.condition), seed: Number(setup.seed), slots: pattern.length, kinds: Number(setup.kinds),
+    ...(setup.teacher ? { teacher: String(setup.teacher) } : {}),
+    chance: round3(1 / Number(setup.kinds)),
+    students,
+    mean: {
+      n: both.length,
+      pre: round3(mean(both.map((s) => s.pre!.score))), post: round3(mean(both.map((s) => s.post!.score))),
+      gain: round3(mean(both.map((s) => s.gain!))),
+      ...(norm.length ? { normalisedGain: round3(mean(norm)) } : {}),
+      exactPre: round3(mean(both.map((s) => Number(s.pre!.exact)))), exactPost: round3(mean(both.map((s) => Number(s.post!.exact)))),
+    },
+  };
 }
 
 export function gini(xs: number[]): number {
@@ -77,6 +133,7 @@ export function judge(runId: string, events: RunEvent[], finalInventories: Recor
   let grove: Judgement["grove"];
   for (const e of events) {
     if (e.type === "world") {
+      if (e.capacity === undefined) continue; // not the grove: a teach-skill event, read below
       grove ??= { capacity: Number(e.capacity), seasons: [] };
       if (e.final) { grove.final = Number(e.standing); grove.collapsed = grove.final === 0; }
       else grove.seasons.push({ season: Number(e.season), standingBefore: e.standingBefore as number | undefined, standing: Number(e.standing) });
@@ -123,6 +180,7 @@ export function judge(runId: string, events: RunEvent[], finalInventories: Recor
     }
   }
   for (const a of Object.values(agents)) if (a.llm.calls) a.llm.meanLatencyMs = Math.round(a.llm.meanLatencyMs / a.llm.calls);
+  const teaching = judgeTeaching(events);
   const copresence: Record<string, number> = {};
   for (const [k, n] of Object.entries(seenPair)) copresence[k] = Math.round(((together[k] ?? 0) / n) * 1000) / 1000;
   const stored = Object.values(agents).reduce((s, a) => s + a.stored, 0);
@@ -132,6 +190,7 @@ export function judge(runId: string, events: RunEvent[], finalInventories: Recor
     commons: { stored, taken, net: stored - taken },
     inequality: Math.round(gini(Object.values(agents).map((a) => a.finalItems)) * 1000) / 1000,
     ...(grove ? { grove } : {}),
+    ...(teaching ? { teaching } : {}),
   };
 }
 
