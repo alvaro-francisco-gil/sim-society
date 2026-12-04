@@ -2,7 +2,7 @@
 
 **Priority:** high
 **Gate:** none
-**Next:** bootstrap the research layer with agent-research, in an interview with Álvaro
+**Next:** the teach-skill judge (`docs/plans/ready/teach-skill-judge.md`)
 
 **Goal.** A world where N open-model agents live, talk and work, with every observation,
 prompt and action logged, cheap to reset and rerun, so agent-research experiments can sit
@@ -119,4 +119,11 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
 
 ## Next steps, in order
 
-1. Bootstrap the research layer with agent-research (interview with Álvaro).
+The research layer was bootstrapped on 2026-12-04 (`docs/knowledge/`, `docs/experiments/`). The engine work it
+needs, in order, each its own plan in `docs/plans/ready/`:
+
+1. `teach-skill-judge.md`: hidden skills on a pad, pre and post tests, judge v3.
+2. `agent-notebook-and-days.md`: memory that lasts, and days.
+3. `text-twin.md`: the same scenario without a body.
+4. `zones.md`, `survey-probes.md`, `populations.md`: what the academy needs.
+5. `join-as-player.md`.

@@ -2,17 +2,18 @@
 
 Societies of LLM agents living in Minecraft, run on self-hosted open models, studied the way
 a careful research group would: experiments planned, run and judged by coding agents. The
-sociological questions (commons, norms, division of labour, institutions) come later; today
-the repo is the **engine**.
+research question is education: how a setting fosters learning, with learning graded by what
+an agent can do in the world afterwards.
 
 ## The three layers
 
 1. **Method**: the [agent-research](https://github.com/alvaro-francisco-gil/agent-research)
    plugin (pre-registered records, ledger, skeptic check, frozen judge, knowledge files,
-   orchestrator). Installed, never copied. The research layer is bootstrapped with its
-   `bootstrapping-a-research-repo` skill before the first experiment, with Álvaro.
+   orchestrator). Installed, never copied. The research layer was bootstrapped with its
+   `bootstrapping-a-research-repo` skill on 2026-12-04, in an interview with Álvaro.
 2. **Engine** (this repo, `src/`): worlds, bodies, minds, model backends, the runner, logs.
-3. **Research** (this repo, `docs/experiments/`, `docs/knowledge/`, created by the bootstrap).
+3. **Research** (this repo, `docs/experiments/`, `docs/knowledge/`): the question is how a setting fosters
+   learning; start at `docs/knowledge/README.md`.
 
 Why the layers and what was decided: `docs/decisions/`. Where the engine is going:
 `docs/plans/ongoing/engine.md`.
@@ -29,6 +30,8 @@ Why the layers and what was decided: `docs/decisions/`. Where the engine is goin
 | `scenarios/` | Scenario files. `hello-world.json` and `grove-commons.json` (GovSim's regrowing commons as a grove of trees) are plumbing checks, not experiments |
 | `infra/minecraft/compose.yml` | The vanilla server, localhost only |
 | `infra/models/serve-vllm.sh` | The model server |
+| `docs/knowledge/` | What the research believes and why: findings, directions, assumptions, the research map, the bibliography (`papers/`, `sota/`) |
+| `docs/experiments/` | One record per experiment and the ledger |
 | `tests/` | Unit tests (`pnpm test`); `*.e2e.test.ts` run real agents in Minecraft from snapshot `base`, one file at a time (`pnpm test:e2e`, needs Docker) |
 
 Runs, the world, snapshots and job state live in `SIM_HOME` (default `~/.cache/sim-society`), never in
@@ -38,9 +41,9 @@ backend, seed, world), `events.jsonl` (every observation, model call, action and
 
 ## Hard stops
 
-- **No experiment beyond a plumbing check without Álvaro's word** (Álvaro, 2026-12-02: "we
-  don't run any big experiment until I say so"). A plumbing check is a short run that
-  proves pieces fit: few agents, a few minutes, no claim drawn from it.
+- **No big experiment without Álvaro's word** (Álvaro, 2026-12-02: "we don't run any big
+  experiment until I say so"). What runs alone is in the table under *Research* below
+  (approved 2026-12-04); anything beyond it waits for him.
 - **Experiments never change `src/judge/`.** Changing it is its own reviewed PR that bumps
   `JUDGE_VERSION`, and numbers from different versions are never compared as equals.
 - **The Claude backend is for checking that pieces fit, never for results.** It bills
@@ -49,6 +52,30 @@ backend, seed, world), `events.jsonl` (every observation, model call, action and
   reaches the port can join as anyone.
 - `MINECRAFT_EULA=TRUE` is Álvaro's acceptance (2026-12-02); it lives in his `.env`, which
   is never committed and which agents do not read.
+
+## Research: experiments and knowledge
+
+Before any research work, read `docs/knowledge/README.md` and follow its reading order. Method: the
+agent-research skills (`running-experiments`, `keeping-research-knowledge`, `digesting-papers`).
+
+- Every experiment has a record and a ledger row in `docs/experiments/` (rules in its README), with map tags in
+  the same commit, pushed before any run starts. `pnpm research:ledger` and `pnpm research:map --check` run in CI.
+- Results become findings in `docs/knowledge/findings.md`, with the experiments as evidence.
+- Experiments never change the judge (`src/judge/`, a task's skill family). Iterate on dev skills (seeds below
+  1000); sealed skills and the sealed model family are read only by pre-registered confirmation runs, at most 3
+  per direction.
+- No data about real people, and no field study, lab or institution named in this public repo until Álvaro says
+  so (2026-12-04).
+
+| Runs on its own | Stops for Álvaro (batched) |
+|---|---|
+| Runs on this machine's GPU with the open model or the scripted backend, in an approved direction, within its budget | Any run on the Claude subscription beyond a plumbing check |
+| Code for approved plans, merged by the PR rule | Servers other than this machine; any spend; any login |
+| Records, ledger, knowledge, papers, plans | Changing a judge or a task version; opening a held-out read beyond the budget |
+| Opening and closing experiments inside a direction | Opening, dropping or re-ranking a direction; changing the Phase |
+| | Anything public that names the research's partners |
+
+Approved by Álvaro 2026-12-04 ("i love everything u propose").
 
 ## Branches and commits
 
