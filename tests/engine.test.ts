@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { actionDocs, parseDecision } from "../src/agent/actions.js";
 import { LlmMind } from "../src/agent/mind.js";
+import { Notebook } from "../src/agent/notebook.js";
 import { Observation, renderObservation } from "../src/agent/observation.js";
 import { ScriptedBackend } from "../src/llm/scripted.js";
 import { RunLog } from "../src/sim/log.js";
@@ -110,6 +111,43 @@ describe("runScenario", () => {
     expect(events.at(-1).type).toBe("run_end");
     expect(events.filter((e) => e.type === "observation")).toHaveLength(6);
     expect(JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")).backend).toBe("scripted:p");
+  });
+});
+
+describe("the notebook", () => {
+  it("keeps notes in order and says when old ones were lost", () => {
+    const nb = new Notebook(20);
+    expect(nb.render()).toMatch(/empty/);
+    nb.add("red blue red");
+    nb.add("then yellow");
+    expect(nb.entries).toEqual(["then yellow"]);
+    expect(nb.render()).toMatch(/1 older notes did not fit/);
+  });
+  it("is shown in the prompt, and a new phase forgets recent steps but keeps it", async () => {
+    const notebook = new Notebook();
+    notebook.add("slot 1 is red");
+    const prompts: { system: string; n: number }[] = [];
+    const llm = new ScriptedBackend("t", (req) => { prompts.push({ system: req.system, n: req.messages.length }); return '{"action":"wait","seconds":1}'; });
+    const mind = new LlmMind(llm, { persona: { name: "Ana", description: "" }, world: "w", memorySteps: 4, temperature: 0, notebook });
+    await mind.decide(obs());
+    mind.setPhase({ brief: "Test: fill the pad.", actions: ["place_at", "wait"] });
+    await mind.decide(obs());
+    expect(prompts[0].system).toContain("slot 1 is red");
+    expect(prompts[1].system).toContain("Test: fill the pad.");
+    expect(prompts[1].system).not.toContain('"action":"say"');
+    expect(prompts[1].n).toBe(1); // memory of the first phase is gone
+  });
+  it("is written by the note action, in the runner", async () => {
+    const scenario = Scenario.parse({
+      id: "t", description: "", world: "w", agents: [{ name: "Ana", description: "" }],
+      budget: { seconds: 60, stepsPerAgent: 2 }, actions: ["note", "wait"],
+    });
+    const body: Body = { name: "Ana", quit() {}, observe: (last) => obs({ lastResult: last }), execute: async () => ({ ok: true, message: "done" }) };
+    const systems: string[] = [];
+    const backend = new ScriptedBackend("n", (req, i) => { systems.push(req.system); return i === 0 ? '{"action":"note","text":"remember red"}' : '{"action":"wait","seconds":1}'; });
+    const log = new RunLog(mkdtempSync(join(tmpdir(), "sim-run-")), Date.now());
+    await runScenario({ scenario, scenarioSha256: "x", backend, bodies: [body], log, runId: "r", seed: 1, t0: Date.now(), world: {} });
+    expect(systems[1]).toContain("- remember red");
   });
 });
 

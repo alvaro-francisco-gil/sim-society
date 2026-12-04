@@ -5,6 +5,7 @@ import { Vec3 } from "vec3";
 import { Action } from "../../agent/actions.js";
 import { ChatLine, Observation } from "../../agent/observation.js";
 import { groundY } from "./grove.js";
+import { Pad } from "./pad.js";
 
 const { pathfinder, Movements, goals } = pathfinderPkg;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -35,6 +36,8 @@ export class MinecraftBody {
   private walkMs = 20_000;
   /** What the world states about itself at every step (the state of a commons), when it has one. */
   worldStatus?: () => string[];
+  /** Pads this body can lay blocks on with place_at; the nearest within reach is used. */
+  pads: Pad[] = [];
   private mc: ReturnType<typeof minecraftData>;
   private constructor(readonly bot: Bot, private t0: number) {
     this.mc = minecraftData(bot.version);
@@ -72,6 +75,9 @@ export class MinecraftBody {
       else if (oldBlock.name === "air" && newBlock.name !== "air" && newBlock.name !== "fire") this.note(`a ${newBlock.name} was placed${by}`);
     });
   }
+
+  /** Drops what was heard and seen but not yet observed: a new phase starts with a clean slate. */
+  forget(): void { this.inbox = []; this.seen = []; }
 
   private note(what: string): void {
     if (this.seen.length < 12) this.seen.push(what);
@@ -275,6 +281,29 @@ export class MinecraftBody {
         const p = ref.position.offset(0, 1, 0);
         return { ok: true, message: `you placed ${a.block} at ${p.x} ${p.y} ${p.z}` };
       }
+      case "place_at": {
+        const pad = Pad.nearest(this.pads, b.entity.position);
+        if (!pad) throw new Error("there is no pad near you");
+        const at = pad.slot(a.slot);
+        const item = this.mc.itemsByName[a.block];
+        if (!item || this.count(a.block) < 1) throw new Error(`you have no ${a.block}`);
+        if (b.blockAt(at)?.name === a.block) return { ok: true, message: `slot ${a.slot} already holds ${a.block}` };
+        const stand = pad.standFor(a.slot);
+        if (b.entity.position.distanceTo(stand) > 1.5) await this.walk(new goals.GoalNear(stand.x, stand.y, stand.z, 1), this.walkMs);
+        const there = b.blockAt(at);
+        if (there && there.name !== "air") {
+          if (!b.canDigBlock(there)) throw new Error(`slot ${a.slot} is out of reach`);
+          await b.dig(there, true);
+        }
+        const floor = b.blockAt(at.offset(0, -1, 0));
+        if (!floor) throw new Error(`slot ${a.slot} is out of sight`);
+        await b.equip(item.id, "hand");
+        await b.placeBlock(floor, new Vec3(0, 1, 0));
+        if (b.blockAt(at)?.name !== a.block) throw new Error(`the ${a.block} did not stay in slot ${a.slot}`);
+        return { ok: true, message: `you put ${a.block} in slot ${a.slot}` };
+      }
+      case "note":
+        throw new Error("a notebook is kept by the runner, not the body");
       case "eat": {
         const item = this.mc.itemsByName[a.item];
         if (!item || this.count(a.item) < 1) throw new Error(`you have no ${a.item}`);

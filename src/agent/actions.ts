@@ -17,6 +17,8 @@ export const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("store"), item: name, count: z.number().int().min(1).max(64) }),
   z.object({ action: z.literal("take"), item: name, count: z.number().int().min(1).max(64) }),
   z.object({ action: z.literal("look_in_chest") }),
+  z.object({ action: z.literal("place_at"), block: name, slot: z.number().int().min(1).max(32) }),
+  z.object({ action: z.literal("note"), text: z.string().min(1).max(300) }),
 ]);
 export type Action = z.infer<typeof Action>;
 
@@ -36,6 +38,8 @@ const DOCS: [ActionName, string][] = [
   ["look_in_chest", '{"action":"look_in_chest"}                         walk to the nearest chest and see what it holds'],
   ["store", '{"action":"store","item":"oak_log","count":2}      put items into the nearest chest'],
   ["take", '{"action":"take","item":"oak_log","count":2}       take items out of the nearest chest'],
+  ["place_at", '{"action":"place_at","block":"red_wool","slot":1}   put a block from your inventory into a slot of the pad next to you (replaces what is there)'],
+  ["note", '{"action":"note","text":"..."}                      write in your notebook; only you read it, and you keep it'],
   ["wait", '{"action":"wait","seconds":5}                      do nothing for a while (max 15)'],
 ];
 
