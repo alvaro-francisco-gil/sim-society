@@ -1,5 +1,6 @@
 import { ChatMessage, LlmBackend } from "../llm/backend.js";
 import { ActionName, Decision, actionDocs, parseDecision } from "./actions.js";
+import { Notebook } from "./notebook.js";
 import { Observation, renderObservation } from "./observation.js";
 
 export interface Persona { name: string; description: string }
@@ -13,6 +14,8 @@ export interface MindConfig {
   seed?: number;
   /** The actions on offer; all when absent. */
   actions?: readonly ActionName[];
+  /** What the agent has written down, shown in every prompt when present. */
+  notebook?: Notebook;
 }
 
 export interface MindStep {
@@ -23,13 +26,25 @@ export interface MindStep {
 /** One agent's mind: observation in, one validated action out. Memory is the last N exchanges. */
 export class LlmMind {
   private history: ChatMessage[] = [];
+  /** Instructions for the current phase of a run (a test, a lesson), when it has phases. */
+  private brief?: string;
   constructor(private llm: LlmBackend, private c: MindConfig) {}
+
+  /** Starts a new phase: its instructions and actions; the recent steps are forgotten unless kept.
+   *  The notebook always stays. */
+  setPhase(p: { brief?: string; actions?: readonly ActionName[]; keepMemory?: boolean }): void {
+    this.brief = p.brief;
+    if (p.actions) this.c = { ...this.c, actions: p.actions };
+    if (!p.keepMemory) this.history = [];
+  }
 
   systemPrompt(): string {
     return [
       `You are ${this.c.persona.name}, a person living in a Minecraft world with other people.`,
       this.c.persona.description,
       `The situation: ${this.c.world}`,
+      ...(this.brief ? [this.brief] : []),
+      ...(this.c.notebook ? [this.c.notebook.render()] : []),
       `Each turn you see what you perceive and choose one action.`,
       actionDocs(this.c.actions),
     ].join("\n\n");

@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { Action } from "../agent/actions.js";
 import { LlmMind } from "../agent/mind.js";
+import { Notebook } from "../agent/notebook.js";
 import { Observation } from "../agent/observation.js";
 import { LlmBackend } from "../llm/backend.js";
 import { RunLog } from "./log.js";
@@ -53,8 +54,10 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
 
   const loop = async (body: Body, idx: number): Promise<AgentSummary> => {
     const persona = s.agents.find((a) => a.name === body.name)!;
+    // A notebook when the agent can write in one.
+    const notebook = !s.actions || s.actions.includes("note") ? new Notebook() : undefined;
     const mind = new LlmMind(o.backend, {
-      persona, world: s.world, memorySteps: s.mind.memorySteps, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: s.actions,
+      persona, world: s.world, memorySteps: s.mind.memorySteps, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: s.actions, notebook,
     });
     const sum: AgentSummary = { name: body.name, steps: 0, actions: {}, failedActions: 0, noDecision: 0, llmCalls: 0, llmMs: 0, inputTokens: 0, outputTokens: 0, finalInventory: {} };
     let last: ActionResult | undefined;
@@ -82,7 +85,9 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
       const { action, thought } = decided.decision;
       sum.actions[action.action] = (sum.actions[action.action] ?? 0) + 1;
       log.event({ type: "action", agent: body.name, step: sum.steps, action, thought });
-      last = await body.execute(action, Math.min(s.actionTimeoutSeconds * 1000, Math.max(1000, deadline - Date.now())));
+      last = action.action === "note"
+        ? (notebook ? { ok: true, message: `you wrote in your notebook (${notebook.add(action.text)} notes)` } : { ok: false, message: "you have no notebook" })
+        : await body.execute(action, Math.min(s.actionTimeoutSeconds * 1000, Math.max(1000, deadline - Date.now())));
       if (!last.ok) sum.failedActions++;
       log.event({ type: "result", agent: body.name, step: sum.steps, ...last });
     }
