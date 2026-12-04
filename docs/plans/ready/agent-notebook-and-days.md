@@ -2,7 +2,7 @@
 
 **Priority:** high
 **Gate:** none
-**Next:** a `note` action and a notebook shown in every prompt
+**Next:** days and a night reflection; built: the note action and the notebook (engine.md, Done)
 
 **Goal.** Engine addition 2 (approved 2026-12-04). An agent's memory today is the last few steps, so nothing it
 learns survives a long run. Learning needs a place to keep it, and an academy needs days.

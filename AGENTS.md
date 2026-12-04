@@ -27,7 +27,7 @@ Why the layers and what was decided: `docs/decisions/`. Where the engine is goin
 | `src/world/minecraft/` | The body (Mineflayer: perceive, act) and the server control (Docker, RCON) |
 | `src/judge/` | **The frozen judge**: every reported number, computed from a run's log alone (`judge.json` per run, `pnpm sim judge <run>`) |
 | `src/sim/` | Scenario schema, the runner (one loop per agent, budgets), the Minecraft run and staging, the run log, run comparison, the CLI |
-| `scenarios/` | Scenario files. `hello-world.json` and `grove-commons.json` (GovSim's regrowing commons as a grove of trees) are plumbing checks, not experiments |
+| `scenarios/` | Scenario files. `hello-world.json`, `grove-commons.json` (GovSim's regrowing commons as a grove of trees) and `teach-skill.json` (a teacher, three students, a dev skill) are plumbing checks until an experiment record names them |
 | `infra/minecraft/compose.yml` | The vanilla server, localhost only |
 | `infra/models/serve-vllm.sh` | The model server |
 | `docs/knowledge/` | What the research believes and why: findings, directions, assumptions, the research map, the bibliography (`papers/`, `sota/`) |

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { Action } from "../agent/actions.js";
+import { Action, ActionName } from "../agent/actions.js";
 import { LlmMind } from "../agent/mind.js";
 import { Notebook } from "../agent/notebook.js";
 import { Observation } from "../agent/observation.js";
@@ -15,6 +15,28 @@ export interface Body {
   observe(last?: ActionResult): Observation;
   execute(a: Action, timeoutMs: number): Promise<ActionResult>;
   quit(): void;
+  /** Drops what was heard and seen but not yet observed, at the start of a phase. */
+  forget?(): void;
+}
+
+/**
+ * A stretch of a run with its own agents, instructions and actions: a test, a lesson. A scenario
+ * without phases is one phase of every agent until the budget is spent.
+ */
+export interface Phase {
+  name: string;
+  seconds: number;
+  /** Who acts in this phase; the others wait. */
+  agents: string[];
+  /** What each agent is told for this phase, on top of the scenario's world. */
+  brief?: (agent: string) => string | undefined;
+  /** What each agent may do in this phase. */
+  actions?: (agent: string) => readonly ActionName[] | undefined;
+  /** Keep the recent steps from the phase before; by default only the notebook carries over. */
+  keepMemory?: boolean;
+  /** Arranges the world before the phase (moves agents, clears pads), and reads it after. */
+  before?: () => Promise<void>;
+  after?: () => Promise<void>;
 }
 
 export interface RunOptions {
@@ -27,6 +49,8 @@ export interface RunOptions {
   seed: number;
   t0: number;
   world: Record<string, unknown>;   // world facts for the manifest (version, seed...)
+  /** The run's phases, in order; one phase of every agent when absent. */
+  phases?: Phase[];
 }
 
 export interface AgentSummary {
@@ -37,6 +61,17 @@ export interface AgentSummary {
 
 function git(...args: string[]): string {
   try { return execFileSync("git", args, { encoding: "utf8", cwd: import.meta.dirname, stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return "unknown"; }
+}
+
+/** Writing takes a moment, as it does for a person: a note that cost nothing was written in a
+ *  loop (Qwen3-4B students wrote one about every second, the same line again and again). */
+export const NOTE_MS = 2000;
+
+async function write(notebook: Notebook | undefined, text: string, until: number): Promise<ActionResult> {
+  if (!notebook) return { ok: false, message: "you have no notebook" };
+  await new Promise((r) => setTimeout(r, Math.max(0, Math.min(NOTE_MS, until - Date.now()))));
+  if (notebook.entries.at(-1) === text.trim()) return { ok: false, message: "that is already the last line in your notebook" };
+  return { ok: true, message: `you wrote in your notebook (${notebook.add(text)} notes)` };
 }
 
 /** Runs every agent's loop (observe, decide, act) in parallel until the budget is spent. */
@@ -52,51 +87,72 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   log.writeJson("manifest.json", manifest);
   log.event({ type: "run_start", runId: o.runId });
 
-  const loop = async (body: Body, idx: number): Promise<AgentSummary> => {
+  // Every agent's mind, notebook and tally live for the whole run, across phases.
+  const agents = o.bodies.map((body, idx) => {
     const persona = s.agents.find((a) => a.name === body.name)!;
     // A notebook when the agent can write in one.
-    const notebook = !s.actions || s.actions.includes("note") ? new Notebook() : undefined;
+    const notebook = !s.actions || s.actions.includes("note") || o.phases ? new Notebook() : undefined;
     const mind = new LlmMind(o.backend, {
       persona, world: s.world, memorySteps: s.mind.memorySteps, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: s.actions, notebook,
     });
     const sum: AgentSummary = { name: body.name, steps: 0, actions: {}, failedActions: 0, noDecision: 0, llmCalls: 0, llmMs: 0, inputTokens: 0, outputTokens: 0, finalInventory: {} };
-    let last: ActionResult | undefined;
-    while (sum.steps < s.budget.stepsPerAgent && Date.now() < deadline) {
+    return { body, mind, notebook, sum, last: undefined as ActionResult | undefined };
+  });
+
+  const loop = async (a: (typeof agents)[number], until: number): Promise<void> => {
+    const { body, mind, notebook, sum } = a;
+    while (sum.steps < s.budget.stepsPerAgent && Date.now() < until) {
       sum.steps++;
-      const obs = body.observe(last);
+      const obs = body.observe(a.last);
       log.event({ type: "observation", agent: body.name, step: sum.steps, observation: obs });
       let decided;
       try { decided = await mind.decide(obs); } catch (e) {
         log.event({ type: "error", agent: body.name, step: sum.steps, where: "llm", message: (e as Error).message });
-        last = { ok: false, message: "you hesitated and did nothing" };
+        a.last = { ok: false, message: "you hesitated and did nothing" };
         continue;
       }
-      for (const a of decided.attempts) {
-        sum.llmCalls++; sum.llmMs += a.latencyMs; sum.inputTokens += a.inputTokens ?? 0; sum.outputTokens += a.outputTokens ?? 0;
-        log.event({ type: "llm", agent: body.name, step: sum.steps, ...a });
+      for (const at of decided.attempts) {
+        sum.llmCalls++; sum.llmMs += at.latencyMs; sum.inputTokens += at.inputTokens ?? 0; sum.outputTokens += at.outputTokens ?? 0;
+        log.event({ type: "llm", agent: body.name, step: sum.steps, ...at });
       }
       if (!decided.decision) {
         sum.noDecision++;
         log.event({ type: "no_decision", agent: body.name, step: sum.steps });
-        last = { ok: false, message: "you hesitated and did nothing" };
+        a.last = { ok: false, message: "you hesitated and did nothing" };
         continue;
       }
-      if (Date.now() >= deadline) break;
+      if (Date.now() >= until) break;
       const { action, thought } = decided.decision;
       sum.actions[action.action] = (sum.actions[action.action] ?? 0) + 1;
       log.event({ type: "action", agent: body.name, step: sum.steps, action, thought });
-      last = action.action === "note"
-        ? (notebook ? { ok: true, message: `you wrote in your notebook (${notebook.add(action.text)} notes)` } : { ok: false, message: "you have no notebook" })
-        : await body.execute(action, Math.min(s.actionTimeoutSeconds * 1000, Math.max(1000, deadline - Date.now())));
-      if (!last.ok) sum.failedActions++;
-      log.event({ type: "result", agent: body.name, step: sum.steps, ...last });
+      a.last = action.action === "note"
+        ? await write(notebook, action.text, until)
+        : await body.execute(action, Math.min(s.actionTimeoutSeconds * 1000, Math.max(1000, until - Date.now())));
+      if (!a.last.ok) sum.failedActions++;
+      log.event({ type: "result", agent: body.name, step: sum.steps, ...a.last });
     }
-    sum.finalInventory = body.observe(last).inventory;
-    log.event({ type: "agent_end", agent: body.name, steps: sum.steps });
-    return sum;
   };
 
-  const summaries = await Promise.all(o.bodies.map(loop));
+  if (!o.phases) await Promise.all(agents.map((a) => loop(a, deadline)));
+  else for (const ph of o.phases) {
+    if (Date.now() >= deadline) break;
+    await ph.before?.();
+    const on = agents.filter((a) => ph.agents.includes(a.body.name));
+    for (const a of on) {
+      a.mind.setPhase({ brief: ph.brief?.(a.body.name), actions: ph.actions?.(a.body.name), keepMemory: ph.keepMemory });
+      a.body.forget?.();
+      a.last = undefined;
+    }
+    log.event({ type: "phase", name: ph.name, agents: ph.agents, seconds: ph.seconds });
+    const until = Math.min(deadline, Date.now() + ph.seconds * 1000);
+    await Promise.all(on.map((a) => loop(a, until)));
+    await ph.after?.();
+  }
+  for (const a of agents) {
+    a.sum.finalInventory = a.body.observe(a.last).inventory;
+    log.event({ type: "agent_end", agent: a.body.name, steps: a.sum.steps });
+  }
+  const summaries = agents.map((a) => a.sum);
   log.writeJson("summary.json", { runId: o.runId, endedAt: new Date().toISOString(), seconds: (Date.now() - o.t0) / 1000, agents: summaries });
   log.event({ type: "run_end" });
   return summaries;
