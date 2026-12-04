@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { ACTION_NAMES, ActionName } from "../agent/actions.js";
+import { Teach, teachProblems } from "./teach.js";
 
 /** A scenario: who lives in the world, what they are told, how the world is set up, the budget. */
 export const Scenario = z.object({
@@ -47,6 +48,12 @@ export const Scenario = z.object({
   /** The actions agents are offered; all when absent. A scenario with no chest leaves out the
    *  chest actions, or agents spend their turns looking for one. */
   actions: z.array(z.enum(ACTION_NAMES as [ActionName, ...ActionName[]])).min(1).optional(),
+  /** The teach-skill task: a pattern taught and tested on pads, in phases (src/sim/teach.ts).
+   *  Each phase sets its own actions; the scenario's actions are not used. */
+  teach: Teach.optional(),
+}).superRefine((s, ctx) => {
+  if (s.teach) for (const message of teachProblems(s.teach, s.agents.map((a) => a.name), s.budget.seconds)) ctx.addIssue({ code: "custom", path: ["teach"], message });
+  if (s.teach && s.commons) ctx.addIssue({ code: "custom", path: ["teach"], message: "a scenario has a grove or a teach-skill task, not both" });
 });
 export type Scenario = z.infer<typeof Scenario>;
 

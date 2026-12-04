@@ -2,7 +2,7 @@
 
 **Priority:** high
 **Gate:** none
-**Next:** the teach-skill judge (`docs/plans/ready/teach-skill-judge.md`)
+**Next:** the text twin (`docs/plans/ready/text-twin.md`); the teach-skill judge is built
 
 **Goal.** A world where N open-model agents live, talk and work, with every observation,
 prompt and action logged, cheap to reset and rerun, so agent-research experiments can sit
@@ -111,6 +111,32 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
   `tests/actions.e2e.test.ts`, not yet by a model. Mineflayer's `PartialReadError` traces (packets read only in part, harmless)
   are silenced; every other protocol error is still printed.
 
+- **The teach-skill judge** (task teach-skill@1, 2026-12-04; PRs #10, #11 and the protocol PR).
+  A *pad* is a row of slots on flattened ground; `place_at` lays a block in a slot and the
+  world reads the pad back. `note` writes in a bounded notebook the runner keeps per agent,
+  shown in every prompt. A run can have *phases* (its own agents, instructions and actions
+  each); by default only the notebook carries from one phase to the next, and unheard chat is
+  dropped. A scenario's `teach` block runs pre-test, lesson, post-test: each student alone at
+  its own pad, 20 blocks apart, given every kind of wool; the teacher waits at a lodge during
+  tests. Conditions: dialogue, demonstration (the teacher lays the pattern on a practice pad and
+  cannot speak; students see the pad's state), manual (the pattern in the students' prompt
+  during the lesson), no-teacher, wrong-teacher (every slot shifted to the next kind, derived so
+  no other seed leaks in), and told (the pattern in the prompt during the post-test: the
+  ceiling). Skills come from seeds; 1000 and up are sealed and refused unless the scenario sets
+  `sealed`. Judge v3 grades each pad against the pattern (slots right, exact, gain, normalised
+  gain). Noise floor as a plumbing check (`tests/teach.e2e.test.ts`, scripted students, 6 slots,
+  4 kinds, chance 0.25, n=4 students per run): told students scored 1.0 on the post-test with
+  both seeds (exact 4 of 4); guessing students 0.333 and 0.25 (pre) and the same after, as
+  the guess is deterministic. Pads fill in about 2 s per student.
+  One Qwen3-4B plumbing run (`scenarios/teach-skill.json`: dialogue, seed 0, 6 slots, 4
+  kinds, one teacher, three students): pre-test 0 for all three (each laid red, blue, yellow,
+  green in turn), post-test 1.0 for all three. The teacher whispered the whole pattern in one
+  line to each student, who copied it into the notebook. A list of 6 is dictation, not
+  teaching: the skill family needs levels a sentence cannot carry (longer patterns, rules,
+  a grid) before teaching conditions can differ. The students also wrote a note about every
+  second, the same line again and again, because a note cost nothing; writing now takes 2 s
+  and a note equal to the last one is refused.
+
 ## Known rough edges
 
 - Peaceful mode keeps hunger full, so `eat` always refuses until a scenario uses another difficulty.
@@ -122,8 +148,9 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
 The research layer was bootstrapped on 2026-12-04 (`docs/knowledge/`, `docs/experiments/`). The engine work it
 needs, in order, each its own plan in `docs/plans/ready/`:
 
-1. `teach-skill-judge.md`: hidden skills on a pad, pre and post tests, judge v3.
-2. `agent-notebook-and-days.md`: memory that lasts, and days.
+1. `teach-skill-judge.md`: built (see Done); left is its first experiment, the noise floor as a
+   record (D-teach-skill experiment 1), and a grid pad and rule-based skills for harder levels.
+2. `agent-notebook-and-days.md`: the notebook is built; days and reflection are left.
 3. `text-twin.md`: the same scenario without a body.
 4. `zones.md`, `survey-probes.md`, `populations.md`: what the academy needs.
 5. `join-as-player.md`.

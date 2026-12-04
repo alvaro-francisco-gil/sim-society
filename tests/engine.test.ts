@@ -8,7 +8,9 @@ import { Notebook } from "../src/agent/notebook.js";
 import { Observation, renderObservation } from "../src/agent/observation.js";
 import { ScriptedBackend } from "../src/llm/scripted.js";
 import { RunLog } from "../src/sim/log.js";
-import { Body, runScenario } from "../src/sim/run.js";
+import { Body, Phase, runScenario } from "../src/sim/run.js";
+import { Teach, briefs, describePattern, patternFor, wrongPattern } from "../src/sim/teach.js";
+import { WOOL } from "../src/world/minecraft/pad.js";
 import { Scenario, loadScenario } from "../src/sim/scenario.js";
 import { compareRuns } from "../src/sim/compare.js";
 import { JUDGE_VERSION, gini, judge } from "../src/judge/metrics.js";
@@ -148,6 +150,74 @@ describe("the notebook", () => {
     const log = new RunLog(mkdtempSync(join(tmpdir(), "sim-run-")), Date.now());
     await runScenario({ scenario, scenarioSha256: "x", backend, bodies: [body], log, runId: "r", seed: 1, t0: Date.now(), world: {} });
     expect(systems[1]).toContain("- remember red");
+  });
+});
+
+describe("the teach-skill task", () => {
+  const base = { seed: 7, slots: 6, kinds: 4, students: ["Ana", "Bruno"], testSeconds: 30, teachSeconds: 60 };
+  const scenario = (teach: Record<string, unknown>, budget = 200) => ({
+    id: "t", description: "", world: "w", agents: [{ name: "Tea", description: "" }, { name: "Ana", description: "" }, { name: "Bruno", description: "" }],
+    budget: { seconds: budget, stepsPerAgent: 100 }, teach,
+  });
+  it("draws the same pattern from the same seed, from the first K kinds", () => {
+    const p = patternFor(7, 6, 4);
+    expect(p).toEqual(patternFor(7, 6, 4));
+    expect(p).not.toEqual(patternFor(8, 6, 4));
+    expect(p.every((b) => WOOL.slice(0, 4).includes(b as never))).toBe(true);
+  });
+  it("gives the wrong teacher a pattern wrong in every slot, without drawing another seed", () => {
+    const p = patternFor(7, 6, 4), w = wrongPattern(p, 4);
+    expect(w.every((b, i) => b !== p[i] && WOOL.slice(0, 4).includes(b as never))).toBe(true);
+  });
+  it("refuses sealed skills unless the scenario says so, and checks roles and the budget", () => {
+    expect(Scenario.safeParse(scenario({ ...base, condition: "dialogue", teacher: "Tea" })).success).toBe(true);
+    const sealed = Scenario.safeParse(scenario({ ...base, seed: 1000, condition: "no-teacher" }));
+    expect(sealed.success).toBe(false);
+    expect(JSON.stringify(sealed.error)).toMatch(/sealed skill/);
+    expect(Scenario.safeParse(scenario({ ...base, seed: 1000, sealed: true, condition: "no-teacher" })).success).toBe(true);
+    expect(JSON.stringify(Scenario.safeParse(scenario({ ...base, condition: "dialogue" })).error)).toMatch(/needs a teacher/);
+    expect(JSON.stringify(Scenario.safeParse(scenario({ ...base, condition: "manual", teacher: "Tea" })).error)).toMatch(/has no teacher/);
+    expect(JSON.stringify(Scenario.safeParse(scenario({ ...base, condition: "no-teacher", students: ["Zoe"] })).error)).toMatch(/Zoe is not one/);
+    expect(JSON.stringify(Scenario.safeParse(scenario({ ...base, condition: "no-teacher" }, 100)).error)).toMatch(/shorter than the protocol/);
+  });
+  it("tells the pattern only to whom the condition says", () => {
+    const p = patternFor(7, 6, 4), said = describePattern(p);
+    const t = (condition: string) => briefs(Teach.parse({ ...base, condition, ...(["dialogue", "demonstration", "wrong-teacher"].includes(condition) ? { teacher: "Tea" } : {}) }), p);
+    for (const c of ["dialogue", "demonstration", "manual", "no-teacher", "wrong-teacher", "told"]) expect(t(c).pre).not.toContain(said);
+    expect(t("dialogue").teacher).toContain(said);
+    expect(t("dialogue").lesson).not.toContain(said);
+    expect(t("manual").lesson).toContain(said);
+    expect(t("manual").post).not.toContain(said);
+    expect(t("told").post).toContain(said);
+    expect(t("wrong-teacher").teacher).not.toContain(said);
+    expect(t("wrong-teacher").teacher).toContain(describePattern(wrongPattern(p, 4)));
+    expect(t("demonstration").actions.teacher).toEqual(["place_at", "wait"]);
+    expect(t("dialogue").actions.test).toEqual(["place_at", "note", "wait"]);
+  });
+  it("runs phases in order, each with its agents, instructions and actions; the notebook carries over", async () => {
+    const s = Scenario.parse({ id: "t", description: "", world: "w", agents: [{ name: "Tea", description: "" }, { name: "Ana", description: "" }], budget: { seconds: 60, stepsPerAgent: 1000 } });
+    const fake = (name: string): Body => ({ name, quit() {}, observe: (last) => obs({ lastResult: last }), execute: async () => { await new Promise((r) => setTimeout(r, 100)); return { ok: true, message: "done" }; } });
+    const calls: { agent: string; system: string }[] = [];
+    const backend = new ScriptedBackend("ph", (req) => {
+      const agent = req.system.includes("You are Tea") ? "Tea" : "Ana";
+      calls.push({ agent, system: req.system });
+      return req.system.includes("LESSON") && agent === "Ana" && !req.system.includes("red first") ? '{"action":"note","text":"red first"}' : '{"action":"wait","seconds":1}';
+    });
+    const order: string[] = [];
+    const phase = (name: string, agents: string[], brief: string): Phase => ({
+      name, seconds: 1.5, agents, brief: () => brief, actions: () => ["note", "wait"],
+      before: async () => { order.push(`before ${name}`); }, after: async () => { order.push(`after ${name}`); },
+    });
+    const log = new RunLog(mkdtempSync(join(tmpdir(), "sim-run-")), Date.now());
+    await runScenario({ scenario: s, scenarioSha256: "x", backend, bodies: [fake("Tea"), fake("Ana")], log, runId: "r", seed: 1, t0: Date.now(), world: {},
+      phases: [phase("pre", ["Ana"], "TEST one"), phase("lesson", ["Tea", "Ana"], "LESSON"), phase("post", ["Ana"], "TEST two")] });
+    expect(order).toEqual(["before pre", "after pre", "before lesson", "after lesson", "before post", "after post"]);
+    expect(calls.filter((c) => c.agent === "Tea").every((c) => c.system.includes("LESSON"))).toBe(true);
+    const post = calls.filter((c) => c.system.includes("TEST two"));
+    expect(post.length).toBeGreaterThan(0);
+    expect(post[0].system).toContain("- red first");
+    const events = readFileSync(log.eventsPath, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    expect(events.filter((e) => e.type === "phase").map((e) => e.name)).toEqual(["pre", "lesson", "post"]);
   });
 });
 

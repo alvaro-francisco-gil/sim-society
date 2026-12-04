@@ -6,8 +6,10 @@ import { Grove, groundY } from "../world/minecraft/grove.js";
 import { health, rcon, reset, restore, snapshot, stagedFor } from "../world/minecraft/server.js";
 import { RunLog } from "./log.js";
 import { judgeRun } from "../judge/metrics.js";
-import { AgentSummary, runScenario } from "./run.js";
+import { AgentSummary, Phase, runScenario } from "./run.js";
 import { Scenario } from "./scenario.js";
+import { Pad, WOOL } from "../world/minecraft/pad.js";
+import { briefs, patternFor } from "./teach.js";
 
 export interface MinecraftRunOptions {
   scenario: Scenario;
@@ -49,9 +51,11 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     if (staged) log.event({ type: "setup", command: `staged snapshot ${o.snapshot}: agents rejoin where it left them` });
     const center = staged ? undefined : await place(scenario, log);
     const seasons = scenario.commons ? await startSeasons(scenario, center, bodies, log) : undefined;
+    const phases = scenario.teach ? await teachPhases(scenario, center, bodies, log) : undefined;
     const summaries = await runScenario({
       scenario, scenarioSha256: o.scenarioSha256, backend: o.backend, bodies, log, runId, seed: o.seed, t0,
       world: { kind: "minecraft", version, worldSeed: env("MINECRAFT_SEED", "sim-society-0"), freshWorld: o.freshWorld, snapshot: o.snapshot, snapshotHash },
+      phases,
     });
     seasons?.end();
     log.writeJson("judge.json", judgeRun(log.dir));
@@ -106,6 +110,86 @@ async function startSeasons(scenario: Scenario, center: { x: number; z: number }
       log.event({ type: "world", season, final: true, standing: grove.standing(eye).length, capacity: grove.capacity });
     },
   };
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * The teach-skill protocol (src/sim/teach.ts) in the world: a practice pad beside the placement,
+ * one test pad per student in a row to the south (spacing apart, so no student sees another's
+ * test up close), and a lodge further west where the teacher waits while students are tested.
+ * Pre-test, lesson, post-test; each test ends with every pad read back into the log.
+ */
+async function teachPhases(scenario: Scenario, center: { x: number; z: number } | undefined, bodies: MinecraftBody[], log: RunLog): Promise<Phase[]> {
+  const t = scenario.teach!;
+  if (!center) throw new Error("a teach-skill task needs a placement centre; staged snapshots do not carry one yet");
+  const pattern = patternFor(t.seed, t.slots, t.kinds);
+  const b = briefs(t, pattern);
+  const body = (n: string) => bodies.find((x) => x.name === n)!;
+  const eye = bodies[0].bot;
+  const x0 = center.x + 10;
+  const practice = new Pad("practice", { x: x0, z: center.z }, t.slots, rcon);
+  const pads = new Map(t.students.map((n, i) => [n, new Pad(`test-${n}`, { x: x0, z: center.z + t.spacing * (i + 1) }, t.slots, rcon)]));
+  const lodge = new Pad("lodge", { x: center.x - 40, z: center.z }, 1, rcon);
+  for (const p of [practice, ...pads.values(), lodge])
+    for (const output of p.build(groundY(eye, Math.round(p.center.x), p.origin.z))) log.event({ type: "setup", command: `build pad ${p.name}`, output });
+  log.event({
+    type: "world", teach: "setup", condition: t.condition, seed: t.seed, slots: t.slots, kinds: t.kinds,
+    pattern, taught: b.taught, students: t.students, ...(t.teacher ? { teacher: t.teacher } : {}),
+  });
+  const kinds = WOOL.slice(0, t.kinds);
+  const tp = (n: string, p: { x: number; y: number; z: number }) => log.event({ type: "setup", command: `tp ${n}`, output: rcon(`tp ${n} ${p.x + 0.5} ${p.y} ${p.z + 0.5}`) });
+  const handOut = (n: string) => { rcon(`clear ${n}`); for (const k of kinds) rcon(`give ${n} ${k} ${t.slots}`); };
+
+  const test = (which: "pre" | "post"): Phase => ({
+    name: `${which}-test`, seconds: t.testSeconds, agents: t.students, keepMemory: t.keepMemory,
+    brief: () => (which === "pre" ? b.pre : b.post),
+    actions: () => b.actions.test,
+    before: async () => {
+      if (t.teacher) { rcon(`clear ${t.teacher}`); tp(t.teacher, lodge.front); body(t.teacher).worldStatus = undefined; }
+      for (const n of t.students) {
+        const pad = pads.get(n)!, me = body(n);
+        pad.clear();
+        handOut(n);
+        tp(n, pad.front);
+        me.pads = [pad];
+        me.worldStatus = () => [`your pad: ${pad.describe(me.bot)}`];
+      }
+      rcon("kill @e[type=item]");
+      await sleep(2500); // the clients receive the new place and the blocks
+    },
+    after: async () => {
+      await sleep(800); // the last block placed reaches the clients
+      for (const n of t.students) log.event({ type: "world", teach: "test", test: which, agent: n, pad: pads.get(n)!.read(body(n).bot) });
+    },
+  });
+
+  const lesson: Phase = {
+    name: "lesson", seconds: t.teachSeconds, agents: [...t.students, ...(t.teacher ? [t.teacher] : [])], keepMemory: t.keepMemory,
+    brief: (n) => (n === t.teacher ? b.teacher : b.lesson),
+    actions: (n) => (n === t.teacher ? b.actions.teacher : b.actions.student),
+    before: async () => {
+      practice.clear();
+      const demo = t.condition === "demonstration";
+      t.students.forEach((n, i) => {
+        rcon(`clear ${n}`);
+        tp(n, practice.front.offset(i - Math.floor(t.students.length / 2), 0, 2));
+        const me = body(n);
+        me.pads = [];
+        me.worldStatus = demo ? () => [`the practice pad: ${practice.describe(me.bot)}`] : undefined;
+      });
+      if (t.teacher) {
+        const me = body(t.teacher);
+        if (demo) handOut(t.teacher); else rcon(`clear ${t.teacher}`);
+        tp(t.teacher, practice.front);
+        me.pads = demo ? [practice] : [];
+        me.worldStatus = demo ? () => [`the practice pad: ${practice.describe(me.bot)}`] : undefined;
+      }
+      rcon("kill @e[type=item]");
+      await sleep(2500);
+    },
+  };
+  return [test("pre"), lesson, test("post")];
 }
 
 /** Clears every agent and puts them where the scenario says, on clean ground. Returns the centre. */

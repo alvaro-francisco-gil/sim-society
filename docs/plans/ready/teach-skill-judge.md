@@ -2,7 +2,7 @@
 
 **Priority:** high
 **Gate:** none
-**Next:** a `place_at` action on a pad, then the skill family and judge v3
+**Next:** the noise floor as an experiment record (D-teach-skill 1, waits for the go on experiments); built: pads, place_at, the protocol, judge v3 (engine.md, Done)
 
 **Goal.** EducationQ's teacher, student and test, with the world as the evaluator: a student's knowledge is what it
 can build alone afterwards. Engine addition 1, approved by Álvaro 2026-12-04 ("i love everything u propose"). This
