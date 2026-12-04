@@ -1,0 +1,21 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      # The research layer's checks (agent-research checks.md 0.1.0). They run once the ledger exists.
+      - name: ledger check
+        if: hashFiles('docs/experiments/ledger.md') != ''
+        run: pnpm research:ledger
+      - name: research map
+        if: hashFiles('docs/knowledge/research-map.md') != ''
+        run: pnpm research:map --check
