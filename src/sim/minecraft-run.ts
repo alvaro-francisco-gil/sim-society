@@ -1,4 +1,11 @@
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { Vec3 } from "vec3";
+import type { Action } from "../agent/actions.js";
+import {
+  BEACON_DEFAULTS, BeaconConfig, ContactRecord, PressRecord, Tag, TalkLedger, TruthRecord, Vec, Zone,
+  gaussian, loggerText, roomTags, scan, solidBlocksOnLine, toCsv,
+} from "../world/beacons.js";
 import { env, simHome } from "../env.js";
 import { LlmBackend } from "../llm/backend.js";
 import { MinecraftBody } from "../world/minecraft/body.js";
@@ -52,12 +59,14 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     const center = staged ? undefined : await place(scenario, log);
     const seasons = scenario.commons ? await startSeasons(scenario, center, bodies, log) : undefined;
     const phases = scenario.teach ? await teachPhases(scenario, center, bodies, log) : undefined;
+    const beacons = scenario.beacons ? startBeacons(scenario, center, bodies, log, o.seed, t0) : undefined;
     const summaries = await runScenario({
       scenario, scenarioSha256: o.scenarioSha256, backend: o.backend, bodies, log, runId, seed: o.seed, t0,
       world: { kind: "minecraft", version, worldSeed: env("MINECRAFT_SEED", "sim-society-0"), freshWorld: o.freshWorld, snapshot: o.snapshot, snapshotHash },
       phases,
     });
     seasons?.end();
+    beacons?.end();
     log.writeJson("judge.json", judgeRun(log.dir));
     return { runId, dir: log.dir, summaries };
   } finally {
@@ -113,6 +122,57 @@ async function startSeasons(scenario: Scenario, center: { x: number; z: number }
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Digital beacons: a sensor beside the agents, on its own clock. Every scan each agent's name tag
+ * hears the others and the room tags (src/world/beacons.ts), with walls read from the world.
+ * The run's talk, read from the log as it is written, is the ground truth for "they interacted".
+ */
+function startBeacons(scenario: Scenario, center: { x: number; z: number } | undefined, bodies: MinecraftBody[], log: RunLog, seed: number, t0: number) {
+  const c: BeaconConfig = { ...BEACON_DEFAULTS, ...scenario.beacons };
+  const eye = bodies[0].bot;
+  const zones: Zone[] = center ? scenario.zones.map((z) => ({ name: z.name, x1: center.x + z.x1, z1: center.z + z.z1, x2: center.x + z.x2, z2: center.z + z.z2 })) : [];
+  const rooms = roomTags(zones, (x, z) => groundY(eye, x, z));
+  const chest = (b: MinecraftBody): Vec => { const p = b.bot.entity.position; return { x: p.x, y: p.y + 1.2, z: p.z }; };
+  const people = bodies.map((b, i): Tag => ({ id: i + 1, name: b.name, kind: "person", pos: chest(b) }));
+  log.event({ type: "world", beacons: "setup", config: c, zones, tags: [...people, ...rooms].map(({ id, name, kind, pos }) => ({ id, name, kind, ...(kind === "room" ? { pos } : {}) })) });
+
+  const talk = new TalkLedger(c), presses: PressRecord[] = [];
+  const byName = new Map(bodies.map((b, i) => [b.name, { body: b, id: i + 1 }]));
+  log.listen((e) => {
+    if (e.type !== "action" || !e.agent) return;
+    const a = e.action as Action, who = byName.get(e.agent);
+    if (!who) return;
+    if (a.action === "whisper") talk.spoke(e.t, e.agent, a.player);
+    else if (a.action === "say") talk.spoke(e.t, e.agent, undefined, chest(who.body));
+    else if (a.action === "press") presses.push({ t: e.t, name: e.agent, id: who.id });
+  });
+
+  const solid = (x: number, y: number, z: number) => eye.blockAt(new Vec3(x, y, z))?.boundingBox === "block";
+  const noise = gaussian(seed * 7919 + 17);
+  const contacts: ContactRecord[] = [], truth: TruthRecord[] = [];
+  const tick = () => {
+    const t = Date.now() - t0;
+    for (const p of people) p.pos = chest(byName.get(p.name)!.body);
+    const posOf = (n: string) => people.find((p) => p.name === n)?.pos;
+    const r = scan(c, t, [...people, ...rooms], (a, b) => solidBlocksOnLine(a, b, solid), noise, zones, (a, b) => talk.talked(t, a, b, posOf));
+    contacts.push(...r.contacts);
+    truth.push(...r.truth);
+  };
+  tick();
+  const timer = setInterval(tick, c.scanSeconds * 1000);
+  return {
+    end() {
+      clearInterval(timer);
+      const tags = [...people, ...rooms];
+      writeFileSync(join(log.dir, "beacons.csv"), toCsv(contacts.map((r) => ({ t_ms: r.t, observer: r.observer, observer_id: r.observerId, observed: r.observed, observed_id: r.observedId, observed_kind: r.kind, rssi: r.rssi })), ["t_ms", "observer", "observer_id", "observed", "observed_id", "observed_kind", "rssi"]));
+      writeFileSync(join(log.dir, "beacons-truth.csv"), toCsv(truth.map((r) => ({ t_ms: r.t, a: r.a, b: r.b, distance: r.distance, same_zone: r.sameZone, zone_a: r.zoneA, zone_b: r.zoneB, blocks_between: r.blocksBetween, talked: r.talked })), ["t_ms", "a", "b", "distance", "same_zone", "zone_a", "zone_b", "blocks_between", "talked"]));
+      writeFileSync(join(log.dir, "beacons-presses.csv"), toCsv(presses.map((p) => ({ t_ms: p.t, name: p.name, id: p.id })), ["t_ms", "name", "id"]));
+      writeFileSync(join(log.dir, "beacons.log"), loggerText(new Date(t0), Date.now() - t0, tags, contacts, presses));
+      log.event({ type: "world", beacons: "end", contacts: contacts.length, scans: truth.length && people.length > 1 ? truth.length / ((people.length * (people.length - 1)) / 2) : 0, presses: presses.length });
+    },
+  };
+}
 
 /**
  * The teach-skill protocol (src/sim/teach.ts) in the world: a practice pad beside the placement,

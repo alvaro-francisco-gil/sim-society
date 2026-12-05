@@ -25,6 +25,7 @@ Why the layers and what was decided: `docs/decisions/`. Where the engine is goin
 | `src/llm/` | Model backends behind one interface: `openai-compatible` (vLLM, self-hosted), `claude-cli` (the Claude subscription, plumbing tests only), `scripted` (tests and controls) |
 | `src/agent/` | The mind: observation → prompt → one JSON action, validated (`actions.ts`), with a retry and bounded memory |
 | `src/world/minecraft/` | The body (Mineflayer: perceive, act) and the server control (Docker, RCON) |
+| `src/world/beacons.ts` | Digital beacons: simulated proximity name tags and room tags, with the ground truth they stand for (`beacons*.csv`, `beacons.log` per run) |
 | `src/judge/` | **The frozen judge**: every reported number, computed from a run's log alone (`judge.json` per run, `pnpm sim judge <run>`) |
 | `src/sim/` | Scenario schema, the runner (one loop per agent, budgets), the Minecraft run and staging, the run log, run comparison, the CLI |
 | `scenarios/` | Scenario files. `hello-world.json`, `grove-commons.json` (GovSim's regrowing commons as a grove of trees) and `teach-skill.json` (a teacher, three students, a dev skill) are plumbing checks until an experiment record names them |

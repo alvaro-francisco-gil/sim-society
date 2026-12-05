@@ -51,6 +51,20 @@ export const Scenario = z.object({
   /** The teach-skill task: a pattern taught and tested on pads, in phases (src/sim/teach.ts).
    *  Each phase sets its own actions; the scenario's actions are not used. */
   teach: Teach.optional(),
+  /** Named areas, in blocks relative to the placement centre (x1..x2, z1..z2). With beacons,
+   *  each carries a room tag at its centre. */
+  zones: z.array(z.object({
+    name: z.string().regex(/^[a-z0-9-]+$/), x1: z.number().int(), z1: z.number().int(), x2: z.number().int(), z2: z.number().int(),
+  })).default([]),
+  /** Digital beacons (src/world/beacons.ts): every agent wears a proximity name tag and every zone
+   *  has a room tag. Defaults follow the real tags: a scan every 7 s, contacts with people kept at
+   *  −80 dBm and above, with rooms at −100. Written to beacons.csv, beacons-truth.csv, beacons.log. */
+  beacons: z.object({
+    scanSeconds: z.number().min(1), rssiAt1m: z.number(), pathLossExponent: z.number().min(1),
+    wallDb: z.number().min(0), noiseDb: z.number().min(0),
+    personThresholdDbm: z.number(), roomThresholdDbm: z.number(),
+    talkWindowSeconds: z.number().min(1), talkBlocks: z.number().min(1),
+  }).partial().optional(),
 }).superRefine((s, ctx) => {
   if (s.teach) for (const message of teachProblems(s.teach, s.agents.map((a) => a.name), s.budget.seconds)) ctx.addIssue({ code: "custom", path: ["teach"], message });
   if (s.teach && s.commons) ctx.addIssue({ code: "custom", path: ["teach"], message: "a scenario has a grove or a teach-skill task, not both" });

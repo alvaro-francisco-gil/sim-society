@@ -15,8 +15,13 @@ export class RunLog {
     mkdirSync(dir, { recursive: true });
     this.eventsPath = join(dir, "events.jsonl");
   }
+  private listeners: ((e: RunEvent) => void)[] = [];
+  /** Calls back on every event as it is written: sensors that watch the run, such as the beacons. */
+  listen(f: (e: RunEvent) => void): void { this.listeners.push(f); }
   event(e: Omit<RunEvent, "t">): void {
-    appendFileSync(this.eventsPath, JSON.stringify({ t: Date.now() - this.t0, ...e }) + "\n");
+    const full = { t: Date.now() - this.t0, ...e } as RunEvent;
+    appendFileSync(this.eventsPath, JSON.stringify(full) + "\n");
+    for (const f of this.listeners) f(full);
   }
   writeJson(name: string, value: unknown): void {
     writeFileSync(join(this.dir, name), JSON.stringify(value, null, 2) + "\n");
