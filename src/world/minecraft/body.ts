@@ -298,7 +298,15 @@ export class MinecraftBody {
         const floor = b.blockAt(at.offset(0, -1, 0));
         if (!floor) throw new Error(`slot ${a.slot} is out of sight`);
         await b.equip(item.id, "hand");
-        await b.placeBlock(floor, new Vec3(0, 1, 0));
+        try {
+          await b.placeBlock(floor, new Vec3(0, 1, 0));
+        } catch {
+          // The server sometimes refuses a placement from the edge of the stand spot, and then every
+          // retry from there (2026-12-05, one student of four, slot 4 of 9): step onto it and try once more.
+          await this.walk(new goals.GoalNear(stand.x, stand.y, stand.z, 0), this.walkMs);
+          await new Promise((r) => setTimeout(r, 300));
+          await b.placeBlock(floor, new Vec3(0, 1, 0));
+        }
         if (b.blockAt(at)?.name !== a.block) throw new Error(`the ${a.block} did not stay in slot ${a.slot}`);
         return { ok: true, message: `you put ${a.block} in slot ${a.slot}` };
       }
