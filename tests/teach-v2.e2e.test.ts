@@ -13,7 +13,7 @@ import { WOOL } from "../src/world/minecraft/pad.js";
 import { baseSnapshot } from "./e2e-world.js";
 
 /**
- * teach-skill@2's noise floor (experiment 2026-12-05-noise-floor-v2): on 9-slot sand pads, scripted
+ * teach-skill@2's noise floor (experiments 2026-12-05-noise-floor-v2 and -v2b): on 9-slot sand pads, scripted
  * students who know the skill lay it right in the post-test of `told`, and students who guess score
  * near chance, so the world grades a rule-following student and the skill cannot be guessed.
  */
@@ -60,7 +60,8 @@ async function run(condition: "told" | "no-teacher", seed: number) {
   return { events, teaching };
 }
 
-for (const seed of [0, 1]) {
+// NOISE_SEEDS=2,3 runs other dev skills (experiments name the seeds they ran).
+for (const seed of (process.env.NOISE_SEEDS ?? "0,1").split(",").map(Number)) {
   describe(`the teach-skill@2 noise floor, seed ${seed}`, () => {
     let told: Awaited<ReturnType<typeof run>>, guess: Awaited<ReturnType<typeof run>>;
     beforeAll(async () => {
