@@ -45,7 +45,10 @@ function student(pattern: string[], seed: number) {
     const me = /You are (\w+)/.exec(req.system)![1];
     const i = knows ? now.findIndex((b, k) => b !== pattern[k]) : now.indexOf("empty");
     if (i < 0) return '{"action":"wait","seconds":3}';
-    const block = knows ? pattern[i] : WOOL[h(`${me}:${seed}:${i}:${req.system.slice(0, 60)}`) % KINDS];
+    // A hash of the slot alone cycles through the kinds slot by slot, which a repeating rule can match
+    // everywhere or nowhere (seed 2 scored 0 in 2026-12-05-noise-floor-v2b): scramble it first.
+    const mix = (x: number) => { x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); return (x ^ (x >>> 16)) >>> 0; };
+    const block = knows ? pattern[i] : WOOL[mix(h(`${me}:${seed}:${i}:${req.system.slice(0, 60)}`)) % KINDS];
     return JSON.stringify({ action: "place_at", block, slot: i + 1 });
   });
 }
