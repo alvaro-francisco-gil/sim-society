@@ -103,6 +103,8 @@ The world and the model, when you want a live run:
     pnpm sim stage scenarios/hello-world.json hello-world --world base   # place agents once, save
     pnpm sim run scenarios/hello-world.json --backend scripted --world hello-world  # identical start
     pnpm sim compare <run-id> <run-id>   # where two runs part
+    pnpm sim view last            # replay a run in the browser: map, talk, actions, beacons, scores
+                                  # watching live and recording: docs/watching.md
 
 ## Long-term repo health
 <!-- base:health -->
