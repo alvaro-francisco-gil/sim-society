@@ -10,3 +10,5 @@ a 1 to 5 item on belonging or interest). The answer is logged, not shown to othe
 
 - The answers are a self-report signal next to the behavioural ones; where they disagree is itself a result.
 - Questions are scenario data, so wording is varied and versioned; the judge counts them.
+- Built already (2026-12-05): the name tag's button, a `press` action a scenario can offer, written to
+  `beacons-presses.csv` and to the tags' log as self-report times. A probe answer of "yes" can be logged the same way.

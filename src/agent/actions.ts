@@ -19,6 +19,7 @@ export const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("look_in_chest") }),
   z.object({ action: z.literal("place_at"), block: name, slot: z.number().int().min(1).max(32) }),
   z.object({ action: z.literal("note"), text: z.string().min(1).max(300) }),
+  z.object({ action: z.literal("press") }),
 ]);
 export type Action = z.infer<typeof Action>;
 
@@ -41,11 +42,16 @@ const DOCS: [ActionName, string][] = [
   ["place_at", '{"action":"place_at","block":"red_wool","slot":1}   put a block from your inventory into a slot of the pad next to you (replaces what is there)'],
   ["note", '{"action":"note","text":"..."}                      write in your notebook; only you read it, and you keep it'],
   ["wait", '{"action":"wait","seconds":5}                      do nothing for a while (max 15)'],
+  ["press", '{"action":"press"}                                 press the button on your name tag when something moves you'],
 ];
 
-/** How to answer, listing only the actions a scenario allows (all when none are named). */
+/** Offered only when a scenario names them: a world without name tags has no button to press. */
+const OPT_IN: readonly ActionName[] = ["press"];
+const offered = (allowed?: readonly ActionName[]) => allowed ?? ACTION_NAMES.filter((n) => !OPT_IN.includes(n));
+
+/** How to answer, listing only the actions a scenario allows (all but the opt-in ones when none are named). */
 export function actionDocs(allowed?: readonly ActionName[]): string {
-  const lines = DOCS.filter(([n]) => !allowed || allowed.includes(n)).map(([, l]) => l);
+  const lines = DOCS.filter(([n]) => offered(allowed).includes(n)).map(([, l]) => l);
   return `Reply with exactly one JSON object and nothing else. Optionally include "thought" (one short sentence, private).\nActions:\n${lines.join("\n")}`;
 }
 export const ACTION_DOCS = actionDocs();
@@ -69,7 +75,7 @@ export function parseDecision(text: string, allowed?: readonly ActionName[]): De
       delete obj.thought;
       const r = Action.safeParse(obj);
       if (!r.success) throw new Error(`invalid action: ${r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
-      if (allowed && !allowed.includes(r.data.action)) throw new Error(`${r.data.action} is not possible here; the actions are ${allowed.join(", ")}`);
+      if (!offered(allowed).includes(r.data.action)) throw new Error(`${r.data.action} is not possible here; the actions are ${offered(allowed).join(", ")}`);
       return { action: r.data, thought };
     }
   }

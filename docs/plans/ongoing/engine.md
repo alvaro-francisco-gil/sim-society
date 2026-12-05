@@ -137,6 +137,22 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
   second, the same line again and again, because a note cost nothing; writing now takes 2 s
   and a note equal to the last one is refused.
 
+- **Digital beacons and zones** (2026-12-05; Álvaro: "could we have digital beacons in the
+  minecraft simulation ... to measure who got close to who?"). A scenario's `beacons` gives every
+  agent a simulated BLE proximity name tag, and every `zones` entry (named areas, relative to the
+  placement centre) a room tag. On its own clock (every 7 s, as the real tags), each tag hears the
+  others: a log-distance path-loss model (−60 dBm at 1 block, exponent 3), 12 dB lost per solid
+  block on the line between (the radio passes walls poorly), seeded noise; kept only at −80 dBm
+  and above for people (about 4–5 blocks) and −100 for rooms (about 20). Both directions are
+  separate readings. A `press` action (offered only when a scenario names it) is the tag's
+  self-report button. Each run writes `beacons.csv` (contacts), `beacons-truth.csv` (for every
+  pair at every scan: exact distance, rooms, blocks between, whether they talked in the last 15
+  s), `beacons-presses.csv`, and `beacons.log` in the real tags' logger text format, so analysis
+  written for real tags reads a simulated run whose truth is known. Not modelled yet: body
+  shadowing, eco mode, missed scans, readout faults. `tests/beacons.e2e.test.ts`: two agents
+  together are recorded both ways at every scan, one 30 blocks off and one 3 blocks away behind
+  a stone wall never are.
+
 ## Known rough edges
 
 - Peaceful mode keeps hunger full, so `eat` always refuses until a scenario uses another difficulty.
@@ -152,5 +168,6 @@ needs, in order, each its own plan in `docs/plans/ready/`:
    record (D-teach-skill experiment 1), and a grid pad and rule-based skills for harder levels.
 2. `agent-notebook-and-days.md`: the notebook is built; days and reflection are left.
 3. `text-twin.md`: the same scenario without a body.
-4. `zones.md`, `survey-probes.md`, `populations.md`: what the academy needs.
+4. `survey-probes.md`, `populations.md`: what the academy needs (zones and beacons are built;
+   rules on zones, who may enter when, come with the academy's structures).
 5. `join-as-player.md`.
