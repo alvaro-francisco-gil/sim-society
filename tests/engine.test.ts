@@ -9,7 +9,7 @@ import { Observation, renderObservation } from "../src/agent/observation.js";
 import { ScriptedBackend } from "../src/llm/scripted.js";
 import { RunLog } from "../src/sim/log.js";
 import { Body, Phase, runScenario } from "../src/sim/run.js";
-import { Teach, briefs, describePattern, patternFor, wrongPattern } from "../src/sim/teach.js";
+import { Teach, applyRule, briefs, describePattern, describeRule, patternFor, ruleFor, skillFor, wrongPattern, wrongRule } from "../src/sim/teach.js";
 import { WOOL } from "../src/world/minecraft/pad.js";
 import { Scenario, loadScenario } from "../src/sim/scenario.js";
 import { compareRuns } from "../src/sim/compare.js";
@@ -182,7 +182,10 @@ describe("the teach-skill task", () => {
   });
   it("tells the pattern only to whom the condition says", () => {
     const p = patternFor(7, 6, 4), said = describePattern(p);
-    const t = (condition: string) => briefs(Teach.parse({ ...base, condition, ...(["dialogue", "demonstration", "wrong-teacher"].includes(condition) ? { teacher: "Tea" } : {}) }), p);
+    const t = (condition: string) => {
+      const teach = Teach.parse({ ...base, condition, ...(["dialogue", "demonstration", "wrong-teacher"].includes(condition) ? { teacher: "Tea" } : {}) });
+      return briefs(teach, skillFor(teach));
+    };
     for (const c of ["dialogue", "demonstration", "manual", "no-teacher", "wrong-teacher", "told"]) expect(t(c).pre).not.toContain(said);
     expect(t("dialogue").teacher).toContain(said);
     expect(t("dialogue").lesson).not.toContain(said);
@@ -193,6 +196,44 @@ describe("the teach-skill task", () => {
     expect(t("wrong-teacher").teacher).toContain(describePattern(wrongPattern(p, 4)));
     expect(t("demonstration").actions.teacher).toEqual(["place_at", "wait"]);
     expect(t("dialogue").actions.test).toEqual(["place_at", "note", "wait"]);
+  });
+  it("version 2: a seeded rule of different kinds, an end block, reversed on sand", () => {
+    const r = ruleFor(7, 4, 3);
+    expect(r).toEqual(ruleFor(7, 4, 3));
+    expect(new Set(r.sequence).size).toBe(r.sequence.length);
+    expect(r.sequence).not.toContain(r.end);
+    expect([2, 3]).toContain(r.sequence.length);
+    const stone = applyRule(r, 9, "smooth_stone");
+    expect(stone.slice(0, r.sequence.length)).toEqual(r.sequence);
+    expect(stone[8]).toBe(r.end);
+    expect(applyRule(r, 9, "sand")).toEqual([...stone].reverse());
+    expect(applyRule(ruleFor(7, 4, 2), 9, "sand")).toEqual(applyRule(ruleFor(7, 4, 2), 9, "smooth_stone"));
+    expect(ruleFor(7, 4, 1).end).toBeUndefined();
+    const w = wrongRule(r, 4);
+    const ws = applyRule(w, 9, "sand"), rs = applyRule(r, 9, "sand");
+    expect(ws.every((b, i) => b !== rs[i])).toBe(true);
+    expect(describeRule(r)).toContain(r.end!);
+    expect(describeRule(r)).toMatch(/sand/);
+  });
+  it("version 2: the test pad differs from the practice pad, so a copied example fails", () => {
+    const v2 = { ...base, version: 2, level: 3, slots: 9, practiceSlots: 6 };
+    const teach = Teach.parse({ ...v2, condition: "demonstration", teacher: "Tea" });
+    const skill = skillFor(teach);
+    expect(skill.testGround).toBe("sand");
+    expect(skill.pattern).toHaveLength(9);
+    expect(skill.taughtExample).toHaveLength(6);
+    const copied = skill.taughtExample.concat(Array(3).fill("empty"));
+    expect(copied.filter((b, i) => b === skill.pattern[i]).length).toBeLessThan(9);
+    const b = briefs(teach, skillFor(teach));
+    expect(b.teacher).toContain(skill.text);
+    expect(b.teacher).toContain(describePattern(skill.taughtExample));
+    expect(b.pre).toMatch(/laid on sand/);
+    expect(b.pre).not.toContain(skill.text);
+    const told = Teach.parse({ ...v2, condition: "told" });
+    expect(briefs(told, skillFor(told)).post).toContain(skillFor(told).text);
+    expect(JSON.stringify(Scenario.safeParse(scenario({ ...v2, practiceSlots: 9, condition: "no-teacher" })).error)).toMatch(/practiceSlots different/);
+    expect(JSON.stringify(Scenario.safeParse(scenario({ ...v2, kinds: 3, condition: "no-teacher" })).error)).toMatch(/at least 4 kinds/);
+    expect(JSON.stringify(Scenario.safeParse(scenario({ ...base, practiceSlots: 4, condition: "no-teacher" })).error)).toMatch(/version 1 teaches/);
   });
   it("runs phases in order, each with its agents, instructions and actions; the notebook carries over", async () => {
     const s = Scenario.parse({ id: "t", description: "", world: "w", agents: [{ name: "Tea", description: "" }, { name: "Ana", description: "" }], budget: { seconds: 60, stepsPerAgent: 1000 } });
@@ -225,6 +266,19 @@ describe("scenarios", () => {
   it("every scenario file parses", () => {
     expect(loadScenario(join(import.meta.dirname, "../scenarios/hello-world.json")).scenario.agents).toHaveLength(2);
     expect(loadScenario(join(import.meta.dirname, "../scenarios/grove-commons.json")).scenario.actions).not.toContain("store");
+    expect(loadScenario(join(import.meta.dirname, "../scenarios/teach-skill.json")).scenario.teach?.version).toBe(1);
+    expect(loadScenario(join(import.meta.dirname, "../scenarios/teach-skill-v2.json")).scenario.teach?.version).toBe(2);
+  });
+  it("overrides change the scenario as run, and its hash", () => {
+    const file = join(import.meta.dirname, "../scenarios/teach-skill-v2.json");
+    const plain = loadScenario(file);
+    const o = loadScenario(file, ["teach.condition=manual", "teach.teacher=null", "teach.seed=3", "description=other words"]);
+    expect(o.scenario.teach).toMatchObject({ condition: "manual", seed: 3 });
+    expect(o.scenario.teach?.teacher).toBeUndefined();
+    expect(o.scenario.description).toBe("other words");
+    expect(o.sha256).not.toBe(plain.sha256);
+    expect(() => loadScenario(file, ["teach.seed=1000"])).toThrow(/sealed skill/);
+    expect(() => loadScenario(file, ["nothing.here=1"])).toThrow(/has no nothing/);
   });
 });
 

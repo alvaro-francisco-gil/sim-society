@@ -19,31 +19,37 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
        pnpm sim judge <run-id>
        pnpm sim view <run-id|last>      a replay of the run in the browser (view.html in its folder)
        pnpm sim run <scenario.json> [--backend openai|claude|scripted] [--seed N] [--reset]
+                    [--set path=value]... [--agent-model Name=model@baseUrl]...
 
   --backend openai    the self-hosted model server at LLM_BASE_URL (default)
   --backend claude    Claude through the logged-in Claude Code subscription (plumbing tests only)
   --backend scripted  a fixed policy, no model: a control, and a check of the world alone
   --world <snapshot>  restore a saved world first (pnpm mc:snapshot <name>): identical starts
-  --reset             start from a freshly generated world (same seed) before the run`;
+  --reset             start from a freshly generated world (same seed) before the run
+  --set path=value    change the scenario for this run: --set teach.condition=manual --set teach.seed=3
+  --agent-model Name=model@baseUrl   one agent thinks with another OpenAI-compatible server, e.g.
+                      --agent-model Tomas=AMead10/Llama-3.2-3B-Instruct-AWQ@http://127.0.0.1:8001/v1`;
+
+function openAi(model: string, baseUrl: string): LlmBackend {
+  return new OpenAiCompatibleBackend({
+    baseUrl, model, apiKey: env("LLM_API_KEY", "local"),
+    // Qwen3 thinks before answering unless told not to; one action does not need it.
+    extraBody: /qwen3/i.test(model) ? { chat_template_kwargs: { enable_thinking: false } } : undefined,
+  });
+}
 
 function backendFor(name: string): LlmBackend {
   if (name === "claude") return new ClaudeCliBackend(env("CLAUDE_MODEL", "haiku"));
   if (name === "scripted") return helloPolicy();
-  if (name === "openai") {
-    const model = env("LLM_MODEL");
-    return new OpenAiCompatibleBackend({
-      baseUrl: env("LLM_BASE_URL"), model, apiKey: env("LLM_API_KEY", "local"),
-      // Qwen3 thinks before answering unless told not to; one action does not need it.
-      extraBody: /qwen3/i.test(model) ? { chat_template_kwargs: { enable_thinking: false } } : undefined,
-    });
-  }
+  if (name === "openai") return openAi(env("LLM_MODEL"), env("LLM_BASE_URL"));
   throw new Error(`unknown backend ${name}`);
 }
 
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { backend: { type: "string", default: "openai" }, seed: { type: "string", default: "0" }, reset: { type: "boolean", default: false }, world: { type: "string" }, help: { type: "boolean" } },
+    options: { backend: { type: "string", default: "openai" }, seed: { type: "string", default: "0" }, reset: { type: "boolean", default: false }, world: { type: "string" }, help: { type: "boolean" },
+      set: { type: "string", multiple: true, default: [] }, "agent-model": { type: "string", multiple: true, default: [] } },
   });
   if (positionals[0] === "stage" && positionals[2]) {
     const hash = await stage(loadScenario(positionals[1]).scenario, positionals[2], values.world);
@@ -72,16 +78,24 @@ async function main(): Promise<void> {
   }
   if (values.help || positionals[0] !== "run" || !positionals[1]) { console.log(USAGE); process.exit(values.help ? 0 : 2); }
 
-  const { scenario, sha256 } = loadScenario(positionals[1]);
+  const { scenario, sha256 } = loadScenario(positionals[1], values.set);
   const backend = backendFor(values.backend!);
-  console.log(`${scenario.id}: ${scenario.agents.length} agents, ${backend.id}, up to ${scenario.budget.seconds} s`);
+  const agentBackends: Record<string, LlmBackend> = {};
+  for (const spec of values["agent-model"]!) {
+    const m = /^(\w+)=(.+)@(https?:\/\/.+)$/.exec(spec);
+    if (!m) throw new Error(`--agent-model is Name=model@baseUrl, not ${spec}`);
+    if (!scenario.agents.some((a) => a.name === m[1])) throw new Error(`${m[1]} is not one of the scenario's agents`);
+    agentBackends[m[1]] = openAi(m[2], m[3]);
+  }
+  console.log(`${scenario.id}: ${scenario.agents.length} agents, ${backend.id}${Object.keys(agentBackends).length ? ` (${Object.entries(agentBackends).map(([n, b]) => `${n}: ${b.id}`).join(", ")})` : ""}, up to ${scenario.budget.seconds} s`);
   const { dir, summaries } = await runInMinecraft({
-    scenario, scenarioSha256: sha256, backend, label: values.backend!, seed: Number(values.seed), freshWorld: values.reset!, snapshot: values.world,
+    scenario, scenarioSha256: sha256, backend, agentBackends: Object.keys(agentBackends).length ? agentBackends : undefined, label: values.backend!, seed: Number(values.seed), freshWorld: values.reset!, snapshot: values.world,
   });
   for (const s of summaries)
     console.log(`  ${s.name}: ${s.steps} steps, actions ${JSON.stringify(s.actions)}, ${s.failedActions} failed, ${s.noDecision} without a decision, inventory ${JSON.stringify(s.finalInventory)}`);
   const j = judgeRun(dir);
   console.log(`  judge v${j.judgeVersion}: gifts ${JSON.stringify(j.gifts)}, conversation ${JSON.stringify(j.conversation)}, together ${JSON.stringify(j.copresence)}, commons ${JSON.stringify(j.commons)}, inequality ${j.inequality}`);
+  if (j.teaching) console.log(`  teaching (${j.teaching.condition}, seed ${j.teaching.seed}): ${JSON.stringify(j.teaching.mean)}, chance ${j.teaching.chance}`);
   console.log(`log: ${dir}`);
   console.log(`replay: file://${writeView(dir)}`);
 }

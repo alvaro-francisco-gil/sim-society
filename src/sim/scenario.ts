@@ -71,7 +71,28 @@ export const Scenario = z.object({
 });
 export type Scenario = z.infer<typeof Scenario>;
 
-export function loadScenario(path: string): { scenario: Scenario; sha256: string } {
+/**
+ * Reads a scenario file, with overrides "path=value" (e.g. "teach.condition=manual",
+ * "teach.seed=3"; the value is read as JSON, else as text), so one file serves an experiment's
+ * conditions. With overrides the hash is of the scenario as run, and the manifest holds it whole.
+ */
+export function loadScenario(path: string, overrides: string[] = []): { scenario: Scenario; sha256: string } {
   const raw = readFileSync(path, "utf8");
-  return { scenario: Scenario.parse(JSON.parse(raw)), sha256: createHash("sha256").update(raw).digest("hex") };
+  if (!overrides.length) return { scenario: Scenario.parse(JSON.parse(raw)), sha256: createHash("sha256").update(raw).digest("hex") };
+  const obj = JSON.parse(raw) as Record<string, unknown>;
+  for (const o of overrides) {
+    const eq = o.indexOf("=");
+    if (eq < 1) throw new Error(`an override is path=value, not ${o}`);
+    const keys = o.slice(0, eq).split("."), text = o.slice(eq + 1);
+    let value: unknown;
+    try { value = JSON.parse(text); } catch { value = text; }
+    let at = obj;
+    for (const k of keys.slice(0, -1)) {
+      if (typeof at[k] !== "object" || at[k] === null) throw new Error(`${o}: the scenario has no ${k}`);
+      at = at[k] as Record<string, unknown>;
+    }
+    if (value === null) delete at[keys.at(-1)!]; else at[keys.at(-1)!] = value;
+  }
+  const final = JSON.stringify(obj);
+  return { scenario: Scenario.parse(obj), sha256: createHash("sha256").update(final).digest("hex") };
 }

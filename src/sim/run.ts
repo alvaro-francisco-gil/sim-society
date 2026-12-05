@@ -43,6 +43,8 @@ export interface RunOptions {
   scenario: Scenario;
   scenarioSha256: string;
   backend: LlmBackend;
+  /** Agents who think with another backend than the run's (a teacher of another model family). */
+  agentBackends?: Record<string, LlmBackend>;
   bodies: Body[];
   log: RunLog;
   runId: string;
@@ -81,6 +83,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   const manifest = {
     runId: o.runId, scenarioId: s.id, scenarioSha256: o.scenarioSha256, scenario: s,
     backend: o.backend.id, seed: o.seed,
+    ...(o.agentBackends ? { agentBackends: Object.fromEntries(Object.entries(o.agentBackends).map(([n, b]) => [n, b.id])) } : {}),
     code: { commit: git("rev-parse", "HEAD"), dirty: git("status", "--porcelain") !== "" },
     world: o.world, node: process.version, startedAt: new Date(o.t0).toISOString(),
   };
@@ -92,7 +95,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const persona = s.agents.find((a) => a.name === body.name)!;
     // A notebook when the agent can write in one.
     const notebook = !s.actions || s.actions.includes("note") || o.phases ? new Notebook() : undefined;
-    const mind = new LlmMind(o.backend, {
+    const mind = new LlmMind(o.agentBackends?.[body.name] ?? o.backend, {
       persona, world: s.world, memorySteps: s.mind.memorySteps, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: s.actions, notebook,
     });
     const sum: AgentSummary = { name: body.name, steps: 0, actions: {}, failedActions: 0, noDecision: 0, llmCalls: 0, llmMs: 0, inputTokens: 0, outputTokens: 0, finalInventory: {} };

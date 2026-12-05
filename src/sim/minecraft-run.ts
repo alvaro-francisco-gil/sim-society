@@ -16,12 +16,13 @@ import { judgeRun } from "../judge/metrics.js";
 import { AgentSummary, Phase, runScenario } from "./run.js";
 import { Scenario } from "./scenario.js";
 import { Pad, WOOL } from "../world/minecraft/pad.js";
-import { briefs, patternFor } from "./teach.js";
+import { briefs, skillFor } from "./teach.js";
 
 export interface MinecraftRunOptions {
   scenario: Scenario;
   scenarioSha256: string;
   backend: LlmBackend;
+  agentBackends?: Record<string, LlmBackend>;
   /** Short label for the run id, e.g. the backend's CLI name. */
   label: string;
   seed: number;
@@ -61,7 +62,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     const phases = scenario.teach ? await teachPhases(scenario, center, bodies, log) : undefined;
     const beacons = scenario.beacons ? startBeacons(scenario, center, bodies, log, o.seed, t0) : undefined;
     const summaries = await runScenario({
-      scenario, scenarioSha256: o.scenarioSha256, backend: o.backend, bodies, log, runId, seed: o.seed, t0,
+      scenario, scenarioSha256: o.scenarioSha256, backend: o.backend, agentBackends: o.agentBackends, bodies, log, runId, seed: o.seed, t0,
       world: { kind: "minecraft", version, worldSeed: env("MINECRAFT_SEED", "sim-society-0"), freshWorld: o.freshWorld, snapshot: o.snapshot, snapshotHash },
       phases,
     });
@@ -183,23 +184,25 @@ function startBeacons(scenario: Scenario, center: { x: number; z: number } | und
 async function teachPhases(scenario: Scenario, center: { x: number; z: number } | undefined, bodies: MinecraftBody[], log: RunLog): Promise<Phase[]> {
   const t = scenario.teach!;
   if (!center) throw new Error("a teach-skill task needs a placement centre; staged snapshots do not carry one yet");
-  const pattern = patternFor(t.seed, t.slots, t.kinds);
-  const b = briefs(t, pattern);
+  const skill = skillFor(t);
+  const { pattern } = skill;
+  const b = briefs(t, skill);
   const body = (n: string) => bodies.find((x) => x.name === n)!;
   const eye = bodies[0].bot;
   const x0 = center.x + 10;
-  const practice = new Pad("practice", { x: x0, z: center.z }, t.slots, rcon);
-  const pads = new Map(t.students.map((n, i) => [n, new Pad(`test-${n}`, { x: x0, z: center.z + t.spacing * (i + 1) }, t.slots, rcon)]));
+  const practice = new Pad("practice", { x: x0, z: center.z }, skill.practiceSlots, rcon);
+  const pads = new Map(t.students.map((n, i) => [n, new Pad(`test-${n}`, { x: x0, z: center.z + t.spacing * (i + 1) }, t.slots, rcon, skill.testGround)]));
   const lodge = new Pad("lodge", { x: center.x - 40, z: center.z }, 1, rcon);
   for (const p of [practice, ...pads.values(), lodge])
     for (const output of p.build(groundY(eye, Math.round(p.center.x), p.origin.z))) log.event({ type: "setup", command: `build pad ${p.name}`, output });
   log.event({
-    type: "world", teach: "setup", condition: t.condition, seed: t.seed, slots: t.slots, kinds: t.kinds,
+    type: "world", teach: "setup", version: t.version, ...(t.version === 2 ? { level: t.level, rule: skill.text, testGround: skill.testGround, practiceSlots: skill.practiceSlots } : {}),
+    condition: t.condition, seed: t.seed, slots: t.slots, kinds: t.kinds,
     pattern, taught: b.taught, students: t.students, ...(t.teacher ? { teacher: t.teacher } : {}),
   });
   const kinds = WOOL.slice(0, t.kinds);
   const tp = (n: string, p: { x: number; y: number; z: number }) => log.event({ type: "setup", command: `tp ${n}`, output: rcon(`tp ${n} ${p.x + 0.5} ${p.y} ${p.z + 0.5}`) });
-  const handOut = (n: string) => { rcon(`clear ${n}`); for (const k of kinds) rcon(`give ${n} ${k} ${t.slots}`); };
+  const handOut = (n: string) => { rcon(`clear ${n}`); for (const k of kinds) rcon(`give ${n} ${k} ${Math.max(t.slots, skill.practiceSlots)}`); };
 
   const test = (which: "pre" | "post"): Phase => ({
     name: `${which}-test`, seconds: t.testSeconds, agents: t.students, keepMemory: t.keepMemory,
