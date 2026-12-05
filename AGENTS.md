@@ -25,6 +25,7 @@ Why the layers and what was decided: `docs/decisions/`. Where the engine is goin
 | `src/llm/` | Model backends behind one interface: `openai-compatible` (vLLM, self-hosted), `claude-cli` (the Claude subscription, plumbing tests only), `scripted` (tests and controls) |
 | `src/agent/` | The mind: observation → prompt → one JSON action, validated (`actions.ts`), with a retry and bounded memory |
 | `src/world/minecraft/` | The body (Mineflayer: perceive, act) and the server control (Docker, RCON) |
+| `src/world/text/` | The text twin: the same scenarios with no body, on a virtual clock (`pnpm sim run <scenario> --setting text`; `docs/text-twin.md`) |
 | `src/world/beacons.ts` | Digital beacons: simulated proximity name tags and room tags, with the ground truth they stand for (`beacons*.csv`, `beacons.log` per run) |
 | `src/judge/` | **The frozen judge**: every reported number, computed from a run's log alone (`judge.json` per run, `pnpm sim judge <run>`) |
 | `src/sim/` | Scenario schema, the runner (one loop per agent, budgets), the Minecraft run and staging, the run log, run comparison, the CLI |
@@ -103,6 +104,7 @@ The world and the model, when you want a live run:
     pnpm sim stage scenarios/hello-world.json hello-world --world base   # place agents once, save
     pnpm sim run scenarios/hello-world.json --backend scripted --world hello-world  # identical start
     pnpm sim compare <run-id> <run-id>   # where two runs part
+    pnpm sim run scenarios/teach-skill-v2.json --setting text --backend scripted   # no server: the text twin
     pnpm sim view last            # replay a run in the browser: map, talk, actions, beacons, scores
                                   # watching live and recording: docs/watching.md
 

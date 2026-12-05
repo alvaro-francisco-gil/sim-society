@@ -1,0 +1,270 @@
+/**
+ * The text twin: the same agents, prompts, actions, log and judge as in Minecraft, with no body.
+ * Agents stand at points on a flat plane; actions resolve at once and cost the virtual time in
+ * timing.ts. What the twin keeps from the world: who is where (coarsely), what is in whose hands,
+ * the grove's trees and logs, the pads' slots, chat and whispers, what others are seen doing. What
+ * it drops: terrain, walls, the walk itself, digging, items on the ground, light and hunger.
+ * Plan: docs/plans/ongoing/text-twin.md; what each scenario loses is in docs/text-twin.md.
+ */
+import type { Action } from "../../agent/actions.js";
+import type { ChatLine, Observation } from "../../agent/observation.js";
+import type { Clock } from "../../sim/clock.js";
+import type { ActionResult, Body } from "../../sim/run.js";
+import { TEXT_TIMING, TextTiming, walkMs } from "./timing.js";
+
+/** The plane's ground level: agents' feet are one above it, as on flat Minecraft ground. */
+export const GROUND_Y = 64;
+/** Players within this many blocks are seen (Minecraft's player tracking range, roughly). */
+export const SIGHT_BLOCKS = 64;
+/** What others do is seen within this many blocks, as the Minecraft body's Seen line. */
+export const SEEN_BLOCKS = 16;
+/** Trees within this many blocks can be collected from, as the Minecraft body's scan. */
+export const COLLECT_BLOCKS = 32;
+/** Logs within this many blocks show under "Around you". */
+export const AROUND_BLOCKS = 16;
+/** A named place is where an agent is when it stands within this many blocks of it. */
+export const PLACE_BLOCKS = 6;
+
+export interface Point { x: number; z: number }
+export interface Place extends Point { name: string }
+
+const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** A row of slots that an agent fills with blocks: the teach-skill test bench, as src/world/minecraft/pad.ts. */
+export class TextPad {
+  readonly slots: string[];
+  constructor(readonly name: string, readonly origin: Point, readonly n: number, readonly ground = "smooth_stone") {
+    this.slots = Array.from({ length: n }, () => "empty");
+  }
+  /** Where an agent stands to reach slot i: two blocks south of it. */
+  standFor(i: number): Point { return { x: this.origin.x + i - 1, z: this.origin.z + 2 }; }
+  get front(): Point { return this.standFor(Math.ceil(this.n / 2)); }
+  get center(): Point { return { x: this.origin.x + (this.n - 1) / 2, z: this.origin.z }; }
+  clear(): void { this.slots.fill("empty"); }
+  read(): string[] { return [...this.slots]; }
+  describe(): string { return this.slots.map((b, i) => `slot ${i + 1} ${b}`).join(", "); }
+  static nearest(pads: readonly TextPad[], pos: Point, within = 10): TextPad | undefined {
+    return pads.map((p) => ({ p, d: dist(p.center, pos) })).filter((e) => e.d <= within + e.p.n / 2).sort((a, b) => a.d - b.d)[0]?.p;
+  }
+}
+
+/** Logs in every tree's trunk, as in src/world/minecraft/grove.ts. */
+export const TRUNK = 4;
+
+/** The grove commons with GovSim's regrowth, as src/world/minecraft/grove.ts, without blocks. */
+export class TextGrove {
+  /** Each slot's trunk; who is felling it and until when (virtual ms), as the Minecraft body's claims. */
+  readonly slots: { x: number; z: number; logs: number; claimedBy?: string; claimedUntil?: number }[] = [];
+  readonly capacity: number;
+  constructor(readonly config: { side: number; spacing: number; initial: number; growth: number }, readonly center: Point) {
+    const half = ((config.side - 1) * config.spacing) / 2;
+    for (let i = 0; i < config.side; i++)
+      for (let j = 0; j < config.side; j++)
+        this.slots.push({ x: Math.round(center.x - half + i * config.spacing), z: Math.round(center.z - half + j * config.spacing), logs: 0 });
+    this.capacity = this.slots.length;
+    for (const s of this.slots.slice(0, config.initial)) s.logs = TRUNK;
+  }
+  get bounds() {
+    const xs = this.slots.map((s) => s.x), zs = this.slots.map((s) => s.z);
+    return { x1: Math.min(...xs) - 3, z1: Math.min(...zs) - 3, x2: Math.max(...xs) + 3, z2: Math.max(...zs) + 3 };
+  }
+  /** A tree stands while any log of its trunk does. */
+  standing(): number { return this.slots.filter((s) => s.logs > 0).length; }
+  /** Next season: min(capacity, floor(standing × growth)), planted into empty slots in order. */
+  regrow(): { before: number; after: number } {
+    const alive = this.standing();
+    const target = Math.min(this.capacity, Math.floor(alive * this.config.growth));
+    for (const s of this.slots.filter((x) => x.logs === 0).slice(0, target - alive)) s.logs = TRUNK;
+    return { before: alive, after: target };
+  }
+  logsWithin(p: Point, r: number): number { return this.slots.filter((s) => s.logs > 0 && dist(s, p) <= r).reduce((n, s) => n + s.logs, 0); }
+}
+
+/** The plane, its places, and what lives on it. */
+export class TextWorld {
+  readonly bodies: TextBody[] = [];
+  readonly places: Place[] = [];
+  grove?: TextGrove;
+  constructor(readonly clock: Clock, readonly t0: number, readonly timing: TextTiming = TEXT_TIMING) {}
+
+  addPlace(name: string, p: Point): Place {
+    const place = { name, x: p.x, z: p.z };
+    this.places.push(place);
+    return place;
+  }
+  /** The named place a point is at, if any. */
+  placeAt(p: Point): string | undefined {
+    return this.places.map((pl) => ({ pl, d: dist(pl, p) })).filter((e) => e.d <= PLACE_BLOCKS).sort((a, b) => a.d - b.d)[0]?.pl.name;
+  }
+  addBody(name: string, at: Point): TextBody {
+    const b = new TextBody(this, name, at);
+    this.bodies.push(b);
+    return b;
+  }
+  body(name: string): TextBody | undefined { return this.bodies.find((b) => b.name === name); }
+  now(): number { return this.clock.now() - this.t0; }
+  /** The world announces something: every agent hears it as from "World". */
+  announce(text: string): void { for (const b of this.bodies) b.hear({ from: "World", text, t: this.now() }); }
+  /** Others within SEEN_BLOCKS of a point see what happened there. */
+  see(at: Point, what: string, except: string): void {
+    for (const b of this.bodies) if (b.name !== except && dist(b.pos, at) <= SEEN_BLOCKS) b.noteSeen(what);
+  }
+}
+
+/** One agent with no body: a point, hands, ears. The same Body the runner drives in Minecraft. */
+export class TextBody implements Body {
+  inventory: Record<string, number> = {};
+  /** What the world states about itself at every step, as on the Minecraft body. */
+  worldStatus?: () => string[];
+  /** Pads this agent can fill with place_at. */
+  pads: TextPad[] = [];
+  private inbox: ChatLine[] = [];
+  private seen: string[] = [];
+
+  constructor(private world: TextWorld, readonly name: string, public pos: Point) {}
+
+  hear(line: ChatLine): void { this.inbox.push(line); }
+  noteSeen(what: string): void { if (this.seen.length < 12) this.seen.push(what); }
+  forget(): void { this.inbox = []; this.seen = []; }
+  quit(): void {}
+
+  give(item: string, n: number): void { this.inventory[item] = (this.inventory[item] ?? 0) + n; if (this.inventory[item] <= 0) delete this.inventory[item]; }
+  count(item: string): number { return this.inventory[item] ?? 0; }
+
+  observe(lastResult?: ActionResult): Observation {
+    const w = this.world;
+    const logs = w.grove?.logsWithin(this.pos, AROUND_BLOCKS) ?? 0;
+    const nearbyPlayers = w.bodies.filter((b) => b !== this && dist(b.pos, this.pos) <= SIGHT_BLOCKS)
+      .map((b) => ({ name: b.name, distance: dist(b.pos, this.pos) }))
+      .sort((a, b) => a.distance - b.distance);
+    return {
+      t: w.now(),
+      position: { x: this.pos.x, y: GROUND_Y + 1, z: this.pos.z },
+      health: 20, food: 20, timeOfDay: 6000,
+      inventory: { ...this.inventory }, nearbyBlocks: logs ? { oak_log: logs } : {}, nearbyPlayers,
+      chat: this.inbox.splice(0), seen: this.seen.splice(0), lastResult,
+      ...(this.worldStatus ? { world: this.worldStatus() } : {}),
+    };
+  }
+
+  /** Decides what the action does and what it costs; it happens at once, then its time passes.
+   *  An action that would outlast the time left does not happen, as one stopped in Minecraft. */
+  async execute(a: Action, timeoutMs: number): Promise<ActionResult> {
+    let plan: { ms: number; commit: () => ActionResult };
+    try { plan = this.plan(a); } catch (e) {
+      await this.world.clock.sleep(Math.min(this.world.timing.refusedMs, timeoutMs));
+      return { ok: false, message: (e as Error).message };
+    }
+    if (plan.ms > timeoutMs) {
+      await this.world.clock.sleep(timeoutMs);
+      return { ok: false, message: `${a.action} took too long (over ${Math.round(timeoutMs / 1000)} s) and was stopped` };
+    }
+    const result = plan.commit();
+    await this.world.clock.sleep(plan.ms);
+    return result;
+  }
+
+  /** Next to someone: 1.5 blocks from them, on the side this agent comes from. */
+  private beside(target: Point): Point {
+    const d = dist(target, this.pos);
+    if (d <= 2) return { ...this.pos };
+    return { x: target.x + ((this.pos.x - target.x) / d) * 1.5, z: target.z + ((this.pos.z - target.z) / d) * 1.5 };
+  }
+
+  private other(name: string): TextBody {
+    const o = this.world.body(name);
+    if (!o) throw new Error(`${name} is not in this world`);
+    return o;
+  }
+
+  private plan(a: Action): { ms: number; commit: () => ActionResult } {
+    const w = this.world, t = w.timing;
+    switch (a.action) {
+      case "say":
+        return { ms: 0, commit: () => {
+          for (const b of w.bodies) if (b !== this) b.hear({ from: this.name, text: a.text, t: w.now() });
+          return { ok: true, message: `you said "${a.text}"` };
+        } };
+      case "whisper": {
+        const to = this.other(a.player);
+        return { ms: 0, commit: () => { to.hear({ from: this.name, text: a.text, t: w.now(), private: true }); return { ok: true, message: `you whispered to ${a.player}: "${a.text}"` }; } };
+      }
+      case "wait":
+        return { ms: a.seconds * 1000, commit: () => ({ ok: true, message: `you waited ${a.seconds} s` }) };
+      case "press":
+        return { ms: 0, commit: () => ({ ok: true, message: "you pressed the button on your name tag" }) };
+      case "go_to": {
+        const to = { x: a.x, z: a.z };
+        const note = Math.abs(a.y - (GROUND_Y + 1)) > 2 ? ` (the ground there is at y ${GROUND_Y + 1}, not ${a.y})` : "";
+        return { ms: walkMs(dist(this.pos, to), t), commit: () => { this.pos = to; return { ok: true, message: `you reached ${a.x} ${note ? GROUND_Y + 1 : a.y} ${a.z}${note}` }; } };
+      }
+      case "go_to_player": {
+        const o = this.other(a.player);
+        if (dist(o.pos, this.pos) > SIGHT_BLOCKS) throw new Error(`${a.player} is not in sight`);
+        const to = this.beside(o.pos);
+        return { ms: walkMs(dist(this.pos, to), t), commit: () => { this.pos = to; return { ok: true, message: `you are next to ${a.player}` }; } };
+      }
+      case "give": {
+        const have = this.count(a.item);
+        if (have < a.count) throw new Error(`you have only ${have} ${a.item}`);
+        const o = this.other(a.player);
+        const to = this.beside(o.pos);
+        return { ms: walkMs(dist(this.pos, to), t) + t.giveMs, commit: () => {
+          this.pos = to;
+          this.give(a.item, -a.count);
+          o.give(a.item, a.count);
+          w.see(o.pos, `${a.player} picked up ${a.count} ${a.item}`, a.player);
+          return { ok: true, message: `you threw ${a.count} ${a.item} to ${a.player}` };
+        } };
+      }
+      case "collect": {
+        const g = w.grove;
+        // A trunk another agent is felling is theirs: take a free one first (the Minecraft body's claims).
+        const now = w.clock.now();
+        const taken = (s: { claimedBy?: string; claimedUntil?: number }) => Number(!!s.claimedBy && s.claimedBy !== this.name && (s.claimedUntil ?? 0) > now);
+        const trees = (a.block === "oak_log" && g ? g.slots.filter((s) => s.logs > 0 && dist(s, this.pos) <= COLLECT_BLOCKS) : [])
+          .sort((p, q) => taken(p) - taken(q) || Math.round(dist(p, this.pos)) - Math.round(dist(q, this.pos)) || p.x - q.x || p.z - q.z);
+        if (!trees.length) throw new Error(`no ${a.block} within ${COLLECT_BLOCKS} blocks`);
+        // As in Minecraft: the nearest trunk to its end, bottom up, before the next one.
+        const take: { tree: (typeof trees)[number]; n: number }[] = [];
+        let left = a.count;
+        for (const tree of trees) { if (!left) break; const n = Math.min(left, tree.logs); take.push({ tree, n }); left -= n; }
+        const got = a.count - left, last = take.at(-1)!.tree;
+        const ms = walkMs(Math.max(0, dist(this.pos, take[0].tree) - 2), t) + t.perLogMs * got + t.pickUpMs;
+        return { ms, commit: () => {
+          for (const { tree, n } of take) {
+            tree.logs -= n;
+            tree.claimedBy = this.name;
+            tree.claimedUntil = now + ms;
+            for (let i = 0; i < n; i++) w.see(tree, `a oak_log was broken near ${this.name}`, this.name);
+          }
+          this.give("oak_log", got);
+          this.pos = { x: last.x, z: last.z + 1.5 };
+          w.see(this.pos, `${this.name} picked up ${got} oak_log`, this.name);
+          return { ok: true, message: `you collected ${got} oak_log` };
+        } };
+      }
+      case "place_at": {
+        const pad = TextPad.nearest(this.pads, this.pos);
+        if (!pad) throw new Error("there is no pad near you");
+        if (!Number.isInteger(a.slot) || a.slot < 1 || a.slot > pad.n) throw new Error(`the pad has slots 1 to ${pad.n}, not ${a.slot}`);
+        if (this.count(a.block) < 1) throw new Error(`you have no ${a.block}`);
+        if (pad.slots[a.slot - 1] === a.block) return { ms: t.refusedMs, commit: () => ({ ok: true, message: `slot ${a.slot} already holds ${a.block}` }) };
+        const stand = pad.standFor(a.slot);
+        return { ms: t.placeAtMs, commit: () => {
+          const was = pad.slots[a.slot - 1];
+          if (was !== "empty") this.give(was, 1); // dug out and picked up, as in Minecraft
+          pad.slots[a.slot - 1] = a.block;
+          this.give(a.block, -1);
+          this.pos = stand;
+          w.see(stand, `a ${a.block} was placed near ${this.name}`, this.name);
+          return { ok: true, message: `you put ${a.block} in slot ${a.slot}` };
+        } };
+      }
+      case "note":
+        throw new Error("a notebook is kept by the runner, not the body");
+      default:
+        throw new Error(`${a.action} is not possible in the text world`);
+    }
+  }
+}
