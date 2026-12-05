@@ -5,3 +5,4 @@ One row per ledger row, in the same commit. Values from the vocabulary in
 
 | id | task | method | setting | teacher | learner | group | population | scale |
 |---|---|---|---|---|---|---|---|---|
+| 2026-12-05-noise-floor-v2 | teach-skill | no-teacher | minecraft | none | scripted | - | uniform | small |

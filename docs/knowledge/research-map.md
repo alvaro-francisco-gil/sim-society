@@ -29,9 +29,11 @@ The human sets the phase in [directions.md](directions.md).
 | setting | minecraft | The embodied world |
 | setting | text | The text twin: same scenario, no body |
 | teacher | qwen3-4b | Qwen/Qwen3-4B-AWQ on vLLM |
+| teacher | llama3.2-3b | AMead10/Llama-3.2-3B-Instruct-AWQ on vLLM: the second model family |
 | teacher | scripted | A fixed policy |
 | teacher | none | No teacher |
 | learner | qwen3-4b | Qwen/Qwen3-4B-AWQ on vLLM |
+| learner | llama3.2-3b | AMead10/Llama-3.2-3B-Instruct-AWQ on vLLM: the second model family |
 | learner | scripted | A fixed policy |
 | group | one-to-one | One teacher, one student |
 | group | one-to-many | One teacher, several students |
@@ -46,17 +48,19 @@ The human sets the phase in [directions.md](directions.md).
 
 ## Coverage
 <!-- coverage:start -->
-Phase: explore. 0 experiments tagged, 0 model experiments.
+Phase: explore. 1 experiments tagged, 1 model experiments.
 
 ### Last experiments and their cells (task/method/setting)
 
-(none yet)
+- 2026-12-05-noise-floor-v2: teach-skill/no-teacher/minecraft
+
+Current run: 1 in teach-skill/no-teacher/minecraft.
 
 ### task × method (model experiments; * thin, under 2)
 
 | task \ method | dialogue | manual | demonstration | no-teacher | wrong-teacher | structure |
 |---|---|---|---|---|---|---|
-| teach-skill | 0 | 0 | 0 | 0 | 0 | 0 |
+| teach-skill | 0 | 0 | 0 | 1* | 0 | 0 |
 | academy | 0 | 0 | 0 | 0 | 0 | 0 |
 | commons | 0 | 0 | 0 | 0 | 0 | 0 |
 
@@ -67,19 +71,19 @@ Phase: explore. 0 experiments tagged, 0 model experiments.
 | dialogue | 0 | 0 |
 | manual | 0 | 0 |
 | demonstration | 0 | 0 |
-| no-teacher | 0 | 0 |
+| no-teacher | 1* | 0 |
 | wrong-teacher | 0 | 0 |
 | structure | 0 | 0 |
 
 ### Untested assumptions
 
-- A-world-grade-valid: a solo test in Minecraft measures what an agent knows, not how clumsy its body is — task=teach-skill & setting=minecraft (0 experiments)
-- A-skill-not-guessable: the hidden skills cannot be guessed from what models know about Minecraft — task=teach-skill & method=no-teacher (0 experiments)
+- A-world-grade-valid: a solo test in Minecraft measures what an agent knows, not how clumsy its body is — task=teach-skill & setting=minecraft (1 experiments)
+- A-skill-not-guessable: the hidden skills cannot be guessed from what models know about Minecraft — task=teach-skill & method=no-teacher (1 experiments)
 - A-skill-hard-enough: a skill needs teaching, not dictation, so conditions can differ — task=teach-skill & method=dialogue (0 experiments)
 - A-small-model-can-follow: a 4B model can carry out a procedure it has been told — task=teach-skill & method=manual (0 experiments)
 - A-learning-is-in-the-notebook: what a student learned reaches the solo test only through its notebook and memory — task=teach-skill & method=dialogue (0 experiments)
 - A-text-twin-equivalent: the text twin gives agents the same information as the Minecraft run, minus the body — setting=text (0 experiments)
-- A-timing-is-noise: real-time races between agents add noise, not bias — setting=minecraft (0 experiments)
+- A-timing-is-noise: real-time races between agents add noise, not bias — setting=minecraft (1 experiments)
 - A-copresence-tracks-interaction: being within 5 blocks of someone tracks interacting with them — task=academy (0 experiments)
 - A-no-theory-performance: agents do not act out a theory because its words are in their prompts — task=academy (0 experiments)
 <!-- coverage:end -->
