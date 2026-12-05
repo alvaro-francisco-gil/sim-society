@@ -1,0 +1,199 @@
+/**
+ * A run, replayed in a browser: `pnpm sim view <run>` writes `view.html` into the run's folder.
+ * One self-contained file, no server: a top-down map of the agents over time (a slider and a play
+ * button), what they said and whispered, what they did and how it went, their notebooks, who was
+ * near whom by the beacons, and the judge's numbers. Read from the run's own files only.
+ */
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { RunEvent } from "./log.js";
+
+interface Point { t: number; x: number; z: number }
+export interface ViewData {
+  runId: string; scenario: string; description: string; backend: string; endT: number;
+  agents: string[];
+  tracks: Record<string, Point[]>;
+  /** Everything worth a line in the timeline, in order. */
+  lines: { t: number; agent?: string; kind: string; text: string; ok?: boolean; to?: string }[];
+  zones: { name: string; x1: number; z1: number; x2: number; z2: number }[];
+  areas: { name: string; x1: number; z1: number; x2: number; z2: number }[];
+  contacts: { a: string; b: string; n: number }[];
+  scans: number;
+  judge: unknown;
+}
+
+function csvRows(path: string): Record<string, string>[] {
+  if (!existsSync(path)) return [];
+  const [head, ...rows] = readFileSync(path, "utf8").trim().split("\n");
+  if (!head) return [];
+  const cols = head.split(",");
+  return rows.map((r) => Object.fromEntries(r.split(",").map((v, i) => [cols[i], v])));
+}
+
+const describe = (a: Record<string, unknown>): string => {
+  const { action, ...rest } = a;
+  const args = Object.entries(rest).map(([k, v]) => `${k} ${typeof v === "string" ? JSON.stringify(v) : v}`).join(", ");
+  return args ? `${action} (${args})` : String(action);
+};
+
+/** Pulls what the page shows out of a run's files. */
+export function viewData(runDir: string): ViewData {
+  const events = readFileSync(join(runDir, "events.jsonl"), "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as RunEvent);
+  const manifest = existsSync(join(runDir, "manifest.json")) ? JSON.parse(readFileSync(join(runDir, "manifest.json"), "utf8")) : {};
+  const judge = existsSync(join(runDir, "judge.json")) ? JSON.parse(readFileSync(join(runDir, "judge.json"), "utf8")) : undefined;
+  const agents: string[] = manifest.scenario?.agents?.map((a: { name: string }) => a.name) ?? [...new Set(events.filter((e) => e.agent).map((e) => e.agent!))];
+  const tracks: Record<string, Point[]> = Object.fromEntries(agents.map((a) => [a, []]));
+  const lines: ViewData["lines"] = [];
+  let zones: ViewData["zones"] = [];
+  const areas: ViewData["areas"] = [];
+  const pending = new Map<string, Record<string, unknown>>();
+  for (const e of events) {
+    if (e.type === "observation" && e.agent) {
+      const p = (e.observation as { position: { x: number; z: number } }).position;
+      (tracks[e.agent] ??= []).push({ t: e.t, x: p.x, z: p.z });
+    } else if (e.type === "action" && e.agent) {
+      const a = e.action as Record<string, unknown>;
+      pending.set(e.agent, a);
+      if (a.action === "say") lines.push({ t: e.t, agent: e.agent, kind: "say", text: String(a.text) });
+      else if (a.action === "whisper") lines.push({ t: e.t, agent: e.agent, kind: "whisper", text: String(a.text), to: String(a.player) });
+      else if (a.action === "note") lines.push({ t: e.t, agent: e.agent, kind: "note", text: String(a.text) });
+      if (typeof e.thought === "string" && e.thought) lines.push({ t: e.t, agent: e.agent, kind: "thought", text: e.thought });
+    } else if (e.type === "result" && e.agent) {
+      const a = pending.get(e.agent);
+      pending.delete(e.agent);
+      if (a && !["say", "whisper", "note"].includes(String(a.action)) || e.ok === false)
+        lines.push({ t: e.t, agent: e.agent, kind: "act", text: `${a ? describe(a) : "?"} → ${e.message}`, ok: Boolean(e.ok) });
+    } else if (e.type === "phase") lines.push({ t: e.t, kind: "phase", text: `phase: ${e.name}` });
+    else if (e.type === "world") {
+      if (e.beacons === "setup") zones = (e.zones as ViewData["zones"]) ?? [];
+      else if (e.bounds) areas.push({ name: "grove", ...(e.bounds as { x1: number; z1: number; x2: number; z2: number }) });
+      if (e.season !== undefined) lines.push({ t: e.t, kind: "world", text: e.final ? `end: ${e.standing} trees standing` : `season ${e.season}: ${e.standing} trees standing` });
+      else if (e.teach === "test") lines.push({ t: e.t, agent: e.agent, kind: "world", text: `${e.test}-test pad: ${JSON.stringify(e.pad)}` });
+    } else if (e.type === "error") lines.push({ t: e.t, agent: e.agent, kind: "error", text: String(e.message) });
+  }
+  const pairs = new Map<string, number>(), scanTimes = new Set<string>();
+  for (const r of csvRows(join(runDir, "beacons.csv"))) {
+    scanTimes.add(r.t_ms);
+    if (r.observed_kind !== "person") continue;
+    const [a, b] = [r.observer, r.observed].sort();
+    pairs.set(`${a}|${b}`, (pairs.get(`${a}|${b}`) ?? 0) + 1);
+  }
+  // A run without beacons still has the judge's co-presence: share of observations within 5 blocks.
+  const near = pairs.size === 0 && judge?.copresence ? Object.entries(judge.copresence as Record<string, number>) : [];
+  for (const [k, v] of near) if (v > 0) pairs.set(k, Math.round(v * 100));
+  const endT = Math.max(0, ...events.map((e) => e.t));
+  return {
+    runId: manifest.runId ?? runDir.split("/").pop(), scenario: manifest.scenarioId ?? "", description: manifest.scenario?.description ?? "",
+    backend: manifest.backend ?? "", endT, agents, tracks, lines, zones, areas, scans: scanTimes.size,
+    contacts: [...pairs].map(([k, n]) => { const [a, b] = k.split("|"); return { a, b, n }; }),
+    judge,
+  };
+}
+
+/** The page: the data inline, drawn by a small script. `<` is escaped so no text can end the script. */
+export function viewHtml(d: ViewData): string {
+  const data = JSON.stringify(d).replace(/</g, "\\u003c");
+  return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${d.runId.replace(/[<&]/g, "")}</title>
+<style>
+:root{--bg:#f7f6f3;--panel:#fff;--ink:#1d1d1f;--muted:#6b6b70;--line:#e3e1dc;--accent:#2f6fde}
+@media (prefers-color-scheme:dark){:root{--bg:#18181a;--panel:#232326;--ink:#ececef;--muted:#9a9aa2;--line:#35353a;--accent:#6c9cff}}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:14px 20px;border-bottom:1px solid var(--line)}h1{font-size:17px;margin:0}header p{margin:2px 0 0;color:var(--muted)}
+main{display:grid;grid-template-columns:minmax(380px,1.2fr) minmax(320px,1fr);gap:14px;padding:14px 20px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}h2{font-size:13px;margin:0 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+#map{width:100%;height:auto;display:block;background:var(--bg);border-radius:8px}
+.controls{display:flex;gap:10px;align-items:center;margin-top:10px}.controls input[type=range]{flex:1}
+button{font:inherit;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}button:hover{border-color:var(--accent)}
+select{font:inherit;padding:5px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+#log{height:460px;overflow:auto;font-size:13px}.ln{padding:3px 4px;border-bottom:1px solid var(--line);cursor:pointer}.ln:hover{background:var(--bg)}
+.ln.future{opacity:.28}.t{color:var(--muted);font-variant-numeric:tabular-nums;margin-right:6px}.who{font-weight:600}
+.say{}.whisper{font-style:italic}.note{color:var(--muted)}.thought{color:var(--muted);font-size:12px}.bad{color:#c0392b}.world,.phase{color:var(--accent)}
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px;font-size:12px;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:12px}td,th{border-bottom:1px solid var(--line);padding:3px 6px;text-align:right}th:first-child,td:first-child{text-align:left}
+.wide{grid-column:1/-1}pre{white-space:pre-wrap;font-size:12px;max-height:300px;overflow:auto}
+</style></head><body>
+<header><h1 id="title"></h1><p id="sub"></p></header>
+<main>
+<section><h2>Where everyone is</h2><svg id="map" viewBox="0 0 600 450"></svg>
+<div class="controls"><button id="play">▶ Play</button><input id="time" type="range" min="0" step="100"><span id="clock" class="t"></span>
+<select id="speed"><option value="1">1×</option><option value="4" selected>4×</option><option value="10">10×</option></select></div></section>
+<section><h2>What happened</h2><div class="filters" id="filters"></div><div id="log"></div></section>
+<section><h2>Who was near whom (beacons)</h2><svg id="net" viewBox="0 0 400 300" width="100%"></svg><p id="netnote" class="t"></p></section>
+<section><h2>Scores (judge)</h2><div id="judge"></div></section>
+</main>
+<script>
+const D=${data};
+const $=(id)=>document.getElementById(id);
+const COLORS=["#2f6fde","#e0533d","#2e9e5b","#b8860b","#8e44ad","#16a2b8","#d35400","#7f8c8d","#c2185b","#5d6d1e"];
+const color=(n)=>COLORS[D.agents.indexOf(n)%COLORS.length]||"#888";
+const fmt=(t)=>{const s=Math.floor(t/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+$("title").textContent=D.scenario+" — "+D.runId;$("sub").textContent=D.description+(D.backend?" · "+D.backend:"");
+// Map bounds from every track point and area.
+const pts=Object.values(D.tracks).flat();const boxes=[...D.zones,...D.areas];
+let x1=Math.min(...pts.map(p=>p.x),...boxes.map(b=>Math.min(b.x1,b.x2))),x2=Math.max(...pts.map(p=>p.x),...boxes.map(b=>Math.max(b.x1,b.x2)+1));
+let z1=Math.min(...pts.map(p=>p.z),...boxes.map(b=>Math.min(b.z1,b.z2))),z2=Math.max(...pts.map(p=>p.z),...boxes.map(b=>Math.max(b.z1,b.z2)+1));
+if(!isFinite(x1)){x1=-10;x2=10;z1=-10;z2=10}
+const pad=4;x1-=pad;x2+=pad+8;z1-=pad;z2+=pad;const W=600,H=450,sc=Math.min(W/(x2-x1),H/(z2-z1));
+const X=(x)=>(x-x1)*sc+(W-(x2-x1)*sc)/2,Z=(z)=>(z-z1)*sc+(H-(z2-z1)*sc)/2;
+const svg=$("map"),NS="http://www.w3.org/2000/svg";
+const el=(tag,attrs,parent=svg)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent.appendChild(e);return e};
+for(const b of boxes){const r=el("rect",{x:X(Math.min(b.x1,b.x2)),y:Z(Math.min(b.z1,b.z2)),width:(Math.abs(b.x2-b.x1)+1)*sc,height:(Math.abs(b.z2-b.z1)+1)*sc,fill:"none",stroke:"currentColor","stroke-opacity":.3,"stroke-dasharray":"4 3",rx:4});
+ el("text",{x:X(Math.min(b.x1,b.x2))+4,y:Z(Math.min(b.z1,b.z2))+12,"font-size":11,fill:"currentColor","fill-opacity":.55}).textContent=b.name}
+// A 10-block scale bar.
+el("line",{x1:10,y1:H-12,x2:10+10*sc,y2:H-12,stroke:"currentColor","stroke-opacity":.5});el("text",{x:10,y:H-16,"font-size":10,fill:"currentColor","fill-opacity":.6}).textContent="10 blocks";
+const trails={},dots={},labels={},bubbles={};
+for(const a of D.agents){trails[a]=el("polyline",{fill:"none",stroke:color(a),"stroke-opacity":.35,"stroke-width":1.5});
+ dots[a]=el("circle",{r:6,fill:color(a),stroke:"#fff","stroke-width":1.5});labels[a]=el("text",{"font-size":11,"font-weight":600,fill:color(a)});labels[a].textContent=a;
+ bubbles[a]=el("text",{"font-size":11,fill:"currentColor"})}
+function posAt(a,t){const tr=D.tracks[a]||[];if(!tr.length)return null;let lo=0,hi=tr.length-1;if(t<=tr[0].t)return tr[0];if(t>=tr[hi].t)return tr[hi];
+ while(hi-lo>1){const m=(lo+hi)>>1;if(tr[m].t<=t)lo=m;else hi=m}const p=tr[lo],q=tr[hi],f=(t-p.t)/(q.t-p.t||1);return{x:p.x+(q.x-p.x)*f,z:p.z+(q.z-p.z)*f}}
+const show=new Set(["say","whisper","note","act","world","phase","error"]);
+const KINDS=[["say","talk"],["whisper","whispers"],["note","notes"],["act","actions"],["thought","thoughts"],["world","world"],["error","errors"]];
+for(const [k,label] of KINDS){const l=document.createElement("label");const c=document.createElement("input");c.type="checkbox";c.checked=show.has(k);
+ c.onchange=()=>{c.checked?show.add(k):show.delete(k);renderLog()};l.append(c," "+label);$("filters").append(l)}
+let rows=[];
+function renderLog(){const log=$("log");log.innerHTML="";rows=[];
+ for(const ln of D.lines){if(!show.has(ln.kind))continue;const d=document.createElement("div");d.className="ln "+ln.kind+(ln.ok===false?" bad":"");
+  const t=document.createElement("span");t.className="t";t.textContent=fmt(ln.t);d.append(t);
+  if(ln.agent){const w=document.createElement("span");w.className="who";w.style.color=color(ln.agent);w.textContent=ln.agent+(ln.to?" → "+ln.to:"")+": ";d.append(w)}
+  d.append(document.createTextNode(ln.kind==="say"||ln.kind==="whisper"?"“"+ln.text+"”":ln.text));d.onclick=()=>setT(ln.t);d.dataset.t=ln.t;log.append(d);rows.push(d)}
+ setT(cur)}
+let cur=0;const slider=$("time");slider.max=D.endT;
+function setT(t){cur=Math.max(0,Math.min(D.endT,t));slider.value=cur;$("clock").textContent=fmt(cur)+" / "+fmt(D.endT);
+ for(const a of D.agents){const p=posAt(a,cur);if(!p){dots[a].style.display="none";continue}
+  dots[a].setAttribute("cx",X(p.x));dots[a].setAttribute("cy",Z(p.z));labels[a].setAttribute("x",X(p.x)+8);labels[a].setAttribute("y",Z(p.z)+4);
+  trails[a].setAttribute("points",(D.tracks[a]||[]).filter(q=>q.t<=cur).map(q=>X(q.x)+","+Z(q.z)).join(" "));
+  const said=D.lines.filter(l=>l.agent===a&&(l.kind==="say"||l.kind==="whisper")&&l.t<=cur&&cur-l.t<6000).pop();
+  bubbles[a].textContent=said?(said.kind==="whisper"?"(to "+said.to+") ":"")+said.text.slice(0,60)+(said.text.length>60?"…":""):"";
+  bubbles[a].setAttribute("x",X(p.x)+8);bubbles[a].setAttribute("y",Z(p.z)-8)}
+ let last=null;for(const r of rows){const f=Number(r.dataset.t)>cur;r.classList.toggle("future",f);if(!f)last=r}
+ if(playing&&last)last.scrollIntoView({block:"nearest"})}
+slider.oninput=()=>setT(Number(slider.value));
+let playing=false,prev=0;$("play").onclick=()=>{playing=!playing;$("play").textContent=playing?"❚❚ Pause":"▶ Play";if(playing){if(cur>=D.endT)cur=0;prev=performance.now();requestAnimationFrame(step)}};
+function step(now){if(!playing)return;setT(cur+(now-prev)*Number($("speed").value));prev=now;if(cur>=D.endT){playing=false;$("play").textContent="▶ Play";return}requestAnimationFrame(step)}
+// Network: agents on a circle, edges by beacon contacts.
+(function(){const net=$("net");const n=D.agents.length;const at={};D.agents.forEach((a,i)=>{const ang=2*Math.PI*i/n-Math.PI/2;at[a]={x:200+110*Math.cos(ang),y:150+110*Math.sin(ang)}});
+ const max=Math.max(1,...D.contacts.map(c=>c.n));
+ for(const c of D.contacts){if(!at[c.a]||!at[c.b])continue;const l=el("line",{x1:at[c.a].x,y1:at[c.a].y,x2:at[c.b].x,y2:at[c.b].y,stroke:"currentColor","stroke-opacity":.15+.6*c.n/max,"stroke-width":1+7*c.n/max},net);
+  const tt=document.createElementNS(NS,"title");tt.textContent=c.a+" – "+c.b+": "+c.n+(D.scans?" contact records":"% of the time within 5 blocks");l.appendChild(tt)}
+ for(const a of D.agents){el("circle",{cx:at[a].x,cy:at[a].y,r:9,fill:color(a)},net);const t=el("text",{x:at[a].x,y:at[a].y-14,"text-anchor":"middle","font-size":11,"font-weight":600,fill:color(a)},net);t.textContent=a}
+ $("netnote").textContent=D.scans?D.contacts.length+" pairs met, from "+D.scans+" beacon scans (line width: contact records, both directions). Hover a line for the count.":D.contacts.length?"No beacons in this run: lines show the judge's co-presence instead (% of observations within 5 blocks). Add \\"beacons\\": {} to a scenario for name-tag records.":"No beacons in this run: add \\"beacons\\": {} to the scenario."})();
+// Judge: per-agent table of the plain numbers, then the rest as text.
+(function(){const j=D.judge;const box=$("judge");if(!j){box.textContent="No judge.json in this run.";return}
+ const ag=j.agents||{};const names=Object.keys(ag);if(names.length){const cols=["steps","failedActions","noDecision","given","received","finalItems"];
+  const tb=document.createElement("table");tb.innerHTML="<tr><th>agent</th>"+cols.map(c=>"<th>"+c+"</th>").join("")+"<th>messages</th></tr>";
+  for(const n of names){const r=ag[n];const tr=document.createElement("tr");tr.innerHTML="<td></td>"+cols.map(c=>"<td>"+(r[c]??"")+"</td>").join("")+"<td>"+(r.messages?r.messages.public+" public, "+r.messages.private+" private":"")+"</td>";tr.firstChild.textContent=n;tb.append(tr)}box.append(tb)}
+ const rest={...j};delete rest.agents;const pre=document.createElement("pre");pre.textContent=JSON.stringify(rest,null,1);box.append(pre)})();
+renderLog();setT(0);
+</script></body></html>
+`;
+}
+
+/** Writes view.html into the run's folder and returns its path. */
+export function writeView(runDir: string): string {
+  const out = join(runDir, "view.html");
+  writeFileSync(out, viewHtml(viewData(runDir)));
+  return out;
+}

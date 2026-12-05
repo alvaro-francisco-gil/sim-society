@@ -8,6 +8,8 @@ import { runInMinecraft, stage } from "./minecraft-run.js";
 import { loadScenario } from "./scenario.js";
 import { compareRuns, readTraces } from "./compare.js";
 import { judgeRun } from "../judge/metrics.js";
+import { writeView } from "./view.js";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
 loadEnv();
@@ -15,6 +17,7 @@ loadEnv();
 const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <snapshot>]
        pnpm sim compare <run-id> <run-id>
        pnpm sim judge <run-id>
+       pnpm sim view <run-id|last>      a replay of the run in the browser (view.html in its folder)
        pnpm sim run <scenario.json> [--backend openai|claude|scripted] [--seed N] [--reset]
 
   --backend openai    the self-hosted model server at LLM_BASE_URL (default)
@@ -47,7 +50,17 @@ async function main(): Promise<void> {
     console.log(`staged ${positionals[2]} (${hash}): run with --world ${positionals[2]}`);
     return;
   }
-  const runDir = (id: string) => (id.includes("/") ? id : join(simHome(), "runs", id));
+  const runDir = (id: string) => {
+    if (id.includes("/")) return id;
+    if (id !== "last") return join(simHome(), "runs", id);
+    const runs = readdirSync(join(simHome(), "runs")).sort();
+    if (!runs.length) throw new Error("there are no runs yet");
+    return join(simHome(), "runs", runs.at(-1)!);
+  };
+  if (positionals[0] === "view" && positionals[1]) {
+    console.log(`open in a browser: file://${writeView(runDir(positionals[1]))}`);
+    return;
+  }
   if (positionals[0] === "judge" && positionals[1]) {
     console.log(JSON.stringify(judgeRun(runDir(positionals[1])), null, 2));
     return;
@@ -70,6 +83,7 @@ async function main(): Promise<void> {
   const j = judgeRun(dir);
   console.log(`  judge v${j.judgeVersion}: gifts ${JSON.stringify(j.gifts)}, conversation ${JSON.stringify(j.conversation)}, together ${JSON.stringify(j.copresence)}, commons ${JSON.stringify(j.commons)}, inequality ${j.inequality}`);
   console.log(`log: ${dir}`);
+  console.log(`replay: file://${writeView(dir)}`);
 }
 
 main().catch((e) => { console.error((e as Error).message); process.exit(1); });
