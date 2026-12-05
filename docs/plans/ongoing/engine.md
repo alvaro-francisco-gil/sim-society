@@ -2,7 +2,7 @@
 
 **Priority:** high
 **Gate:** none
-**Next:** the text twin (`docs/plans/ready/text-twin.md`); the teach-skill judge is built
+**Next:** days and reflection (`docs/plans/ready/agent-notebook-and-days.md`); the text twin is built
 
 **Goal.** A world where N open-model agents live, talk and work, with every observation,
 prompt and action logged, cheap to reset and rerun, so agent-research experiments can sit
@@ -152,6 +152,17 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
   shadowing, eco mode, missed scans, readout faults. `tests/beacons.e2e.test.ts`: two agents
   together are recorded both ways at every scan, one 30 blocks off and one 3 blocks away behind
   a stone wall never are.
+- **The text twin** (2026-12-05; plan retired, the docs are `docs/text-twin.md`). `pnpm sim run
+  <scenario> --setting text` runs any scenario with no body: the same agents, prompts, phases,
+  log, judge and replay, on a virtual clock (`src/sim/clock.ts`) that jumps ahead whenever every
+  agent waits. The runner takes a `Clock`; Minecraft keeps the wall clock. Actions cost the time
+  measured in 121 Minecraft runs (`src/world/text/timing.ts`: a model call 450 ms, a scripted one nothing, a log 4 s plus
+  walking, `place_at` 450 ms, walking 4.3 blocks/s). Grove (with trunk claims, as the body's),
+  pads, teach-skill phases and beacons (no walls) all work in text; crafting and chests do not.
+  A 270 s grove run takes under a second of wall time with a scripted policy, and is the same every
+  time. `tests/twin.e2e.test.ts` runs the same scripted students in both settings: same placements,
+  same pads, same grades. The beacons' recording moved into `src/sim/beacon-recorder.ts`, shared
+  by both settings.
 
 ## Known rough edges
 
@@ -167,7 +178,6 @@ needs, in order, each its own plan in `docs/plans/ready/`:
 1. `teach-skill-judge.md`: built (see Done); left is its first experiment, the noise floor as a
    record (D-teach-skill experiment 1), and a grid pad and rule-based skills for harder levels.
 2. `agent-notebook-and-days.md`: the notebook is built; days and reflection are left.
-3. `text-twin.md`: the same scenario without a body.
-4. `survey-probes.md`, `populations.md`: what the academy needs (zones and beacons are built;
+3. `survey-probes.md`, `populations.md`: what the academy needs (zones and beacons are built;
    rules on zones, who may enter when, come with the academy's structures).
-5. `join-as-player.md`.
+4. `join-as-player.md`.

@@ -4,6 +4,7 @@ import { LlmMind } from "../agent/mind.js";
 import { Notebook } from "../agent/notebook.js";
 import { Observation } from "../agent/observation.js";
 import { LlmBackend } from "../llm/backend.js";
+import { Clock, realClock } from "./clock.js";
 import { RunLog } from "./log.js";
 import { Scenario } from "./scenario.js";
 
@@ -53,6 +54,8 @@ export interface RunOptions {
   world: Record<string, unknown>;   // world facts for the manifest (version, seed...)
   /** The run's phases, in order; one phase of every agent when absent. */
   phases?: Phase[];
+  /** The run's clock: the wall clock (Minecraft) unless given (the text twin's virtual clock). */
+  clock?: Clock;
 }
 
 export interface AgentSummary {
@@ -69,9 +72,9 @@ function git(...args: string[]): string {
  *  loop (Qwen3-4B students wrote one about every second, the same line again and again). */
 export const NOTE_MS = 2000;
 
-async function write(notebook: Notebook | undefined, text: string, until: number): Promise<ActionResult> {
+async function write(notebook: Notebook | undefined, text: string, until: number, clock: Clock): Promise<ActionResult> {
   if (!notebook) return { ok: false, message: "you have no notebook" };
-  await new Promise((r) => setTimeout(r, Math.max(0, Math.min(NOTE_MS, until - Date.now()))));
+  await clock.sleep(Math.max(0, Math.min(NOTE_MS, until - clock.now())));
   if (notebook.entries.at(-1) === text.trim()) return { ok: false, message: "that is already the last line in your notebook" };
   return { ok: true, message: `you wrote in your notebook (${notebook.add(text)} notes)` };
 }
@@ -79,6 +82,7 @@ async function write(notebook: Notebook | undefined, text: string, until: number
 /** Runs every agent's loop (observe, decide, act) in parallel until the budget is spent. */
 export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   const { scenario: s, log } = o;
+  const clock = o.clock ?? realClock;
   const deadline = o.t0 + s.budget.seconds * 1000;
   const manifest = {
     runId: o.runId, scenarioId: s.id, scenarioSha256: o.scenarioSha256, scenario: s,
@@ -86,6 +90,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     ...(o.agentBackends ? { agentBackends: Object.fromEntries(Object.entries(o.agentBackends).map(([n, b]) => [n, b.id])) } : {}),
     code: { commit: git("rev-parse", "HEAD"), dirty: git("status", "--porcelain") !== "" },
     world: o.world, node: process.version, startedAt: new Date(o.t0).toISOString(),
+    clock: o.clock && o.clock !== realClock ? "virtual" : "wall",
   };
   log.writeJson("manifest.json", manifest);
   log.event({ type: "run_start", runId: o.runId });
@@ -104,41 +109,46 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
 
   const loop = async (a: (typeof agents)[number], until: number): Promise<void> => {
     const { body, mind, notebook, sum } = a;
-    while (sum.steps < s.budget.stepsPerAgent && Date.now() < until) {
-      sum.steps++;
-      const obs = body.observe(a.last);
-      log.event({ type: "observation", agent: body.name, step: sum.steps, observation: obs });
-      let decided;
-      try { decided = await mind.decide(obs); } catch (e) {
-        log.event({ type: "error", agent: body.name, step: sum.steps, where: "llm", message: (e as Error).message });
-        a.last = { ok: false, message: "you hesitated and did nothing" };
-        continue;
+    clock.enter();
+    try {
+      while (sum.steps < s.budget.stepsPerAgent && clock.now() < until) {
+        sum.steps++;
+        const obs = body.observe(a.last);
+        log.event({ type: "observation", agent: body.name, step: sum.steps, observation: obs });
+        let decided;
+        try { decided = await mind.decide(obs); } catch (e) {
+          log.event({ type: "error", agent: body.name, step: sum.steps, where: "llm", message: (e as Error).message });
+          a.last = { ok: false, message: "you hesitated and did nothing" };
+          await clock.think([1]); // a failed call still took a call's time
+          continue;
+        }
+        await clock.think(decided.attempts.map((at) => at.latencyMs));
+        for (const at of decided.attempts) {
+          sum.llmCalls++; sum.llmMs += at.latencyMs; sum.inputTokens += at.inputTokens ?? 0; sum.outputTokens += at.outputTokens ?? 0;
+          log.event({ type: "llm", agent: body.name, step: sum.steps, ...at });
+        }
+        if (!decided.decision) {
+          sum.noDecision++;
+          log.event({ type: "no_decision", agent: body.name, step: sum.steps });
+          a.last = { ok: false, message: "you hesitated and did nothing" };
+          continue;
+        }
+        if (clock.now() >= until) break;
+        const { action, thought } = decided.decision;
+        sum.actions[action.action] = (sum.actions[action.action] ?? 0) + 1;
+        log.event({ type: "action", agent: body.name, step: sum.steps, action, thought });
+        a.last = action.action === "note"
+          ? await write(notebook, action.text, until, clock)
+          : await body.execute(action, Math.min(s.actionTimeoutSeconds * 1000, Math.max(1000, until - clock.now())));
+        if (!a.last.ok) sum.failedActions++;
+        log.event({ type: "result", agent: body.name, step: sum.steps, ...a.last });
       }
-      for (const at of decided.attempts) {
-        sum.llmCalls++; sum.llmMs += at.latencyMs; sum.inputTokens += at.inputTokens ?? 0; sum.outputTokens += at.outputTokens ?? 0;
-        log.event({ type: "llm", agent: body.name, step: sum.steps, ...at });
-      }
-      if (!decided.decision) {
-        sum.noDecision++;
-        log.event({ type: "no_decision", agent: body.name, step: sum.steps });
-        a.last = { ok: false, message: "you hesitated and did nothing" };
-        continue;
-      }
-      if (Date.now() >= until) break;
-      const { action, thought } = decided.decision;
-      sum.actions[action.action] = (sum.actions[action.action] ?? 0) + 1;
-      log.event({ type: "action", agent: body.name, step: sum.steps, action, thought });
-      a.last = action.action === "note"
-        ? await write(notebook, action.text, until)
-        : await body.execute(action, Math.min(s.actionTimeoutSeconds * 1000, Math.max(1000, until - Date.now())));
-      if (!a.last.ok) sum.failedActions++;
-      log.event({ type: "result", agent: body.name, step: sum.steps, ...a.last });
-    }
+    } finally { clock.leave(); }
   };
 
   if (!o.phases) await Promise.all(agents.map((a) => loop(a, deadline)));
   else for (const ph of o.phases) {
-    if (Date.now() >= deadline) break;
+    if (clock.now() >= deadline) break;
     await ph.before?.();
     const on = agents.filter((a) => ph.agents.includes(a.body.name));
     for (const a of on) {
@@ -147,7 +157,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
       a.last = undefined;
     }
     log.event({ type: "phase", name: ph.name, agents: ph.agents, seconds: ph.seconds });
-    const until = Math.min(deadline, Date.now() + ph.seconds * 1000);
+    const until = Math.min(deadline, clock.now() + ph.seconds * 1000);
     await Promise.all(on.map((a) => loop(a, until)));
     await ph.after?.();
   }
@@ -156,7 +166,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     log.event({ type: "agent_end", agent: a.body.name, steps: a.sum.steps });
   }
   const summaries = agents.map((a) => a.sum);
-  log.writeJson("summary.json", { runId: o.runId, endedAt: new Date().toISOString(), seconds: (Date.now() - o.t0) / 1000, agents: summaries });
+  log.writeJson("summary.json", { runId: o.runId, endedAt: new Date(clock.now()).toISOString(), seconds: (clock.now() - o.t0) / 1000, agents: summaries });
   log.event({ type: "run_end" });
   return summaries;
 }

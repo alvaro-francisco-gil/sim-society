@@ -5,6 +5,7 @@ import { ClaudeCliBackend } from "../llm/claude-cli.js";
 import { OpenAiCompatibleBackend } from "../llm/openai-compatible.js";
 import { helloPolicy } from "../llm/scripted.js";
 import { runInMinecraft, stage } from "./minecraft-run.js";
+import { runInText } from "./text-run.js";
 import { loadScenario } from "./scenario.js";
 import { compareRuns, readTraces } from "./compare.js";
 import { judgeRun } from "../judge/metrics.js";
@@ -19,13 +20,15 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
        pnpm sim judge <run-id>
        pnpm sim view <run-id|last>      a replay of the run in the browser (view.html in its folder)
        pnpm sim run <scenario.json> [--backend openai|claude|scripted] [--seed N] [--reset]
-                    [--set path=value]... [--agent-model Name=model@baseUrl]...
+                    [--setting minecraft|text] [--set path=value]... [--agent-model Name=model@baseUrl]...
 
   --backend openai    the self-hosted model server at LLM_BASE_URL (default)
   --backend claude    Claude through the logged-in Claude Code subscription (plumbing tests only)
   --backend scripted  a fixed policy, no model: a control, and a check of the world alone
   --world <snapshot>  restore a saved world first (pnpm mc:snapshot <name>): identical starts
   --reset             start from a freshly generated world (same seed) before the run
+  --setting text      run in the text twin: no Minecraft server, no body, a virtual clock
+                      (src/world/text/); minecraft is the default
   --set path=value    change the scenario for this run: --set teach.condition=manual --set teach.seed=3
   --agent-model Name=model@baseUrl   one agent thinks with another OpenAI-compatible server, e.g.
                       --agent-model Tomas=AMead10/Llama-3.2-3B-Instruct-AWQ@http://127.0.0.1:8001/v1`;
@@ -49,7 +52,7 @@ async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: { backend: { type: "string", default: "openai" }, seed: { type: "string", default: "0" }, reset: { type: "boolean", default: false }, world: { type: "string" }, help: { type: "boolean" },
-      set: { type: "string", multiple: true, default: [] }, "agent-model": { type: "string", multiple: true, default: [] } },
+      set: { type: "string", multiple: true, default: [] }, setting: { type: "string", default: "minecraft" }, "agent-model": { type: "string", multiple: true, default: [] } },
   });
   if (positionals[0] === "stage" && positionals[2]) {
     const hash = await stage(loadScenario(positionals[1]).scenario, positionals[2], values.world);
@@ -87,10 +90,13 @@ async function main(): Promise<void> {
     if (!scenario.agents.some((a) => a.name === m[1])) throw new Error(`${m[1]} is not one of the scenario's agents`);
     agentBackends[m[1]] = openAi(m[2], m[3]);
   }
-  console.log(`${scenario.id}: ${scenario.agents.length} agents, ${backend.id}${Object.keys(agentBackends).length ? ` (${Object.entries(agentBackends).map(([n, b]) => `${n}: ${b.id}`).join(", ")})` : ""}, up to ${scenario.budget.seconds} s`);
-  const { dir, summaries } = await runInMinecraft({
-    scenario, scenarioSha256: sha256, backend, agentBackends: Object.keys(agentBackends).length ? agentBackends : undefined, label: values.backend!, seed: Number(values.seed), freshWorld: values.reset!, snapshot: values.world,
-  });
+  console.log(`${scenario.id} (${values.setting}): ${scenario.agents.length} agents, ${backend.id}${Object.keys(agentBackends).length ? ` (${Object.entries(agentBackends).map(([n, b]) => `${n}: ${b.id}`).join(", ")})` : ""}, up to ${scenario.budget.seconds} s`);
+  if (values.setting !== "minecraft" && values.setting !== "text") throw new Error(`--setting is minecraft or text, not ${values.setting}`);
+  if (values.setting === "text" && (values.world || values.reset)) throw new Error("--world and --reset are Minecraft's; the text twin has no world to restore");
+  const common = { scenario, scenarioSha256: sha256, backend, agentBackends: Object.keys(agentBackends).length ? agentBackends : undefined, label: values.backend!, seed: Number(values.seed) };
+  const { dir, summaries } = values.setting === "text"
+    ? await runInText(common)
+    : await runInMinecraft({ ...common, freshWorld: values.reset!, snapshot: values.world });
   for (const s of summaries)
     console.log(`  ${s.name}: ${s.steps} steps, actions ${JSON.stringify(s.actions)}, ${s.failedActions} failed, ${s.noDecision} without a decision, inventory ${JSON.stringify(s.finalInventory)}`);
   const j = judgeRun(dir);

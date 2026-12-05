@@ -11,7 +11,8 @@ export interface RunEvent {
 
 export class RunLog {
   readonly eventsPath: string;
-  constructor(readonly dir: string, private t0: number) {
+  /** now: the run's clock (src/sim/clock.ts); the wall clock unless the run is virtual. */
+  constructor(readonly dir: string, private t0: number, private now: () => number = Date.now) {
     mkdirSync(dir, { recursive: true });
     this.eventsPath = join(dir, "events.jsonl");
   }
@@ -19,7 +20,7 @@ export class RunLog {
   /** Calls back on every event as it is written: sensors that watch the run, such as the beacons. */
   listen(f: (e: RunEvent) => void): void { this.listeners.push(f); }
   event(e: Omit<RunEvent, "t">): void {
-    const full = { t: Date.now() - this.t0, ...e } as RunEvent;
+    const full = { t: this.now() - this.t0, ...e } as RunEvent;
     appendFileSync(this.eventsPath, JSON.stringify(full) + "\n");
     for (const f of this.listeners) f(full);
   }

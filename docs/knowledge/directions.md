@@ -5,7 +5,7 @@
 | Rank | Direction | Status | Budget | Kill criterion |
 |---|---|---|---|---|
 | 1 | D-teach-skill | running (teach-skill@2) | 12 experiments, local GPU | the scripted controls cannot separate (see entry) |
-| 2 | D-embodiment | approved, gated on the text twin | 6 experiments | Minecraft and text rank conditions alike in 3 experiments |
+| 2 | D-embodiment | approved; the text twin is built | 6 experiments | Minecraft and text rank conditions alike in 3 experiments |
 | 3 | D-academy | approved, gated on D-teach-skill | to set after D-teach-skill | to set with Álvaro |
 
 Done and dropped directions keep their row here; their entries move verbatim to
@@ -37,7 +37,7 @@ Done and dropped directions keep their row here; their entries move verbatim to
     level 2.
 
 ### D-embodiment: what does the Minecraft world show that text-only agents do not?
-- **Status:** approved (gated: the text twin, `docs/plans/ready/text-twin.md`)
+- **Status:** approved (the text twin is built, `docs/text-twin.md`, 2026-12-05)
 - **Approved:** Álvaro, 2026-12-04, "i love everything u propose"
 - **Budget:** 6 experiments
 - **Why:** Álvaro, 2026-12-03: "what do we gain about doing this simulation in a minecraft engine instead of simply
