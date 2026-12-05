@@ -27,6 +27,16 @@ pattern" (from the pre-test) with "I need to understand the rule"; mean 0.099 wi
 Until the protocol changes, no teaching comparison with these students can show a gain. Would change with a
 protocol without notes in tests, or another student model, laying full pads.
 
+### F-small-students-at-chance: told a repeating rule, Llama 3.2 3B students lay a 9-slot pad at chance
+- **Status:** supported
+- **Confidence:** medium
+- **Scope:** Llama 3.2 3B AWQ, temperature 0.7, teach-skill@2 levels 1 to 3, one placement per turn, dev seeds 0 to 2
+- **Evidence:** 2026-12-05-told-ceiling-llama, 2026-12-05-told-ceiling-llama-l2, 2026-12-05-told-ceiling-llama-l1
+- **Since:** 2026-12-05
+Post-test with the rule in the prompt: 0.247, 0.271, 0.296 (n=9 each), against pre-tests of 0.259, 0.197,
+0.296; 0 of 27 exact. Pads start in rhythm and drift. Teaching comparisons need a higher ceiling first. Would
+change with these students reaching 0.5 under some protocol, which would locate the limit in the protocol.
+
 ## academy
 
 (none yet)

@@ -16,12 +16,6 @@ What our results take for granted and no experiment has tested. Tested ones move
 - **Test:** with a dialogue teacher, the post-test of Qwen students stays below 0.9 on dev skills. In the first
   plumbing run (6 slots, 4 kinds) the teacher whispered the list in one line and every student scored 1.0.
 
-### A-small-model-can-follow: a 4B model can carry out a procedure it has been told
-- **Status:** untested
-- **Cells:** task=teach-skill & method=manual
-- **Rests on it:** D-teach-skill (else every teacher looks bad)
-- **Test:** the procedure written in the student's own prompt: its pass rate is the ceiling for any teacher
-
 ### A-learning-is-in-the-notebook: what a student learned reaches the solo test only through its notebook and memory
 - **Status:** untested
 - **Cells:** task=teach-skill & method=dialogue

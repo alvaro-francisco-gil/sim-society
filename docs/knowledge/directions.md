@@ -4,7 +4,7 @@
 
 | Rank | Direction | Status | Budget | Kill criterion |
 |---|---|---|---|---|
-| 1 | D-teach-skill | running (teach-skill@2) | 12 experiments, local GPU | the scripted controls cannot separate (see entry) |
+| 1 | D-teach-skill | blocked: the told ceiling is at chance (needs Álvaro) | 12 experiments, local GPU | the scripted controls cannot separate (see entry) |
 | 2 | D-embodiment | approved; the text twin is built | 6 experiments | Minecraft and text rank conditions alike in 3 experiments |
 | 3 | D-academy | approved, gated on D-teach-skill | to set after D-teach-skill | to set with Álvaro |
 
@@ -12,7 +12,8 @@ Done and dropped directions keep their row here; their entries move verbatim to
 [directions-archive.md](directions-archive.md).
 
 ### D-teach-skill: can an agent teach another a skill the world can grade, and which ways of teaching work?
-- **Status:** running (judge v3 built 2026-12-04; teach-skill@2 built 2026-12-05)
+- **Status:** blocked (2026-12-05): with Qwen3-4B and Llama 3.2 3B students the told ceiling is at chance;
+  larger students or a new task version are Álvaro's call
 - **Approved:** Álvaro, 2026-12-04, "i love everything u propose"
 - **Budget:** 12 experiments on the local GPU (Qwen3-4B AWQ), each at most an hour of runs
 - **Why:** EducationQ measures teaching by a student model's quiz after a dialogue; nobody has measured it by what
@@ -36,6 +37,8 @@ Done and dropped directions keep their row here; their entries move verbatim to
   - 2026-12-05-told-ceiling-llama: refutes; Llama students lay full pads but at chance (0.247) at level 3. Next:
     level 2.
   - 2026-12-05-told-ceiling-llama-l2: refutes; 0.271 at level 2, a right start then drift. Next: level 1.
+  - 2026-12-05-told-ceiling-llama-l1: supports (prediction: under 0.5); 0.296 at level 1. F-small-students-at-chance;
+    A-small-model-can-follow refuted for Llama. Blocked: 7 of 12 experiments spent (one abandoned).
 
 ### D-embodiment: what does the Minecraft world show that text-only agents do not?
 - **Status:** approved (the text twin is built, `docs/text-twin.md`, 2026-12-05)

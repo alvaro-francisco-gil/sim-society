@@ -88,7 +88,6 @@ Current run: 3 in teach-skill/told/minecraft.
 
 - A-skill-not-guessable: the hidden skills cannot be guessed from what models know about Minecraft — task=teach-skill & method=no-teacher (2 experiments)
 - A-skill-hard-enough: a skill needs teaching, not dictation, so conditions can differ — task=teach-skill & method=dialogue (1 experiments)
-- A-small-model-can-follow: a 4B model can carry out a procedure it has been told — task=teach-skill & method=manual (0 experiments)
 - A-learning-is-in-the-notebook: what a student learned reaches the solo test only through its notebook and memory — task=teach-skill & method=dialogue (1 experiments)
 - A-text-twin-equivalent: the text twin gives agents the same information as the Minecraft run, minus the body — setting=text (0 experiments)
 - A-timing-is-noise: real-time races between agents add noise, not bias — setting=minecraft (7 experiments)
