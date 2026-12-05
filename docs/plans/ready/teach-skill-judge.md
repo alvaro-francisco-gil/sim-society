@@ -25,7 +25,7 @@ is task `teach-skill@1`; no teach-skill experiment claims anything until it exis
    demonstration (the teacher builds it on a practice pad; the student's *Seen* line shows each placement), manual
    (the pattern as a note in the student's prompt, no teacher), no-teacher, wrong-teacher.
 3. **Post-test.** Each student alone again at a fresh pad, the teacher gone, the same T. Only what the student
-   wrote in its notebook or holds in memory carries over (`agent-notebook-and-days`).
+   wrote in its notebook or holds in memory carries over (`src/agent/notebook.ts`; with `days`, a night can fall before it: `src/sim/days.ts`).
 
 ## The judge (v3, its own PR)
 

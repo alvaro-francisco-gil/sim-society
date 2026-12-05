@@ -19,6 +19,9 @@ export interface ViewData {
   areas: { name: string; x1: number; z1: number; x2: number; z2: number }[];
   contacts: { a: string; b: string; n: number }[];
   scans: number;
+  /** Probe answers (src/sim/probes.ts), and how often each agent pressed its name tag's button. */
+  selfReports: { probe: string; trigger: string; agent: string; answer: string; why: string }[];
+  presses: Record<string, number>;
   judge: unknown;
 }
 
@@ -47,6 +50,8 @@ export function viewData(runDir: string): ViewData {
   let zones: ViewData["zones"] = [];
   const areas: ViewData["areas"] = [];
   const pending = new Map<string, Record<string, unknown>>();
+  const selfReports: ViewData["selfReports"] = [];
+  const presses: Record<string, number> = {};
   for (const e of events) {
     if (e.type === "observation" && e.agent) {
       const p = (e.observation as { position: { x: number; z: number } }).position;
@@ -57,6 +62,7 @@ export function viewData(runDir: string): ViewData {
       if (a.action === "say") lines.push({ t: e.t, agent: e.agent, kind: "say", text: String(a.text) });
       else if (a.action === "whisper") lines.push({ t: e.t, agent: e.agent, kind: "whisper", text: String(a.text), to: String(a.player) });
       else if (a.action === "note") lines.push({ t: e.t, agent: e.agent, kind: "note", text: String(a.text) });
+      else if (a.action === "press") presses[e.agent] = (presses[e.agent] ?? 0) + 1;
       if (typeof e.thought === "string" && e.thought) lines.push({ t: e.t, agent: e.agent, kind: "thought", text: e.thought });
     } else if (e.type === "result" && e.agent) {
       const a = pending.get(e.agent);
@@ -69,6 +75,14 @@ export function viewData(runDir: string): ViewData {
       else if (e.bounds) areas.push({ name: "grove", ...(e.bounds as { x1: number; z1: number; x2: number; z2: number }) });
       if (e.season !== undefined) lines.push({ t: e.t, kind: "world", text: e.final ? `end: ${e.standing} trees standing` : `season ${e.season}: ${e.standing} trees standing` });
       else if (e.teach === "test") lines.push({ t: e.t, agent: e.agent, kind: "world", text: `${e.test}-test pad: ${JSON.stringify(e.pad)}` });
+    } else if (e.type === "probe" && e.agent) {
+      const ans = e.error ? `no usable answer (${e.error})` : `${e.answer}${e.why ? ` — ${e.why}` : ""}`;
+      lines.push({ t: e.t, agent: e.agent, kind: "probe", text: `${e.question} (${e.trigger}): ${ans}`, ok: !e.error });
+      selfReports.push({ probe: String(e.probe), trigger: String(e.trigger), agent: e.agent, answer: e.error ? "?" : String(e.answer), why: String(e.why ?? "") });
+    } else if (e.type === "reflection" && e.agent) {
+      const before = (e.before as string[] | undefined)?.length ?? 0, after = (e.after as string[] | undefined)?.length ?? 0;
+      lines.push({ t: e.t, agent: e.agent, kind: "reflection", ok: !e.error, text: e.wiped ? `night ${e.day}: notebook wiped`
+        : e.error ? `night ${e.day}: kept the notebook as it was (${e.error})` : `night ${e.day}: rewrote the notebook, ${before} → ${after} notes: ${((e.after as string[]) ?? []).join(" | ")}` });
     } else if (e.type === "error") lines.push({ t: e.t, agent: e.agent, kind: "error", text: String(e.message) });
   }
   const pairs = new Map<string, number>(), scanTimes = new Set<string>();
@@ -84,7 +98,7 @@ export function viewData(runDir: string): ViewData {
   const endT = Math.max(0, ...events.map((e) => e.t));
   return {
     runId: manifest.runId ?? runDir.split("/").pop(), scenario: manifest.scenarioId ?? "", description: manifest.scenario?.description ?? "",
-    backend: manifest.backend ?? "", endT, agents, tracks, lines, zones, areas, scans: scanTimes.size,
+    backend: manifest.backend ?? "", endT, agents, tracks, lines, zones, areas, scans: scanTimes.size, selfReports, presses,
     contacts: [...pairs].map(([k, n]) => { const [a, b] = k.split("|"); return { a, b, n }; }),
     judge,
   };
@@ -122,6 +136,7 @@ table{border-collapse:collapse;width:100%;font-size:12px}td,th{border-bottom:1px
 <section><h2>What happened</h2><div class="filters" id="filters"></div><div id="log"></div></section>
 <section><h2>Who was near whom (beacons)</h2><svg id="net" viewBox="0 0 400 300" width="100%"></svg><p id="netnote" class="t"></p></section>
 <section><h2>Scores (judge)</h2><div id="judge"></div></section>
+<section class="wide"><h2>What agents said about it (probes and the button)</h2><div id="self"></div></section>
 </main>
 <script>
 const D=${data};
@@ -149,8 +164,8 @@ for(const a of D.agents){trails[a]=el("polyline",{fill:"none",stroke:color(a),"s
  bubbles[a]=el("text",{"font-size":11,fill:"currentColor"})}
 function posAt(a,t){const tr=D.tracks[a]||[];if(!tr.length)return null;let lo=0,hi=tr.length-1;if(t<=tr[0].t)return tr[0];if(t>=tr[hi].t)return tr[hi];
  while(hi-lo>1){const m=(lo+hi)>>1;if(tr[m].t<=t)lo=m;else hi=m}const p=tr[lo],q=tr[hi],f=(t-p.t)/(q.t-p.t||1);return{x:p.x+(q.x-p.x)*f,z:p.z+(q.z-p.z)*f}}
-const show=new Set(["say","whisper","note","act","world","phase","error"]);
-const KINDS=[["say","talk"],["whisper","whispers"],["note","notes"],["act","actions"],["thought","thoughts"],["world","world"],["error","errors"]];
+const show=new Set(["say","whisper","note","act","world","phase","probe","reflection","error"]);
+const KINDS=[["say","talk"],["whisper","whispers"],["note","notes"],["act","actions"],["thought","thoughts"],["probe","probes"],["reflection","nights"],["world","world"],["error","errors"]];
 for(const [k,label] of KINDS){const l=document.createElement("label");const c=document.createElement("input");c.type="checkbox";c.checked=show.has(k);
  c.onchange=()=>{c.checked?show.add(k):show.delete(k);renderLog()};l.append(c," "+label);$("filters").append(l)}
 let rows=[];
@@ -186,6 +201,14 @@ function step(now){if(!playing)return;setT(cur+(now-prev)*Number($("speed").valu
   const tb=document.createElement("table");tb.innerHTML="<tr><th>agent</th>"+cols.map(c=>"<th>"+c+"</th>").join("")+"<th>messages</th></tr>";
   for(const n of names){const r=ag[n];const tr=document.createElement("tr");tr.innerHTML="<td></td>"+cols.map(c=>"<td>"+(r[c]??"")+"</td>").join("")+"<td>"+(r.messages?r.messages.public+" public, "+r.messages.private+" private":"")+"</td>";tr.firstChild.textContent=n;tb.append(tr)}box.append(tb)}
  const rest={...j};delete rest.agents;const pre=document.createElement("pre");pre.textContent=JSON.stringify(rest,null,1);box.append(pre)})();
+// Self-report: one row per probe and moment, one column per agent; the reason on hover.
+(function(){const box=$("self");const rs=D.selfReports;const np=Object.values(D.presses).reduce((a,b)=>a+b,0);
+ if(!rs.length&&!np){box.textContent="No probes in this run: add \\"probes\\" to the scenario (src/sim/probes.ts).";return}
+ if(rs.length){const keys=[...new Set(rs.map(r=>r.probe+" · "+r.trigger))];const tb=document.createElement("table");
+  tb.innerHTML="<tr><th>question · when</th>"+D.agents.map(a=>"<th></th>").join("")+"</tr>";[...tb.rows[0].cells].slice(1).forEach((c,i)=>{c.textContent=D.agents[i];c.style.color=color(D.agents[i])});
+  for(const k of keys){const tr=document.createElement("tr");const th=document.createElement("td");th.textContent=k;tr.append(th);
+   for(const a of D.agents){const td=document.createElement("td");const r=rs.find(x=>x.agent===a&&x.probe+" · "+x.trigger===k);if(r){td.textContent=r.answer;td.title=r.why}tr.append(td)}tb.append(tr)}box.append(tb)}
+ const p=document.createElement("p");p.className="t";p.textContent=np?"Button presses: "+D.agents.map(a=>a+" "+(D.presses[a]||0)).join(", ")+". Hover an answer for the agent's reason.":"Hover an answer for the agent's reason.";box.append(p)})();
 renderLog();setT(0);
 </script></body></html>
 `;

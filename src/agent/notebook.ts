@@ -19,6 +19,19 @@ export class Notebook {
 
   clear(): void { this.notes = []; this.lost = 0; }
 
+  /** Replaces every note with what the agent rewrote at night: the first lines first, up to
+   *  maxChars in all. Returns what was kept. */
+  replace(lines: readonly string[], maxChars = this.maxChars): readonly string[] {
+    this.clear();
+    let used = 0;
+    for (const l of lines.map((x) => x.trim()).filter(Boolean)) {
+      if (used + l.length > maxChars) break;
+      this.notes.push(l);
+      used += l.length;
+    }
+    return this.notes;
+  }
+
   /** For the prompt: every note, oldest first, and a line when some were lost. */
   render(): string {
     if (!this.notes.length) return "Your notebook is empty.";

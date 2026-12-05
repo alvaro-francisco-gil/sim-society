@@ -5,7 +5,7 @@ import { join } from "node:path";
 export interface RunEvent {
   t: number;          // ms since run start
   agent?: string;
-  type: "run_start" | "join" | "setup" | "observation" | "llm" | "action" | "result" | "no_decision" | "agent_end" | "error" | "world" | "phase" | "run_end";
+  type: "run_start" | "join" | "setup" | "observation" | "llm" | "action" | "result" | "no_decision" | "agent_end" | "error" | "world" | "phase" | "probe" | "reflection" | "run_end";
   [k: string]: unknown;
 }
 

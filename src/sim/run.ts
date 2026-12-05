@@ -5,7 +5,9 @@ import { Notebook } from "../agent/notebook.js";
 import { Observation } from "../agent/observation.js";
 import { LlmBackend } from "../llm/backend.js";
 import { Clock, realClock } from "./clock.js";
+import { withDays } from "./days.js";
 import { RunLog } from "./log.js";
+import { SelfReport, probeTimes, writeSelfReports } from "./probes.js";
 import { Scenario } from "./scenario.js";
 
 export interface ActionResult { ok: boolean; message: string }
@@ -38,6 +40,10 @@ export interface Phase {
   /** Arranges the world before the phase (moves agents, clears pads), and reads it after. */
   before?: () => Promise<void>;
   after?: () => Promise<void>;
+  /** Announced by the world as the phase starts, after what agents had not yet heard is dropped. */
+  opening?: string;
+  /** A night between days (src/sim/days.ts): no agent acts; reflection and forgetting happen. */
+  night?: { day: number; of: number };
 }
 
 export interface RunOptions {
@@ -56,6 +62,8 @@ export interface RunOptions {
   phases?: Phase[];
   /** The run's clock: the wall clock (Minecraft) unless given (the text twin's virtual clock). */
   clock?: Clock;
+  /** The world says something every agent hears, from "World" (days, nights). */
+  announce?: (text: string) => void;
 }
 
 export interface AgentSummary {
@@ -95,23 +103,65 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   log.writeJson("manifest.json", manifest);
   log.event({ type: "run_start", runId: o.runId });
 
+  const phases = withDays(s.days, o.phases, o.bodies.map((b) => b.name));
+  const announce = o.announce ?? (() => {});
   // Every agent's mind, notebook and tally live for the whole run, across phases.
   const agents = o.bodies.map((body, idx) => {
     const persona = s.agents.find((a) => a.name === body.name)!;
     // A notebook when the agent can write in one.
-    const notebook = !s.actions || s.actions.includes("note") || o.phases ? new Notebook() : undefined;
+    const notebook = !s.actions || s.actions.includes("note") || phases ? new Notebook() : undefined;
     const mind = new LlmMind(o.agentBackends?.[body.name] ?? o.backend, {
       persona, world: s.world, memorySteps: s.mind.memorySteps, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: s.actions, notebook,
     });
     const sum: AgentSummary = { name: body.name, steps: 0, actions: {}, failedActions: 0, noDecision: 0, llmCalls: 0, llmMs: 0, inputTokens: 0, outputTokens: 0, finalInventory: {} };
-    return { body, mind, notebook, sum, last: undefined as ActionResult | undefined };
+    // Probes at set times fall due here, and are asked at the agent's next step.
+    const due = s.probes.filter((p) => !p.agents || p.agents.includes(body.name))
+      .flatMap((p) => probeTimes(p, s.budget.seconds * 1000).map((t) => ({ t, probe: p })))
+      .sort((x, y) => x.t - y.t);
+    return { body, mind, notebook, sum, due, last: undefined as ActionResult | undefined };
   });
+  type Agent = (typeof agents)[number];
 
-  const loop = async (a: (typeof agents)[number], until: number): Promise<void> => {
+  const reports: SelfReport[] = [];
+  const ask = async (a: Agent, probe: Scenario["probes"][number], trigger: string): Promise<void> => {
+    const r = await a.mind.ask(probe.question, probe.answer);
+    const { replies, ...rest } = r;
+    log.event({ type: "probe", agent: a.body.name, probe: probe.id, question: probe.question, kind: probe.answer, trigger, ...rest, ...(r.error ? { replies } : {}) });
+    reports.push({ t: clock.now() - o.t0, agent: a.body.name, kind: "probe", probe: probe.id, trigger, answer: r.answer, why: r.why, error: r.error });
+  };
+  const askDue = async (a: Agent): Promise<void> => {
+    while (a.due.length && a.due[0].t <= clock.now() - o.t0) {
+      const { t, probe } = a.due.shift()!;
+      await ask(a, probe, `at ${t / 1000} s`);
+    }
+  };
+  const askAfter = async (phase: string): Promise<void> => {
+    await Promise.all(agents.map(async (a) => {
+      for (const p of s.probes) if (p.afterPhases.includes(phase) && (!p.agents || p.agents.includes(a.body.name))) await ask(a, p, `after ${phase}`);
+    }));
+  };
+  /** Night: the world says so, each agent may rewrite its notebook, and notebooks are wiped for a control. */
+  const night = async (n: { day: number; of: number }): Promise<void> => {
+    announce(`Night falls: day ${n.day} of ${n.of} is over.`);
+    await Promise.all(agents.map(async (a) => {
+      if (s.days?.reflection && a.notebook) {
+        const r = await a.mind.reflect(n.day, n.of, s.days.reflectionChars);
+        const { replies, ...rest } = r;
+        log.event({ type: "reflection", agent: a.body.name, day: n.day, ...rest, ...(r.error ? { replies } : {}) });
+      }
+      if (s.days?.wipeNotebooks && a.notebook) {
+        a.notebook.clear();
+        log.event({ type: "reflection", agent: a.body.name, day: n.day, wiped: true });
+      }
+    }));
+  };
+
+  const loop = async (a: Agent, until: number): Promise<void> => {
     const { body, mind, notebook, sum } = a;
     clock.enter();
     try {
       while (sum.steps < s.budget.stepsPerAgent && clock.now() < until) {
+        await askDue(a);
         sum.steps++;
         const obs = body.observe(a.last);
         log.event({ type: "observation", agent: body.name, step: sum.steps, observation: obs });
@@ -142,13 +192,20 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
           : await body.execute(action, Math.min(s.actionTimeoutSeconds * 1000, Math.max(1000, until - clock.now())));
         if (!a.last.ok) sum.failedActions++;
         log.event({ type: "result", agent: body.name, step: sum.steps, ...a.last });
+        if (action.action === "press" && a.last.ok) reports.push({ t: clock.now() - o.t0, agent: body.name, kind: "press" });
       }
     } finally { clock.leave(); }
   };
 
-  if (!o.phases) await Promise.all(agents.map((a) => loop(a, deadline)));
-  else for (const ph of o.phases) {
+  if (!phases) await Promise.all(agents.map((a) => loop(a, deadline)));
+  else for (const ph of phases) {
     if (clock.now() >= deadline) break;
+    if (ph.night) {
+      log.event({ type: "phase", name: ph.name, agents: [], seconds: 0, night: true });
+      await night(ph.night);
+      await askAfter(ph.name);
+      continue;
+    }
     await ph.before?.();
     const on = agents.filter((a) => ph.agents.includes(a.body.name));
     for (const a of on) {
@@ -157,10 +214,13 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
       a.last = undefined;
     }
     log.event({ type: "phase", name: ph.name, agents: ph.agents, seconds: ph.seconds });
+    if (ph.opening) announce(ph.opening);
     const until = Math.min(deadline, clock.now() + ph.seconds * 1000);
     await Promise.all(on.map((a) => loop(a, until)));
     await ph.after?.();
+    await askAfter(ph.name);
   }
+  if (s.probes.length || reports.length) writeSelfReports(log.dir, reports);
   for (const a of agents) {
     a.sum.finalInventory = a.body.observe(a.last).inventory;
     log.event({ type: "agent_end", agent: a.body.name, steps: a.sum.steps });

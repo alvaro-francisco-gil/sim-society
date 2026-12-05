@@ -2,7 +2,7 @@
 
 **Priority:** high
 **Gate:** none
-**Next:** days and reflection (`docs/plans/ready/agent-notebook-and-days.md`); the text twin is built
+**Next:** populations (`docs/plans/ready/populations.md`); days, nights and survey probes are built
 
 **Goal.** A world where N open-model agents live, talk and work, with every observation,
 prompt and action logged, cheap to reset and rerun, so agent-research experiments can sit
@@ -190,6 +190,28 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
   laid `blue green red yellow green red yellow green blue` (1 of 9, 6 of 9 shifted). Runs under
   `SIM_HOME/runs/20261205-1142*` to `-1247*` (text and Minecraft, label `openai`).
 
+- **Days, nights and survey probes** (2026-12-05). A scenario's `days` (`src/sim/days.ts`) runs
+  days of `dayMinutes` with a night between: the world announces it, each agent may rewrite its
+  notebook in at most `reflectionChars` (a reflection, after Generative Agents), its recent steps are
+  forgotten, and `wipeNotebooks` empties the notebooks instead, as a control. In teach-skill the night
+  falls between the lesson and the post-test, so what was learned must survive it. A scenario's
+  `probes` (`src/sim/probes.ts`) are questions asked out of turn, at set times or after a phase
+  ("lesson", "night-1", "day-2"): yes or no, or 1 to 5, with a reason; no step spent, nothing added to
+  memory, nobody else sees them. Answers and every press of the name tag's button go to `probe` events
+  and `probes.csv`, and to the replay's new self-report table; not to the judge. Both work in
+  Minecraft (`tests/days.e2e.test.ts`) and in text (`tests/days-probes.test.ts`). Plumbing check
+  (a test, not an experiment): teach-skill@2 level 2 in text with Qwen3-4B, dialogue, a night
+  between lesson and post-test, three probes. Every reflection gave a usable rewrite; the teacher,
+  who had written nothing, wrote the rule down at night (and misremembered the test ground as
+  stone); students kept the rule and dropped older lines. Post-test 0.56 (1 of 3 exact; two laid the
+  rhythm with red and yellow swapped). Self-reports sat near the top of the scale throughout
+  (belonging 4–5, interest 3–5, "moved" yes for all four, each reason about the task): a ceiling worth
+  remembering before reading probe answers as signal. Run `20261205-134106-teach-skill-v2-text-openai-s0`.
+- **`pnpm probe <grid.json>`** (`scripts/probe.ts`, format at its top): a grid of test runs, scenario
+  overrides × settings × models × seeds, in one command and one table (post-test, exact pads, the
+  mean answer per survey probe); Minecraft runs take the shared server lock. Saved to
+  `SIM_HOME/probes/`. A test tool: it writes no record.
+
 ## Known rough edges
 
 - Peaceful mode keeps hunger full, so `eat` always refuses until a scenario uses another difficulty.
@@ -203,7 +225,6 @@ needs, in order, each its own plan in `docs/plans/ready/`:
 
 1. `teach-skill-judge.md`: built (see Done); left is its first experiment, the noise floor as a
    record (D-teach-skill experiment 1), and a grid pad and rule-based skills for harder levels.
-2. `agent-notebook-and-days.md`: the notebook is built; days and reflection are left.
-3. `survey-probes.md`, `populations.md`: what the academy needs (zones and beacons are built;
+2. `populations.md`: what the academy still needs (zones, beacons, days and probes are built;
    rules on zones, who may enter when, come with the academy's structures).
-4. `join-as-player.md`.
+3. `join-as-player.md`.

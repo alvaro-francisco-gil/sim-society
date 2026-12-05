@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { ACTION_NAMES, ActionName } from "../agent/actions.js";
+import { Days, daysProblems } from "./days.js";
+import { Probe } from "./probes.js";
 import { Teach, teachProblems } from "./teach.js";
 
 /** A scenario: who lives in the world, what they are told, how the world is set up, the budget. */
@@ -65,7 +67,15 @@ export const Scenario = z.object({
     personThresholdDbm: z.number(), roomThresholdDbm: z.number(),
     talkWindowSeconds: z.number().min(1), talkBlocks: z.number().min(1),
   }).partial().optional(),
+  /** Days with nights between them: reflection, forgetting, a wipe for controls (src/sim/days.ts). */
+  days: Days.optional(),
+  /** Survey questions agents answer out of turn (src/sim/probes.ts). */
+  probes: z.array(Probe).default([]),
 }).superRefine((s, ctx) => {
+  if (s.days) for (const message of daysProblems(s.days, { teach: !!s.teach, commons: !!s.commons, budgetSeconds: s.budget.seconds })) ctx.addIssue({ code: "custom", path: ["days"], message });
+  const names = s.agents.map((a) => a.name);
+  for (const p of s.probes) for (const n of p.agents ?? []) if (!names.includes(n)) ctx.addIssue({ code: "custom", path: ["probes"], message: `probe ${p.id} asks ${n}, who is not one of the agents` });
+  if (new Set(s.probes.map((p) => p.id)).size !== s.probes.length) ctx.addIssue({ code: "custom", path: ["probes"], message: "two probes share an id" });
   if (s.teach) for (const message of teachProblems(s.teach, s.agents.map((a) => a.name), s.budget.seconds)) ctx.addIssue({ code: "custom", path: ["teach"], message });
   if (s.teach && s.commons) ctx.addIssue({ code: "custom", path: ["teach"], message: "a scenario has a grove or a teach-skill task, not both" });
 });
