@@ -27,6 +27,9 @@ export interface ConnectOptions {
 }
 
 /** One agent's body in the Minecraft world: it perceives and acts, and knows nothing of minds. */
+/** Minecraft's game mode number for spectators: a person watching a run, invisible to agents. */
+const SPECTATOR = 3;
+
 /** Block columns (x,z) an agent is felling right now, by its name. */
 const claims = new Map<string, string>();
 
@@ -68,7 +71,7 @@ export class MinecraftBody {
       const pos = newBlock.position;
       if (pos.distanceTo(bot.entity.position) > 16) return;
       const near = Object.values(bot.players)
-        .filter((p) => p.entity && p.username !== bot.username && p.entity.position.distanceTo(pos) < 6)
+        .filter((p) => p.entity && p.gamemode !== SPECTATOR && p.username !== bot.username && p.entity.position.distanceTo(pos) < 6)
         .sort((a, c) => a.entity!.position.distanceTo(pos) - c.entity!.position.distanceTo(pos))[0]?.username;
       const by = near ? ` near ${near}` : "";
       if (NOTABLE.test(oldBlock.name) && newBlock.name === "air") this.note(`a ${oldBlock.name} was broken${by}`);
@@ -127,7 +130,7 @@ export class MinecraftBody {
       nearbyBlocks[n] = (nearbyBlocks[n] ?? 0) + 1;
     }
     const nearbyPlayers = Object.values(b.players)
-      .filter((p) => p.username !== b.username && p.entity)
+      .filter((p) => p.username !== b.username && p.entity && p.gamemode !== SPECTATOR) // a person watching is not there
       .map((p) => ({ name: p.username, distance: p.entity!.position.distanceTo(b.entity.position) }))
       .sort((a, c) => a.distance - c.distance);
     const chat = this.inbox.splice(0);
