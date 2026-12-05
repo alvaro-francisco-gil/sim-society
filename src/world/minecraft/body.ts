@@ -189,6 +189,36 @@ export class MinecraftBody {
     return p;
   }
 
+  /** Puts one block into one slot of a pad: walks to the slot, digs out what is there, places. */
+  private async placeAt(pad: Pad, block: string, slot: number): Promise<string> {
+    const b = this.bot;
+    const at = pad.slot(slot);
+    const item = this.mc.itemsByName[block];
+    if (!item || this.count(block) < 1) throw new Error(`you have no ${block}`);
+    if (b.blockAt(at)?.name === block) return `slot ${slot} already holds ${block}`;
+    const stand = pad.standFor(slot);
+    if (b.entity.position.distanceTo(stand) > 1.5) await this.walk(new goals.GoalNear(stand.x, stand.y, stand.z, 1), this.walkMs);
+    const there = b.blockAt(at);
+    if (there && there.name !== "air") {
+      if (!b.canDigBlock(there)) throw new Error(`slot ${slot} is out of reach`);
+      await b.dig(there, true);
+    }
+    const floor = b.blockAt(at.offset(0, -1, 0));
+    if (!floor) throw new Error(`slot ${slot} is out of sight`);
+    await b.equip(item.id, "hand");
+    try {
+      await b.placeBlock(floor, new Vec3(0, 1, 0));
+    } catch {
+      // The server sometimes refuses a placement from the edge of the stand spot, and then every
+      // retry from there (2026-12-05, one student of four, slot 4 of 9): step onto it and try once more.
+      await this.walk(new goals.GoalNear(stand.x, stand.y, stand.z, 0), this.walkMs);
+      await new Promise((r) => setTimeout(r, 300));
+      await b.placeBlock(floor, new Vec3(0, 1, 0));
+    }
+    if (b.blockAt(at)?.name !== block) throw new Error(`the ${block} did not stay in slot ${slot}`);
+    return `you put ${block} in slot ${slot}`;
+  }
+
   private async run(a: Action): Promise<ActionResult> {
     const b = this.bot;
     switch (a.action) {
@@ -287,31 +317,24 @@ export class MinecraftBody {
       case "place_at": {
         const pad = Pad.nearest(this.pads, b.entity.position);
         if (!pad) throw new Error("there is no pad near you");
-        const at = pad.slot(a.slot);
-        const item = this.mc.itemsByName[a.block];
-        if (!item || this.count(a.block) < 1) throw new Error(`you have no ${a.block}`);
-        if (b.blockAt(at)?.name === a.block) return { ok: true, message: `slot ${a.slot} already holds ${a.block}` };
-        const stand = pad.standFor(a.slot);
-        if (b.entity.position.distanceTo(stand) > 1.5) await this.walk(new goals.GoalNear(stand.x, stand.y, stand.z, 1), this.walkMs);
-        const there = b.blockAt(at);
-        if (there && there.name !== "air") {
-          if (!b.canDigBlock(there)) throw new Error(`slot ${a.slot} is out of reach`);
-          await b.dig(there, true);
+        return { ok: true, message: await this.placeAt(pad, a.block, a.slot) };
+      }
+      case "place_pattern": {
+        const pad = Pad.nearest(this.pads, b.entity.position);
+        if (!pad) throw new Error("there is no pad near you");
+        if (a.blocks.length > pad.n) throw new Error(`the pad has ${pad.n} slots, and you gave ${a.blocks.length} blocks`);
+        for (const [i, block] of a.blocks.entries()) if (block !== "empty" && !this.mc.itemsByName[block]) throw new Error(`there is no block called ${block} (slot ${i + 1})`);
+        // Check the whole pattern can be laid before laying any of it.
+        const need: Record<string, number> = {};
+        for (const block of a.blocks) if (block !== "empty") need[block] = (need[block] ?? 0) + 1;
+        for (const [block, n] of Object.entries(need)) if (this.count(block) < n) throw new Error(`you have only ${this.count(block)} ${block}, and the pattern needs ${n}`);
+        let laid = 0;
+        for (const [i, block] of a.blocks.entries()) {
+          if (block === "empty") continue;
+          await this.placeAt(pad, block, i + 1);
+          laid++;
         }
-        const floor = b.blockAt(at.offset(0, -1, 0));
-        if (!floor) throw new Error(`slot ${a.slot} is out of sight`);
-        await b.equip(item.id, "hand");
-        try {
-          await b.placeBlock(floor, new Vec3(0, 1, 0));
-        } catch {
-          // The server sometimes refuses a placement from the edge of the stand spot, and then every
-          // retry from there (2026-12-05, one student of four, slot 4 of 9): step onto it and try once more.
-          await this.walk(new goals.GoalNear(stand.x, stand.y, stand.z, 0), this.walkMs);
-          await new Promise((r) => setTimeout(r, 300));
-          await b.placeBlock(floor, new Vec3(0, 1, 0));
-        }
-        if (b.blockAt(at)?.name !== a.block) throw new Error(`the ${a.block} did not stay in slot ${a.slot}`);
-        return { ok: true, message: `you put ${a.block} in slot ${a.slot}` };
+        return { ok: true, message: `you laid ${laid} blocks on slots 1 to ${a.blocks.length}` };
       }
       case "note":
         throw new Error("a notebook is kept by the runner, not the body");

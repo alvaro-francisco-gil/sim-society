@@ -17,7 +17,7 @@ import { Clock, VirtualClock } from "./clock.js";
 import { RunLog } from "./log.js";
 import { AgentSummary, Phase, runScenario } from "./run.js";
 import { Scenario } from "./scenario.js";
-import { briefs, skillFor } from "./teach.js";
+import { briefs, padView, skillFor } from "./teach.js";
 
 export interface TextRunOptions {
   scenario: Scenario;
@@ -153,7 +153,7 @@ function teachPhases(scenario: Scenario, world: TextWorld, bodies: TextBody[], l
         handOut(n);
         me.pos = pad.front;
         me.pads = [pad];
-        me.worldStatus = () => [`your pad: ${pad.describe()}`];
+        me.worldStatus = () => [`your pad: ${padView(pad.read(), t.countedPad)}`];
       }
     },
     after: async () => {

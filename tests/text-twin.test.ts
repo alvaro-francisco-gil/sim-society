@@ -119,6 +119,21 @@ describe("a body in the text world", () => {
     expect((await act(clock, ana, { action: "place_at", block: "green_wool", slot: 2 })).message).toBe("you have no green_wool");
   });
 
+  it("lays a whole pattern in one action, checks it can before laying any, and charges each block", async () => {
+    const { clock, ana } = world();
+    const pad = new TextPad("p", { x: 0, z: -2 }, 4);
+    ana.pads = [pad];
+    ana.give("red_wool", 2); ana.give("blue_wool", 2);
+    const t0 = clock.now();
+    const r = await act(clock, ana, { action: "place_pattern", blocks: ["red_wool", "blue_wool", "empty", "red_wool"] });
+    expect(r).toEqual({ ok: true, message: "you laid 3 blocks on slots 1 to 4" });
+    expect(pad.read()).toEqual(["red_wool", "blue_wool", "empty", "red_wool"]);
+    expect(clock.now() - t0).toBe(3 * TEXT_TIMING.placeAtMs);
+    expect((await act(clock, ana, { action: "place_pattern", blocks: ["blue_wool", "blue_wool", "blue_wool"] })).message).toBe("you have only 1 blue_wool, and the pattern needs 3");
+    expect(pad.read()).toEqual(["red_wool", "blue_wool", "empty", "red_wool"]);
+    expect((await act(clock, ana, { action: "place_pattern", blocks: Array(5).fill("red_wool") })).message).toBe("the pad has 4 slots, and you gave 5 blocks");
+  });
+
   it("walks to the ground when given a height in the air, and stops an action that outlasts its time", async () => {
     const { clock, ana } = world();
     expect((await act(clock, ana, { action: "go_to", x: 10, y: 250, z: 0 })).message).toBe("you reached 10 65 0 (the ground there is at y 65, not 250)");

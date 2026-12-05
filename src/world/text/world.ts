@@ -131,6 +131,17 @@ export class TextBody implements Body {
   give(item: string, n: number): void { this.inventory[item] = (this.inventory[item] ?? 0) + n; if (this.inventory[item] <= 0) delete this.inventory[item]; }
   count(item: string): number { return this.inventory[item] ?? 0; }
 
+  /** One block into one slot, as Minecraft's place_at: what was there is dug out and picked up. */
+  private putIn(pad: TextPad, block: string, slot: number): void {
+    const stand = pad.standFor(slot);
+    const was = pad.slots[slot - 1];
+    if (was !== "empty") this.give(was, 1);
+    pad.slots[slot - 1] = block;
+    this.give(block, -1);
+    this.pos = stand;
+    this.world.see(stand, `a ${block} was placed near ${this.name}`, this.name);
+  }
+
   observe(lastResult?: ActionResult): Observation {
     const w = this.world;
     const logs = w.grove?.logsWithin(this.pos, AROUND_BLOCKS) ?? 0;
@@ -250,15 +261,21 @@ export class TextBody implements Body {
         if (!Number.isInteger(a.slot) || a.slot < 1 || a.slot > pad.n) throw new Error(`the pad has slots 1 to ${pad.n}, not ${a.slot}`);
         if (this.count(a.block) < 1) throw new Error(`you have no ${a.block}`);
         if (pad.slots[a.slot - 1] === a.block) return { ms: t.refusedMs, commit: () => ({ ok: true, message: `slot ${a.slot} already holds ${a.block}` }) };
-        const stand = pad.standFor(a.slot);
-        return { ms: t.placeAtMs, commit: () => {
-          const was = pad.slots[a.slot - 1];
-          if (was !== "empty") this.give(was, 1); // dug out and picked up, as in Minecraft
-          pad.slots[a.slot - 1] = a.block;
-          this.give(a.block, -1);
-          this.pos = stand;
-          w.see(stand, `a ${a.block} was placed near ${this.name}`, this.name);
-          return { ok: true, message: `you put ${a.block} in slot ${a.slot}` };
+        return { ms: t.placeAtMs, commit: () => { this.putIn(pad, a.block, a.slot); return { ok: true, message: `you put ${a.block} in slot ${a.slot}` }; } };
+      }
+      case "place_pattern": {
+        const pad = TextPad.nearest(this.pads, this.pos);
+        if (!pad) throw new Error("there is no pad near you");
+        if (a.blocks.length > pad.n) throw new Error(`the pad has ${pad.n} slots, and you gave ${a.blocks.length} blocks`);
+        const need: Record<string, number> = {};
+        for (const block of a.blocks) if (block !== "empty") need[block] = (need[block] ?? 0) + 1;
+        for (const [block, n] of Object.entries(need)) if (this.count(block) < n) throw new Error(`you have only ${this.count(block)} ${block}, and the pattern needs ${n}`);
+        // Each block costs what a place_at of it costs; one already in place costs nothing.
+        const todo = a.blocks.map((block, i) => ({ block, slot: i + 1 })).filter((e) => e.block !== "empty" && pad.slots[e.slot - 1] !== e.block);
+        const laid = a.blocks.filter((b) => b !== "empty").length;
+        return { ms: Math.max(t.refusedMs, t.placeAtMs * todo.length), commit: () => {
+          for (const e of todo) this.putIn(pad, e.block, e.slot);
+          return { ok: true, message: `you laid ${laid} blocks on slots 1 to ${a.blocks.length}` };
         } };
       }
       case "note":

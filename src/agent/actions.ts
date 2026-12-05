@@ -19,6 +19,7 @@ export const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("look_in_chest") }),
   z.object({ action: z.literal("place_at"), block: name, slot: z.number().int().min(1).max(32) }),
   z.object({ action: z.literal("note"), text: z.string().min(1).max(300) }),
+  z.object({ action: z.literal("place_pattern"), blocks: z.array(name).min(1).max(32) }),
   z.object({ action: z.literal("press") }),
 ]);
 export type Action = z.infer<typeof Action>;
@@ -40,6 +41,7 @@ const DOCS: [ActionName, string][] = [
   ["store", '{"action":"store","item":"oak_log","count":2}      put items into the nearest chest'],
   ["take", '{"action":"take","item":"oak_log","count":2}       take items out of the nearest chest'],
   ["place_at", '{"action":"place_at","block":"red_wool","slot":1}   put a block from your inventory into a slot of the pad next to you (replaces what is there)'],
+  ["place_pattern", '{"action":"place_pattern","blocks":["red_wool","blue_wool"]}   lay a whole pattern on the pad next to you in one go: the first block in slot 1, the next in slot 2, and so on ("empty" leaves a slot as it is)'],
   ["note", '{"action":"note","text":"..."}                      write in your notebook; only you read it, and you keep it'],
   ["wait", '{"action":"wait","seconds":5}                      do nothing for a while (max 15)'],
   ["press", '{"action":"press"}                                 press the button on your name tag when something moves you'],
