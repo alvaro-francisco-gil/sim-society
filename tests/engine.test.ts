@@ -9,7 +9,7 @@ import { Observation, renderObservation } from "../src/agent/observation.js";
 import { ScriptedBackend } from "../src/llm/scripted.js";
 import { RunLog } from "../src/sim/log.js";
 import { Body, Phase, runScenario } from "../src/sim/run.js";
-import { Teach, applyRule, briefs, describePattern, describeRule, patternFor, ruleFor, skillFor, wrongPattern, wrongRule } from "../src/sim/teach.js";
+import { Teach, applyRule, briefs, describePattern, describeRule, padView, patternFor, ruleFor, skillFor, wrongPattern, wrongRule } from "../src/sim/teach.js";
 import { WOOL } from "../src/world/minecraft/pad.js";
 import { Scenario, loadScenario } from "../src/sim/scenario.js";
 import { compareRuns } from "../src/sim/compare.js";
@@ -196,6 +196,16 @@ describe("the teach-skill task", () => {
     expect(t("wrong-teacher").teacher).toContain(describePattern(wrongPattern(p, 4)));
     expect(t("demonstration").actions.teacher).toEqual(["place_at", "wait"]);
     expect(t("dialogue").actions.test).toEqual(["place_at", "note", "wait"]);
+  });
+  it("offers place_pattern and takes notes away in tests only when the scenario opts in", () => {
+    const teach = Teach.parse({ ...base, condition: "told", placePattern: true, notesInTests: false });
+    const b = briefs(teach, skillFor(teach));
+    expect(b.actions.test).toEqual(["place_pattern", "wait"]);
+    expect(b.pre).toContain("one place_pattern action");
+    expect(b.actions.student).toContain("note");
+    expect(padView(["red_wool", "empty", "blue_wool", "empty"], false)).toBe("slot 1 red_wool, slot 2 empty, slot 3 blue_wool, slot 4 empty");
+    expect(padView(["red_wool", "empty", "blue_wool", "empty"], true)).toBe("4 slots, 2 filled, empty: 2, 4. slot 1 red_wool, slot 2 empty, slot 3 blue_wool, slot 4 empty");
+    expect(padView(["red_wool"], true)).toBe("1 slots, 1 filled, none empty. slot 1 red_wool");
   });
   it("version 2: a seeded rule of different kinds, an end block, reversed on sand", () => {
     const r = ruleFor(7, 4, 3);

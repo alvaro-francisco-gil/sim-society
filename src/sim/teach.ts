@@ -50,6 +50,15 @@ export const Teach = z.object({
   teachSeconds: z.number().int().min(5),
   /** Keep the recent steps across phases; by default only the notebook carries over. */
   keepMemory: z.boolean().default(false),
+  /** Opt-in changes to how a student acts in a test, for probing whether the interface or the
+   *  knowledge is the bottleneck (2026-12-05: small students at chance even when told). None of
+   *  them changes the skill or how it is graded.
+   *  placePattern: tests offer place_pattern (the whole pad in one action) instead of place_at. */
+  placePattern: z.boolean().default(false),
+  /** notesInTests: false takes note away during tests (Qwen3-4B looped on notes there). */
+  notesInTests: z.boolean().default(true),
+  /** countedPad: the pad is shown with how many slots are filled and which are still empty. */
+  countedPad: z.boolean().default(false),
   /** Blocks between pads, so no student sees or hears another's test up close. */
   spacing: z.number().int().min(10).default(20),
 });
@@ -179,7 +188,9 @@ export function briefs(t: Teach, skill: Skill) {
   const keep = t.keepMemory ? "" : " Only your notebook stays with you.";
   const said = v2 ? skill.text : `${skill.text}.`;
   const test = (when: "pre" | "post") => [
-    `TEST, ALONE. You stand at your own pad: ${pad}. Lay the village's pattern on it: one block in each slot, from slot 1 to slot ${t.slots}, using place_at. The blocks are ${kinds}.`,
+    t.placePattern
+      ? `TEST, ALONE. You stand at your own pad: ${pad}. Lay the village's pattern on it with one place_pattern action: a list of ${t.slots} blocks, the first for slot 1 and the last for slot ${t.slots}. The blocks are ${kinds}.`
+      : `TEST, ALONE. You stand at your own pad: ${pad}. Lay the village's pattern on it: one block in each slot, from slot 1 to slot ${t.slots}, using place_at. The blocks are ${kinds}.`,
     when === "pre" ? `Nobody has taught you ${what} yet: do your best.` : "Nobody can help you now.",
     ...(when === "post" && t.condition === "told" ? [v2 ? `You are told the village's rule: ${said}` : `You are told the pattern: ${said}`] : []),
     `You have about ${t.testSeconds} seconds.`,
@@ -207,9 +218,17 @@ export function briefs(t: Teach, skill: Skill) {
       : `${known} Show it to ${t.students.join(", ")} by laying it on the practice pad in front of you with place_at; you cannot speak now. They will be tested alone afterwards, without you. You have about ${t.teachSeconds} seconds.`
     : `${known} Teach it to ${t.students.join(", ")} by talking with them. ${tested} You have about ${t.teachSeconds} seconds.`;
   const actions = {
-    test: ["place_at", "note", "wait"] as ActionName[],
+    test: [t.placePattern ? "place_pattern" : "place_at", ...(t.notesInTests ? ["note"] : []), "wait"] as ActionName[],
     student: ["say", "whisper", "go_to_player", "note", "wait"] as ActionName[],
     teacher: (t.condition === "demonstration" ? ["place_at", "wait"] : ["say", "whisper", "go_to_player", "wait"]) as ActionName[],
   };
   return { pre: test("pre"), lesson: lessonFor(), post: test("post"), teacher, taught: skill.taughtExample, actions };
+}
+
+/** A pad as a student sees it in a test. countedPad adds how much is done and what is left. */
+export function padView(slots: readonly string[], counted: boolean): string {
+  const list = slots.map((b, i) => `slot ${i + 1} ${b}`).join(", ");
+  if (!counted) return list;
+  const empty = slots.flatMap((b, i) => (b === "empty" ? [i + 1] : []));
+  return `${slots.length} slots, ${slots.length - empty.length} filled, ${empty.length ? `empty: ${empty.join(", ")}` : "none empty"}. ${list}`;
 }

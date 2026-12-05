@@ -12,7 +12,7 @@ import { judgeRun } from "../judge/metrics.js";
 import { AgentSummary, Phase, runScenario } from "./run.js";
 import { Scenario } from "./scenario.js";
 import { Pad, WOOL } from "../world/minecraft/pad.js";
-import { briefs, skillFor } from "./teach.js";
+import { briefs, padView, skillFor } from "./teach.js";
 
 export interface MinecraftRunOptions {
   scenario: Scenario;
@@ -184,7 +184,7 @@ async function teachPhases(scenario: Scenario, center: { x: number; z: number } 
         handOut(n);
         tp(n, pad.front);
         me.pads = [pad];
-        me.worldStatus = () => [`your pad: ${pad.describe(me.bot)}`];
+        me.worldStatus = () => [`your pad: ${padView(pad.read(me.bot), t.countedPad)}`];
       }
       rcon("kill @e[type=item]");
       await sleep(2500); // the clients receive the new place and the blocks
