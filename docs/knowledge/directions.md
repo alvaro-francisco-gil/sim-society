@@ -35,6 +35,7 @@ Done and dropped directions keep their row here; their entries move verbatim to
     abandoned. Next: the same ceiling with Llama students.
   - 2026-12-05-told-ceiling-llama: refutes; Llama students lay full pads but at chance (0.247) at level 3. Next:
     level 2.
+  - 2026-12-05-told-ceiling-llama-l2: refutes; 0.271 at level 2, a right start then drift. Next: level 1.
 
 ### D-embodiment: what does the Minecraft world show that text-only agents do not?
 - **Status:** approved (the text twin is built, `docs/text-twin.md`, 2026-12-05)
