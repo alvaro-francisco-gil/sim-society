@@ -163,6 +163,32 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
   time. `tests/twin.e2e.test.ts` runs the same scripted students in both settings: same placements,
   same pads, same grades. The beacons' recording moved into `src/sim/beacon-recorder.ts`, shared
   by both settings.
+- **Test interfaces, opt-in per teach block** (2026-12-05, PR #18): `place_pattern` lays a whole
+  pad in one action; `countedPad` shows how many slots are filled and which are empty;
+  `notesInTests: false` takes `note` away in tests. teach-skill@2 and its grading are unchanged.
+- **Probes: a test of the engine, not an experiment** (2026-12-05; no record, no finding: Álvaro,
+  2026-12-05, tests only until the research is decided). teach-skill@2, `told`, test 60 s,
+  three students per run; mean slots right, exact pads. Text: seeds 0 and 1 (n=6 per cell);
+  Minecraft: seed 0 (n=3).
+
+  | Student | Interface | Text L1 | Text L3 | Minecraft L1 | Minecraft L3 |
+  |---|---|---|---|---|---|
+  | Qwen3-4B | place_at, notes, plain pad (as before) | 0.65, 3/6 | 0.13, 0/6 | 0.70, 1/3 | 0.37, 0/3 |
+  | Qwen3-4B | place_at, counted pad, no notes | 1.00, 6/6 | 0.78, 3/6 | 1.00, 3/3 | 0.74, 2/3 |
+  | Qwen3-4B | place_pattern, counted pad, no notes | 1.00, 6/6 | 0.56, 0/6 | 1.00, 3/3 | 0.44, 0/3 |
+  | Llama 3.2 3B | place_at, notes, plain pad | 0.30, 0/6 | 0.32, 0/6 | 0.15, 0/3 | 0.30, 0/3 |
+  | Llama 3.2 3B | place_at, counted pad, no notes | 0.50, 1/6 | 0.17, 0/6 | 0.44, 0/3 | 0.56, 0/3 |
+  | Llama 3.2 3B | place_pattern, counted pad, no notes | 0.24, 0/6 | 0.09, 0/6 | 0.33, 0/3 | 0.15, 0/3 |
+
+  What it shows about the engine: Qwen's ceiling was held down by the interface (the note loop
+  and losing track of slots), not by the rule: with a counted pad and no notes it lays level 1
+  perfectly and level 3 mostly right, in both settings alike. Llama stays near chance (0.25)
+  whatever the interface; with `place_pattern` it lays 2 to 3 blocks and stops. Several wrong
+  pads have the right rhythm one slot off, which slot-by-slot grading scores near zero: Llama,
+  level 1, rule yellow red green repeated, laid `empty blue yellow green yellow red green yellow
+  red` (0 of 9 right, 6 of 9 one slot to the right); Qwen, level 3, rule blue red yellow green…,
+  laid `blue green red yellow green red yellow green blue` (1 of 9, 6 of 9 shifted). Runs under
+  `SIM_HOME/runs/20261205-1142*` to `-1247*` (text and Minecraft, label `openai`).
 
 ## Known rough edges
 
