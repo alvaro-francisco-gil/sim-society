@@ -13,7 +13,8 @@ export const WOOL = ["red_wool", "blue_wool", "yellow_wool", "green_wool", "whit
 export class Pad {
   private y = 0; // ground level: the slots are at y + 1
 
-  constructor(readonly name: string, readonly origin: { x: number; z: number }, readonly n: number, private rcon: (cmd: string) => string) {}
+  /** ground: the strip under the slots, which a rule may read (teach-skill@2 reverses on sand). */
+  constructor(readonly name: string, readonly origin: { x: number; z: number }, readonly n: number, private rcon: (cmd: string) => string, readonly ground = "smooth_stone") {}
 
   slot(i: number): Vec3 {
     if (!Number.isInteger(i) || i < 1 || i > this.n) throw new Error(`the pad has slots 1 to ${this.n}, not ${i}`);
@@ -36,7 +37,7 @@ export class Pad {
       this.rcon(`fill ${x - 3} ${y + 1} ${z - 4} ${x2 + 3} ${y + 8} ${z + 4} air`),
       this.rcon(`fill ${x - 3} ${y} ${z - 4} ${x2 + 3} ${y} ${z + 4} grass_block`),
       this.rcon(`fill ${x - 3} ${y - 3} ${z - 4} ${x2 + 3} ${y - 1} ${z + 4} dirt`),
-      this.rcon(`fill ${x} ${y} ${z} ${x2} ${y} ${z} smooth_stone`),
+      this.rcon(`fill ${x} ${y} ${z} ${x2} ${y} ${z} ${this.ground}`),
     ];
   }
 
