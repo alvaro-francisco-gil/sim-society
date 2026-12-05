@@ -2,8 +2,9 @@
  * Who could lay the rule at the end of a diffusion run (src/sim/diffusion.ts), graded from the pads
  * as the judge grades a teach-skill test, and the path the rule plausibly took: an agent is reached
  * by the first message it hears that names two or more of the rule's colours and comes from an agent
- * already reached (the holder from the start). Say is heard by everyone (Minecraft's chat is
- * server-wide, and so is the text twin's); a whisper by its addressee only.
+ * already reached (the holder from the start). A whisper reaches its addressee; a say reaches the
+ * agents logged as hearing it under hearing by distance (src/world/hearing.ts), and everyone
+ * otherwise (chat is server-wide in Minecraft and in the text twin).
  */
 import { scoreTest } from "../judge/metrics.js";
 import type { RunEvent } from "../sim/log.js";
@@ -42,7 +43,7 @@ export function analyzeDiffusion(events: RunEvent[]): DiffusionAnalysis | undefi
     if (!carriesRule(m.text, colours)) continue;
     carriers[m.agent] = (carriers[m.agent] ?? 0) + 1;
     if (!reached.has(m.agent)) continue;
-    for (const to of m.private ? [m.to!] : names.filter((n) => n !== m.agent))
+    for (const to of m.private ? [m.to!] : (m.heard ?? names.filter((n) => n !== m.agent)))
       if (names.includes(to) && !reached.has(to)) reached.set(to, { from: m.agent, at: m.t, via: m.private ? "whisper" : "say" });
   }
   const pathTo = (n: string): string[] => { const out = [n]; let r = reached.get(n); while (r?.from) { out.unshift(r.from); r = reached.get(r.from); } return out; };

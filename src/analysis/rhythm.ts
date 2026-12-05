@@ -9,7 +9,8 @@ import type { RunEvent } from "../sim/log.js";
 /** A message counts as a reply to the one before it within this time. */
 export const REPLY_MS = 15_000;
 
-export interface Message { agent: string; t: number; text: string; private: boolean; to?: string }
+/** `heard`: under hearing by distance, the agents a public message reached (logged with its result). */
+export interface Message { agent: string; t: number; text: string; private: boolean; to?: string; heard?: string[] }
 
 export interface RhythmAnalysis {
   messages: number;
@@ -63,7 +64,7 @@ export function messagesOf(events: RunEvent[]): Message[] {
       const a = pending.get(e.agent);
       pending.delete(e.agent);
       if (!e.ok || !a) continue;
-      if (a.action === "say") out.push({ agent: e.agent, t: e.t, text: a.text, private: false });
+      if (a.action === "say") out.push({ agent: e.agent, t: e.t, text: a.text, private: false, ...(Array.isArray(e.heard) ? { heard: e.heard as string[] } : {}) });
       else if (a.action === "whisper") out.push({ agent: e.agent, t: e.t, text: a.text, private: true, to: a.player });
     }
   }

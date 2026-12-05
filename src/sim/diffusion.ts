@@ -25,8 +25,17 @@ export const Diffusion = z.object({
   notesInTests: z.boolean().default(false),
   placePattern: z.boolean().default(false),
   spacing: z.number().int().min(10).default(20),
+  /** Each agent starts the mingle at its own home, this many blocks from the next, on a grid around the
+   *  centre. With hearing by distance, it is what makes distance matter. Absent: placed together. */
+  homeSpacing: z.number().int().min(1).optional(),
 });
 export type Diffusion = z.infer<typeof Diffusion>;
+
+/** The homes of n agents, homeSpacing apart on a square grid centred on the placement centre (dx, dz). */
+export function homes(n: number, spacing: number): { dx: number; dz: number }[] {
+  const cols = Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols);
+  return Array.from({ length: n }, (_, i) => ({ dx: ((i % cols) - (cols - 1) / 2) * spacing, dz: (Math.floor(i / cols) - (rows - 1) / 2) * spacing }));
+}
 
 export function diffusionProblems(d: Diffusion, agents: string[], budgetSeconds: number): string[] {
   const out: string[] = [];

@@ -19,7 +19,7 @@ import { RunLog } from "./log.js";
 import { AgentSummary, Phase, runScenario } from "./run.js";
 import { Scenario } from "./scenario.js";
 import { briefs, padView, skillFor } from "./teach.js";
-import { diffusionBriefs, diffusionSetup } from "./diffusion.js";
+import { diffusionBriefs, diffusionSetup, homes } from "./diffusion.js";
 
 export interface TextRunOptions {
   scenario: Scenario;
@@ -54,6 +54,7 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
   const log = new RunLog(join(o.runsDir ?? join(simHome(), "runs"), runId), t0, () => clock.now());
 
   const world = new TextWorld(clock, t0, timing);
+  world.hearing = scenario.hearing;
   world.addPlace("start", CENTER);
   const bodies = scenario.agents.map((a, i) => {
     const b = world.addBody(a.name, startPoint(i));
@@ -139,6 +140,10 @@ function diffusionPhases(scenario: Scenario, world: TextWorld, bodies: TextBody[
     name: "mingle", seconds: d.mingleSeconds, agents: names, keepMemory: false,
     brief: (n) => (n === d.holder ? b.holder : b.other),
     actions: () => b.actions.mingle,
+    before: async () => {
+      if (d.homeSpacing === undefined) return;
+      homes(names.length, d.homeSpacing).forEach((h, i) => { bodies[i].pos = { x: CENTER.x + h.dx, z: CENTER.z + h.dz }; });
+    },
   };
   const test: Phase = {
     name: "test", seconds: d.testSeconds, agents: names, keepMemory: false,

@@ -10,7 +10,12 @@ import { RunLog } from "./log.js";
 import { SelfReport, probeTimes, writeSelfReports } from "./probes.js";
 import { Scenario } from "./scenario.js";
 
-export interface ActionResult { ok: boolean; message: string }
+export interface ActionResult {
+  ok: boolean;
+  message: string;
+  /** For a public message under hearing by distance: the agents it reached. */
+  heard?: string[];
+}
 
 /** What the runner needs from a world, per agent. Minecraft is one implementation. */
 export interface Body {
@@ -79,11 +84,33 @@ function git(...args: string[]): string {
 /** Writing takes a moment, as it does for a person: a note that cost nothing was written in a
  *  loop (Qwen3-4B students wrote one about every second, the same line again and again). */
 export const NOTE_MS = 2000;
+/** A note equal to one of the last this many is refused. */
+export const REPEAT_WINDOW = 3;
+/** After this many refused repeats in a row the notebook is put away for NOTES_AWAY_MS. */
+export const REPEATS_BEFORE_AWAY = 2;
+export const NOTES_AWAY_MS = 30_000;
 
-async function write(notebook: Notebook | undefined, text: string, until: number, clock: Clock): Promise<ActionResult> {
+/** Per agent: refused repeats in a row, and until when its notebook is put away. */
+export interface NoteState { repeats: number; awayUntil: number }
+
+/** Agents looped on the same two or three lines (about 60 notes each in a diffusion test,
+ *  2026-12-05), and refusing a repeat alone did not stop them: each refusal still cost a turn and
+ *  the note's time. So a repeat is refused after its time is spent, and a second in a row puts the
+ *  notebook away for a while, which the agent is told. */
+async function write(notebook: Notebook | undefined, text: string, until: number, clock: Clock, st: NoteState): Promise<ActionResult> {
   if (!notebook) return { ok: false, message: "you have no notebook" };
+  if (clock.now() < st.awayUntil)
+    return { ok: false, message: `your notebook is put away for ${Math.ceil((st.awayUntil - clock.now()) / 1000)} more seconds, because you kept writing what it already says; talk, act or wait instead` };
   await clock.sleep(Math.max(0, Math.min(NOTE_MS, until - clock.now())));
-  if (notebook.entries.at(-1) === text.trim()) return { ok: false, message: "that is already the last line in your notebook" };
+  if (notebook.entries.slice(-REPEAT_WINDOW).includes(text.trim())) {
+    if (++st.repeats >= REPEATS_BEFORE_AWAY) {
+      st.repeats = 0;
+      st.awayUntil = clock.now() + NOTES_AWAY_MS;
+      return { ok: false, message: `that is already in your notebook, word for word; you put the notebook away for ${NOTES_AWAY_MS / 1000} seconds` };
+    }
+    return { ok: false, message: "that is already in your notebook, word for word: writing it again changes nothing" };
+  }
+  st.repeats = 0;
   return { ok: true, message: `you wrote in your notebook (${notebook.add(text)} notes)` };
 }
 
@@ -118,7 +145,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const due = s.probes.filter((p) => !p.agents || p.agents.includes(body.name))
       .flatMap((p) => probeTimes(p, s.budget.seconds * 1000).map((t) => ({ t, probe: p })))
       .sort((x, y) => x.t - y.t);
-    return { body, mind, notebook, sum, due, last: undefined as ActionResult | undefined };
+    return { body, mind, notebook, sum, due, notes: { repeats: 0, awayUntil: 0 } as NoteState, last: undefined as ActionResult | undefined };
   });
   type Agent = (typeof agents)[number];
 
@@ -188,7 +215,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
         sum.actions[action.action] = (sum.actions[action.action] ?? 0) + 1;
         log.event({ type: "action", agent: body.name, step: sum.steps, action, thought });
         a.last = action.action === "note"
-          ? await write(notebook, action.text, until, clock)
+          ? await write(notebook, action.text, until, clock, a.notes)
           : await body.execute(action, Math.min(s.actionTimeoutSeconds * 1000, Math.max(1000, until - clock.now())));
         if (!a.last.ok) sum.failedActions++;
         log.event({ type: "result", agent: body.name, step: sum.steps, ...a.last });

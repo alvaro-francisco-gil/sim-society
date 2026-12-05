@@ -14,7 +14,7 @@ import { AgentSummary, Phase, runScenario } from "./run.js";
 import { Scenario } from "./scenario.js";
 import { Pad, WOOL } from "../world/minecraft/pad.js";
 import { briefs, padView, skillFor } from "./teach.js";
-import { diffusionBriefs, diffusionSetup } from "./diffusion.js";
+import { diffusionBriefs, diffusionSetup, homes } from "./diffusion.js";
 
 export interface MinecraftRunOptions {
   scenario: Scenario;
@@ -51,6 +51,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   try {
     for (const a of scenario.agents) {
       bodies.push(await MinecraftBody.connect({ username: a.name, host: "127.0.0.1", port: Number(env("MINECRAFT_PORT", "25565")), version, t0 }));
+      bodies.at(-1)!.hearing = scenario.hearing;
       log.event({ type: "join", agent: a.name });
       await new Promise((r) => setTimeout(r, 500));
     }
@@ -245,6 +246,14 @@ async function diffusionPhases(scenario: Scenario, center: { x: number; z: numbe
     name: "mingle", seconds: d.mingleSeconds, agents: names, keepMemory: false,
     brief: (n) => (n === d.holder ? b.holder : b.other),
     actions: () => b.actions.mingle,
+    before: async () => {
+      if (d.homeSpacing === undefined) return;
+      homes(names.length, d.homeSpacing).forEach((h, i) => {
+        const x = Math.round(center.x + h.dx), z = Math.round(center.z + h.dz), y = groundY(eye, x, z) + 1;
+        log.event({ type: "setup", command: `tp ${names[i]}`, output: rcon(`tp ${names[i]} ${x + 0.5} ${y} ${z + 0.5}`) });
+      });
+      await new Promise((r) => setTimeout(r, 1500)); // the clients see where they stand
+    },
   };
   const test: Phase = {
     name: "test", seconds: d.testSeconds, agents: names, keepMemory: false,
