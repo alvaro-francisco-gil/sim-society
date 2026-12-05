@@ -60,7 +60,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     const summaries = await runScenario({
       scenario, scenarioSha256: o.scenarioSha256, backend: o.backend, agentBackends: o.agentBackends, bodies, log, runId, seed: o.seed, t0,
       world: { kind: "minecraft", version, worldSeed: env("MINECRAFT_SEED", "sim-society-0"), freshWorld: o.freshWorld, snapshot: o.snapshot, snapshotHash },
-      phases,
+      phases, announce,
     });
     seasons?.end();
     beacons?.end();
@@ -70,6 +70,9 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     for (const b of bodies) b.quit();
   }
 }
+
+/** The world says something in chat; agents hear it as from "World". */
+const announce = (text: string): void => { rcon(`tellraw @a {"text":"[World] ${text.replace(/"/g, "'")}"}`); };
 
 /** Builds the grove and runs its seasons: regrowth and an announcement at each boundary. */
 async function startSeasons(scenario: Scenario, center: { x: number; z: number } | undefined, bodies: MinecraftBody[], log: RunLog) {
@@ -82,7 +85,6 @@ async function startSeasons(scenario: Scenario, center: { x: number; z: number }
   const y = groundY(eye, groveCenter.x, groveCenter.z);
   for (const output of grove.build(y)) log.event({ type: "setup", command: "build grove", output });
   await new Promise((r) => setTimeout(r, 1500)); // the clients receive the new trees
-  const announce = (text: string) => rcon(`tellraw @a {"text":"[World] ${text.replace(/"/g, "'")}"}`);
   let season = 1;
   log.event({ type: "world", season, standing: grove.standing(eye).length, capacity: grove.capacity, bounds: grove.bounds, groundY: y });
   announce(`Season 1 of ${c.seasons} begins. The grove has ${c.initial} trees.`);

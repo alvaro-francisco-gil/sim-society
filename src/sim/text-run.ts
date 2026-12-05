@@ -66,7 +66,7 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
 
   const summaries = await runScenario({
     scenario, scenarioSha256: o.scenarioSha256, backend: o.backend, agentBackends: o.agentBackends, bodies, log, runId, seed: o.seed, t0,
-    world: { kind: "text", timing, places: world.places }, phases, clock,
+    world: { kind: "text", timing, places: world.places }, phases, clock, announce: (text) => world.announce(text),
   });
   seasons?.end();
   beacons?.end();

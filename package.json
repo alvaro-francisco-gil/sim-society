@@ -20,7 +20,8 @@
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "research:ledger": "tsx scripts/ledger-check.ts",
     "research:map": "tsx scripts/research-map.ts",
-    "research:teach": "tsx scripts/teach-stats.ts"
+    "research:teach": "tsx scripts/teach-stats.ts",
+    "probe": "tsx scripts/probe.ts"
   },
   "dependencies": {
     "minecraft-data": "3.119.0",

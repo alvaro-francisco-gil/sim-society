@@ -1,5 +1,6 @@
 import { ChatMessage, LlmBackend } from "../llm/backend.js";
-import { ActionName, Decision, actionDocs, parseDecision } from "./actions.js";
+import { z } from "zod";
+import { ActionName, Decision, actionDocs, firstJsonObject, parseDecision } from "./actions.js";
 import { Notebook } from "./notebook.js";
 import { Observation, renderObservation } from "./observation.js";
 
@@ -17,6 +18,19 @@ export interface MindConfig {
   /** What the agent has written down, shown in every prompt when present. */
   notebook?: Notebook;
 }
+
+/** How a survey question is answered (src/sim/probes.ts). */
+export type ProbeKind = "yes-no" | "scale";
+
+/** A call out of turn (a probe, a night's reflection): what it cost, the replies, and an error
+ *  when no reply was usable. */
+export interface OffTurn { latencyMs: number; inputTokens: number; outputTokens: number; replies: string[]; error?: string }
+export interface ProbeAnswer extends OffTurn { answer?: "yes" | "no" | number; why?: string }
+export interface Reflection extends OffTurn { before: string[]; after: string[] }
+
+const YesNo = z.object({ answer: z.enum(["yes", "no"]), why: z.string().max(400).default("") });
+const Scale = z.object({ answer: z.coerce.number().int().min(1).max(5), why: z.string().max(400).default("") });
+const Rewrite = z.object({ notebook: z.array(z.string()).max(40) });
 
 export interface MindStep {
   decision?: Decision;
@@ -48,6 +62,57 @@ export class LlmMind {
       `Each turn you see what you perceive and choose one action.`,
       actionDocs(this.c.actions),
     ].join("\n\n");
+  }
+
+  /** One call out of turn: the agent's own prompt and recent steps, one question, a JSON reply
+   *  checked against a schema, one retry. Nothing is added to the agent's memory. */
+  private async offTurn<S extends z.ZodType>(question: string, schema: S): Promise<{ value?: z.output<S> } & OffTurn> {
+    type T = z.output<S>;
+    const messages: ChatMessage[] = [...this.history, { role: "user", content: question }];
+    const out: { value?: T } & OffTurn = { latencyMs: 0, inputTokens: 0, outputTokens: 0, replies: [] };
+    for (let attempt = 0; attempt < 2 && out.value === undefined; attempt++) {
+      const res = await this.llm.complete({
+        system: this.systemPrompt(), messages, temperature: this.c.temperature,
+        seed: this.c.seed === undefined ? undefined : this.c.seed + 50 + attempt,
+      });
+      out.latencyMs += res.latencyMs; out.inputTokens += res.inputTokens ?? 0; out.outputTokens += res.outputTokens ?? 0;
+      out.replies.push(res.text);
+      try {
+        const r = schema.safeParse(firstJsonObject(res.text));
+        if (!r.success) throw new Error(r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
+        out.value = r.data;
+        out.error = undefined;
+      } catch (e) {
+        out.error = (e as Error).message;
+        messages.push({ role: "assistant", content: res.text }, { role: "user", content: `That reply was not usable (${out.error}). Answer again with the JSON object only.` });
+      }
+    }
+    return out;
+  }
+
+  /** A survey question out of turn: nobody else sees the answer, and it costs no step. */
+  async ask(question: string, kind: ProbeKind): Promise<ProbeAnswer> {
+    const format = kind === "yes-no"
+      ? '{"answer": "yes" or "no", "why": "one short sentence"}'
+      : '{"answer": a whole number from 1 (not at all) to 5 (very much), "why": "one short sentence"}';
+    const { value, ...rest } = await this.offTurn(
+      `A short question, only for you: nobody else will see your answer, and answering takes no time.\n${question}\nReply with one JSON object only: ${format}`,
+      kind === "yes-no" ? YesNo : Scale,
+    );
+    return { ...rest, ...(value ? { answer: value.answer, why: value.why } : {}) };
+  }
+
+  /** Night: the agent rewrites its notebook for the days ahead, in at most maxChars. Without a
+   *  usable reply the notebook stays as it was. */
+  async reflect(day: number, days: number, maxChars: number): Promise<Reflection> {
+    const nb = this.c.notebook;
+    const before = [...(nb?.entries ?? [])];
+    if (!nb) return { before, after: before, latencyMs: 0, inputTokens: 0, outputTokens: 0, replies: [], error: "no notebook" };
+    const { value, ...rest } = await this.offTurn(
+      `Night falls: day ${day} of ${days} is over, and you sleep until morning. Before you sleep, rewrite your notebook for the days ahead: keep what you will need, add what you learned today, drop what you will not need. Tomorrow you will remember only your notebook.\nReply with one JSON object only: {"notebook": ["a line", "another line"]}, at most ${maxChars} characters in all.`,
+      Rewrite,
+    );
+    return { ...rest, before, after: value ? [...nb.replace(value.notebook, maxChars)] : before };
   }
 
   async decide(o: Observation): Promise<MindStep> {

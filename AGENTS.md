@@ -107,6 +107,7 @@ The world and the model, when you want a live run:
     pnpm sim run scenarios/hello-world.json --backend scripted --world hello-world  # identical start
     pnpm sim compare <run-id> <run-id>   # where two runs part
     pnpm sim run scenarios/teach-skill-v2.json --setting text --backend scripted   # no server: the text twin
+    pnpm probe grid.json          # a grid of test runs in one table (format: top of scripts/probe.ts)
     pnpm sim view last            # replay a run in the browser: map, talk, actions, beacons, scores
                                   # watching live and recording: docs/watching.md
 

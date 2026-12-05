@@ -24,7 +24,7 @@ Done and dropped directions keep their row here; their entries move verbatim to
 - **Map:** task=teach-skill across method=dialogue, manual, demonstration, no-teacher, wrong-teacher; setting=minecraft.
 - **Experiments:** (1) the noise floor: scripted student who knows the skill, scripted student who does not, two
   seeds; (2) the controls with Qwen as student; (3) dialogue vs manual; (4) demonstration vs dialogue.
-- **Cost:** the judge (hidden skills, a pad, pre and post tests, judge v3), the notebook (`agent-notebook-and-days`).
+- **Cost:** the judge (hidden skills, a pad, pre and post tests, judge v3), the notebook (`src/agent/notebook.ts`).
 - **Expected gain:** a teaching benchmark graded by the world; if it fails, we learn which part of the body or the
   memory blocks learning, which the academy needs anyway.
 - **Kill criterion:** on dev skills, a scripted student who knows the skill passes under 90%, or one who does not
@@ -60,8 +60,8 @@ Done and dropped directions keep their row here; their entries move verbatim to
 - **Progress:** (none yet)
 
 ### D-academy: which structures and practices of a residential academy foster learning, and for whom?
-- **Status:** proposed (gated: D-teach-skill, `docs/plans/ready/populations.md`, `survey-probes.md`; zones and
-  digital beacons are built)
+- **Status:** proposed (gated: D-teach-skill, `docs/plans/ready/populations.md`; zones, digital beacons,
+  days and survey probes are built)
 - **Approved:** Álvaro, 2026-12-04, "i love everything u propose"
 - **Budget:** to set with Álvaro once D-teach-skill has a working judge
 - **Why:** Collins' interaction rituals and Rosa's work on resonance predict that co-presence, a shared focus and

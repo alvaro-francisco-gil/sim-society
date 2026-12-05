@@ -60,8 +60,8 @@ export const ACTION_DOCS = actionDocs();
 
 export interface Decision { action: Action; thought?: string }
 
-/** Extracts the first JSON object in the text and validates it. Throws with a reason. */
-export function parseDecision(text: string, allowed?: readonly ActionName[]): Decision {
+/** The first JSON object in a model's reply, a <think> block skipped. Throws with a reason. */
+export function firstJsonObject(text: string): Record<string, unknown> {
   const cleaned = text.replace(/<think>[\s\S]*?<\/think>/g, "");
   const start = cleaned.indexOf("{");
   if (start < 0) throw new Error("no JSON object in the reply");
@@ -71,15 +71,18 @@ export function parseDecision(text: string, allowed?: readonly ActionName[]): De
     if (inStr) { if (esc) esc = false; else if (c === "\\") esc = true; else if (c === '"') inStr = false; continue; }
     if (c === '"') inStr = true;
     else if (c === "{") depth++;
-    else if (c === "}" && --depth === 0) {
-      const obj = JSON.parse(cleaned.slice(start, i + 1)) as Record<string, unknown>;
-      const thought = typeof obj.thought === "string" ? obj.thought : undefined;
-      delete obj.thought;
-      const r = Action.safeParse(obj);
-      if (!r.success) throw new Error(`invalid action: ${r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
-      if (!offered(allowed).includes(r.data.action)) throw new Error(`${r.data.action} is not possible here; the actions are ${offered(allowed).join(", ")}`);
-      return { action: r.data, thought };
-    }
+    else if (c === "}" && --depth === 0) return JSON.parse(cleaned.slice(start, i + 1)) as Record<string, unknown>;
   }
   throw new Error("unterminated JSON object in the reply");
+}
+
+/** Extracts the first JSON object in the text and validates it. Throws with a reason. */
+export function parseDecision(text: string, allowed?: readonly ActionName[]): Decision {
+  const obj = firstJsonObject(text);
+  const thought = typeof obj.thought === "string" ? obj.thought : undefined;
+  delete obj.thought;
+  const r = Action.safeParse(obj);
+  if (!r.success) throw new Error(`invalid action: ${r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
+  if (!offered(allowed).includes(r.data.action)) throw new Error(`${r.data.action} is not possible here; the actions are ${offered(allowed).join(", ")}`);
+  return { action: r.data, thought };
 }
