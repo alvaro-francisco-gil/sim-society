@@ -19,7 +19,8 @@
  * start-up cost; a walk within the same spot costs the start-up only.
  */
 export const TEXT_TIMING = {
-  /** Every decision: the model call's median latency on the wall clock (Qwen3-4B, vLLM). */
+  /** Every model call: about its latency on the wall clock (Qwen3-4B on vLLM: median 350 ms,
+   *  mean 453 ms). A scripted policy's calls cost nothing, as in Minecraft. */
   thinkMs: 450,
   walkBlocksPerS: 4.3,
   /** Starting to walk, and arriving: the pathfinder's think and the last step. */

@@ -18,8 +18,8 @@ phases, notebook, log, judge and replay (`view.html`). It exists for D-embodimen
   one of these is that place.
 - **Actions happen at once, then cost time.** An action's effect lands when it starts and its time then
   passes; an action that would outlast its time left does not happen (in Minecraft it is stopped part way).
-  Costs are in `src/world/text/timing.ts`, measured from 121 Minecraft runs on 2026-12-05: a decision 450 ms
-  (the model call's median, Qwen3-4B on vLLM), a log 4 s plus walking, `place_at` 450 ms, walking at
+  Costs are in `src/world/text/timing.ts`, measured from 121 Minecraft runs on 2026-12-05: each model call 450 ms
+  (about its latency, Qwen3-4B on vLLM; a scripted policy's calls cost nothing, as in Minecraft), a log 4 s plus walking, `place_at` 450 ms, walking at
   4.3 blocks/s, `say` and `whisper` nothing, `wait` what it asks, `note` the runner's 2 s.
 - **A virtual clock.** Time jumps ahead whenever every agent is waiting, so a 270 s scenario takes as long as
   its model calls. One agent acts at a time: a model call holds the clock. With a scripted policy a run is
@@ -46,6 +46,6 @@ What it leaves out is what D-embodiment measures. Per scenario:
 - `tests/text-twin.test.ts` (unit, CI): the clock, the grove's rule, every action, teach-skill@2's noise floor
   (told students perfect, guessers near chance), the same events twice with a scripted policy, the grove's
   seasons on virtual time.
-- `tests/twin.e2e.test.ts` (e2e, needs the server): the same scripted students in both settings take the same
-  steps, see their pads described in the same words, and are graded the same (A-text-twin-equivalent, where
+- `tests/twin.e2e.test.ts` (e2e, needs the server): the same scripted students in both settings make the same
+  placements, see their pads described in the same words, and are graded the same (A-text-twin-equivalent, where
   the body plays no part).

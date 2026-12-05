@@ -11,9 +11,10 @@ export interface Clock {
   /** An agent's loop starts or ends: a virtual clock moves only while every loop is waiting. */
   enter(): void;
   leave(): void;
-  /** The time a decision costs: nothing extra on the wall clock (the model's latency passes by
-   *  itself), a fixed think time on a virtual one. */
-  think(): Promise<void>;
+  /** The time a decision costs, given each model call's measured latency: nothing extra on the wall
+   *  clock (the latency has passed by itself); on a virtual one a fixed think time per model call,
+   *  and none for a scripted policy, whose calls take no time in Minecraft either. */
+  think(latenciesMs: readonly number[]): Promise<void>;
   /** Calls f every ms; returns a function that stops it. */
   every(ms: number, f: () => void): () => void;
 }
@@ -57,7 +58,7 @@ export class VirtualClock implements Clock {
 
   enter(): void { this.active++; }
   leave(): void { this.active--; this.kick(); }
-  think(): Promise<void> { return this.sleep(this.thinkMs); }
+  think(latenciesMs: readonly number[]): Promise<void> { return this.sleep(this.thinkMs * latenciesMs.filter((ms) => ms > 0).length); }
 
   every(ms: number, f: () => void): () => void {
     let stopped = false;

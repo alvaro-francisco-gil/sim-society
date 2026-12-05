@@ -119,10 +119,10 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
         try { decided = await mind.decide(obs); } catch (e) {
           log.event({ type: "error", agent: body.name, step: sum.steps, where: "llm", message: (e as Error).message });
           a.last = { ok: false, message: "you hesitated and did nothing" };
-          await clock.think();
+          await clock.think([1]); // a failed call still took a call's time
           continue;
         }
-        await clock.think();
+        await clock.think(decided.attempts.map((at) => at.latencyMs));
         for (const at of decided.attempts) {
           sum.llmCalls++; sum.llmMs += at.latencyMs; sum.inputTokens += at.inputTokens ?? 0; sum.outputTokens += at.outputTokens ?? 0;
           log.event({ type: "llm", agent: body.name, step: sum.steps, ...at });

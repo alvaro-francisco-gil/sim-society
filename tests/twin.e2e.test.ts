@@ -16,7 +16,7 @@ import { baseSnapshot } from "./e2e-world.js";
 
 /**
  * A-text-twin-equivalent, where the body plays no part: the same scripted students in Minecraft and
- * in the text twin see pads described the same way, take the same steps, and the judge grades them
+ * in the text twin see pads described the same way, make the same placements, and the judge grades them
  * the same. Where they differ is what the twin leaves out (walking, the world's own refusals).
  */
 const STUDENTS = ["TwinAna", "TwinBruno", "TwinCarla"];
@@ -54,9 +54,20 @@ const read = (dir: string): Out => ({
   teaching: (JSON.parse(readFileSync(join(dir, "judge.json"), "utf8")) as { teaching: TeachingJudgement }).teaching,
 });
 
-/** Per student, in order: each test's actions with their result (ok or not), and the pads read at the end. */
-const trace = (o: Out, agent: string) => o.events.filter((e) => e.agent === agent && (e.type === "action" || e.type === "result" || (e.type === "world" && e.teach === "test")))
-  .map((e) => e.type === "action" ? JSON.stringify(e.action) : e.type === "result" ? String(e.ok) : JSON.stringify(e.pad));
+/** Per student, in order: each placement with its result (ok or not), and the pads read at the end of
+ *  each test. Waits are left out: how many fit after the pad is full depends on how long each
+ *  placement took, which is the body's part. */
+const trace = (o: Out, agent: string) => {
+  const out: string[] = [];
+  let placing = false;
+  for (const e of o.events) {
+    if (e.agent !== agent) continue;
+    if (e.type === "action") { placing = (e.action as { action: string }).action === "place_at"; if (placing) out.push(JSON.stringify(e.action)); }
+    else if (e.type === "result" && placing) out.push(String(e.ok));
+    else if (e.type === "world" && e.teach === "test") out.push(JSON.stringify(e.pad));
+  }
+  return out;
+};
 
 for (const condition of ["told", "no-teacher"] as const) {
   describe(`the text twin against Minecraft, ${condition}`, () => {
@@ -75,7 +86,7 @@ for (const condition of ["told", "no-teacher"] as const) {
       for (const s of STUDENTS) expect(text.teaching.students[s]).toEqual(mc.teaching.students[s]);
     });
 
-    it("gives each student the same steps and the same pads", () => {
+    it("gives each student the same placements and the same pads", () => {
       for (const s of STUDENTS) expect(trace(text, s)).toEqual(trace(mc, s));
     });
 

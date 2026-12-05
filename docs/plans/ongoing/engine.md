@@ -156,11 +156,11 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
   <scenario> --setting text` runs any scenario with no body: the same agents, prompts, phases,
   log, judge and replay, on a virtual clock (`src/sim/clock.ts`) that jumps ahead whenever every
   agent waits. The runner takes a `Clock`; Minecraft keeps the wall clock. Actions cost the time
-  measured in 121 Minecraft runs (`src/world/text/timing.ts`: a decision 450 ms, a log 4 s plus
+  measured in 121 Minecraft runs (`src/world/text/timing.ts`: a model call 450 ms, a scripted one nothing, a log 4 s plus
   walking, `place_at` 450 ms, walking 4.3 blocks/s). Grove (with trunk claims, as the body's),
   pads, teach-skill phases and beacons (no walls) all work in text; crafting and chests do not.
   A 270 s grove run takes under a second of wall time with a scripted policy, and is the same every
-  time. `tests/twin.e2e.test.ts` runs the same scripted students in both settings: same steps,
+  time. `tests/twin.e2e.test.ts` runs the same scripted students in both settings: same placements,
   same pads, same grades. The beacons' recording moved into `src/sim/beacon-recorder.ts`, shared
   by both settings.
 
