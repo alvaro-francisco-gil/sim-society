@@ -255,12 +255,19 @@ async function teachPhases(scenario: Scenario, center: { x: number; z: number } 
   return [test("pre"), lesson, test("post")];
 }
 
+/** Every agent of a run carries this scoreboard tag; commands select them with AGENTS. */
+export const AGENT_TAG = "sim_agent";
+export const AGENTS = `@a[tag=${AGENT_TAG}]`;
+
 /** Clears every agent and puts them where the scenario says, on clean ground. Returns the centre. */
 export async function place(scenario: Scenario, log: RunLog): Promise<{ x: number; z: number } | undefined> {
   let center: { x: number; z: number } | undefined;
   // Players keep their inventory between runs on the same world, and items dropped in
   // earlier runs still lie around: every run starts empty-handed on clean ground.
-  for (const cmd of ["clear @a", "effect clear @a", "gamemode survival @a", "kill @e[type=item]", ...scenario.setup]) log.event({ type: "setup", command: cmd, output: rcon(cmd) });
+  // Commands select the scenario's agents by a tag, never @a: a person watching as a spectator
+  // stays where they are, in spectator mode, with their inventory.
+  const tagging = [`tag @a remove ${AGENT_TAG}`, ...scenario.agents.map((a) => `tag ${a.name} add ${AGENT_TAG}`)];
+  for (const cmd of [...tagging, `clear ${AGENTS}`, `effect clear ${AGENTS}`, `gamemode survival ${AGENTS}`, "kill @e[type=item]", ...scenario.setup]) log.event({ type: "setup", command: cmd, output: rcon(cmd) });
   if (scenario.spread) {
     let x: number, z: number;
     if ("biome" in scenario.spread) {
@@ -271,14 +278,13 @@ export async function place(scenario: Scenario, log: RunLog): Promise<{ x: numbe
       if (!m) throw new Error(`no ${scenario.spread.biome} found: ${out}`);
       [x, z] = [Number(m[1]), Number(m[2])];
     } else ({ x, z } = scenario.spread);
-    // Only the scenario's agents are online, so @a is exactly them.
-    const cmd = `spreadplayers ${x} ${z} 2 ${scenario.spread.radius} false @a`;
+    const cmd = `spreadplayers ${x} ${z} 2 ${scenario.spread.radius} false ${AGENTS}`;
     const out = rcon(cmd);
     log.event({ type: "setup", command: cmd, output: out });
     if (!/^Spread/.test(out)) throw new Error(`could not place the agents: ${out}`);
     center = { x, z };
     await new Promise((r) => setTimeout(r, 2000)); // let chunks arrive before the first look around
-    for (const c of ["kill @e[type=item]", "clear @a"]) log.event({ type: "setup", command: c, output: rcon(c) });
+    for (const c of ["kill @e[type=item]", `clear ${AGENTS}`]) log.event({ type: "setup", command: c, output: rcon(c) });
   }
   for (const c of scenario.afterPlacement) log.event({ type: "setup", command: c, output: rcon(c) });
   await new Promise((r) => setTimeout(r, 1500)); // the agents' clients receive the changes before they first look

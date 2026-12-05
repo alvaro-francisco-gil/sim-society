@@ -21,16 +21,15 @@ Everything comes from the run's own files (`events.jsonl`, `manifest.json`, `jud
 
 The server is vanilla Minecraft 1.21.1 on `127.0.0.1:25565`, offline mode, so a Minecraft Java
 Edition client on this machine can join it (Multiplayer → Direct Connection → `localhost`).
-Join **after** the agents are placed: placement sends every online player (`@a`) to the agents'
-spot. Then make yourself invisible to them:
+You can join at any time: placement moves only the agents (they carry a tag), never you. Make
+yourself invisible to them:
 
     docker exec sim-society-mc rcon-cli "gamemode spectator <your name>"
 
 In spectator mode you fly through walls and can watch any agent; to see through an agent's eyes:
 
     docker exec sim-society-mc rcon-cli "spectate <agent> <your name>"
- Agents still list a nearby
-spectator among the players they see, so stay a little away from them during experiments.
+Agents do not see a spectator: it is left out of the players they observe and of the *Seen* line.
 
 **Not built: a 3D view in the browser.** prismarine-viewer (MIT) supports 1.21.1, but its
 viewer needs the native `canvas` package even in browser mode, and its install is about 900 MB
