@@ -3,12 +3,6 @@
 What our results take for granted and no experiment has tested. Tested ones move verbatim to
 [assumptions-archive.md](assumptions-archive.md).
 
-### A-world-grade-valid: a solo test in Minecraft measures what an agent knows, not how clumsy its body is
-- **Status:** untested
-- **Cells:** task=teach-skill & setting=minecraft
-- **Rests on it:** D-teach-skill, D-embodiment
-- **Test:** scripted students who know the skill pass at least 90%, ones who do not pass near chance (the noise floor)
-
 ### A-skill-not-guessable: the hidden skills cannot be guessed from what models know about Minecraft
 - **Status:** untested
 - **Cells:** task=teach-skill & method=no-teacher

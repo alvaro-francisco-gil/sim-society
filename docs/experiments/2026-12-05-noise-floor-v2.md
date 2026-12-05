@@ -5,7 +5,7 @@
 - **Direction:** D-teach-skill
 - **Task:** teach-skill@2, level 3, dev seeds 0 and 1, 9-slot sand test pads, 4 kinds
 - **Data:** scenarios built in `tests/teach-v2.e2e.test.ts` (scenario ids `e2e-teach2-told`, `e2e-teach2-no-teacher`), world snapshot `base`
-- **Code:** branch `teach-skill-v2` at 0269559
+- **Code:** branch `teach-skill-v2` at 0269559 (merged as d374932, with the fix)
 - **Runs:** `pnpm test:e2e tests/teach-v2.e2e.test.ts`: 20261205-091247-e2e-teach2-told-e2e-s0, 20261205-091503-e2e-teach2-no-teacher-e2e-s0 (seed 0), 20261205-091720-e2e-teach2-told-e2e-s0, 20261205-091936-e2e-teach2-no-teacher-e2e-s0 (seed 1)
 - **Budget:** planned 20 min wall time, no GPU / used 9 min
 

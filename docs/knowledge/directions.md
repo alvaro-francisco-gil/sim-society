@@ -4,7 +4,7 @@
 
 | Rank | Direction | Status | Budget | Kill criterion |
 |---|---|---|---|---|
-| 1 | D-teach-skill | approved, gated on a harder skill family | 12 experiments, local GPU | the scripted controls cannot separate (see entry) |
+| 1 | D-teach-skill | running (teach-skill@2) | 12 experiments, local GPU | the scripted controls cannot separate (see entry) |
 | 2 | D-embodiment | approved, gated on the text twin | 6 experiments | Minecraft and text rank conditions alike in 3 experiments |
 | 3 | D-academy | approved, gated on D-teach-skill | to set after D-teach-skill | to set with Álvaro |
 
@@ -12,7 +12,7 @@ Done and dropped directions keep their row here; their entries move verbatim to
 [directions-archive.md](directions-archive.md).
 
 ### D-teach-skill: can an agent teach another a skill the world can grade, and which ways of teaching work?
-- **Status:** approved (judge v3 built 2026-12-04; gated on a skill family hard enough to teach, A-skill-hard-enough)
+- **Status:** running (judge v3 built 2026-12-04; teach-skill@2 built 2026-12-05)
 - **Approved:** Álvaro, 2026-12-04, "i love everything u propose"
 - **Budget:** 12 experiments on the local GPU (Qwen3-4B AWQ), each at most an hour of runs
 - **Why:** EducationQ measures teaching by a student model's quiz after a dialogue; nobody has measured it by what
@@ -26,7 +26,11 @@ Done and dropped directions keep their row here; their entries move verbatim to
 - **Kill criterion:** on dev skills, a scripted student who knows the skill passes under 90%, or one who does not
   passes over 20%, after two fixes: the world cannot grade this skill family; redesign it before any model runs.
 - **Gates:** judge v3 merged; A-world-grade-valid tested.
-- **Progress:** (none yet)
+- **Progress:**
+  - 2026-12-05: teach-skill@2 built (rules on new pads; Álvaro's go on harder skills, 2026-12-05). Second model
+    family Llama 3.2 3B (docs/decisions/0003).
+  - 2026-12-05-noise-floor-v2: knowing 15/16 exact on seeds 0-1; one refused placement. Fix 1 of 2.
+  - 2026-12-05-noise-floor-v2b: knowing 8/8 exact on seeds 2-3; A-world-grade-valid holds (F-world-grades-rules).
 
 ### D-embodiment: what does the Minecraft world show that text-only agents do not?
 - **Status:** approved (gated: the text twin, `docs/plans/ready/text-twin.md`)

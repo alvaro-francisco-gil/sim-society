@@ -21,6 +21,7 @@ The human sets the phase in [directions.md](directions.md).
 | task | commons | The regrowing grove (GovSim's commons) |
 | method | dialogue | The teacher teaches by talking |
 | method | manual | The skill is given as text (a written manual), no teacher |
+| method | told | The skill is in the student's prompt during the post-test: the ceiling a teacher can reach |
 | method | demonstration | The teacher does the skill where the student sees it |
 | method | no-teacher | Control: nobody teaches |
 | method | wrong-teacher | Control: the teacher teaches a wrong version |
@@ -48,29 +49,32 @@ The human sets the phase in [directions.md](directions.md).
 
 ## Coverage
 <!-- coverage:start -->
-Phase: explore. 2 experiments tagged, 2 model experiments.
+Phase: explore. 4 experiments tagged, 4 model experiments.
 
 ### Last experiments and their cells (task/method/setting)
 
 - 2026-12-05-noise-floor-v2: teach-skill/no-teacher/minecraft
 - 2026-12-05-noise-floor-v2b: teach-skill/no-teacher/minecraft
+- 2026-12-05-told-ceiling-qwen: teach-skill/told/minecraft
+- 2026-12-05-dialogue-qwen: teach-skill/dialogue/minecraft
 
-Current run: 2 in teach-skill/no-teacher/minecraft.
+Current run: 1 in teach-skill/dialogue/minecraft.
 
 ### task × method (model experiments; * thin, under 2)
 
-| task \ method | dialogue | manual | demonstration | no-teacher | wrong-teacher | structure |
-|---|---|---|---|---|---|---|
-| teach-skill | 0 | 0 | 0 | 2 | 0 | 0 |
-| academy | 0 | 0 | 0 | 0 | 0 | 0 |
-| commons | 0 | 0 | 0 | 0 | 0 | 0 |
+| task \ method | dialogue | manual | told | demonstration | no-teacher | wrong-teacher | structure |
+|---|---|---|---|---|---|---|---|
+| teach-skill | 1* | 0 | 1* | 0 | 2 | 0 | 0 |
+| academy | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| commons | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 ### method × setting (model experiments; * thin, under 2)
 
 | method \ setting | minecraft | text |
 |---|---|---|
-| dialogue | 0 | 0 |
+| dialogue | 1* | 0 |
 | manual | 0 | 0 |
+| told | 1* | 0 |
 | demonstration | 0 | 0 |
 | no-teacher | 2 | 0 |
 | wrong-teacher | 0 | 0 |
@@ -78,13 +82,12 @@ Current run: 2 in teach-skill/no-teacher/minecraft.
 
 ### Untested assumptions
 
-- A-world-grade-valid: a solo test in Minecraft measures what an agent knows, not how clumsy its body is — task=teach-skill & setting=minecraft (2 experiments)
 - A-skill-not-guessable: the hidden skills cannot be guessed from what models know about Minecraft — task=teach-skill & method=no-teacher (2 experiments)
-- A-skill-hard-enough: a skill needs teaching, not dictation, so conditions can differ — task=teach-skill & method=dialogue (0 experiments)
+- A-skill-hard-enough: a skill needs teaching, not dictation, so conditions can differ — task=teach-skill & method=dialogue (1 experiments)
 - A-small-model-can-follow: a 4B model can carry out a procedure it has been told — task=teach-skill & method=manual (0 experiments)
-- A-learning-is-in-the-notebook: what a student learned reaches the solo test only through its notebook and memory — task=teach-skill & method=dialogue (0 experiments)
+- A-learning-is-in-the-notebook: what a student learned reaches the solo test only through its notebook and memory — task=teach-skill & method=dialogue (1 experiments)
 - A-text-twin-equivalent: the text twin gives agents the same information as the Minecraft run, minus the body — setting=text (0 experiments)
-- A-timing-is-noise: real-time races between agents add noise, not bias — setting=minecraft (2 experiments)
+- A-timing-is-noise: real-time races between agents add noise, not bias — setting=minecraft (4 experiments)
 - A-copresence-tracks-interaction: being within 5 blocks of someone tracks interacting with them — task=academy (0 experiments)
 - A-no-theory-performance: agents do not act out a theory because its words are in their prompts — task=academy (0 experiments)
 <!-- coverage:end -->
