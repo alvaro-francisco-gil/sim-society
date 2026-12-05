@@ -11,6 +11,7 @@ import type { ChatLine, Observation } from "../../agent/observation.js";
 import type { Clock } from "../../sim/clock.js";
 import type { ActionResult, Body } from "../../sim/run.js";
 import { TEXT_TIMING, TextTiming, walkMs } from "./timing.js";
+import { addressee, yawToward } from "../../analysis/look.js";
 
 /** The plane's ground level: agents' feet are one above it, as on flat Minecraft ground. */
 export const GROUND_Y = 64;
@@ -118,10 +119,16 @@ export class TextBody implements Body {
   worldStatus?: () => string[];
   /** Pads this agent can fill with place_at. */
   pads: TextPad[] = [];
+  /** What the agent faces: the target of its last action (whom it spoke to, the slot it filled). */
+  facing?: Point;
   private inbox: ChatLine[] = [];
   private seen: string[] = [];
 
   constructor(private world: TextWorld, readonly name: string, public pos: Point) {}
+
+  private others(): { name: string; distance: number }[] {
+    return this.world.bodies.filter((b) => b !== this).map((b) => ({ name: b.name, distance: dist(b.pos, this.pos) }));
+  }
 
   hear(line: ChatLine): void { this.inbox.push(line); }
   noteSeen(what: string): void { if (this.seen.length < 12) this.seen.push(what); }
@@ -139,6 +146,7 @@ export class TextBody implements Body {
     pad.slots[slot - 1] = block;
     this.give(block, -1);
     this.pos = stand;
+    this.facing = { x: pad.origin.x + slot - 1, z: pad.origin.z };
     this.world.see(stand, `a ${block} was placed near ${this.name}`, this.name);
   }
 
@@ -155,7 +163,15 @@ export class TextBody implements Body {
       inventory: { ...this.inventory }, nearbyBlocks: logs ? { oak_log: logs } : {}, nearbyPlayers,
       chat: this.inbox.splice(0), seen: this.seen.splice(0), lastResult,
       ...(this.worldStatus ? { world: this.worldStatus() } : {}),
+      // Before its first action an agent faces north (yaw 0), as a Minecraft bot faces wherever it spawned.
+      look: { yaw: this.facing ? yawToward(this.facing.x - this.pos.x, this.facing.z - this.pos.z) : 0, pitch: 0 },
     };
+  }
+
+  /** Turns toward another agent, as the Minecraft body turns to whom it speaks to. */
+  private face(name: string | undefined): void {
+    const o = name ? this.world.body(name) : undefined;
+    if (o) this.facing = { ...o.pos };
   }
 
   /** Decides what the action does and what it costs; it happens at once, then its time passes.
@@ -193,12 +209,13 @@ export class TextBody implements Body {
     switch (a.action) {
       case "say":
         return { ms: 0, commit: () => {
+          this.face(addressee(a.text, this.others()));
           for (const b of w.bodies) if (b !== this) b.hear({ from: this.name, text: a.text, t: w.now() });
           return { ok: true, message: `you said "${a.text}"` };
         } };
       case "whisper": {
         const to = this.other(a.player);
-        return { ms: 0, commit: () => { to.hear({ from: this.name, text: a.text, t: w.now(), private: true }); return { ok: true, message: `you whispered to ${a.player}: "${a.text}"` }; } };
+        return { ms: 0, commit: () => { this.face(a.player); to.hear({ from: this.name, text: a.text, t: w.now(), private: true }); return { ok: true, message: `you whispered to ${a.player}: "${a.text}"` }; } };
       }
       case "wait":
         return { ms: a.seconds * 1000, commit: () => ({ ok: true, message: `you waited ${a.seconds} s` }) };
@@ -213,7 +230,7 @@ export class TextBody implements Body {
         const o = this.other(a.player);
         if (dist(o.pos, this.pos) > SIGHT_BLOCKS) throw new Error(`${a.player} is not in sight`);
         const to = this.beside(o.pos);
-        return { ms: walkMs(dist(this.pos, to), t), commit: () => { this.pos = to; return { ok: true, message: `you are next to ${a.player}` }; } };
+        return { ms: walkMs(dist(this.pos, to), t), commit: () => { this.pos = to; this.face(a.player); return { ok: true, message: `you are next to ${a.player}` }; } };
       }
       case "give": {
         const have = this.count(a.item);
@@ -222,6 +239,7 @@ export class TextBody implements Body {
         const to = this.beside(o.pos);
         return { ms: walkMs(dist(this.pos, to), t) + t.giveMs, commit: () => {
           this.pos = to;
+          this.face(a.player);
           this.give(a.item, -a.count);
           o.give(a.item, a.count);
           w.see(o.pos, `${a.player} picked up ${a.count} ${a.item}`, a.player);
@@ -251,6 +269,7 @@ export class TextBody implements Body {
           }
           this.give("oak_log", got);
           this.pos = { x: last.x, z: last.z + 1.5 };
+          this.facing = { x: last.x, z: last.z };
           w.see(this.pos, `${this.name} picked up ${got} oak_log`, this.name);
           return { ok: true, message: `you collected ${got} oak_log` };
         } };

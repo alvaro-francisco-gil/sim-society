@@ -10,7 +10,8 @@ import { loadScenario } from "./scenario.js";
 import { compareRuns, readTraces } from "./compare.js";
 import { judgeRun } from "../judge/metrics.js";
 import { writeView } from "./view.js";
-import { readdirSync } from "node:fs";
+import { readdirSync, writeFileSync } from "node:fs";
+import { analyzeRun } from "../analysis/index.js";
 import { join } from "node:path";
 
 loadEnv();
@@ -19,6 +20,7 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
        pnpm sim compare <run-id> <run-id>
        pnpm sim judge <run-id>
        pnpm sim view <run-id|last>      a replay of the run in the browser (view.html in its folder)
+       pnpm sim analyze <run-id|last>   attention, rhythm and the spread of a skill (analysis.json; not the judge)
        pnpm sim run <scenario.json> [--backend openai|claude|scripted] [--seed N] [--reset]
                     [--setting minecraft|text] [--set path=value]... [--agent-model Name=model@baseUrl]...
 
@@ -72,6 +74,12 @@ async function main(): Promise<void> {
   }
   if (positionals[0] === "judge" && positionals[1]) {
     console.log(JSON.stringify(judgeRun(runDir(positionals[1])), null, 2));
+    return;
+  }
+  if (positionals[0] === "analyze" && positionals[1]) {
+    const dir = runDir(positionals[1]), a = analyzeRun(dir);
+    writeFileSync(join(dir, "analysis.json"), JSON.stringify(a, null, 2) + "\n");
+    console.log(JSON.stringify(a, null, 2));
     return;
   }
   if (positionals[0] === "compare" && positionals[2]) {

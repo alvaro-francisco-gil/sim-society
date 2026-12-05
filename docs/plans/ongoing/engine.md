@@ -189,6 +189,25 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
   red` (0 of 9 right, 6 of 9 one slot to the right); Qwen, level 3, rule blue red yellow green…,
   laid `blue green red yellow green red yellow green blue` (1 of 9, 6 of 9 shifted). Runs under
   `SIM_HOME/runs/20261205-1142*` to `-1247*` (text and Minecraft, label `openai`).
+- **Analysis: attention, rhythm, the spread of a skill** (2026-12-05; Álvaro: "keep doing tests,
+  think creatively or what more things we could add to the engine"). `src/analysis/` reads a run's
+  log and writes `analysis.json` after every run (`pnpm sim analyze <run>`; shown on the replay
+  page). Not the judge: no experiment reports it until a judge version takes it in.
+  - *Attention* (Collins' mutual focus): every observation logs `look` (yaw, pitch; never in the
+    prompt). Minecraft agents now turn to whom they say, whisper, walk or give to; the text twin
+    faces the target of the last action. Gaze = another within 30° and 16 blocks of where one
+    faces; mutual gaze; actions addressed to whom; joint attention = two agents acting on the same
+    third thing (a pad, the grove, an agent) within 10 s.
+  - *Rhythm* (entrainment): messages and words per speaker, who speaks next within 15 s, turn
+    alternation, median reply time, burstiness, and lexical alignment (word overlap of a reply
+    with what it answers, minus that of non-adjacent messages).
+  - *Diffusion* (`diffusion` in a scenario, `src/sim/diffusion.ts`, `scenarios/diffusion.json`):
+    one holder knows a teach-skill@2 rule, nobody teaches, everyone mingles, then every agent is
+    tested alone on its own pad, in Minecraft or text. The analysis grades each pad as the judge
+    grades a test and traces the rule: an agent is reached by the first message naming two or
+    more of its colours from someone already reached. `say` reaches everyone (chat is
+    server-wide in both settings), so spread by speech is broadcast; hearing by distance would
+    make rooms matter.
 
 - **Days, nights and survey probes** (2026-12-05). A scenario's `days` (`src/sim/days.ts`) runs
   days of `dayMinutes` with a night between: the world announces it, each agent may rewrite its

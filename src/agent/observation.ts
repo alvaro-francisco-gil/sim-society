@@ -14,6 +14,8 @@ export interface Observation {
   seen?: string[];                 // what others did nearby since the last step
   world?: string[];                // what the world states about itself (a commons), every step
   lastResult?: { ok: boolean; message: string };
+  /** Where the agent faces (src/analysis/look.ts): logged for gaze, never shown in the prompt. */
+  look?: { yaw: number; pitch: number };
 }
 
 const r = (n: number) => Math.round(n);
