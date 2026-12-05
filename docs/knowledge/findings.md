@@ -20,7 +20,7 @@ Would change with a knowing student under 0.9 after the fix, or a pad read that 
 - **Status:** supported
 - **Confidence:** medium
 - **Scope:** Qwen3-4B AWQ, temperature 0.7, teach-skill@2 level 3, `note` offered in tests, notebook kept from the pre-test
-- **Evidence:** 2026-12-05-told-ceiling-qwen
+- **Evidence:** 2026-12-05-told-ceiling-qwen; scoped by 2026-12-05-told-ceiling-llama (Llama students did not loop)
 - **Since:** 2026-12-05
 7 of 9 students laid nothing in the post-test, writing 32 to 36 notes each, alternating "I have completed the
 pattern" (from the pre-test) with "I need to understand the rule"; mean 0.099 with the rule in their prompt.

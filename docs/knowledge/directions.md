@@ -33,6 +33,8 @@ Done and dropped directions keep their row here; their entries move verbatim to
   - 2026-12-05-noise-floor-v2b: knowing 8/8 exact on seeds 2-3; A-world-grade-valid holds (F-world-grades-rules).
   - 2026-12-05-told-ceiling-qwen: refutes; told Qwen students 0.099, a note loop (F-note-loop). dialogue-qwen
     abandoned. Next: the same ceiling with Llama students.
+  - 2026-12-05-told-ceiling-llama: refutes; Llama students lay full pads but at chance (0.247) at level 3. Next:
+    level 2.
 
 ### D-embodiment: what does the Minecraft world show that text-only agents do not?
 - **Status:** approved (gated: the text twin, `docs/plans/ready/text-twin.md`)
