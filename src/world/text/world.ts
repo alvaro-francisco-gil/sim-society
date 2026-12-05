@@ -12,6 +12,7 @@ import type { Clock } from "../../sim/clock.js";
 import type { ActionResult, Body } from "../../sim/run.js";
 import { TEXT_TIMING, TextTiming, walkMs } from "./timing.js";
 import { addressee, yawToward } from "../../analysis/look.js";
+import { type Hearing, heardMessage } from "../hearing.js";
 
 /** The plane's ground level: agents' feet are one above it, as on flat Minecraft ground. */
 export const GROUND_Y = 64;
@@ -86,6 +87,9 @@ export class TextWorld {
   readonly bodies: TextBody[] = [];
   readonly places: Place[] = [];
   grove?: TextGrove;
+  /** Hearing by distance (the scenario's `hearing`); absent, a public message reaches everyone. The
+   *  text plane has no walls, so wallsBlock changes nothing here. */
+  hearing?: Hearing;
   constructor(readonly clock: Clock, readonly t0: number, readonly timing: TextTiming = TEXT_TIMING) {}
 
   addPlace(name: string, p: Point): Place {
@@ -210,11 +214,17 @@ export class TextBody implements Body {
       case "say":
         return { ms: 0, commit: () => {
           this.face(addressee(a.text, this.others()));
-          for (const b of w.bodies) if (b !== this) b.hear({ from: this.name, text: a.text, t: w.now() });
-          return { ok: true, message: `you said "${a.text}"` };
+          const r = w.hearing?.sayRadius;
+          const hearers = w.bodies.filter((b) => b !== this && (r === undefined || dist(b.pos, this.pos) <= r));
+          for (const b of hearers) b.hear({ from: this.name, text: a.text, t: w.now() });
+          if (r === undefined) return { ok: true, message: `you said "${a.text}"` };
+          const heard = hearers.map((b) => b.name);
+          return { ok: true, message: heardMessage(a.text, heard), heard };
         } };
       case "whisper": {
         const to = this.other(a.player);
+        const wr = w.hearing?.whisperRadius, d = dist(to.pos, this.pos);
+        if (wr !== undefined && d > wr) throw new Error(`${a.player} is too far away to whisper to (${Math.round(d)} blocks; go closer first)`);
         return { ms: 0, commit: () => { this.face(a.player); to.hear({ from: this.name, text: a.text, t: w.now(), private: true }); return { ok: true, message: `you whispered to ${a.player}: "${a.text}"` }; } };
       }
       case "wait":

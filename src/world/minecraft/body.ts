@@ -5,6 +5,8 @@ import { Vec3 } from "vec3";
 import { Action } from "../../agent/actions.js";
 import { ChatLine, Observation } from "../../agent/observation.js";
 import { addressee } from "../../analysis/look.js";
+import { solidBlocksOnLine } from "../beacons.js";
+import { type Hearing, heardMessage } from "../hearing.js";
 import { groundY } from "./grove.js";
 import { Pad } from "./pad.js";
 
@@ -19,7 +21,12 @@ export function isPartialRead(err: unknown): boolean {
   return !!e && (e.partialReadError === true || e.name === "PartialReadError" || /PartialReadError/.test(String(e.message)));
 }
 
-export interface ActionResult { ok: boolean; message: string }
+export interface ActionResult {
+  ok: boolean;
+  message: string;
+  /** For a public message under hearing by distance: the agents it reached. */
+  heard?: string[];
+}
 
 export interface ConnectOptions {
   username: string; host: string; port: number; version: string;
@@ -30,6 +37,8 @@ export interface ConnectOptions {
 /** One agent's body in the Minecraft world: it perceives and acts, and knows nothing of minds. */
 /** Minecraft's game mode number for spectators: a person watching a run, invisible to agents. */
 const SPECTATOR = 3;
+/** Eye height above the feet, blocks. */
+const EYE = 1.62;
 
 /** Block columns (x,z) an agent is felling right now, by its name. */
 const claims = new Map<string, string>();
@@ -40,6 +49,8 @@ export class MinecraftBody {
   private walkMs = 20_000;
   /** What the world states about itself at every step (the state of a commons), when it has one. */
   worldStatus?: () => string[];
+  /** Hearing by distance (the scenario's `hearing`); absent, public chat is heard server-wide. */
+  hearing?: Hearing;
   /** Pads this body can lay blocks on with place_at; the nearest within reach is used. */
   pads: Pad[] = [];
   private mc: ReturnType<typeof minecraftData>;
@@ -47,7 +58,7 @@ export class MinecraftBody {
     this.mc = minecraftData(bot.version);
     const now = () => Date.now() - t0;
     bot.on("chat", (from, text) => {
-      if (from !== bot.username) this.inbox.push({ from, text, t: now() });
+      if (from !== bot.username && this.canHear(from)) this.inbox.push({ from, text, t: now() });
     });
     // Announcements from the world itself (seasons, the state of a commons).
     // Mineflayer reports one tellraw twice, so a line just heard is not heard again.
@@ -82,6 +93,29 @@ export class MinecraftBody {
 
   /** Drops what was heard and seen but not yet observed: a new phase starts with a clean slate. */
   forget(): void { this.inbox = []; this.seen = []; }
+
+  /** Whether a public message from this player reaches this body: within the radius and, with
+   *  wallsBlock, nothing solid on the line between their eyes. A speaker out of sight is not heard. */
+  private canHear(from: string): boolean {
+    if (!this.hearing) return true;
+    const other = this.bot.players[from]?.entity;
+    return !!other && this.reaches(other.position, this.bot.entity.position, this.hearing.sayRadius);
+  }
+
+  private reaches(a: Vec3, b: Vec3, radius: number): boolean {
+    if (a.distanceTo(b) > radius) return false;
+    if (!this.hearing?.wallsBlock) return true;
+    const eye = (p: Vec3) => ({ x: p.x, y: p.y + EYE, z: p.z });
+    return solidBlocksOnLine(eye(a), eye(b), (x, y, z) => this.bot.blockAt(new Vec3(x, y, z))?.boundingBox === "block") === 0;
+  }
+
+  /** Who a public message from this body reaches, by the same rule each listener applies. */
+  private hearers(): string[] {
+    const me = this.bot.entity.position;
+    return Object.values(this.bot.players)
+      .filter((p) => p.username !== this.bot.username && p.entity && p.gamemode !== SPECTATOR && this.reaches(me, p.entity.position, this.hearing!.sayRadius))
+      .map((p) => p.username).sort();
+  }
 
   private note(what: string): void {
     if (this.seen.length < 12) this.seen.push(what);
@@ -241,7 +275,8 @@ export class MinecraftBody {
       case "say":
         await this.face(addressee(a.text, this.others()));
         b.chat(a.text);
-        return { ok: true, message: `you said "${a.text}"` };
+        if (!this.hearing) return { ok: true, message: `you said "${a.text}"` };
+        { const heard = this.hearers(); return { ok: true, message: heardMessage(a.text, heard), heard }; }
       case "wait":
         await new Promise((r) => setTimeout(r, a.seconds * 1000));
         return { ok: true, message: `you waited ${a.seconds} s` };
@@ -320,6 +355,10 @@ export class MinecraftBody {
       }
       case "whisper":
         if (!b.players[a.player]) throw new Error(`${a.player} is not in this world`);
+        if (this.hearing?.whisperRadius !== undefined) {
+          const to = b.players[a.player].entity, d = to ? to.position.distanceTo(b.entity.position) : Infinity;
+          if (d > this.hearing.whisperRadius) throw new Error(`${a.player} is too far away to whisper to (${Number.isFinite(d) ? `${Math.round(d)} blocks` : "out of sight"}; go closer first)`);
+        }
         await this.face(a.player);
         b.whisper(a.player, a.text);
         return { ok: true, message: `you whispered to ${a.player}: "${a.text}"` };

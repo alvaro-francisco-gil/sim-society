@@ -25,6 +25,9 @@ phases, notebook, log, judge and replay (`view.html`). It exists for D-embodimen
   its model calls. One agent acts at a time: a model call holds the clock. With a scripted policy a run is
   the same every time (in Minecraft it is not: agents race in real time).
 - **Seeing.** Public chat reaches everyone (Minecraft's chat is server-wide); whispers reach one agent.
+  With a scenario's `hearing` (`src/world/hearing.ts`), a `say` reaches only agents within
+  `sayRadius` blocks on the plane, and `whisperRadius` limits whispers; the plane has no walls, so
+  `wallsBlock` works in Minecraft only.
   Players within 64 blocks are seen, with their distance; what others do within 16 blocks shows in *Seen*
   ("a oak_log was broken near Ana", "a red_wool was placed near Tomas"), as on the Minecraft body.
 - **Beacons** work on the plane: the same scan, thresholds and files, with no walls.

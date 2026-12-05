@@ -54,6 +54,14 @@ export const Scenario = z.object({
   /** The teach-skill task: a pattern taught and tested on pads, in phases (src/sim/teach.ts).
    *  Each phase sets its own actions; the scenario's actions are not used. */
   teach: Teach.optional(),
+  /** Hearing by distance: a public message reaches only agents within sayRadius blocks (and, with
+   *  wallsBlock, with no solid block on the line between their eyes). Whispers reach any distance
+   *  unless whisperRadius is set. Absent: chat is server-wide, as in Minecraft. */
+  hearing: z.object({
+    sayRadius: z.number().positive(),
+    wallsBlock: z.boolean().default(false),
+    whisperRadius: z.number().positive().optional(),
+  }).optional(),
   /** The spread of a skill from one holder (src/sim/diffusion.ts): no teacher, everyone tested at the end. */
   diffusion: Diffusion.optional(),
   /** Named areas, in blocks relative to the placement centre (x1..x2, z1..z2). With beacons,

@@ -236,6 +236,33 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
   overrides × settings × models × seeds, in one command and one table (post-test, exact pads, the
   mean answer per survey probe); Minecraft runs take the shared server lock. Saved to
   `SIM_HOME/probes/`. A test tool: it writes no record.
+- **Hearing by distance** (2026-12-05, `src/world/hearing.ts`). A scenario's `hearing: { sayRadius,
+  wallsBlock?, whisperRadius? }` makes a `say` reach only agents within the radius (Minecraft: and,
+  with `wallsBlock`, nothing solid on the line between their eyes; the text plane has no walls);
+  whispers reach any distance unless `whisperRadius` is set; world announcements are unchanged.
+  The speaker is told who heard ("heard by Bruno, Carla" or "nobody was close enough"), the result
+  event logs `heard`, and the diffusion trace follows the actual hearers. Off by default: chat stays
+  server-wide. A diffusion's `homeSpacing` puts each agent at its own home for the mingle, so
+  distance matters; `scenarios/diffusion-12.json` has twelve villagers, homes 8 apart, a voice of
+  6 blocks. Tests: `tests/hearing.test.ts` (text) and `tests/hearing.e2e.test.ts` (Minecraft: heard
+  4 blocks away in the open, not 15 away, not 4 away behind a stone wall).
+  - *Notes*: a note equal to any of the last three is refused after its 2 s, and a second refused
+    repeat in a row puts the notebook away for 30 s (the agent is told; trying meanwhile costs no
+    writing time). Refusing repeats alone did not stop the loop (about 55 refused notes per agent).
+  - *Probe, a test and not an experiment* (Qwen3-4B, text, level 1, sayRadius 6, homes 8 apart;
+    against the broadcast run `20261205-134920-diffusion-text-openai-s0`, where one `say` at 7.8 s
+    reached all six at once, one hop each, 4 of 6 exact):
+    - 6 agents, seed 0 (`20261205-141835-diffusion-text-openai-s0`): the holder never passed the
+      rule on; nobody else reached; only the holder exact.
+    - 6 agents, seed 1 (`…-s1`): all six reached, the first at 39 s, the last at 95 s, up to three
+      hops (Ana → Elena → Fede → Dario); 4 of 6 exact, Dario among them at three hops, while Elena,
+      who relayed it, laid it wrong herself (0.22).
+    - 12 agents, seed 0 (`20261205-141835-diffusion-12-text-openai-s0`): 11 of 12 reached over
+      2.8 minutes, up to two hops (Ana → Jon → Fede, Irene, Leo); 2 exact; mean 0.47 among the
+      reached, 0.22 for the one not reached.
+    - Notes: 40 to 75 written per run; 43 to 107 refused repeats; the rest refused while put away.
+    So the rule now travels by who stands near whom, in hops, at a pace; whether a relay can lay what
+    it passes on is its own question.
 
 ## Known rough edges
 
