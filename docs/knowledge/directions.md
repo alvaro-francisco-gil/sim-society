@@ -2,11 +2,14 @@
 
 **Phase: explore.**
 
+Every direction is a proposal until Álvaro decides the research (2026-12-05: "yes, feel free to make experiments in this gpu but now only testing, not real experiments cause we havent still decided what we want to do"). No recorded experiment
+runs until then; the seven teach-skill records of 2026-12-05 stand as they are.
+
 | Rank | Direction | Status | Budget | Kill criterion |
 |---|---|---|---|---|
 | 1 | D-teach-skill | blocked: the told ceiling is at chance (needs Álvaro) | 12 experiments, local GPU | the scripted controls cannot separate (see entry) |
-| 2 | D-embodiment | approved; the text twin is built | 6 experiments | Minecraft and text rank conditions alike in 3 experiments |
-| 3 | D-academy | approved, gated on D-teach-skill | to set after D-teach-skill | to set with Álvaro |
+| 2 | D-embodiment | proposed; the text twin is built | 6 experiments | Minecraft and text rank conditions alike in 3 experiments |
+| 3 | D-academy | proposed, gated on D-teach-skill | to set after D-teach-skill | to set with Álvaro |
 
 Done and dropped directions keep their row here; their entries move verbatim to
 [directions-archive.md](directions-archive.md).
@@ -41,7 +44,7 @@ Done and dropped directions keep their row here; their entries move verbatim to
     A-small-model-can-follow refuted for Llama. Blocked: 7 of 12 experiments spent (one abandoned).
 
 ### D-embodiment: what does the Minecraft world show that text-only agents do not?
-- **Status:** approved (the text twin is built, `docs/text-twin.md`, 2026-12-05)
+- **Status:** proposed (the text twin is built, `docs/text-twin.md`, 2026-12-05)
 - **Approved:** Álvaro, 2026-12-04, "i love everything u propose"
 - **Budget:** 6 experiments
 - **Why:** Álvaro, 2026-12-03: "what do we gain about doing this simulation in a minecraft engine instead of simply
@@ -57,7 +60,7 @@ Done and dropped directions keep their row here; their entries move verbatim to
 - **Progress:** (none yet)
 
 ### D-academy: which structures and practices of a residential academy foster learning, and for whom?
-- **Status:** approved (gated: D-teach-skill, `docs/plans/ready/populations.md`, `survey-probes.md`; zones and
+- **Status:** proposed (gated: D-teach-skill, `docs/plans/ready/populations.md`, `survey-probes.md`; zones and
   digital beacons are built)
 - **Approved:** Álvaro, 2026-12-04, "i love everything u propose"
 - **Budget:** to set with Álvaro once D-teach-skill has a working judge

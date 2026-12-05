@@ -43,9 +43,10 @@ backend, seed, world), `events.jsonl` (every observation, model call, action and
 
 ## Hard stops
 
-- **No big experiment without Álvaro's word** (Álvaro, 2026-12-02: "we don't run any big
-  experiment until I say so"). What runs alone is in the table under *Research* below
-  (approved 2026-12-04); anything beyond it waits for him.
+- **No recorded experiment until Álvaro decides the research** (Álvaro, 2026-12-05: "yes, feel free to make experiments in this gpu but now only testing, not real experiments cause we havent still decided what we want to do").
+  On this machine's GPU agents may run tests: plumbing checks, engine tests, probes that a
+  piece works. They write no experiment record, draw no finding and spend no direction's budget.
+  Earlier: 2026-12-02, "we don't run any big experiment until I say so".
 - **Experiments never change `src/judge/`.** Changing it is its own reviewed PR that bumps
   `JUDGE_VERSION`, and numbers from different versions are never compared as equals.
 - **The Claude backend is for checking that pieces fit, never for results.** It bills
@@ -71,13 +72,14 @@ agent-research skills (`running-experiments`, `keeping-research-knowledge`, `dig
 
 | Runs on its own | Stops for Álvaro (batched) |
 |---|---|
-| Runs on this machine's GPU with the open model or the scripted backend, in an approved direction, within its budget | Any run on the Claude subscription beyond a plumbing check |
+| Tests on this machine's GPU (open model or scripted): plumbing, engine tests, probes; no records or findings | Any recorded experiment, until the research is decided (2026-12-05) |
+| | Any run on the Claude subscription beyond a plumbing check |
 | Code for approved plans, merged by the PR rule | Servers other than this machine; any spend; any login |
 | Records, ledger, knowledge, papers, plans | Changing a judge or a task version; opening a held-out read beyond the budget |
-| Opening and closing experiments inside a direction | Opening, dropping or re-ranking a direction; changing the Phase |
+| | Opening, dropping or re-ranking a direction; changing the Phase |
 | | Anything public that names the research's partners |
 
-Approved by Álvaro 2026-12-04 ("i love everything u propose").
+Approved by Álvaro 2026-12-04 ("i love everything u propose"); narrowed 2026-12-05 to tests only: "yes, feel free to make experiments in this gpu but now only testing, not real experiments cause we havent still decided what we want to do".
 
 ## Branches and commits
 
