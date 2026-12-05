@@ -31,6 +31,8 @@ Done and dropped directions keep their row here; their entries move verbatim to
     family Llama 3.2 3B (docs/decisions/0003).
   - 2026-12-05-noise-floor-v2: knowing 15/16 exact on seeds 0-1; one refused placement. Fix 1 of 2.
   - 2026-12-05-noise-floor-v2b: knowing 8/8 exact on seeds 2-3; A-world-grade-valid holds (F-world-grades-rules).
+  - 2026-12-05-told-ceiling-qwen: refutes; told Qwen students 0.099, a note loop (F-note-loop). dialogue-qwen
+    abandoned. Next: the same ceiling with Llama students.
 
 ### D-embodiment: what does the Minecraft world show that text-only agents do not?
 - **Status:** approved (gated: the text twin, `docs/plans/ready/text-twin.md`)

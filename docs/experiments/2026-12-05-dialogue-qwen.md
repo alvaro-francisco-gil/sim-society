@@ -1,13 +1,13 @@
 # 2026-12-05-dialogue-qwen: is teach-skill@2 hard enough that a Qwen teacher cannot simply dictate it?
 
-- **Status:** planned
+- **Status:** abandoned
 - **Verdict:** none
 - **Direction:** D-teach-skill
 - **Task:** teach-skill@2, level 3, dev seeds 0, 1, 2, 9-slot sand test pads, 4 kinds
 - **Data:** `scenarios/teach-skill-v2.json` with `--set teach.seed=<s>` (dialogue, teacher Tomas), world snapshot `base`
 - **Code:** d374932
-- **Runs:** pending
-- **Budget:** planned 25 min wall time on the GPU / used pending
+- **Runs:** none
+- **Budget:** planned 25 min wall time on the GPU / used 0
 
 ## Question
 With a Qwen3-4B teacher talking to Qwen3-4B students, does the post-test stay below the ceiling, so teaching
@@ -33,13 +33,13 @@ n = 9 students. Headline: post-test mean and gain with bootstrap 95% intervals o
 with a Wilson interval.
 
 ## Result
-pending
+Not run.
 
 ## Skeptic check
-pending
+Not run.
 
 ## Reading
-pending
+Abandoned before running: in 2026-12-05-told-ceiling-qwen, Qwen3-4B students told the rule scored 0.099, below their own pre-test, because the note loop kept them from placing. No teacher can show a gain under that ceiling.
 
 ## Next
-pending
+Rerun this design once a told ceiling is well above chance (a fixed protocol, or another student model).
