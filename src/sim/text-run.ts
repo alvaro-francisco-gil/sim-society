@@ -7,6 +7,7 @@
 import { join } from "node:path";
 import { simHome } from "../env.js";
 import { judgeRun } from "../judge/metrics.js";
+import { analyzeRun } from "../analysis/index.js";
 import { LlmBackend } from "../llm/backend.js";
 import { BEACON_DEFAULTS, BeaconConfig, Zone, roomTags } from "../world/beacons.js";
 import { WOOL } from "../world/minecraft/pad.js";
@@ -18,6 +19,7 @@ import { RunLog } from "./log.js";
 import { AgentSummary, Phase, runScenario } from "./run.js";
 import { Scenario } from "./scenario.js";
 import { briefs, padView, skillFor } from "./teach.js";
+import { diffusionBriefs, diffusionSetup } from "./diffusion.js";
 
 export interface TextRunOptions {
   scenario: Scenario;
@@ -60,7 +62,7 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
   });
   log.event({ type: "setup", command: "text world", output: `agents placed around ${CENTER.x} ${CENTER.z}; actions cost virtual time (src/world/text/timing.ts)` });
   const seasons = scenario.commons ? startSeasons(scenario, world, log, clock) : undefined;
-  const phases = scenario.teach ? teachPhases(scenario, world, bodies, log) : undefined;
+  const phases = scenario.teach ? teachPhases(scenario, world, bodies, log) : scenario.diffusion ? diffusionPhases(scenario, world, bodies, log) : undefined;
   for (const z of scenario.zones) world.addPlace(z.name, { x: CENTER.x + (z.x1 + z.x2) / 2, z: CENTER.z + (z.z1 + z.z2) / 2 });
   const beacons = scenario.beacons ? startBeacons(scenario, bodies, log, o.seed, t0, clock) : undefined;
 
@@ -71,6 +73,7 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
   seasons?.end();
   beacons?.end();
   log.writeJson("judge.json", judgeRun(log.dir));
+  log.writeJson("analysis.json", analyzeRun(log.dir));
   return { runId, dir: log.dir, summaries };
 }
 
@@ -120,6 +123,40 @@ function startBeacons(scenario: Scenario, bodies: TextBody[], log: RunLog, seed:
   rec.tick(clock.now() - t0);
   const stop = clock.every(c.scanSeconds * 1000, () => rec.tick(clock.now() - t0));
   return { end() { stop(); rec.end(clock.now() - t0); } };
+}
+
+/** The spread of a skill (src/sim/diffusion.ts) in text: everyone together, then everyone tested alone. */
+function diffusionPhases(scenario: Scenario, world: TextWorld, bodies: TextBody[], log: RunLog): Phase[] {
+  const d = scenario.diffusion!;
+  const names = scenario.agents.map((a) => a.name);
+  const b = diffusionBriefs(d, names);
+  const x0 = CENTER.x + 10;
+  const pads = new Map(names.map((n, i) => [n, new TextPad(`test-${n}`, { x: x0, z: CENTER.z + d.spacing * (i + 1) }, d.slots, b.skill.testGround)]));
+  for (const p of pads.values()) world.addPlace(p.name, p.front);
+  log.event({ type: "world", diffusion: "setup", ...diffusionSetup(d, names, b.skill) });
+  const kinds = WOOL.slice(0, d.kinds);
+  const mingle: Phase = {
+    name: "mingle", seconds: d.mingleSeconds, agents: names, keepMemory: false,
+    brief: (n) => (n === d.holder ? b.holder : b.other),
+    actions: () => b.actions.mingle,
+  };
+  const test: Phase = {
+    name: "test", seconds: d.testSeconds, agents: names, keepMemory: false,
+    brief: () => b.test, actions: () => b.actions.test,
+    before: async () => {
+      for (const n of names) {
+        const pad = pads.get(n)!, me = bodies.find((x) => x.name === n)!;
+        pad.clear();
+        me.inventory = {};
+        for (const k of kinds) me.give(k, d.slots);
+        me.pos = pad.front;
+        me.pads = [pad];
+        me.worldStatus = () => [`your pad: ${padView(pad.read(), d.countedPad)}`];
+      }
+    },
+    after: async () => { for (const n of names) log.event({ type: "world", diffusion: "test", agent: n, pad: pads.get(n)!.read() }); },
+  };
+  return [mingle, test];
 }
 
 /** The teach-skill protocol (src/sim/teach.ts) in text: the same pads, briefs, actions and log events as in Minecraft. */

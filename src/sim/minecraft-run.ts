@@ -9,10 +9,12 @@ import { Grove, groundY } from "../world/minecraft/grove.js";
 import { health, rcon, reset, restore, snapshot, stagedFor } from "../world/minecraft/server.js";
 import { RunLog } from "./log.js";
 import { judgeRun } from "../judge/metrics.js";
+import { analyzeRun } from "../analysis/index.js";
 import { AgentSummary, Phase, runScenario } from "./run.js";
 import { Scenario } from "./scenario.js";
 import { Pad, WOOL } from "../world/minecraft/pad.js";
 import { briefs, padView, skillFor } from "./teach.js";
+import { diffusionBriefs, diffusionSetup } from "./diffusion.js";
 
 export interface MinecraftRunOptions {
   scenario: Scenario;
@@ -55,7 +57,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     if (staged) log.event({ type: "setup", command: `staged snapshot ${o.snapshot}: agents rejoin where it left them` });
     const center = staged ? undefined : await place(scenario, log);
     const seasons = scenario.commons ? await startSeasons(scenario, center, bodies, log) : undefined;
-    const phases = scenario.teach ? await teachPhases(scenario, center, bodies, log) : undefined;
+    const phases = scenario.teach ? await teachPhases(scenario, center, bodies, log) : scenario.diffusion ? await diffusionPhases(scenario, center, bodies, log) : undefined;
     const beacons = scenario.beacons ? startBeacons(scenario, center, bodies, log, o.seed, t0) : undefined;
     const summaries = await runScenario({
       scenario, scenarioSha256: o.scenarioSha256, backend: o.backend, agentBackends: o.agentBackends, bodies, log, runId, seed: o.seed, t0,
@@ -65,6 +67,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     seasons?.end();
     beacons?.end();
     log.writeJson("judge.json", judgeRun(log.dir));
+    log.writeJson("analysis.json", analyzeRun(log.dir));
     return { runId, dir: log.dir, summaries };
   } finally {
     for (const b of bodies) b.quit();
@@ -223,6 +226,49 @@ async function teachPhases(scenario: Scenario, center: { x: number; z: number } 
     },
   };
   return [test("pre"), lesson, test("post")];
+}
+
+/** The spread of a skill (src/sim/diffusion.ts): everyone where they were placed, then everyone tested alone at a pad. */
+async function diffusionPhases(scenario: Scenario, center: { x: number; z: number } | undefined, bodies: MinecraftBody[], log: RunLog): Promise<Phase[]> {
+  const d = scenario.diffusion!;
+  if (!center) throw new Error("a diffusion needs a placement centre; staged snapshots do not carry one yet");
+  const names = scenario.agents.map((a) => a.name);
+  const b = diffusionBriefs(d, names);
+  const eye = bodies[0].bot;
+  const x0 = center.x + 10;
+  const pads = new Map(names.map((n, i) => [n, new Pad(`test-${n}`, { x: x0, z: center.z + d.spacing * (i + 1) }, d.slots, rcon, b.skill.testGround)]));
+  for (const p of pads.values())
+    for (const output of p.build(groundY(eye, Math.round(p.center.x), p.origin.z))) log.event({ type: "setup", command: `build pad ${p.name}`, output });
+  log.event({ type: "world", diffusion: "setup", ...diffusionSetup(d, names, b.skill) });
+  const kinds = WOOL.slice(0, d.kinds);
+  const mingle: Phase = {
+    name: "mingle", seconds: d.mingleSeconds, agents: names, keepMemory: false,
+    brief: (n) => (n === d.holder ? b.holder : b.other),
+    actions: () => b.actions.mingle,
+  };
+  const test: Phase = {
+    name: "test", seconds: d.testSeconds, agents: names, keepMemory: false,
+    brief: () => b.test, actions: () => b.actions.test,
+    before: async () => {
+      for (const n of names) {
+        const pad = pads.get(n)!, me = bodies.find((x) => x.name === n)!;
+        pad.clear();
+        rcon(`clear ${n}`);
+        for (const k of kinds) rcon(`give ${n} ${k} ${d.slots}`);
+        const f = pad.front;
+        log.event({ type: "setup", command: `tp ${n}`, output: rcon(`tp ${n} ${f.x + 0.5} ${f.y} ${f.z + 0.5}`) });
+        me.pads = [pad];
+        me.worldStatus = () => [`your pad: ${padView(pad.read(me.bot), d.countedPad)}`];
+      }
+      rcon("kill @e[type=item]");
+      await sleep(2500); // the clients receive the new place and the blocks
+    },
+    after: async () => {
+      await sleep(800);
+      for (const n of names) log.event({ type: "world", diffusion: "test", agent: n, pad: pads.get(n)!.read(bodies.find((x) => x.name === n)!.bot) });
+    },
+  };
+  return [mingle, test];
 }
 
 /** Every agent of a run carries this scoreboard tag; commands select them with AGENTS. */

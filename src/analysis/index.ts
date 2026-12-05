@@ -1,0 +1,34 @@
+/**
+ * Signals read from a run's log that the judge does not report: attention, conversational
+ * rhythm (Collins' mutual focus and entrainment) and the spread of a skill. Written as analysis.json after every run and by
+ * `pnpm sim analyze <run>`. Not the frozen judge: no experiment reports these numbers until a
+ * judge version takes them in (AGENTS.md, "Experiments never change src/judge/").
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { RunEvent } from "../sim/log.js";
+import { AttentionAnalysis, analyzeAttention } from "./attention.js";
+import { RhythmAnalysis, analyzeRhythm } from "./rhythm.js";
+import { DiffusionAnalysis, analyzeDiffusion } from "./diffusion.js";
+
+export const ANALYSIS_VERSION = "1";
+
+export interface Analysis {
+  analysisVersion: string;
+  runId: string;
+  attention: AttentionAnalysis;
+  rhythm: RhythmAnalysis;
+  /** A diffusion run: who could lay the rule at the end, and through whom it plausibly came. */
+  diffusion?: DiffusionAnalysis;
+}
+
+export function analyze(runId: string, events: RunEvent[]): Analysis {
+  const diffusion = analyzeDiffusion(events);
+  return { analysisVersion: ANALYSIS_VERSION, runId, attention: analyzeAttention(events), rhythm: analyzeRhythm(events), ...(diffusion ? { diffusion } : {}) };
+}
+
+export function analyzeRun(runDir: string): Analysis {
+  const events = readFileSync(join(runDir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as RunEvent);
+  const start = events.find((e) => e.type === "run_start");
+  return analyze(String(start?.runId ?? runDir), events);
+}

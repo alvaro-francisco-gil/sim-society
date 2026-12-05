@@ -5,6 +5,7 @@ import { ACTION_NAMES, ActionName } from "../agent/actions.js";
 import { Days, daysProblems } from "./days.js";
 import { Probe } from "./probes.js";
 import { Teach, teachProblems } from "./teach.js";
+import { Diffusion, diffusionProblems } from "./diffusion.js";
 
 /** A scenario: who lives in the world, what they are told, how the world is set up, the budget. */
 export const Scenario = z.object({
@@ -53,6 +54,8 @@ export const Scenario = z.object({
   /** The teach-skill task: a pattern taught and tested on pads, in phases (src/sim/teach.ts).
    *  Each phase sets its own actions; the scenario's actions are not used. */
   teach: Teach.optional(),
+  /** The spread of a skill from one holder (src/sim/diffusion.ts): no teacher, everyone tested at the end. */
+  diffusion: Diffusion.optional(),
   /** Named areas, in blocks relative to the placement centre (x1..x2, z1..z2). With beacons,
    *  each carries a room tag at its centre. */
   zones: z.array(z.object({
@@ -77,7 +80,8 @@ export const Scenario = z.object({
   for (const p of s.probes) for (const n of p.agents ?? []) if (!names.includes(n)) ctx.addIssue({ code: "custom", path: ["probes"], message: `probe ${p.id} asks ${n}, who is not one of the agents` });
   if (new Set(s.probes.map((p) => p.id)).size !== s.probes.length) ctx.addIssue({ code: "custom", path: ["probes"], message: "two probes share an id" });
   if (s.teach) for (const message of teachProblems(s.teach, s.agents.map((a) => a.name), s.budget.seconds)) ctx.addIssue({ code: "custom", path: ["teach"], message });
-  if (s.teach && s.commons) ctx.addIssue({ code: "custom", path: ["teach"], message: "a scenario has a grove or a teach-skill task, not both" });
+  if (s.diffusion) for (const message of diffusionProblems(s.diffusion, s.agents.map((a) => a.name), s.budget.seconds)) ctx.addIssue({ code: "custom", path: ["diffusion"], message });
+  if ([s.teach, s.commons, s.diffusion].filter(Boolean).length > 1) ctx.addIssue({ code: "custom", path: ["teach"], message: "a scenario has one of a grove, a teach-skill task or a diffusion, not several" });
 });
 export type Scenario = z.infer<typeof Scenario>;
 

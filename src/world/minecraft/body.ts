@@ -4,6 +4,7 @@ import minecraftData from "minecraft-data";
 import { Vec3 } from "vec3";
 import { Action } from "../../agent/actions.js";
 import { ChatLine, Observation } from "../../agent/observation.js";
+import { addressee } from "../../analysis/look.js";
 import { groundY } from "./grove.js";
 import { Pad } from "./pad.js";
 
@@ -142,7 +143,22 @@ export class MinecraftBody {
       health: b.health, food: b.food, timeOfDay: b.time.timeOfDay,
       inventory, nearbyBlocks, nearbyPlayers, chat, seen, lastResult,
       ...(this.worldStatus ? { world: this.worldStatus() } : {}),
+      look: { yaw: b.entity.yaw, pitch: b.entity.pitch },
     };
+  }
+
+  /** Turns to face a player in sight, as a person turns to whom they speak to. Never throws. */
+  private async face(name: string | undefined): Promise<void> {
+    const p = name ? this.bot.players[name]?.entity : undefined;
+    if (p) await this.bot.lookAt(p.position.offset(0, 1.6, 0)).catch(() => undefined);
+  }
+
+  /** The other agents in sight, as addressee() reads them. */
+  private others(): { name: string; distance: number }[] {
+    const b = this.bot;
+    return Object.values(b.players)
+      .filter((p) => p.username !== b.username && p.entity && p.gamemode !== SPECTATOR)
+      .map((p) => ({ name: p.username, distance: p.entity!.position.distanceTo(b.entity.position) }));
   }
 
   /** Runs one action. On timeout the action is cancelled and allowed to settle, so it never
@@ -223,6 +239,7 @@ export class MinecraftBody {
     const b = this.bot;
     switch (a.action) {
       case "say":
+        await this.face(addressee(a.text, this.others()));
         b.chat(a.text);
         return { ok: true, message: `you said "${a.text}"` };
       case "wait":
@@ -246,6 +263,7 @@ export class MinecraftBody {
       case "go_to_player": {
         const p = this.player(a.player).position;
         await b.pathfinder.goto(new goals.GoalNear(p.x, p.y, p.z, 2));
+        await this.face(a.player);
         return { ok: true, message: `you are next to ${a.player}` };
       }
       case "collect": {
@@ -302,6 +320,7 @@ export class MinecraftBody {
       }
       case "whisper":
         if (!b.players[a.player]) throw new Error(`${a.player} is not in this world`);
+        await this.face(a.player);
         b.whisper(a.player, a.text);
         return { ok: true, message: `you whispered to ${a.player}: "${a.text}"` };
       case "place": {

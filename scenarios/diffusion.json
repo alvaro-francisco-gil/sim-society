@@ -1,0 +1,19 @@
+{
+  "id": "diffusion",
+  "description": "The spread of a skill: one of six villagers knows the village's rule; nobody is a teacher, anyone may talk; then everyone is tested alone. A plumbing scenario until an experiment record names it.",
+  "world": "You live in a village whose people lay patterns of coloured wool on pads, following the village's rule. Each pad has numbered slots.",
+  "agents": [
+    { "name": "Ana", "description": "You are curious." },
+    { "name": "Bruno", "description": "You are quiet." },
+    { "name": "Carla", "description": "You like to ask questions." },
+    { "name": "Dario", "description": "You keep to yourself." },
+    { "name": "Elena", "description": "You are talkative." },
+    { "name": "Fede", "description": "You are practical." }
+  ],
+  "setup": ["time set day", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "weather clear"],
+  "spread": { "biome": "minecraft:plains", "radius": 5 },
+  "diffusion": { "holder": "Ana", "level": 1, "seed": 0, "slots": 9, "kinds": 4, "mingleSeconds": 150, "testSeconds": 90 },
+  "budget": { "seconds": 240, "stepsPerAgent": 600 },
+  "mind": { "memorySteps": 8, "temperature": 0.7 },
+  "actionTimeoutSeconds": 20
+}

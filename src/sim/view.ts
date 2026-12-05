@@ -23,6 +23,8 @@ export interface ViewData {
   selfReports: { probe: string; trigger: string; agent: string; answer: string; why: string }[];
   presses: Record<string, number>;
   judge: unknown;
+  /** analysis.json: attention, rhythm, the spread of a skill (src/analysis/), when present. */
+  analysis?: unknown;
 }
 
 function csvRows(path: string): Record<string, string>[] {
@@ -101,6 +103,7 @@ export function viewData(runDir: string): ViewData {
     backend: manifest.backend ?? "", endT, agents, tracks, lines, zones, areas, scans: scanTimes.size, selfReports, presses,
     contacts: [...pairs].map(([k, n]) => { const [a, b] = k.split("|"); return { a, b, n }; }),
     judge,
+    ...(existsSync(join(runDir, "analysis.json")) ? { analysis: JSON.parse(readFileSync(join(runDir, "analysis.json"), "utf8")) } : {}),
   };
 }
 
@@ -137,6 +140,7 @@ table{border-collapse:collapse;width:100%;font-size:12px}td,th{border-bottom:1px
 <section><h2>Who was near whom (beacons)</h2><svg id="net" viewBox="0 0 400 300" width="100%"></svg><p id="netnote" class="t"></p></section>
 <section><h2>Scores (judge)</h2><div id="judge"></div></section>
 <section class="wide"><h2>What agents said about it (probes and the button)</h2><div id="self"></div></section>
+<section><h2>Attention, rhythm, spread (analysis, not the judge)</h2><pre id="analysis"></pre></section>
 </main>
 <script>
 const D=${data};
@@ -209,6 +213,7 @@ function step(now){if(!playing)return;setT(cur+(now-prev)*Number($("speed").valu
   for(const k of keys){const tr=document.createElement("tr");const th=document.createElement("td");th.textContent=k;tr.append(th);
    for(const a of D.agents){const td=document.createElement("td");const r=rs.find(x=>x.agent===a&&x.probe+" · "+x.trigger===k);if(r){td.textContent=r.answer;td.title=r.why}tr.append(td)}tb.append(tr)}box.append(tb)}
  const p=document.createElement("p");p.className="t";p.textContent=np?"Button presses: "+D.agents.map(a=>a+" "+(D.presses[a]||0)).join(", ")+". Hover an answer for the agent's reason.":"Hover an answer for the agent's reason.";box.append(p)})();
+$("analysis").textContent=D.analysis?JSON.stringify(D.analysis,null,1):"No analysis.json in this run: pnpm sim analyze <run>.";
 renderLog();setT(0);
 </script></body></html>
 `;

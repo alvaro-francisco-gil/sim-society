@@ -191,7 +191,7 @@ describe("teach-skill@2 in the text twin", () => {
     expect(ev.find((e) => e.type === "world" && e.teach === "setup")).toMatchObject({ version: 2, testGround: "sand", practiceSlots: 6 });
     expect(ev.filter((e) => e.type === "world" && e.teach === "test")).toHaveLength(2 * STUDENTS.length);
     const obs = ev.find((e) => e.type === "observation" && e.agent === "FloorAna")!.observation as Record<string, unknown>;
-    expect(Object.keys(obs).sort()).toEqual(["chat", "food", "health", "inventory", "nearbyBlocks", "nearbyPlayers", "position", "seen", "t", "timeOfDay", "world"]);
+    expect(Object.keys(obs).sort()).toEqual(["chat", "food", "health", "inventory", "look", "nearbyBlocks", "nearbyPlayers", "position", "seen", "t", "timeOfDay", "world"]);
     expect((obs.world as string[])[0]).toMatch(/^your pad: slot 1 empty, /);
     const manifest = JSON.parse(readFileSync(join(r.dir, "manifest.json"), "utf8"));
     expect(manifest.world.kind).toBe("text");
