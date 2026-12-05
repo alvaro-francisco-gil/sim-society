@@ -5,8 +5,11 @@
 **Next:** none until picked
 
 Ideas for the education line, collected 2026-12-05 after Álvaro asked "think creatively or what more things we
-could add to the engine". Building now: days and reflection, survey probes, a probe runner (one fork); gaze and
-joint attention, conversational rhythm, knowledge spread from one holder (another fork).
+could add to the engine". Built since: days and reflection, survey probes, a probe runner (PR #19); gaze and
+joint attention, conversational rhythm, knowledge spread from one holder (PR #20, `src/analysis/`).
+
+- **Hearing by distance.** Chat is server-wide in both settings, so one `say` reaches everyone and a spread by
+  speech is a broadcast. Hearing within a radius (or per room) would make where agents stand, and rooms, matter.
 
 - **Incentives and an economy.** Tokens earned by passing a world-graded test; a teacher paid per hour, per student
   gain, or not at all. Answers "how to incentivise a setup in which learning is fostered" directly, and lets

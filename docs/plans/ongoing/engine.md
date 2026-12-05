@@ -208,6 +208,12 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
     more of its colours from someone already reached. `say` reaches everyone (chat is
     server-wide in both settings), so spread by speech is broadcast; hearing by distance would
     make rooms matter.
+  - *Probe, a test and not an experiment* (Qwen3-4B, text, `scenarios/diffusion.json`, seed 0, run
+    `20261205-134920-diffusion-text-openai-s0`): the holder said the rule aloud at 7.8 s and every
+    agent was reached at once by that one `say`. Four of the five others laid it exactly; Fede laid
+    another colour cycle (0.22). The holder laid it wrong (0), though its notebook held the rule.
+    About 60 notes per agent, most refused as repeats: the note loop again. An earlier attempt is
+    void: the shared model server stopped during its test phase (every call "fetch failed").
 
 - **Days, nights and survey probes** (2026-12-05). A scenario's `days` (`src/sim/days.ts`) runs
   days of `dayMinutes` with a night between: the world announces it, each agent may rewrite its
