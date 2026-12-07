@@ -17,6 +17,9 @@ export class Notebook {
 
   get entries(): readonly string[] { return this.notes; }
 
+  /** Every note and how many were lost, as plain data. */
+  state(): { notes: string[]; lost: number } { return { notes: [...this.notes], lost: this.lost }; }
+
   clear(): void { this.notes = []; this.lost = 0; }
 
   /** Replaces every note with what the agent rewrote at night: the first lines first, up to

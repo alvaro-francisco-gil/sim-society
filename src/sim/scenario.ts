@@ -122,19 +122,22 @@ export function loadScenario(path: string, overrides: string[] = []): { scenario
   const raw = readFileSync(path, "utf8");
   if (!overrides.length) return { scenario: Scenario.parse(JSON.parse(raw)), sha256: createHash("sha256").update(raw).digest("hex") };
   const obj = JSON.parse(raw) as Record<string, unknown>;
-  for (const o of overrides) {
-    const eq = o.indexOf("=");
-    if (eq < 1) throw new Error(`an override is path=value, not ${o}`);
-    const keys = o.slice(0, eq).split("."), text = o.slice(eq + 1);
-    let value: unknown;
-    try { value = JSON.parse(text); } catch { value = text; }
-    let at = obj;
-    for (const k of keys.slice(0, -1)) {
-      if (typeof at[k] !== "object" || at[k] === null) throw new Error(`${o}: the scenario has no ${k}`);
-      at = at[k] as Record<string, unknown>;
-    }
-    if (value === null) delete at[keys.at(-1)!]; else at[keys.at(-1)!] = value;
-  }
+  for (const o of overrides) applyOverride(obj, o);
   const final = JSON.stringify(obj);
   return { scenario: Scenario.parse(obj), sha256: createHash("sha256").update(final).digest("hex") };
+}
+
+/** One override, "path=value" (the value read as JSON, else as text; null deletes), applied in place. */
+export function applyOverride(obj: Record<string, unknown>, o: string): void {
+  const eq = o.indexOf("=");
+  if (eq < 1) throw new Error(`an override is path=value, not ${o}`);
+  const keys = o.slice(0, eq).split("."), text = o.slice(eq + 1);
+  let value: unknown;
+  try { value = JSON.parse(text); } catch { value = text; }
+  let at = obj;
+  for (const k of keys.slice(0, -1)) {
+    if (typeof at[k] !== "object" || at[k] === null) throw new Error(`${o}: the scenario has no ${k}`);
+    at = at[k] as Record<string, unknown>;
+  }
+  if (value === null) delete at[keys.at(-1)!]; else at[keys.at(-1)!] = value;
 }

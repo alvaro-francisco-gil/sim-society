@@ -310,6 +310,13 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
   `docs/watching.md`. Test: `tests/humans.e2e.test.ts` (a Mineflayer bot stands in for the person:
   placed from 500 blocks away, heard and whispered to by the agents, three apples picked up and
   graded).
+- **Counterfactual branches of text runs** (2026-12-07, `docs/branches.md`). `pnpm sim branch <run> --at <s>
+  [--remove Name] [--say text] [--set live.setting=value] [--repeat N]`: the run replayed to T from its
+  recorded replies (every text run now writes `replies.jsonl`, each reply with its prompt's hash, checked
+  on replay), a `checkpoint.json` of the whole state at T, then the change and the live model. An
+  unchanged control runs beside the change by default; repeat k of each shares sampling seeds (salt k).
+  Replay and not save-and-load because the agents' loops cannot be written to a file, while the text twin
+  is sequential and so exact given the replies. Minecraft branching is written down, not built.
 
 ## Known rough edges
 

@@ -20,6 +20,9 @@ import { AgentSummary, Phase, runScenario } from "./run.js";
 import { Scenario } from "./scenario.js";
 import { briefs, padView, skillFor } from "./teach.js";
 import { diffusionBriefs, diffusionSetup, homes } from "./diffusion.js";
+import { createHash } from "node:crypto";
+import { BranchBackend, CHECKPOINT_FILE, Change, Divergence, REPLIES_FILE, RecordedReply, RecordingBackend, applySet } from "./branch.js";
+import type { RunControl } from "./run.js";
 
 export interface TextRunOptions {
   scenario: Scenario;
@@ -32,9 +35,19 @@ export interface TextRunOptions {
   timing?: TextTiming;
   /** Where runs are written; SIM_HOME/runs by default. */
   runsDir?: string;
+  /** Continue another run from a virtual time with one change (src/sim/branch.ts, docs/branches.md). */
+  branch?: { parent: string; atMs: number; change: Change; salt: number; replies: Record<string, RecordedReply[]> };
+  /** Write checkpoint.json at this virtual time (ms), changing nothing: a parent to check a branch's against. */
+  checkpointAtMs?: number;
 }
 
-export interface TextRunResult { runId: string; dir: string; summaries: AgentSummary[] }
+export interface TextRunResult {
+  runId: string; dir: string; summaries: AgentSummary[];
+  /** The checkpoint's hash, when one was written. */
+  checkpointSha256?: string;
+  /** A branch whose replay stopped matching its parent before T. */
+  divergences?: Divergence[];
+}
 
 /** The placement centre: the text plane has no biomes, so every scenario starts at the origin. */
 const CENTER: Point = { x: 0, z: 0 };
@@ -51,6 +64,7 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
   const clock = new VirtualClock(t0, timing.thinkMs);
   const stamp = new Date(t0).toISOString().replace(/[-:]/g, "").replace(/\..*/, "").replace("T", "-");
   const runId = `${stamp}-${scenario.id}-text-${o.label}-s${o.seed}`;
+  if (o.branch && o.checkpointAtMs !== undefined) throw new Error("a branch writes its checkpoint at its own T");
   const log = new RunLog(join(o.runsDir ?? join(simHome(), "runs"), runId), t0, () => clock.now());
 
   const world = new TextWorld(clock, t0, timing);
@@ -67,15 +81,48 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
   for (const z of scenario.zones) world.addPlace(z.name, { x: CENTER.x + (z.x1 + z.x2) / 2, z: CENTER.z + (z.z1 + z.z2) / 2 });
   const beacons = scenario.beacons ? startBeacons(scenario, bodies, log, o.seed, t0, clock) : undefined;
 
+  // Every reply is recorded, so any text run can be branched later; a branch replays its parent's before T.
+  const control: RunControl = { removed: new Set() };
+  const divergences: Divergence[] = [];
+  const br = o.branch;
+  const wrapBackend = (agent: string, b: LlmBackend): LlmBackend => new RecordingBackend(
+    br ? new BranchBackend(b, agent, br.replies[agent] ?? [], { atMs: br.atMs, clock, t0, salt: br.salt, onDiverge: (d) => { divergences.push(d); log.event({ type: "error", agent, where: "branch", message: `replay diverged at call ${d.n} (${d.t} ms): ${d.why}` }); } }) : b,
+    agent, join(log.dir, REPLIES_FILE), clock, t0);
+  let checkpointSha256: string | undefined;
+  const at = br?.atMs ?? o.checkpointAtMs;
+  if (at !== undefined) {
+    const stop = clock.every(at, () => {
+      stop();
+      const state = { world: world.state(), agents: control.agentsState?.() ?? [] };
+      checkpointSha256 = createHash("sha256").update(JSON.stringify(state)).digest("hex");
+      log.writeJson(CHECKPOINT_FILE, { atMs: at, sha256: checkpointSha256, ...state });
+      log.event({ type: "world", checkpoint: at, sha256: checkpointSha256 });
+      if (br) applyChange(br.change);
+    });
+  }
+  const applyChange = (c: Change): void => {
+    log.event({ type: "world", branch: "change", parent: br!.parent, atMs: br!.atMs, ...c });
+    for (const n of c.remove) {
+      control.removed.add(n);
+      world.removeBody(n);
+    }
+    for (const s of c.set) applySet(scenario, s);
+    if (c.set.length) world.hearing = scenario.hearing;
+    for (const text of c.say) world.announce(text);
+  };
+
   const summaries = await runScenario({
     scenario, scenarioSha256: o.scenarioSha256, backend: o.backend, agentBackends: o.agentBackends, bodies, log, runId, seed: o.seed, t0,
     world: { kind: "text", timing, places: world.places }, phases, clock, announce: (text) => world.announce(text),
+    control, wrapBackend,
+    manifestExtra: br ? { branch: { parent: br.parent, atSeconds: br.atMs / 1000, change: br.change, salt: br.salt } } : undefined,
   });
   seasons?.end();
   beacons?.end();
+  if (br) log.writeJson("branch.json", { parent: br.parent, atSeconds: br.atMs / 1000, change: br.change, salt: br.salt, checkpointSha256, divergences });
   log.writeJson("judge.json", judgeRun(log.dir));
   log.writeJson("analysis.json", analyzeRun(log.dir));
-  return { runId, dir: log.dir, summaries };
+  return { runId, dir: log.dir, summaries, checkpointSha256, ...(br ? { divergences } : {}) };
 }
 
 /** The grove and its seasons, as in Minecraft: the same layout, rule, announcements and log events. */
@@ -149,7 +196,7 @@ function diffusionPhases(scenario: Scenario, world: TextWorld, bodies: TextBody[
     name: "test", seconds: d.testSeconds, agents: names, keepMemory: false,
     brief: () => b.test, actions: () => b.actions.test,
     before: async () => {
-      for (const n of names) {
+      for (const n of names.filter((x) => world.body(x))) {
         const pad = pads.get(n)!, me = bodies.find((x) => x.name === n)!;
         pad.clear();
         me.inventory = {};
@@ -159,7 +206,7 @@ function diffusionPhases(scenario: Scenario, world: TextWorld, bodies: TextBody[
         me.worldStatus = () => [`your pad: ${padView(pad.read(), d.countedPad)}`];
       }
     },
-    after: async () => { for (const n of names) log.event({ type: "world", diffusion: "test", agent: n, pad: pads.get(n)!.read() }); },
+    after: async () => { for (const n of names.filter((x) => world.body(x))) log.event({ type: "world", diffusion: "test", agent: n, pad: pads.get(n)!.read() }); },
   };
   return [mingle, test];
 }
@@ -170,6 +217,8 @@ function teachPhases(scenario: Scenario, world: TextWorld, bodies: TextBody[], l
   const skill = skillFor(t);
   const b = briefs(t, skill);
   const body = (n: string) => bodies.find((x) => x.name === n)!;
+  /** Still in the world: a branch may have removed an agent (src/sim/branch.ts). */
+  const here = (n: string) => !!world.body(n);
   const x0 = CENTER.x + 10;
   const practice = new TextPad("practice", { x: x0, z: CENTER.z }, skill.practiceSlots);
   const pads = new Map(t.students.map((n, i) => [n, new TextPad(`test-${n}`, { x: x0, z: CENTER.z + t.spacing * (i + 1) }, t.slots, skill.testGround)]));
@@ -189,7 +238,7 @@ function teachPhases(scenario: Scenario, world: TextWorld, bodies: TextBody[], l
     actions: () => b.actions.test,
     before: async () => {
       if (t.teacher) { const me = body(t.teacher); me.inventory = {}; me.pos = lodge.front; me.worldStatus = undefined; }
-      for (const n of t.students) {
+      for (const n of t.students.filter(here)) {
         const pad = pads.get(n)!, me = body(n);
         pad.clear();
         handOut(n);
@@ -199,7 +248,7 @@ function teachPhases(scenario: Scenario, world: TextWorld, bodies: TextBody[], l
       }
     },
     after: async () => {
-      for (const n of t.students) log.event({ type: "world", teach: "test", test: which, agent: n, pad: pads.get(n)!.read() });
+      for (const n of t.students.filter(here)) log.event({ type: "world", teach: "test", test: which, agent: n, pad: pads.get(n)!.read() });
     },
   });
 
