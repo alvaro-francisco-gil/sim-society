@@ -97,7 +97,7 @@ export function viewData(runDir: string): ViewData {
   // A run without beacons still has the judge's co-presence: share of observations within 5 blocks.
   const near = pairs.size === 0 && judge?.copresence ? Object.entries(judge.copresence as Record<string, number>) : [];
   for (const [k, v] of near) if (v > 0) pairs.set(k, Math.round(v * 100));
-  const endT = Math.max(0, ...events.map((e) => e.t));
+  const endT = events.reduce((m, e) => Math.max(m, e.t), 0); // no spread: a long run of 100 agents has more events than a call takes arguments
   return {
     runId: manifest.runId ?? runDir.split("/").pop(), scenario: manifest.scenarioId ?? "", description: manifest.scenario?.description ?? "",
     backend: manifest.backend ?? "", endT, agents, tracks, lines, zones, areas, scans: scanTimes.size, selfReports, presses,
@@ -151,8 +151,9 @@ const fmt=(t)=>{const s=Math.floor(t/1000);return Math.floor(s/60)+":"+String(s%
 $("title").textContent=D.scenario+" — "+D.runId;$("sub").textContent=D.description+(D.backend?" · "+D.backend:"");
 // Map bounds from every track point and area.
 const pts=Object.values(D.tracks).flat();const boxes=[...D.zones,...D.areas];
-let x1=Math.min(...pts.map(p=>p.x),...boxes.map(b=>Math.min(b.x1,b.x2))),x2=Math.max(...pts.map(p=>p.x),...boxes.map(b=>Math.max(b.x1,b.x2)+1));
-let z1=Math.min(...pts.map(p=>p.z),...boxes.map(b=>Math.min(b.z1,b.z2))),z2=Math.max(...pts.map(p=>p.z),...boxes.map(b=>Math.max(b.z1,b.z2)+1));
+const lo=(a)=>a.reduce((m,v)=>v<m?v:m,Infinity),hi=(a)=>a.reduce((m,v)=>v>m?v:m,-Infinity);
+let x1=Math.min(lo(pts.map(p=>p.x)),lo(boxes.map(b=>Math.min(b.x1,b.x2)))),x2=Math.max(hi(pts.map(p=>p.x)),hi(boxes.map(b=>Math.max(b.x1,b.x2)+1)));
+let z1=Math.min(lo(pts.map(p=>p.z)),lo(boxes.map(b=>Math.min(b.z1,b.z2)))),z2=Math.max(hi(pts.map(p=>p.z)),hi(boxes.map(b=>Math.max(b.z1,b.z2)+1)));
 if(!isFinite(x1)){x1=-10;x2=10;z1=-10;z2=10}
 const pad=4;x1-=pad;x2+=pad+8;z1-=pad;z2+=pad;const W=600,H=450,sc=Math.min(W/(x2-x1),H/(z2-z1));
 const X=(x)=>(x-x1)*sc+(W-(x2-x1)*sc)/2,Z=(z)=>(z-z1)*sc+(H-(z2-z1)*sc)/2;
@@ -194,7 +195,7 @@ let playing=false,prev=0;$("play").onclick=()=>{playing=!playing;$("play").textC
 function step(now){if(!playing)return;setT(cur+(now-prev)*Number($("speed").value));prev=now;if(cur>=D.endT){playing=false;$("play").textContent="▶ Play";return}requestAnimationFrame(step)}
 // Network: agents on a circle, edges by beacon contacts.
 (function(){const net=$("net");const n=D.agents.length;const at={};D.agents.forEach((a,i)=>{const ang=2*Math.PI*i/n-Math.PI/2;at[a]={x:200+110*Math.cos(ang),y:150+110*Math.sin(ang)}});
- const max=Math.max(1,...D.contacts.map(c=>c.n));
+ const max=D.contacts.reduce((m,c)=>Math.max(m,c.n),1);
  for(const c of D.contacts){if(!at[c.a]||!at[c.b])continue;const l=el("line",{x1:at[c.a].x,y1:at[c.a].y,x2:at[c.b].x,y2:at[c.b].y,stroke:"currentColor","stroke-opacity":.15+.6*c.n/max,"stroke-width":1+7*c.n/max},net);
   const tt=document.createElementNS(NS,"title");tt.textContent=c.a+" – "+c.b+": "+c.n+(D.scans?" contact records":"% of the time within 5 blocks");l.appendChild(tt)}
  for(const a of D.agents){el("circle",{cx:at[a].x,cy:at[a].y,r:9,fill:color(a)},net);const t=el("text",{x:at[a].x,y:at[a].y-14,"text-anchor":"middle","font-size":11,"font-weight":600,fill:color(a)},net);t.textContent=a}

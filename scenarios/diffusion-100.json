@@ -1,0 +1,106 @@
+{
+  "id": "diffusion-100",
+  "description": "The spread of a skill in a village of 100: one villager knows the rule, the rest are drawn with a seed, each starts at its own home, and a voice carries only a few blocks. A scale test of the text twin (docs/text-twin.md, Scale) until an experiment record names it.",
+  "world": "You live in a village whose people lay patterns of coloured wool on pads, following the village's rule. Each pad has numbered slots. Each villager has a home; a voice carries only a few blocks, so to talk with someone you go to them.",
+  "agents": [
+    {
+      "name": "Ana",
+      "description": "You are curious."
+    }
+  ],
+  "population": {
+    "seed": 0,
+    "count": 100,
+    "generatedOnly": true,
+    "traits": [
+      {
+        "name": "temper",
+        "values": [
+          {
+            "value": "curious",
+            "text": "You are curious."
+          },
+          {
+            "value": "quiet",
+            "text": "You are quiet."
+          },
+          {
+            "value": "inquisitive",
+            "text": "You like to ask questions."
+          },
+          {
+            "value": "reserved",
+            "text": "You keep to yourself."
+          },
+          {
+            "value": "talkative",
+            "text": "You are talkative."
+          },
+          {
+            "value": "practical",
+            "text": "You are practical."
+          },
+          {
+            "value": "friendly",
+            "text": "You are friendly."
+          },
+          {
+            "value": "careful",
+            "text": "You are careful."
+          },
+          {
+            "value": "helpful",
+            "text": "You like to help."
+          },
+          {
+            "value": "shy",
+            "text": "You are shy."
+          },
+          {
+            "value": "energetic",
+            "text": "You are energetic."
+          },
+          {
+            "value": "thoughtful",
+            "text": "You are thoughtful."
+          }
+        ]
+      }
+    ]
+  },
+  "setup": [
+    "time set day",
+    "gamerule doDaylightCycle false",
+    "gamerule doWeatherCycle false",
+    "weather clear"
+  ],
+  "spread": {
+    "biome": "minecraft:plains",
+    "radius": 5
+  },
+  "hearing": {
+    "sayRadius": 6
+  },
+  "diffusion": {
+    "holder": "Ana",
+    "level": 1,
+    "seed": 0,
+    "slots": 9,
+    "kinds": 4,
+    "mingleSeconds": 180,
+    "testSeconds": 90,
+    "homeSpacing": 8
+  },
+  "twin": {
+    "windowMs": 450
+  },
+  "budget": {
+    "seconds": 270,
+    "stepsPerAgent": 800
+  },
+  "mind": {
+    "memorySteps": 8,
+    "temperature": 0.7
+  },
+  "actionTimeoutSeconds": 20
+}

@@ -7,7 +7,8 @@
 Ideas for the education line, collected 2026-12-05 after Álvaro asked "think creatively or what more things we
 could add to the engine". Built since: days and reflection, survey probes, a probe runner (PR #19); gaze and
 joint attention, conversational rhythm, knowledge spread from one holder (PR #20, `src/analysis/`); hearing by
-distance; counterfactual branches of text runs (`docs/branches.md`).
+distance; counterfactual branches of text runs (`docs/branches.md`); large populations in text (engine.md,
+Done).
 
 - **Hearing per room.** Hearing by distance is built (engine.md, Done); hearing bounded by a zone's walls in the
   text twin (which has none) is not.
@@ -17,8 +18,6 @@ distance; counterfactual branches of text runs (`docs/branches.md`).
   crowding-out of motivation by pay be tested.
 - **Institutions as rules on zones and time.** A timetable, rooms open only at set hours, roles assigned or chosen,
   flat or hierarchical (who may speak to whom). The academy's structures, one switch at a time.
-- **Large populations in text.** 50 to 100 agents in the text twin, the size of a real residential programme, with
-  Minecraft kept for confirmation runs.
 - **Mood and energy as state.** An agent-reported energy level each step (or a probe), and whether it spreads
   between co-present agents: contagion measured, not assumed.
 - **Transmission chains.** A skill passed A → B → C → D, each learning only from the one before: how fidelity decays

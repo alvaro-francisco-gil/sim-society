@@ -75,6 +75,10 @@ export const Scenario = z.object({
     wallsBlock: z.boolean().default(false),
     whisperRadius: z.number().positive().optional(),
   }).optional(),
+  /** The text twin's own settings; Minecraft ignores them. windowMs > 0 wakes agents together on
+   *  window boundaries, so their model calls run in parallel (src/sim/clock.ts): needed for large
+   *  populations, at the cost of each wake-up being up to windowMs late. */
+  twin: z.object({ windowMs: z.number().int().min(0).default(0) }).optional(),
   /** The spread of a skill from one holder (src/sim/diffusion.ts): no teacher, everyone tested at the end. */
   diffusion: Diffusion.optional(),
   /** Named areas, in blocks relative to the placement centre (x1..x2, z1..z2). With beacons,

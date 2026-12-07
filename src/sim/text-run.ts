@@ -61,7 +61,8 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
   const { scenario } = o;
   const timing = o.timing ?? TEXT_TIMING;
   const t0 = Date.now();
-  const clock = new VirtualClock(t0, timing.thinkMs);
+  const windowMs = scenario.twin?.windowMs ?? 0;
+  const clock = new VirtualClock(t0, timing.thinkMs, windowMs);
   const stamp = new Date(t0).toISOString().replace(/[-:]/g, "").replace(/\..*/, "").replace("T", "-");
   const runId = `${stamp}-${scenario.id}-text-${o.label}-s${o.seed}`;
   if (o.branch && o.checkpointAtMs !== undefined) throw new Error("a branch writes its checkpoint at its own T");
@@ -113,7 +114,7 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
 
   const summaries = await runScenario({
     scenario, scenarioSha256: o.scenarioSha256, backend: o.backend, agentBackends: o.agentBackends, bodies, log, runId, seed: o.seed, t0,
-    world: { kind: "text", timing, places: world.places }, phases, clock, announce: (text) => world.announce(text),
+    world: { kind: "text", timing, windowMs, places: world.places }, phases, clock, announce: (text) => world.announce(text),
     control, wrapBackend,
     manifestExtra: br ? { branch: { parent: br.parent, atSeconds: br.atMs / 1000, change: br.change, salt: br.salt } } : undefined,
   });

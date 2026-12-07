@@ -48,4 +48,14 @@ describe("the run viewer", () => {
     expect(html).toContain("\\u003c/script>");
     expect(html.match(/<\/script>/g)).toHaveLength(1);
   });
+
+  it("reads a run longer than a function call takes arguments (a long run of 100 agents)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sim-view-big-"));
+    const lines = Array.from({ length: 150_000 }, (_, i) => JSON.stringify({ t: i, type: "observation", agent: `A${i % 100}`, observation: { position: { x: i % 7, y: 64, z: 0 } } }));
+    writeFileSync(join(dir, "events.jsonl"), lines.join("\n") + "\n");
+    const d = viewData(dir);
+    expect(d.endT).toBe(149_999);
+    expect(d.agents).toHaveLength(100);
+    expect(viewHtml(d)).toContain("lo(pts.map");
+  });
 });

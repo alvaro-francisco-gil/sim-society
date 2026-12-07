@@ -207,7 +207,8 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     }));
   };
 
-  const loop = async (a: Agent, until: number): Promise<void> => {
+  // Each loop runs under its agent's index, so a windowed clock wakes agents due together in that order.
+  const loop = (a: Agent, until: number): Promise<void> => clock.as(agents.indexOf(a), async () => {
     const { body, mind, notebook, sum } = a;
     clock.enter();
     try {
@@ -246,7 +247,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
         if (action.action === "press" && a.last.ok) reports.push({ t: clock.now() - o.t0, agent: body.name, kind: "press" });
       }
     } finally { clock.leave(); }
-  };
+  });
 
   if (!phases) await Promise.all(agents.map((a) => loop(a, deadline)));
   else for (const ph of phases) {

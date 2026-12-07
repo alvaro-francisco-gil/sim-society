@@ -23,7 +23,8 @@ phases, notebook, log, judge and replay (`view.html`). It exists for D-embodimen
   4.3 blocks/s, `say` and `whisper` nothing, `wait` what it asks, `note` the runner's 2 s.
 - **A virtual clock.** Time jumps ahead whenever every agent is waiting, so a 270 s scenario takes as long as
   its model calls. One agent acts at a time: a model call holds the clock. With a scripted policy a run is
-  the same every time (in Minecraft it is not: agents race in real time).
+  the same every time (in Minecraft it is not: agents race in real time). A scenario's
+  `twin: { windowMs }` lets agents act together instead (see Scale).
 - **Seeing.** Public chat reaches everyone (Minecraft's chat is server-wide); whispers reach one agent.
   With a scenario's `hearing` (`src/world/hearing.ts`), a `say` reaches only agents within
   `sayRadius` blocks on the plane, and `whisperRadius` limits whispers; the plane has no walls, so
@@ -46,6 +47,61 @@ What it leaves out is what D-embodiment measures. Per scenario:
 | teach-skill | A demonstration happening in front of a student: the twin shows the practice pad's state each step, which Minecraft also shows, but not the teacher walking and placing; standing where you can reach a slot |
 | hello-world | Crafting, chests, placing blocks freely, eating: `craft`, `place`, `store`, `take`, `look_in_chest` and `eat` are refused ("not possible in the text world") |
 | beacons | Walls between people and rooms: the signal falls with distance only |
+
+## Scale
+
+`scenarios/diffusion-50.json` and `scenarios/diffusion-100.json` are `diffusion-12` with 50 and 100
+villagers (drawn by `population`, each with one of `diffusion-12`'s twelve tempers), homes 8 apart, a
+voice of 6 blocks, and `twin: { windowMs: 450 }`. The runs below used an earlier form of these files
+that listed the agents by hand (other names, the same tempers); the prompts are the same size. Scale
+tests, not experiments: nothing below is a finding about the spread.
+
+**Windows.** Without one, one agent acts at a time, so 100 agents make 100 model calls one after
+another per round. With `twin: { windowMs }` every sleep ends on the next multiple of windowMs and
+everyone due at that moment wakes together, so their calls go to the server at once
+(`LLM_CONCURRENCY` caps how many are in flight, 8 by default). The price: each wake-up is up to
+windowMs late (450 ms, one think, on average about 225 ms per sleep). Those waking together act in
+agent order, whatever order their replies come back in, so a run is still the same given the same
+replies and can be branched (`docs/branches.md`; tested in `tests/branch.test.ts` with replies
+returning in random order).
+
+**Cost** (2026-12-07, Qwen3-4B AWQ on the RTX 4070 SUPER, one vLLM server with `--max-num-seqs 32`,
+memory 8 steps; a 90 s protocol: 60 s mingling, 30 s test; `LLM_CONCURRENCY=16`):
+
+| Agents | Window | Server | Wall time per simulated minute | Model calls per simulated minute | Prompt tokens per call | Prompt tokens per simulated minute | Log per simulated minute |
+|---|---|---|---|---|---|---|---|
+| 12 | none | alone | 2.0 min | 365 | 1,770 | 0.64 M | 0.5 MB |
+| 12 | 450 ms | alone | 1.7 min | 420 | 1,790 | 0.75 M | 0.6 MB |
+| 12 | none (270 s protocol) | shared | 4.5 min | 350 | 2,090 | 0.73 M | 0.4 MB |
+| 12 | 450 ms | shared | 4.5 min | 400 | 1,790 | 0.72 M | 0.5 MB |
+| 50 | 450 ms | shared | 11.6 min | 1,500 | 1,850 | 2.8 M | 3.5 MB |
+| 100 | 450 ms | alone | 15 min | 3,100 | 1,860 | 5.8 M | 10.7 MB |
+
+"Shared": other test runs used the same server meanwhile (up to five). Runs:
+`20261207-103938-diffusion-12…`, `…104240…`, `…093250…`, `…095238…`, `…095926-diffusion-50…`,
+`…101649-diffusion-100…` under `SIM_HOME/runs`.
+
+What it shows:
+
+- **The GPU's prompt throughput is the limit.** Each call carries about 1,800 prompt tokens (the
+  system prompt, about 300, and eight remembered steps) and returns about 22. Calls scale with agents
+  (about 30 per agent per simulated minute), and wall time with prompt tokens: alone, the server
+  computed 5,300 prompt tokens a second one call at a time, 7,500 with the window (12 agents) and
+  6,500 with 100 agents. On this GPU the window is worth about a fifth: 2.0 → 1.7 min at 12 agents;
+  at 100, one call at a time at the 12-agent rate (3 calls a second) would take about 17 min per
+  simulated minute against the 15 measured. On a server whose prompts are cheap (a bigger GPU) each
+  call's time is mostly its answer, which batches, and the window is what lets 100 agents use it.
+- **The levers, cheapest first:** fewer remembered steps (`mind.memorySteps`: prompt tokens fall
+  about 190 per step left out); a shorter protocol; a server with room to batch prompts (a larger
+  `--max-num-batched-tokens`, a bigger GPU). The prefix cache does not help at this size: the KV
+  cache holds 32,768 tokens, about sixteen agents' prompts, so an agent's last prompt is gone by its
+  next turn (a layout for the cache was tried and dropped, 2026-12-07).
+- **Prompts stay bounded.** The prompt names the 12 nearest players and counts the rest ("and 87 more
+  further away"); the log keeps them all, because the judge's co-presence reads every pair.
+- **Logs grow with agents squared**: every observation lists every player within 64 blocks. A
+  scripted 270 s run of 100 agents wrote 56 MB (75,000 events); judge, analysis and replay read it in
+  about 3 s together. The terminal prints the judge's pair tables whole up to 20 pairs and as their
+  20 largest beyond (`judge.json` keeps all).
 
 ## Checked
 

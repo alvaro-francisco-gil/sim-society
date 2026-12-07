@@ -136,4 +136,25 @@ describe("counterfactual branches of a text run", () => {
     applySet(s, 'hearing={"sayRadius":4}');
     expect(s.hearing).toEqual({ sayRadius: 4 });
   });
+
+  it("with a window, calls run in parallel yet a run is lived the same whatever order the replies come back in", async () => {
+    const windowed = { ...scenario, twin: { windowMs: 450 } };
+    /** The chain policy, answering after a random wall-clock delay: replies return out of order. */
+    const jittered = (seed: number) => {
+      const inner = chain();
+      let x = seed;
+      return { id: inner.id, complete: async (req: CompletionRequest) => {
+        x = (x * 1103515245 + 12345) % 2 ** 31;
+        await new Promise((r) => setTimeout(r, x % 7));
+        return inner.complete(req);
+      } };
+    };
+    const run = (seed: number) => runInText({ scenario: Scenario.parse(windowed), scenarioSha256: "test", backend: jittered(seed), label: `w${seed}`, seed: 0, runsDir: mkdtempSync(join(tmpdir(), "sim-branch-")) });
+    const [a, b] = [await run(1), await run(2)];
+    expect(lived(b.dir)).toEqual(lived(a.dir));
+    expect(analysis(a.dir).summary).toMatchObject({ agents: 4, reached: 3, exact: 3 });
+    const [c] = await runBranches({ parentDir: a.dir, atSeconds: 10, change: NO_CHANGE, backend: jittered(3), runsDir: mkdtempSync(join(tmpdir(), "sim-branch-")) });
+    expect(c.divergences).toEqual([]);
+    expect(lived(c.dir)).toEqual(lived(a.dir));
+  });
 });

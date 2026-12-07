@@ -48,3 +48,11 @@ export function compareRuns(a: Record<string, AgentTrace>, b: Record<string, Age
     return { agent, firstDifferentStep, sameFinalInventory: inv(x.finalInventory) === inv(y.finalInventory), maxPositionGap };
   });
 }
+
+/** A judge's table of pairs for the terminal: whole when short, else its largest entries (judge.json keeps all). */
+export function pairs(t: Record<string, unknown>, most = 20): string {
+  const e = Object.entries(t);
+  if (e.length <= most) return JSON.stringify(t);
+  const top = e.sort((a, b) => Number(b[1]) - Number(a[1])).slice(0, most);
+  return `${e.length} pairs, the largest ${JSON.stringify(Object.fromEntries(top))}`;
+}
