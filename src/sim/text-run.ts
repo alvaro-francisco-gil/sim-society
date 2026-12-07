@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 /**
  * One run of a scenario in the text twin (src/world/text/world.ts): the same scenario file, agents,
  * phases, log, judge and replay as runInMinecraft, on a virtual clock. The layout copies Minecraft's:
@@ -64,7 +65,7 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
   const windowMs = scenario.twin?.windowMs ?? 0;
   const clock = new VirtualClock(t0, timing.thinkMs, windowMs);
   const stamp = new Date(t0).toISOString().replace(/[-:]/g, "").replace(/\..*/, "").replace("T", "-");
-  const runId = `${stamp}-${scenario.id}-text-${o.label}-s${o.seed}`;
+  const runId = `${stamp}-${scenario.id}-text-${o.label}-s${o.seed}-${randomBytes(2).toString("hex")}`;
   if (o.branch && o.checkpointAtMs !== undefined) throw new Error("a branch writes its checkpoint at its own T");
   const log = new RunLog(join(o.runsDir ?? join(simHome(), "runs"), runId), t0, () => clock.now());
 

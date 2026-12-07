@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { Vec3 } from "vec3";
 import { BEACON_DEFAULTS, BeaconConfig, Vec, Zone, roomTags, solidBlocksOnLine } from "../world/beacons.js";
@@ -45,7 +46,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
 
   const t0 = Date.now();
   const stamp = new Date(t0).toISOString().replace(/[-:]/g, "").replace(/\..*/, "").replace("T", "-");
-  const runId = `${stamp}-${scenario.id}-${o.label}-s${o.seed}`;
+  const runId = `${stamp}-${scenario.id}-${o.label}-s${o.seed}-${randomBytes(2).toString("hex")}`;
   const log = new RunLog(join(simHome(), "runs", runId), t0);
   const version = env("MINECRAFT_VERSION", "1.21.1");
 
