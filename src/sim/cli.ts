@@ -10,6 +10,7 @@ import { loadScenario } from "./scenario.js";
 import { compareRuns, readTraces } from "./compare.js";
 import { judgeRun } from "../judge/metrics.js";
 import { writeView } from "./view.js";
+import { writeRunsIndex } from "./runs.js";
 import { readdirSync, writeFileSync } from "node:fs";
 import { analyzeRun } from "../analysis/index.js";
 import { join } from "node:path";
@@ -20,6 +21,7 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
        pnpm sim compare <run-id> <run-id>
        pnpm sim judge <run-id>
        pnpm sim view <run-id|last>      a replay of the run in the browser (view.html in its folder)
+       pnpm sim runs                    every run on one page, sortable, linking each replay (index.html in the runs folder)
        pnpm sim analyze <run-id|last>   attention, rhythm and the spread of a skill (analysis.json; not the judge)
        pnpm sim run <scenario.json> [--backend openai|claude|scripted] [--seed N] [--reset]
                     [--setting minecraft|text] [--set path=value]... [--agent-model Name=model@baseUrl]...
@@ -68,6 +70,10 @@ async function main(): Promise<void> {
     if (!runs.length) throw new Error("there are no runs yet");
     return join(simHome(), "runs", runs.at(-1)!);
   };
+  if (positionals[0] === "runs") {
+    console.log(`open in a browser: file://${writeRunsIndex(join(simHome(), "runs"))}`);
+    return;
+  }
   if (positionals[0] === "view" && positionals[1]) {
     console.log(`open in a browser: file://${writeView(runDir(positionals[1]))}`);
     return;
