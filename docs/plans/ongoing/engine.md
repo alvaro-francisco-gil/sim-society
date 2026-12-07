@@ -263,6 +263,11 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
     - Notes: 40 to 75 written per run; 43 to 107 refused repeats; the rest refused while put away.
     So the rule now travels by who stands near whom, in hops, at a pace; whether a relay can lay what
     it passes on is its own question.
+- **Tried and dropped: hiding the note while the notebook is away** (2026-12-07). Offering agents the
+  note action only while the notebook is available should have saved the calls spent on refused notes.
+  It did the opposite: Qwen kept answering with a note from its recent steps, now an unusable reply that
+  costs a call and a retry (118 such replies in one 6-agent diffusion test,
+  `20261207-104856-diffusion-text-openai-s0-8412`). A refusal costs one call, so the refusal stays.
 - **A full pad says so** (2026-12-07, `src/world/pad-rules.ts`). `place_at` on a slot that already
   holds the block used to come back as a success ("slot 3 already holds red_wool"), and agents with a
   laid pad kept re-laying it. Now it is refused, in both settings, with how much is filled ("1 of 9
