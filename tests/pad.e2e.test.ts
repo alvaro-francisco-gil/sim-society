@@ -45,6 +45,17 @@ describe("a pad", () => {
     expect(await body.execute({ action: "place_at", block: "green_wool", slot: 2 }, 10_000)).toMatchObject({ ok: false, message: "you have no green_wool" });
   });
 
+  it("refuses a block a slot already holds, and says when the pad is full", async () => {
+    expect(await body.execute({ action: "place_at", block: "blue_wool", slot: 1 }, 10_000)).toEqual({
+      ok: false, message: "slot 1 already has blue_wool, so nothing changed; 2 of 4 slots filled, empty: 2, 4",
+    });
+    for (const slot of [2, 4]) expect((await body.execute({ action: "place_at", block: "red_wool", slot }, 20_000)).ok).toBe(true);
+    await new Promise((r) => setTimeout(r, 500));
+    expect(await body.execute({ action: "place_at", block: "red_wool", slot: 4 }, 10_000)).toMatchObject({
+      ok: false, message: expect.stringMatching(/^slot 4 already has red_wool, so nothing changed; the pad is full \(4 of 4 slots filled\)/),
+    });
+  });
+
   it("is cleared by the world", async () => {
     pad.clear();
     await new Promise((r) => setTimeout(r, 500));

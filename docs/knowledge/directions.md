@@ -60,8 +60,8 @@ Done and dropped directions keep their row here; their entries move verbatim to
 - **Progress:** (none yet)
 
 ### D-academy: which structures and practices of a residential academy foster learning, and for whom?
-- **Status:** proposed (gated: D-teach-skill, `docs/plans/ready/populations.md`; zones, digital beacons,
-  days and survey probes are built)
+- **Status:** proposed (gated: D-teach-skill; zones, digital beacons, days, survey probes and populations
+  are built)
 - **Approved:** Álvaro, 2026-12-04, "i love everything u propose"
 - **Budget:** to set with Álvaro once D-teach-skill has a working judge
 - **Why:** Collins' interaction rituals and Rosa's work on resonance predict that co-presence, a shared focus and

@@ -2,7 +2,7 @@
 
 **Priority:** high
 **Gate:** none
-**Next:** populations (`docs/plans/ready/populations.md`); days, nights and survey probes are built
+**Next:** waits on the research Álvaro picks; populations and joining as a player are built
 
 **Goal.** A world where N open-model agents live, talk and work, with every observation,
 prompt and action logged, cheap to reset and rerun, so agent-research experiments can sit
@@ -263,6 +263,34 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
     - Notes: 40 to 75 written per run; 43 to 107 refused repeats; the rest refused while put away.
     So the rule now travels by who stands near whom, in hops, at a pace; whether a relay can lay what
     it passes on is its own question.
+- **A full pad says so** (2026-12-07, `src/world/pad-rules.ts`). `place_at` on a slot that already
+  holds the block used to come back as a success ("slot 3 already holds red_wool"), and agents with a
+  laid pad kept re-laying it. Now it is refused, in both settings, with how much is filled ("1 of 9
+  slots filled, empty: 2, 4") or "the pad is full (9 of 9 slots filled)"; `place_pattern` still lays
+  over a slot that holds its block. Test, not an experiment (Qwen3-4B, text, the diffusion
+  scenarios, against the 2026-12-05 runs above):
+
+  | Run | place_at before | of them no change | after | of them no change |
+  |---|---|---|---|---|
+  | diffusion, seed 0 | 520 | 465 | 434 | 277 |
+  | diffusion, seed 1 | 1,026 | 972 | 215 | 73 |
+  | diffusion-12, seed 0 | 1,699 | 1,548 | 497 | 238 |
+
+  Agents still try a full pad some (every one of the later no-change calls was on a full pad), but
+  a quarter as often or less. Tests: `tests/text-twin.test.ts`, `tests/pad.e2e.test.ts`.
+- **Populations** (2026-12-07, `src/sim/population.ts`; plan retired). A scenario's `population:
+  { seed, count?, description?, traits: [{ name, values: [{ value, weight, text, notes }] }],
+  generatedOnly?, theoryWords? }` draws one value per trait for every agent, the listed ones first
+  and generated ones (named from a fixed list) up to `count`, at most 200. A value adds a sentence to
+  the agent's description and may preload notebook lines: prior knowledge the agent really has. The
+  draw happens when the scenario is read and is written on each agent (`profile`, `notes`), so the
+  manifest's scenario holds it and reading it again draws nothing twice. Trait texts naming a theory
+  ("intrinsic motivation", "self-efficacy", ...) are refused unless `theoryWords` is set
+  (A-no-theory-performance). Agents may also carry `notes` by hand. Works in both settings (the
+  draw is before either). `scenarios/diffusion-population.json`: one holder and seven drawn
+  villagers differing in talk and whether they laid a pad before. Plumbing run (text, Qwen, seed 0):
+  eight agents with their profiles in the manifest; the holder never passed the rule on, as in the
+  6-agent seed-0 run, so only the holder was reached. Tests: `tests/population.test.ts`.
 
 - **Every run on one page** (2026-12-07, `src/sim/runs.ts`). `pnpm sim runs` writes `index.html` in the
   runs folder: one row per run (date, scenario, text or Minecraft, models, agents, length, steps, share
@@ -296,6 +324,5 @@ needs, in order, each its own plan in `docs/plans/ready/`:
 
 1. `teach-skill-judge.md`: built (see Done); left is its first experiment, the noise floor as a
    record (D-teach-skill experiment 1), and a grid pad and rule-based skills for harder levels.
-2. `populations.md`: what the academy still needs (zones, beacons, days and probes are built;
-   rules on zones, who may enter when, come with the academy's structures).
-3. ~~`join-as-player.md`~~: built (see Done).
+2. What the academy still needs once it is chosen (zones, beacons, days, probes, populations and
+   joining as a player are built): rules on zones, who may enter when, with the academy's structures.

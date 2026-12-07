@@ -6,6 +6,7 @@ import { Days, daysProblems } from "./days.js";
 import { Probe } from "./probes.js";
 import { Teach, teachProblems } from "./teach.js";
 import { Diffusion, diffusionProblems } from "./diffusion.js";
+import { drawPopulation, Population, populationProblems } from "./population.js";
 
 /** A scenario: who lives in the world, what they are told, how the world is set up, the budget. */
 export const Scenario = z.object({
@@ -16,12 +17,19 @@ export const Scenario = z.object({
   agents: z.array(z.object({
     name: z.string().regex(/^[A-Za-z0-9_]{3,16}$/, "a Minecraft username: 3-16 letters, digits or _"),
     description: z.string(),
+    /** Lines in the agent's notebook when the run starts: prior knowledge it really has. */
+    notes: z.array(z.string()).optional(),
+    /** The traits drawn for it by the population; written by the engine, read by analyses. */
+    profile: z.record(z.string(), z.string()).optional(),
   })).min(1),
   /** People who join with a real Minecraft client (Minecraft only): the run waits for them, places
    *  them with the agents, and logs them like agents, marked human (src/sim/humans.ts). */
   humans: z.array(z.string().regex(/^[A-Za-z0-9_]{3,16}$/, "a Minecraft username: 3-16 letters, digits or _")).default([]),
   /** How long the run waits for every person to join before it gives up. */
   humanJoinSeconds: z.number().int().min(1).default(300),
+  /** Agents that differ, drawn with a seed (src/sim/population.ts): traits added to every agent,
+   *  and more agents generated up to count. Drawn when the scenario is read, so the manifest has them. */
+  population: Population.optional(),
   /** Server commands run once before the agents are placed (no leading slash). */
   setup: z.array(z.string()).default([]),
   /** Server commands run once after the agents are placed: build or give things around them,
@@ -87,7 +95,13 @@ export const Scenario = z.object({
   days: Days.optional(),
   /** Survey questions agents answer out of turn (src/sim/probes.ts). */
   probes: z.array(Probe).default([]),
+}).transform((s, ctx) => {
+  if (!s.population) return s;
+  const problems = populationProblems(s.population, s.agents.length);
+  for (const message of problems) ctx.addIssue({ code: "custom", path: ["population"], message });
+  return problems.length ? z.NEVER : { ...s, agents: drawPopulation(s.population, s.agents, s.humans) };
 }).superRefine((s, ctx) => {
+  if (new Set(s.agents.map((a) => a.name)).size !== s.agents.length) ctx.addIssue({ code: "custom", path: ["agents"], message: "two agents share a name" });
   if (s.days) for (const message of daysProblems(s.days, { teach: !!s.teach, commons: !!s.commons, budgetSeconds: s.budget.seconds })) ctx.addIssue({ code: "custom", path: ["days"], message });
   const names = s.agents.map((a) => a.name);
   for (const h of s.humans) if (names.includes(h)) ctx.addIssue({ code: "custom", path: ["humans"], message: `${h} is both an agent and a person` });
