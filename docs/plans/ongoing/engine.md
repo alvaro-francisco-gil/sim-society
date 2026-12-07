@@ -317,6 +317,8 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
   unchanged control runs beside the change by default; repeat k of each shares sampling seeds (salt k).
   Replay and not save-and-load because the agents' loops cannot be written to a file, while the text twin
   is sequential and so exact given the replies. Minecraft branching is written down, not built.
+  Tested with Qwen (no record): a holder removed just before her first word stopped the spread (0 of 5
+  reached); the unchanged control at salt 0 repeated the parent exactly on the live model.
 
 ## Known rough edges
 

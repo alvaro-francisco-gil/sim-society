@@ -70,6 +70,13 @@ part from the parent's (a control at salt 0 may agree long after T). Runs made b
   and her out of the tests; a replay with another policy reports where it diverged; repeats pair the change and the
   control by salt; only live settings can be set.
 
+- A test with Qwen3-4B (2026-12-07; a test, not an experiment): a short diffusion run (6 agents, 40 s together,
+  40 s of tests, `20261207-094253-diffusion-text-openai-s0`) where the holder first spoke at 7.8 s, branched at
+  `first-message:Ana` (7.35 s) with Ana removed, and a control. Both reached the same checkpoint with no
+  divergence. The control, at salt 0, then lived the parent's run again exactly, step for step, on the live model:
+  vLLM with a fixed seed reproduced every reply. With Ana gone nobody was reached and nobody laid the rule (scores
+  0.22 to 0.33, chance 0.25); in the parent and the control all six were reached and only Ana was exact.
+
 ## Minecraft: what branching would need
 
 Not built. A Minecraft run cannot be replayed: agents race in real time and the server does not wait for them. A
