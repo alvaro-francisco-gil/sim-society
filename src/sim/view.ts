@@ -46,7 +46,7 @@ export function viewData(runDir: string): ViewData {
   const events = readFileSync(join(runDir, "events.jsonl"), "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as RunEvent);
   const manifest = existsSync(join(runDir, "manifest.json")) ? JSON.parse(readFileSync(join(runDir, "manifest.json"), "utf8")) : {};
   const judge = existsSync(join(runDir, "judge.json")) ? JSON.parse(readFileSync(join(runDir, "judge.json"), "utf8")) : undefined;
-  const agents: string[] = manifest.scenario?.agents?.map((a: { name: string }) => a.name) ?? [...new Set(events.filter((e) => e.agent).map((e) => e.agent!))];
+  const agents: string[] = manifest.scenario?.agents ? [...manifest.scenario.agents.map((a: { name: string }) => a.name), ...(manifest.scenario.humans ?? [])] : [...new Set(events.filter((e) => e.agent).map((e) => e.agent!))];
   const tracks: Record<string, Point[]> = Object.fromEntries(agents.map((a) => [a, []]));
   const lines: ViewData["lines"] = [];
   let zones: ViewData["zones"] = [];

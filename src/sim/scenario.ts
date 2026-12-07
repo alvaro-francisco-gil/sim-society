@@ -17,6 +17,11 @@ export const Scenario = z.object({
     name: z.string().regex(/^[A-Za-z0-9_]{3,16}$/, "a Minecraft username: 3-16 letters, digits or _"),
     description: z.string(),
   })).min(1),
+  /** People who join with a real Minecraft client (Minecraft only): the run waits for them, places
+   *  them with the agents, and logs them like agents, marked human (src/sim/humans.ts). */
+  humans: z.array(z.string().regex(/^[A-Za-z0-9_]{3,16}$/, "a Minecraft username: 3-16 letters, digits or _")).default([]),
+  /** How long the run waits for every person to join before it gives up. */
+  humanJoinSeconds: z.number().int().min(1).default(300),
   /** Server commands run once before the agents are placed (no leading slash). */
   setup: z.array(z.string()).default([]),
   /** Server commands run once after the agents are placed: build or give things around them,
@@ -85,6 +90,7 @@ export const Scenario = z.object({
 }).superRefine((s, ctx) => {
   if (s.days) for (const message of daysProblems(s.days, { teach: !!s.teach, commons: !!s.commons, budgetSeconds: s.budget.seconds })) ctx.addIssue({ code: "custom", path: ["days"], message });
   const names = s.agents.map((a) => a.name);
+  for (const h of s.humans) if (names.includes(h)) ctx.addIssue({ code: "custom", path: ["humans"], message: `${h} is both an agent and a person` });
   for (const p of s.probes) for (const n of p.agents ?? []) if (!names.includes(n)) ctx.addIssue({ code: "custom", path: ["probes"], message: `probe ${p.id} asks ${n}, who is not one of the agents` });
   if (new Set(s.probes.map((p) => p.id)).size !== s.probes.length) ctx.addIssue({ code: "custom", path: ["probes"], message: "two probes share an id" });
   if (s.teach) for (const message of teachProblems(s.teach, s.agents.map((a) => a.name), s.budget.seconds)) ctx.addIssue({ code: "custom", path: ["teach"], message });

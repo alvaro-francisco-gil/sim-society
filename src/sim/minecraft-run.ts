@@ -14,6 +14,8 @@ import { AgentSummary, Phase, runScenario } from "./run.js";
 import { Scenario } from "./scenario.js";
 import { Pad, WOOL } from "../world/minecraft/pad.js";
 import { briefs, padView, skillFor } from "./teach.js";
+import { HumanRecorder } from "./humans.js";
+import { readFileSync } from "node:fs";
 import { diffusionBriefs, diffusionSetup, homes } from "./diffusion.js";
 
 export interface MinecraftRunOptions {
@@ -48,6 +50,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   const version = env("MINECRAFT_VERSION", "1.21.1");
 
   const bodies: MinecraftBody[] = [];
+  let humans: HumanRecorder | undefined;
   try {
     for (const a of scenario.agents) {
       bodies.push(await MinecraftBody.connect({ username: a.name, host: "127.0.0.1", port: Number(env("MINECRAFT_PORT", "25565")), version, t0 }));
@@ -55,10 +58,17 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       log.event({ type: "join", agent: a.name });
       await new Promise((r) => setTimeout(r, 500));
     }
+    humans = scenario.humans.length ? new HumanRecorder({ humans: scenario.humans, bots: bodies.map((b) => b.bot), log, t0, rcon, sayRadius: scenario.hearing?.sayRadius }) : undefined;
+    if (humans) {
+      const port = env("MINECRAFT_PORT", "25565");
+      const missing = await humans.waitForAll(scenario.humanJoinSeconds, (m) => console.log(`waiting for ${m.join(", ")} to join localhost:${port} (Minecraft ${version}, multiplayer, direct connection)`));
+      if (missing.length) throw new Error(`${missing.join(", ")} did not join within ${scenario.humanJoinSeconds} s`);
+    }
     if (staged) log.event({ type: "setup", command: `staged snapshot ${o.snapshot}: agents rejoin where it left them` });
     const center = staged ? undefined : await place(scenario, log);
     const seasons = scenario.commons ? await startSeasons(scenario, center, bodies, log) : undefined;
     const phases = scenario.teach ? await teachPhases(scenario, center, bodies, log) : scenario.diffusion ? await diffusionPhases(scenario, center, bodies, log) : undefined;
+    humans?.start();
     const beacons = scenario.beacons ? startBeacons(scenario, center, bodies, log, o.seed, t0) : undefined;
     const summaries = await runScenario({
       scenario, scenarioSha256: o.scenarioSha256, backend: o.backend, agentBackends: o.agentBackends, bodies, log, runId, seed: o.seed, t0,
@@ -67,10 +77,19 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     });
     seasons?.end();
     beacons?.end();
+    if (humans) {
+      // People join the summary as agents do, marked human, so the judge grades them too.
+      const people = humans.end();
+      const path = join(log.dir, "summary.json");
+      const summary = JSON.parse(readFileSync(path, "utf8"));
+      summary.agents.push(...people);
+      log.writeJson("summary.json", summary);
+    }
     log.writeJson("judge.json", judgeRun(log.dir));
     log.writeJson("analysis.json", analyzeRun(log.dir));
     return { runId, dir: log.dir, summaries };
   } finally {
+    humans?.end();
     for (const b of bodies) b.quit();
   }
 }
@@ -291,7 +310,8 @@ export async function place(scenario: Scenario, log: RunLog): Promise<{ x: numbe
   // earlier runs still lie around: every run starts empty-handed on clean ground.
   // Commands select the scenario's agents by a tag, never @a: a person watching as a spectator
   // stays where they are, in spectator mode, with their inventory.
-  const tagging = [`tag @a remove ${AGENT_TAG}`, ...scenario.agents.map((a) => `tag ${a.name} add ${AGENT_TAG}`)];
+  // People in the run (the scenario's humans) are placed with the agents, and carry the tag too.
+  const tagging = [`tag @a remove ${AGENT_TAG}`, ...[...scenario.agents.map((a) => a.name), ...scenario.humans].map((n) => `tag ${n} add ${AGENT_TAG}`)];
   for (const cmd of [...tagging, `clear ${AGENTS}`, `effect clear ${AGENTS}`, `gamemode survival ${AGENTS}`, "kill @e[type=item]", ...scenario.setup]) log.event({ type: "setup", command: cmd, output: rcon(cmd) });
   if (scenario.spread) {
     let x: number, z: number;

@@ -106,6 +106,8 @@ async function main(): Promise<void> {
   }
   console.log(`${scenario.id} (${values.setting}): ${scenario.agents.length} agents, ${backend.id}${Object.keys(agentBackends).length ? ` (${Object.entries(agentBackends).map(([n, b]) => `${n}: ${b.id}`).join(", ")})` : ""}, up to ${scenario.budget.seconds} s`);
   if (values.setting !== "minecraft" && values.setting !== "text") throw new Error(`--setting is minecraft or text, not ${values.setting}`);
+  if (values.setting === "text" && scenario.humans.length) throw new Error("people join with a Minecraft client: humans need --setting minecraft");
+  if (values.world && scenario.humans.length) throw new Error("a staged snapshot places only agents; run people without --world");
   if (values.setting === "text" && (values.world || values.reset)) throw new Error("--world and --reset are Minecraft's; the text twin has no world to restore");
   const common = { scenario, scenarioSha256: sha256, backend, agentBackends: Object.keys(agentBackends).length ? agentBackends : undefined, label: values.backend!, seed: Number(values.seed) };
   const { dir, summaries } = values.setting === "text"

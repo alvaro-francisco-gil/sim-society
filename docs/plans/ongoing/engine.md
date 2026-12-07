@@ -264,6 +264,25 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
     So the rule now travels by who stands near whom, in hops, at a pace; whether a relay can lay what
     it passes on is its own question.
 
+- **Every run on one page** (2026-12-07, `src/sim/runs.ts`). `pnpm sim runs` writes `index.html` in the
+  runs folder: one row per run (date, scenario, text or Minecraft, models, agents, length, steps, share
+  of failed actions, messages, gifts, inequality, the grove's end, the teaching means against chance,
+  probe means), sortable by any column, filterable by text, setting and scenario, e2e tests hideable.
+  Each run's id opens its replay, written when a finished run has none. Self-contained, no network.
+  Tests: `tests/runs.test.ts`.
+- **People in a run** (2026-12-07, `src/sim/humans.ts`; plan `join-as-player` retired). A scenario's
+  `humans: ["Name"]` (Minecraft only) waits up to `humanJoinSeconds` (300) for each person to join
+  with a real client, tags and places them with the agents, and logs them like agents, every event
+  marked `human: true`: an observation every 2 s (position, who is near, where they look, read from
+  the agents' clients; a person no agent sees is not observed that moment), public chat as `say`,
+  `/msg <agent>` as `whisper`, pickups as `pick_up`, health, food and inventory by server command
+  every 10 s, and the final inventory in `summary.json`. The frozen judge grades them with its
+  per-agent sections, unchanged: messages, conversation, co-presence, final items. Not logged: a
+  person's whispers to another person, or items given by dropping them. How to join:
+  `docs/watching.md`. Test: `tests/humans.e2e.test.ts` (a Mineflayer bot stands in for the person:
+  placed from 500 blocks away, heard and whispered to by the agents, three apples picked up and
+  graded).
+
 ## Known rough edges
 
 - Peaceful mode keeps hunger full, so `eat` always refuses until a scenario uses another difficulty.
@@ -279,4 +298,4 @@ needs, in order, each its own plan in `docs/plans/ready/`:
    record (D-teach-skill experiment 1), and a grid pad and rule-based skills for harder levels.
 2. `populations.md`: what the academy still needs (zones, beacons, days and probes are built;
    rules on zones, who may enter when, come with the academy's structures).
-3. `join-as-player.md`.
+3. ~~`join-as-player.md`~~: built (see Done).
