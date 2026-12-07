@@ -108,6 +108,23 @@ export class TextWorld {
     return b;
   }
   body(name: string): TextBody | undefined { return this.bodies.find((b) => b.name === name); }
+  /** An agent leaves the world (a counterfactual branch): nobody sees, hears or reaches it again. */
+  removeBody(name: string): void {
+    const i = this.bodies.findIndex((b) => b.name === name);
+    if (i >= 0) this.bodies.splice(i, 1);
+  }
+  /** Everything on the plane, as plain data: a checkpoint's part (src/sim/branch.ts). */
+  state(): unknown {
+    const pads = [...new Map(this.bodies.flatMap((b) => b.pads).map((p) => [p.name, p])).values()];
+    return {
+      t: this.now(),
+      bodies: this.bodies.map((b) => b.state()),
+      pads: pads.map((p) => ({ name: p.name, slots: p.read() })),
+      grove: this.grove?.slots.map((s) => ({ ...s })),
+      places: this.places.map((p) => ({ ...p })),
+      hearing: this.hearing,
+    };
+  }
   now(): number { return this.clock.now() - this.t0; }
   /** The world announces something: every agent hears it as from "World". */
   announce(text: string): void { for (const b of this.bodies) b.hear({ from: "World", text, t: this.now() }); }
@@ -136,6 +153,10 @@ export class TextBody implements Body {
   }
 
   hear(line: ChatLine): void { this.inbox.push(line); }
+  state(): unknown {
+    return { name: this.name, pos: { ...this.pos }, inventory: { ...this.inventory }, facing: this.facing && { ...this.facing },
+      pads: this.pads.map((p) => p.name), inbox: this.inbox.map((l) => ({ ...l })), seen: [...this.seen], status: this.worldStatus?.() };
+  }
   noteSeen(what: string): void { if (this.seen.length < 12) this.seen.push(what); }
   forget(): void { this.inbox = []; this.seen = []; }
   quit(): void {}

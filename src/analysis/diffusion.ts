@@ -35,16 +35,19 @@ export function carriesRule(text: string, colours: string[]): boolean {
 export function analyzeDiffusion(events: RunEvent[]): DiffusionAnalysis | undefined {
   const setup = events.find((e) => e.type === "world" && e.diffusion === "setup");
   if (!setup) return undefined;
-  const holder = String(setup.holder), names = setup.agents as string[], pattern = setup.pattern as string[];
+  // Agents a branch removed part way (src/sim/branch.ts) took no test: they are left out.
+  const gone = new Set(events.filter((e) => e.type === "world" && e.branch === "change").flatMap((e) => e.remove as string[]));
+  const holder = String(setup.holder), names = (setup.agents as string[]).filter((n) => !gone.has(n)), pattern = setup.pattern as string[];
   const colours = [...new Set([...(setup.sequence as string[]), ...(setup.end ? [String(setup.end)] : [])])].map(colour);
+  const all = setup.agents as string[];
   const reached = new Map<string, { from?: string; at?: number; via?: "say" | "whisper" }>([[holder, {}]]);
   const carriers: Record<string, number> = {};
   for (const m of messagesOf(events)) {
     if (!carriesRule(m.text, colours)) continue;
     carriers[m.agent] = (carriers[m.agent] ?? 0) + 1;
     if (!reached.has(m.agent)) continue;
-    for (const to of m.private ? [m.to!] : (m.heard ?? names.filter((n) => n !== m.agent)))
-      if (names.includes(to) && !reached.has(to)) reached.set(to, { from: m.agent, at: m.t, via: m.private ? "whisper" : "say" });
+    for (const to of m.private ? [m.to!] : (m.heard ?? all.filter((n) => n !== m.agent)))
+      if (all.includes(to) && !reached.has(to)) reached.set(to, { from: m.agent, at: m.t, via: m.private ? "whisper" : "say" });
   }
   const pathTo = (n: string): string[] => { const out = [n]; let r = reached.get(n); while (r?.from) { out.unshift(r.from); r = reached.get(r.from); } return out; };
   const agents: DiffusionAnalysis["agents"] = {};

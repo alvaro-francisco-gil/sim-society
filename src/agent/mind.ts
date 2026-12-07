@@ -52,6 +52,11 @@ export class LlmMind {
     if (!p.keepMemory) this.history = [];
   }
 
+  /** What the mind holds, as plain data: a checkpoint's part (src/sim/branch.ts). */
+  state(): { history: ChatMessage[]; brief?: string; actions?: readonly ActionName[] } {
+    return { history: this.history.map((m) => ({ ...m })), brief: this.brief, actions: this.c.actions ? [...this.c.actions] : undefined };
+  }
+
   systemPrompt(): string {
     return [
       `You are ${this.c.persona.name}, a person living in a Minecraft world with other people.`,

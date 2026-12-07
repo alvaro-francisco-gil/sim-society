@@ -69,6 +69,21 @@ export interface RunOptions {
   clock?: Clock;
   /** The world says something every agent hears, from "World" (days, nights). */
   announce?: (text: string) => void;
+  /** Steers a run from outside its loops: agents removed part way (a counterfactual branch,
+   *  src/sim/branch.ts), and a hook the runner fills to read every agent's state (a checkpoint). */
+  control?: RunControl;
+  /** Wraps each agent's backend (the text twin records every reply; a branch replays them). */
+  wrapBackend?: (agent: string, b: LlmBackend) => LlmBackend;
+  /** More facts for the manifest (a branch's parent and change). */
+  manifestExtra?: Record<string, unknown>;
+}
+
+/** See RunOptions.control. */
+export interface RunControl {
+  /** Agents who have left: each stops at its next step and takes part in no later phase. */
+  removed: Set<string>;
+  /** Filled by runScenario: every agent's mind, notebook and tally, as plain data. */
+  agentsState?: () => unknown[];
 }
 
 export interface AgentSummary {
@@ -126,6 +141,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     code: { commit: git("rev-parse", "HEAD"), dirty: git("status", "--porcelain") !== "" },
     world: o.world, node: process.version, startedAt: new Date(o.t0).toISOString(),
     clock: o.clock && o.clock !== realClock ? "virtual" : "wall",
+    ...o.manifestExtra,
   };
   log.writeJson("manifest.json", manifest);
   log.event({ type: "run_start", runId: o.runId });
@@ -138,7 +154,8 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     // A notebook when the agent can write in one, or starts with notes in it.
     const notebook = !s.actions || s.actions.includes("note") || phases || persona.notes?.length ? new Notebook() : undefined;
     for (const n of persona.notes ?? []) notebook!.add(n);
-    const mind = new LlmMind(o.agentBackends?.[body.name] ?? o.backend, {
+    const own = o.agentBackends?.[body.name] ?? o.backend;
+    const mind = new LlmMind(o.wrapBackend ? o.wrapBackend(body.name, own) : own, {
       persona, world: s.world, memorySteps: s.mind.memorySteps, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: s.actions, notebook,
     });
     const sum: AgentSummary = { name: body.name, steps: 0, actions: {}, failedActions: 0, noDecision: 0, llmCalls: 0, llmMs: 0, inputTokens: 0, outputTokens: 0, finalInventory: {} };
@@ -149,6 +166,12 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     return { body, mind, notebook, sum, due, notes: { repeats: 0, awayUntil: 0 } as NoteState, last: undefined as ActionResult | undefined };
   });
   type Agent = (typeof agents)[number];
+  const removed = o.control?.removed ?? new Set<string>();
+  if (o.control) o.control.agentsState = () => agents.map((a) => ({
+    name: a.body.name, removed: removed.has(a.body.name), mind: a.mind.state(), notebook: a.notebook?.state(),
+    notes: { ...a.notes }, steps: a.sum.steps, actions: { ...a.sum.actions }, failedActions: a.sum.failedActions,
+    last: a.last, probesDue: a.due.length,
+  }));
 
   const reports: SelfReport[] = [];
   const ask = async (a: Agent, probe: Scenario["probes"][number], trigger: string): Promise<void> => {
@@ -188,7 +211,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const { body, mind, notebook, sum } = a;
     clock.enter();
     try {
-      while (sum.steps < s.budget.stepsPerAgent && clock.now() < until) {
+      while (sum.steps < s.budget.stepsPerAgent && clock.now() < until && !removed.has(body.name)) {
         await askDue(a);
         sum.steps++;
         const obs = body.observe(a.last);
@@ -211,7 +234,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
           a.last = { ok: false, message: "you hesitated and did nothing" };
           continue;
         }
-        if (clock.now() >= until) break;
+        if (clock.now() >= until || removed.has(body.name)) break;
         const { action, thought } = decided.decision;
         sum.actions[action.action] = (sum.actions[action.action] ?? 0) + 1;
         log.event({ type: "action", agent: body.name, step: sum.steps, action, thought });
@@ -235,7 +258,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
       continue;
     }
     await ph.before?.();
-    const on = agents.filter((a) => ph.agents.includes(a.body.name));
+    const on = agents.filter((a) => ph.agents.includes(a.body.name) && !removed.has(a.body.name));
     for (const a of on) {
       a.mind.setPhase({ brief: ph.brief?.(a.body.name), actions: ph.actions?.(a.body.name), keepMemory: ph.keepMemory });
       a.body.forget?.();

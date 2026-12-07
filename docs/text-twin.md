@@ -32,6 +32,9 @@ phases, notebook, log, judge and replay (`view.html`). It exists for D-embodimen
   ("a oak_log was broken near Ana", "a red_wool was placed near Tomas"), as on the Minecraft body.
 - **Beacons** work on the plane: the same scan, thresholds and files, with no walls.
 
+- **Branches.** Every text run records its model replies (`replies.jsonl`), so any moment of it can be
+  replayed exactly and continued with one change: `pnpm sim branch` (`docs/branches.md`).
+
 ## What the text twin cannot express
 
 What it leaves out is what D-embodiment measures. Per scenario:

@@ -14,6 +14,10 @@ import { writeRunsIndex } from "./runs.js";
 import { readdirSync, writeFileSync } from "node:fs";
 import { analyzeRun } from "../analysis/index.js";
 import { join } from "node:path";
+import { readFileSync } from "node:fs";
+import { runBranches } from "./branch-run.js";
+import { firstMessageAt } from "./branch.js";
+import type { RunEvent } from "./log.js";
 
 loadEnv();
 
@@ -23,6 +27,9 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
        pnpm sim view <run-id|last>      a replay of the run in the browser (view.html in its folder)
        pnpm sim runs                    every run on one page, sortable, linking each replay (index.html in the runs folder)
        pnpm sim analyze <run-id|last>   attention, rhythm and the spread of a skill (analysis.json; not the judge)
+       pnpm sim branch <run-id|last> --at <seconds|first-message:Name> [--remove Name]... [--say text]...
+                    [--set path=value]... [--repeat N] [--no-control] [--backend ...] [--agent-model ...]
+                                        a text run continued from a virtual time with one change (docs/branches.md)
        pnpm sim run <scenario.json> [--backend openai|claude|scripted] [--seed N] [--reset]
                     [--setting minecraft|text] [--set path=value]... [--agent-model Name=model@baseUrl]...
 
@@ -56,7 +63,8 @@ async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: { backend: { type: "string", default: "openai" }, seed: { type: "string", default: "0" }, reset: { type: "boolean", default: false }, world: { type: "string" }, help: { type: "boolean" },
-      set: { type: "string", multiple: true, default: [] }, setting: { type: "string", default: "minecraft" }, "agent-model": { type: "string", multiple: true, default: [] } },
+      set: { type: "string", multiple: true, default: [] }, at: { type: "string" }, remove: { type: "string", multiple: true, default: [] },
+      say: { type: "string", multiple: true, default: [] }, repeat: { type: "string", default: "1" }, "no-control": { type: "boolean", default: false }, setting: { type: "string", default: "minecraft" }, "agent-model": { type: "string", multiple: true, default: [] } },
   });
   if (positionals[0] === "stage" && positionals[2]) {
     const hash = await stage(loadScenario(positionals[1]).scenario, positionals[2], values.world);
@@ -91,6 +99,40 @@ async function main(): Promise<void> {
   if (positionals[0] === "compare" && positionals[2]) {
     for (const d of compareRuns(readTraces(runDir(positionals[1])), readTraces(runDir(positionals[2]))))
       console.log(`${d.agent}: ${d.firstDifferentStep ? `first differs at step ${d.firstDifferentStep}` : "same actions and results"}, ${d.sameFinalInventory ? "same" : "different"} final inventory, positions up to ${d.maxPositionGap.toFixed(1)} blocks apart`);
+    return;
+  }
+  if (positionals[0] === "branch" && positionals[1]) {
+    const parentDir = runDir(positionals[1]);
+    if (!values.at) throw new Error("branch needs --at <seconds> (or --at first-message:Name)");
+    let atSeconds = Number(values.at);
+    const fm = /^first-message:(\w+)$/.exec(values.at);
+    if (fm) {
+      const events = readFileSync(join(parentDir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as RunEvent);
+      const t = firstMessageAt(events, fm[1]);
+      if (t === undefined) throw new Error(`${fm[1]} never said or whispered anything in that run`);
+      atSeconds = t;
+    }
+    if (!Number.isFinite(atSeconds)) throw new Error(`--at is a number of seconds or first-message:Name, not ${values.at}`);
+    const agentBackends: Record<string, LlmBackend> = {};
+    for (const spec of values["agent-model"]!) {
+      const m = /^(\w+)=(.+)@(https?:\/\/.+)$/.exec(spec);
+      if (!m) throw new Error(`--agent-model is Name=model@baseUrl, not ${spec}`);
+      agentBackends[m[1]] = openAi(m[2], m[3]);
+    }
+    const change = { remove: values.remove!, say: values.say!, set: values.set! };
+    console.log(`branching ${parentDir} at ${atSeconds} s: ${JSON.stringify(change)}, ${values.repeat} per arm`);
+    const results = await runBranches({
+      parentDir, atSeconds, change, repeat: Number(values.repeat), control: !values["no-control"],
+      backend: backendFor(values.backend!), agentBackends: Object.keys(agentBackends).length ? agentBackends : undefined,
+    });
+    const parent = readTraces(parentDir);
+    for (const r of results) {
+      const d = compareRuns(parent, readTraces(r.dir)).filter((x) => x.firstDifferentStep).map((x) => `${x.agent}@${x.firstDifferentStep}`);
+      const a = JSON.parse(readFileSync(join(r.dir, "analysis.json"), "utf8")) as { diffusion?: { summary: { agents: number; reached: number; exact: number } } };
+      const diff = a.diffusion ? `, reached ${a.diffusion.summary.reached}/${a.diffusion.summary.agents}, exact ${a.diffusion.summary.exact}` : "";
+      console.log(`  ${r.arm} k${r.salt}: checkpoint ${r.checkpointSha256?.slice(0, 12)}${r.divergences?.length ? `, REPLAY DIVERGED ${JSON.stringify(r.divergences[0])}` : ""}${diff}; differs from the parent from ${d.length ? d.join(" ") : "nowhere"}`);
+      console.log(`    ${r.dir}`);
+    }
     return;
   }
   if (values.help || positionals[0] !== "run" || !positionals[1]) { console.log(USAGE); process.exit(values.help ? 0 : 2); }
