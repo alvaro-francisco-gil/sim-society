@@ -10,6 +10,7 @@ import { loadScenario } from "./scenario.js";
 import { compareRuns, readTraces } from "./compare.js";
 import { judgeRun } from "../judge/metrics.js";
 import { writeView } from "./view.js";
+import { writeRunsIndex } from "./runs.js";
 import { readdirSync, writeFileSync } from "node:fs";
 import { analyzeRun } from "../analysis/index.js";
 import { join } from "node:path";
@@ -20,6 +21,7 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
        pnpm sim compare <run-id> <run-id>
        pnpm sim judge <run-id>
        pnpm sim view <run-id|last>      a replay of the run in the browser (view.html in its folder)
+       pnpm sim runs                    every run on one page, sortable, linking each replay (index.html in the runs folder)
        pnpm sim analyze <run-id|last>   attention, rhythm and the spread of a skill (analysis.json; not the judge)
        pnpm sim run <scenario.json> [--backend openai|claude|scripted] [--seed N] [--reset]
                     [--setting minecraft|text] [--set path=value]... [--agent-model Name=model@baseUrl]...
@@ -68,6 +70,10 @@ async function main(): Promise<void> {
     if (!runs.length) throw new Error("there are no runs yet");
     return join(simHome(), "runs", runs.at(-1)!);
   };
+  if (positionals[0] === "runs") {
+    console.log(`open in a browser: file://${writeRunsIndex(join(simHome(), "runs"))}`);
+    return;
+  }
   if (positionals[0] === "view" && positionals[1]) {
     console.log(`open in a browser: file://${writeView(runDir(positionals[1]))}`);
     return;
@@ -100,6 +106,8 @@ async function main(): Promise<void> {
   }
   console.log(`${scenario.id} (${values.setting}): ${scenario.agents.length} agents, ${backend.id}${Object.keys(agentBackends).length ? ` (${Object.entries(agentBackends).map(([n, b]) => `${n}: ${b.id}`).join(", ")})` : ""}, up to ${scenario.budget.seconds} s`);
   if (values.setting !== "minecraft" && values.setting !== "text") throw new Error(`--setting is minecraft or text, not ${values.setting}`);
+  if (values.setting === "text" && scenario.humans.length) throw new Error("people join with a Minecraft client: humans need --setting minecraft");
+  if (values.world && scenario.humans.length) throw new Error("a staged snapshot places only agents; run people without --world");
   if (values.setting === "text" && (values.world || values.reset)) throw new Error("--world and --reset are Minecraft's; the text twin has no world to restore");
   const common = { scenario, scenarioSha256: sha256, backend, agentBackends: Object.keys(agentBackends).length ? agentBackends : undefined, label: values.backend!, seed: Number(values.seed) };
   const { dir, summaries } = values.setting === "text"

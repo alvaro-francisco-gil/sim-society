@@ -1,0 +1,197 @@
+/**
+ * People in a run (the scenario's `humans`): a person joins the localhost server with a real
+ * Minecraft client and lives among the agents. Agents perceive them as any player (they hear their
+ * chat, see them, see what they pick up). The engine logs the person like an agent, every event
+ * marked `human: true`, so the frozen judge grades them with the per-agent sections it already has:
+ *
+ * - an observation every few seconds (position, who is near, where they look), read from the
+ *   agents' clients: a person no agent can see is not observed that moment;
+ * - what they say in public chat, and whisper to an agent (`/msg Ana ...`), as say and whisper
+ *   actions, each followed by its result;
+ * - what they pick up, as a `pick_up` action;
+ * - health, food and inventory read by server command every ten seconds, and the final inventory
+ *   for the summary.
+ *
+ * Not logged: what a person whispers to another person, gives by dropping items, or thinks.
+ */
+import type { Bot } from "mineflayer";
+import type { Observation } from "../agent/observation.js";
+import { RunLog } from "./log.js";
+import type { AgentSummary } from "./run.js";
+
+const SPECTATOR = 3;
+
+/** Item counts from `data get entity <name> Inventory`: the top-level items' id and count only. */
+export function parseInventory(out: string): Record<string, number> {
+  const inv: Record<string, number> = {};
+  const start = out.indexOf("[");
+  if (start < 0) return inv;
+  let depth = 0, item = "";
+  for (const ch of out.slice(start)) {
+    if (ch === "{") { depth++; if (depth === 1) { item = ""; continue; } }
+    if (ch === "}") {
+      depth--;
+      if (depth === 0) {
+        // Only this item's own keys: nested components were skipped below.
+        const id = /\bid: "(?:minecraft:)?([a-z0-9_]+)"/.exec(item)?.[1], count = /\bcount: (\d+)/i.exec(item)?.[1];
+        if (id) inv[id] = (inv[id] ?? 0) + Number(count ?? 1);
+        continue;
+      }
+    }
+    if (depth === 1) item += ch;
+  }
+  return inv;
+}
+
+/** A number from `data get entity <name> <path>`: "Alex has the following entity data: 20.0f". */
+export function parseNumber(out: string): number | undefined {
+  const m = /entity data: (-?[\d.]+)[a-z]?\s*$/i.exec(out.trim());
+  return m ? Number(m[1]) : undefined;
+}
+
+export interface HumanRecorderOptions {
+  humans: string[];
+  /** The agents' clients: whoever sees the person reports where they are. */
+  bots: Bot[];
+  log: RunLog;
+  t0: number;
+  rcon: (cmd: string) => string;
+  /** Under hearing by distance, who a public message reached. */
+  sayRadius?: number;
+  observeMs?: number;
+  statusMs?: number;
+}
+
+export class HumanRecorder {
+  private sums = new Map<string, AgentSummary>();
+  private status = new Map<string, { health: number; food: number; inventory: Record<string, number> }>();
+  private timers: NodeJS.Timeout[] = [];
+  private seenDrops = new Set<number>();
+  private off: (() => void)[] = [];
+  private ended?: (AgentSummary & { human: true })[];
+
+  constructor(private o: HumanRecorderOptions) {
+    for (const h of o.humans) {
+      this.sums.set(h, { name: h, steps: 0, actions: {}, failedActions: 0, noDecision: 0, llmCalls: 0, llmMs: 0, inputTokens: 0, outputTokens: 0, finalInventory: {} });
+      this.status.set(h, { health: 20, food: 20, inventory: {} });
+    }
+  }
+
+  private now = () => Date.now() - this.o.t0;
+  private isHuman = (n: string | undefined): n is string => !!n && this.sums.has(n);
+
+  /** A person's action, logged as an agent's: the action, then its result. */
+  private act(name: string, action: Record<string, unknown>, message: string, extra: Record<string, unknown> = {}): void {
+    const sum = this.sums.get(name)!;
+    const kind = String(action.action);
+    sum.actions[kind] = (sum.actions[kind] ?? 0) + 1;
+    this.o.log.event({ type: "action", agent: name, human: true, step: sum.steps, action });
+    this.o.log.event({ type: "result", agent: name, human: true, step: sum.steps, ok: true, message, ...extra });
+  }
+
+  /** Where a person is, from the first agent's client that sees them. */
+  private sighting(name: string): { x: number; y: number; z: number; yaw: number; pitch: number } | undefined {
+    for (const b of this.o.bots) {
+      const p = b.players[name];
+      if (p?.entity && p.gamemode !== SPECTATOR) return { ...p.entity.position, yaw: p.entity.yaw, pitch: p.entity.pitch };
+    }
+    return undefined;
+  }
+
+  private distances(from: { x: number; y: number; z: number }, me: string): { name: string; distance: number }[] {
+    const out: { name: string; distance: number }[] = [];
+    const d = (p: { x: number; y: number; z: number }) => Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z);
+    for (const b of this.o.bots) if (b.entity) out.push({ name: b.username, distance: d(b.entity.position) });
+    for (const h of this.o.humans) if (h !== me) { const s = this.sighting(h); if (s) out.push({ name: h, distance: d(s) }); }
+    return out.sort((a, b) => a.distance - b.distance);
+  }
+
+  /** Is every person online? */
+  online(): string[] {
+    const eye = this.o.bots[0];
+    return this.o.humans.filter((h) => !!eye.players[h]);
+  }
+
+  /** Waits until every person has joined, up to `seconds`; returns who is still missing. */
+  async waitForAll(seconds: number, tell: (missing: string[]) => void): Promise<string[]> {
+    const until = Date.now() + seconds * 1000;
+    let told = 0;
+    for (;;) {
+      const missing = this.o.humans.filter((h) => !this.online().includes(h));
+      if (!missing.length || Date.now() >= until) return missing;
+      if (Date.now() - told > 15_000) { tell(missing); told = Date.now(); }
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+
+  start(): void {
+    const { bots, log } = this.o;
+    const eye = bots[0];
+    for (const h of this.o.humans) log.event({ type: "join", agent: h, human: true });
+    const onChat = (from: string, text: string) => {
+      if (!this.isHuman(from)) return;
+      const pos = this.sighting(from);
+      const r = this.o.sayRadius;
+      const heard = r !== undefined && pos ? this.distances(pos, from).filter((p) => p.distance <= r).map((p) => p.name) : undefined;
+      this.act(from, { action: "say", text }, `said "${text}"`, heard ? { heard } : {});
+    };
+    eye.on("chat", onChat);
+    this.off.push(() => eye.off("chat", onChat));
+    for (const b of bots) {
+      const onWhisper = (from: string, text: string) => { if (this.isHuman(from)) this.act(from, { action: "whisper", player: b.username, text }, `whispered to ${b.username}: "${text}"`); };
+      const onCollect = (collector: { username?: string; id: number }, collected: { id: number }) => {
+        if (!this.isHuman(collector.username) || this.seenDrops.has(collected.id)) return;
+        this.seenDrops.add(collected.id);
+        const item = (collected as unknown as { getDroppedItem?: () => { name: string; count: number } | null }).getDroppedItem?.();
+        if (item) this.act(collector.username, { action: "pick_up", item: item.name, count: item.count }, `picked up ${item.count} ${item.name}`);
+      };
+      b.on("whisper", onWhisper);
+      b.on("playerCollect", onCollect as never);
+      this.off.push(() => { b.off("whisper", onWhisper); b.off("playerCollect", onCollect as never); });
+    }
+    this.readStatus();
+    this.timers.push(setInterval(() => this.observe(), this.o.observeMs ?? 2000));
+    this.timers.push(setInterval(() => this.readStatus(), this.o.statusMs ?? 10_000));
+  }
+
+  private readStatus(): void {
+    for (const h of this.o.humans) {
+      try {
+        const s = this.status.get(h)!;
+        s.inventory = parseInventory(this.o.rcon(`data get entity ${h} Inventory`));
+        s.health = parseNumber(this.o.rcon(`data get entity ${h} Health`)) ?? s.health;
+        s.food = parseNumber(this.o.rcon(`data get entity ${h} foodLevel`)) ?? s.food;
+      } catch { /* offline for a moment: keep the last reading */ }
+    }
+  }
+
+  private observe(): void {
+    const eye = this.o.bots[0];
+    for (const h of this.o.humans) {
+      const pos = this.sighting(h);
+      if (!pos) continue; // no agent can see the person now
+      const sum = this.sums.get(h)!, s = this.status.get(h)!;
+      sum.steps++;
+      const observation: Observation = {
+        t: this.now(), position: { x: pos.x, y: pos.y, z: pos.z }, health: s.health, food: s.food,
+        timeOfDay: eye.time?.timeOfDay ?? 0, inventory: s.inventory, nearbyBlocks: {},
+        nearbyPlayers: this.distances(pos, h), chat: [], look: { yaw: pos.yaw, pitch: pos.pitch },
+      };
+      this.o.log.event({ type: "observation", agent: h, human: true, step: sum.steps, observation });
+    }
+  }
+
+  /** Stops recording; returns each person's summary, with the final inventory read by command. */
+  end(): (AgentSummary & { human: true })[] {
+    if (this.ended) return this.ended;
+    for (const t of this.timers) clearInterval(t);
+    for (const f of this.off) f();
+    this.readStatus();
+    return this.ended = this.o.humans.map((h) => {
+      const sum = this.sums.get(h)!;
+      sum.finalInventory = this.status.get(h)!.inventory;
+      this.o.log.event({ type: "agent_end", agent: h, human: true, steps: sum.steps });
+      return { ...sum, human: true as const };
+    });
+  }
+}
