@@ -319,6 +319,18 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
   is sequential and so exact given the replies. Minecraft branching is written down, not built.
   Tested with Qwen (no record): a holder removed just before her first word stopped the spread (0 of 5
   reached); the unchanged control at salt 0 repeated the parent exactly on the live model.
+- **Large populations in text** (2026-12-07; Álvaro: "keep developing the engine and everything around
+  it"). `scenarios/diffusion-50.json` and `diffusion-100.json` run in the text twin; costs and levers
+  in `docs/text-twin.md`, Scale. On this GPU a simulated minute costs 1.7 min of wall time with 12
+  agents, 11.6 with 50 (on a shared server) and 15 with 100: the GPU's prompt throughput (about 6,500
+  tokens a second, 1,800 tokens a call, 30 calls per agent per simulated minute) is the limit. Built
+  for it: `twin: { windowMs }` (agents due on the same window boundary act together, so their calls
+  run in parallel, and in agent order, so a branch still replays exactly; `src/sim/clock.ts`),
+  `LLM_CONCURRENCY` (calls in flight, 8 by default), the prompt names the 12 nearest players and
+  counts the rest, the terminal prints the judge's long pair tables as their 20 largest, the replay
+  page no longer spreads every event into one call (Node overflows past about 120,000 events: a long
+  run of 100 agents), and `memorySteps: 0` now remembers nothing (it kept everything). A test, not an
+  experiment.
 
 ## Known rough edges
 

@@ -20,10 +20,15 @@ export interface Observation {
 
 const r = (n: number) => Math.round(n);
 
+/** The nearest players named in the prompt; the rest are counted. The log keeps them all (the judge's
+ *  co-presence reads them). A village of 100 would otherwise name 99 people at every step. */
+export const PLAYERS_SHOWN = 12;
+
 export function renderObservation(o: Observation): string {
   const inv = Object.entries(o.inventory).map(([k, v]) => `${k} x${v}`).join(", ") || "empty";
   const blocks = Object.entries(o.nearbyBlocks).map(([k, v]) => `${k} x${v}`).join(", ") || "nothing notable";
-  const players = o.nearbyPlayers.map((p) => `${p.name} (${r(p.distance)} m)`).join(", ") || "nobody in sight";
+  const shown = o.nearbyPlayers.slice(0, PLAYERS_SHOWN), more = o.nearbyPlayers.length - shown.length;
+  const players = (shown.map((p) => `${p.name} (${r(p.distance)} m)`).join(", ") || "nobody in sight") + (more > 0 ? `, and ${more} more further away` : "");
   const chat = o.chat.length ? o.chat.map((c) => `  ${c.from}${c.private ? " (to you only)" : ""}: ${c.text}`).join("\n") : "  (silence)";
   const lines = [
     `Position: ${r(o.position.x)} ${r(o.position.y)} ${r(o.position.z)} | health ${r(o.health)}/20 | food ${r(o.food)}/20 | ${o.timeOfDay < 12000 ? "day" : "night"}`,

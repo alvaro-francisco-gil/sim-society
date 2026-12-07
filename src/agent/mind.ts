@@ -139,7 +139,7 @@ export class LlmMind {
         messages.push({ role: "assistant", content: res.text }, { role: "user", content: `That reply was not usable (${error}). Answer again with one valid JSON action only.` });
       }
     }
-    this.history = this.history.slice(-2 * this.c.memorySteps);
+    this.history = this.c.memorySteps > 0 ? this.history.slice(-2 * this.c.memorySteps) : []; // slice(-0) keeps everything
     return step;
   }
 }

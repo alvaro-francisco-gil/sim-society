@@ -47,6 +47,37 @@ describe("the virtual clock", () => {
     expect(seenByB).toBe(50); // b woke at 50 only after a began its own sleep: a's wait cost no virtual time
     expect(c.now()).toBe(100);
   });
+
+  it("with a window, ends every sleep on a boundary and wakes everyone due there together", async () => {
+    const c = new VirtualClock(1000, 0, 450), woke: string[] = [];
+    let inFlight = 0, most = 0;
+    const agent = async (name: string, ms: number) => {
+      c.enter();
+      try {
+        await c.sleep(ms);
+        woke.push(`${name}@${c.now() - 1000}`);
+        inFlight++; most = Math.max(most, inFlight);
+        await new Promise((r) => setTimeout(r, 20)); // a model call: wall time, no virtual time
+        inFlight--;
+        await c.sleep(10);
+      } finally { c.leave(); }
+    };
+    await Promise.all([agent("a", 100), agent("b", 300), agent("c", 450), agent("d", 451)]);
+    expect(woke).toEqual(["a@450", "b@450", "c@450", "d@900"]);
+    expect(most).toBe(3); // a, b and c called the model at once
+    expect(c.now() - 1000).toBe(1350); // d's last sleep (10 ms) also ended on a boundary
+  });
+
+  it("without a window, wakes one at a time even when sleeps end together", async () => {
+    const c = new VirtualClock(0, 0);
+    let inFlight = 0, most = 0;
+    const agent = async () => {
+      c.enter();
+      try { await c.sleep(100); inFlight++; most = Math.max(most, inFlight); await new Promise((r) => setTimeout(r, 10)); inFlight--; await c.sleep(1); } finally { c.leave(); }
+    };
+    await Promise.all([agent(), agent(), agent()]);
+    expect(most).toBe(1);
+  });
 });
 
 describe("the text grove", () => {

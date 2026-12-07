@@ -5,14 +5,14 @@ import { describe, expect, it } from "vitest";
 import { actionDocs, parseDecision } from "../src/agent/actions.js";
 import { LlmMind } from "../src/agent/mind.js";
 import { Notebook } from "../src/agent/notebook.js";
-import { Observation, renderObservation } from "../src/agent/observation.js";
+import { Observation, PLAYERS_SHOWN, renderObservation } from "../src/agent/observation.js";
 import { ScriptedBackend } from "../src/llm/scripted.js";
 import { RunLog } from "../src/sim/log.js";
 import { Body, Phase, runScenario } from "../src/sim/run.js";
 import { Teach, applyRule, briefs, describePattern, describeRule, padView, patternFor, ruleFor, skillFor, wrongPattern, wrongRule } from "../src/sim/teach.js";
 import { WOOL } from "../src/world/minecraft/pad.js";
 import { Scenario, loadScenario } from "../src/sim/scenario.js";
-import { compareRuns } from "../src/sim/compare.js";
+import { compareRuns, pairs } from "../src/sim/compare.js";
 import { JUDGE_VERSION, gini, judge } from "../src/judge/metrics.js";
 
 const obs = (over: Partial<Observation> = {}): Observation => ({
@@ -55,6 +55,13 @@ describe("renderObservation", () => {
     expect(text).toContain("Bruno (3 m)");
     expect(text).toContain("Inventory: empty");
   });
+  it("names the nearest players only, and counts the rest", () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({ name: `P${i}`, distance: i + 1 }));
+    const text = renderObservation(obs({ nearbyPlayers: many }));
+    expect(text).toContain(`P${PLAYERS_SHOWN - 1} (${PLAYERS_SHOWN} m), and ${30 - PLAYERS_SHOWN} more further away`);
+    expect(text).not.toContain(`P${PLAYERS_SHOWN} (`);
+    expect(renderObservation(obs({ nearbyPlayers: many.slice(0, PLAYERS_SHOWN) }))).not.toContain("more further away");
+  });
   it("marks whispers as private and lists what was seen", () => {
     const text = renderObservation(obs({ chat: [{ from: "Bruno", text: "psst", t: 1, private: true }], seen: ["Bruno picked up 2 oak_log"] }));
     expect(text).toContain("Bruno (to you only): psst");
@@ -88,6 +95,13 @@ describe("LlmMind", () => {
     const mind = new LlmMind(llm, config);
     for (let i = 0; i < 5; i++) await mind.decide(obs());
     expect(seen).toEqual([1, 3, 5, 5, 5]);
+  });
+  it("remembers nothing with memorySteps 0", async () => {
+    const seen: number[] = [];
+    const llm = new ScriptedBackend("t", (req) => { seen.push(req.messages.length); return '{"action":"wait","seconds":1}'; });
+    const mind = new LlmMind(llm, { ...config, memorySteps: 0 });
+    for (let i = 0; i < 3; i++) await mind.decide(obs());
+    expect(seen).toEqual([1, 1, 1]);
   });
 });
 
@@ -389,5 +403,13 @@ describe("protocol noise", () => {
     const partial = Object.assign(new Error("Parse error for play.toClient : Read error"), { partialReadError: true });
     expect(isPartialRead(partial)).toBe(true);
     expect(isPartialRead(new Error("connect ECONNREFUSED 127.0.0.1:25565"))).toBe(false);
+  });
+});
+
+describe("pairs (the judge's tables in the terminal)", () => {
+  it("prints a short table whole and a long one as its largest entries", () => {
+    expect(pairs({ "Ana|Bruno": 0.5 })).toBe('{"Ana|Bruno":0.5}');
+    const many = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`A${i}|B`, i]));
+    expect(pairs(many, 3)).toBe('30 pairs, the largest {"A29|B":29,"A28|B":28,"A27|B":27}');
   });
 });

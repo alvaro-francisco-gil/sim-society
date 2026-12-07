@@ -7,7 +7,7 @@ import { helloPolicy } from "../llm/scripted.js";
 import { runInMinecraft, stage } from "./minecraft-run.js";
 import { runInText } from "./text-run.js";
 import { loadScenario } from "./scenario.js";
-import { compareRuns, readTraces } from "./compare.js";
+import { compareRuns, pairs, readTraces } from "./compare.js";
 import { judgeRun } from "../judge/metrics.js";
 import { writeView } from "./view.js";
 import { writeRunsIndex } from "./runs.js";
@@ -47,6 +47,8 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
 function openAi(model: string, baseUrl: string): LlmBackend {
   return new OpenAiCompatibleBackend({
     baseUrl, model, apiKey: env("LLM_API_KEY", "local"),
+    // How many model calls are in flight at once; a shared server may want fewer.
+    concurrency: Number(env("LLM_CONCURRENCY", "8")),
     // Qwen3 thinks before answering unless told not to; one action does not need it.
     extraBody: /qwen3/i.test(model) ? { chat_template_kwargs: { enable_thinking: false } } : undefined,
   });
@@ -158,7 +160,7 @@ async function main(): Promise<void> {
   for (const s of summaries)
     console.log(`  ${s.name}: ${s.steps} steps, actions ${JSON.stringify(s.actions)}, ${s.failedActions} failed, ${s.noDecision} without a decision, inventory ${JSON.stringify(s.finalInventory)}`);
   const j = judgeRun(dir);
-  console.log(`  judge v${j.judgeVersion}: gifts ${JSON.stringify(j.gifts)}, conversation ${JSON.stringify(j.conversation)}, together ${JSON.stringify(j.copresence)}, commons ${JSON.stringify(j.commons)}, inequality ${j.inequality}`);
+  console.log(`  judge v${j.judgeVersion}: gifts ${pairs(j.gifts)}, conversation ${pairs(j.conversation)}, together ${pairs(j.copresence)}, commons ${JSON.stringify(j.commons)}, inequality ${j.inequality}`);
   if (j.teaching) console.log(`  teaching (${j.teaching.condition}, seed ${j.teaching.seed}): ${JSON.stringify(j.teaching.mean)}, chance ${j.teaching.chance}`);
   console.log(`log: ${dir}`);
   console.log(`replay: file://${writeView(dir)}`);
