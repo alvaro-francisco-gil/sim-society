@@ -119,6 +119,22 @@ describe("a body in the text world", () => {
     expect((await act(clock, ana, { action: "place_at", block: "green_wool", slot: 2 })).message).toBe("you have no green_wool");
   });
 
+  it("refuses a block a slot already holds, and says when the pad is full", async () => {
+    const { clock, ana } = world();
+    const pad = new TextPad("p", { x: 0, z: -2 }, 2);
+    ana.pads = [pad];
+    ana.give("red_wool", 3);
+    await act(clock, ana, { action: "place_at", block: "red_wool", slot: 1 });
+    expect(await act(clock, ana, { action: "place_at", block: "red_wool", slot: 1 })).toEqual({
+      ok: false, message: "slot 1 already has red_wool, so nothing changed; 1 of 2 slots filled, empty: 2",
+    });
+    await act(clock, ana, { action: "place_at", block: "red_wool", slot: 2 });
+    const full = await act(clock, ana, { action: "place_at", block: "red_wool", slot: 2 });
+    expect(full.ok).toBe(false);
+    expect(full.message).toMatch(/^slot 2 already has red_wool, so nothing changed; the pad is full \(2 of 2 slots filled\)/);
+    expect(ana.count("red_wool")).toBe(1);
+  });
+
   it("lays a whole pattern in one action, checks it can before laying any, and charges each block", async () => {
     const { clock, ana } = world();
     const pad = new TextPad("p", { x: 0, z: -2 }, 4);

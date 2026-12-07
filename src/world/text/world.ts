@@ -13,6 +13,7 @@ import type { ActionResult, Body } from "../../sim/run.js";
 import { TEXT_TIMING, TextTiming, walkMs } from "./timing.js";
 import { addressee, yawToward } from "../../analysis/look.js";
 import { type Hearing, heardMessage } from "../hearing.js";
+import { slotAlreadyHolds } from "../pad-rules.js";
 
 /** The plane's ground level: agents' feet are one above it, as on flat Minecraft ground. */
 export const GROUND_Y = 64;
@@ -289,7 +290,7 @@ export class TextBody implements Body {
         if (!pad) throw new Error("there is no pad near you");
         if (!Number.isInteger(a.slot) || a.slot < 1 || a.slot > pad.n) throw new Error(`the pad has slots 1 to ${pad.n}, not ${a.slot}`);
         if (this.count(a.block) < 1) throw new Error(`you have no ${a.block}`);
-        if (pad.slots[a.slot - 1] === a.block) return { ms: t.refusedMs, commit: () => ({ ok: true, message: `slot ${a.slot} already holds ${a.block}` }) };
+        if (pad.slots[a.slot - 1] === a.block) throw new Error(slotAlreadyHolds(pad.slots, a.slot, a.block));
         return { ms: t.placeAtMs, commit: () => { this.putIn(pad, a.block, a.slot); return { ok: true, message: `you put ${a.block} in slot ${a.slot}` }; } };
       }
       case "place_pattern": {

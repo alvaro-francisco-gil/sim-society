@@ -1,0 +1,31 @@
+{
+  "id": "diffusion-population",
+  "description": "The spread of a skill through a drawn population: one villager knows the rule, seven more are drawn with a seed, differing in how much they talk and whether they have laid pads before. A plumbing scenario until an experiment record names it.",
+  "world": "You live in a village whose people lay patterns of coloured wool on pads, following the village's rule. Each pad has numbered slots. Each villager has a home; a voice carries only a few blocks, so to talk with someone you go to them.",
+  "agents": [
+    { "name": "Ana", "description": "You are curious." }
+  ],
+  "population": {
+    "seed": 0,
+    "count": 8,
+    "description": "You are a villager.",
+    "traits": [
+      { "name": "talk", "values": [
+        { "value": "quiet", "weight": 1, "text": "You rarely start a conversation." },
+        { "value": "average", "weight": 2, "text": "" },
+        { "value": "talkative", "weight": 1, "text": "You like to chat with whoever is near." }
+      ] },
+      { "name": "pads-before", "values": [
+        { "value": "never", "weight": 3, "text": "" },
+        { "value": "once", "weight": 1, "text": "You have laid a pad once before.", "notes": ["A pad is laid one block per slot, from slot 1 to the last."] }
+      ] }
+    ]
+  },
+  "setup": ["time set day", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "weather clear"],
+  "spread": { "biome": "minecraft:plains", "radius": 5 },
+  "hearing": { "sayRadius": 6 },
+  "diffusion": { "holder": "Ana", "level": 1, "seed": 0, "slots": 9, "kinds": 4, "mingleSeconds": 150, "testSeconds": 90, "homeSpacing": 8 },
+  "budget": { "seconds": 240, "stepsPerAgent": 800 },
+  "mind": { "memorySteps": 8, "temperature": 0.7 },
+  "actionTimeoutSeconds": 20
+}

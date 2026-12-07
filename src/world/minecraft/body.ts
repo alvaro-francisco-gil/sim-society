@@ -7,6 +7,7 @@ import { ChatLine, Observation } from "../../agent/observation.js";
 import { addressee } from "../../analysis/look.js";
 import { solidBlocksOnLine } from "../beacons.js";
 import { type Hearing, heardMessage } from "../hearing.js";
+import { slotAlreadyHolds } from "../pad-rules.js";
 import { groundY } from "./grove.js";
 import { Pad } from "./pad.js";
 
@@ -240,12 +241,16 @@ export class MinecraftBody {
   }
 
   /** Puts one block into one slot of a pad: walks to the slot, digs out what is there, places. */
-  private async placeAt(pad: Pad, block: string, slot: number): Promise<string> {
+  /** lenient: a slot that already holds the block is fine, as when place_pattern lays the whole pad. */
+  private async placeAt(pad: Pad, block: string, slot: number, lenient = false): Promise<string> {
     const b = this.bot;
     const at = pad.slot(slot);
     const item = this.mc.itemsByName[block];
     if (!item || this.count(block) < 1) throw new Error(`you have no ${block}`);
-    if (b.blockAt(at)?.name === block) return `slot ${slot} already holds ${block}`;
+    if (b.blockAt(at)?.name === block) {
+      if (lenient) return `slot ${slot} already holds ${block}`;
+      throw new Error(slotAlreadyHolds(pad.read(b), slot, block));
+    }
     const stand = pad.standFor(slot);
     if (b.entity.position.distanceTo(stand) > 1.5) await this.walk(new goals.GoalNear(stand.x, stand.y, stand.z, 1), this.walkMs);
     const there = b.blockAt(at);
@@ -389,7 +394,7 @@ export class MinecraftBody {
         let laid = 0;
         for (const [i, block] of a.blocks.entries()) {
           if (block === "empty") continue;
-          await this.placeAt(pad, block, i + 1);
+          await this.placeAt(pad, block, i + 1, true);
           laid++;
         }
         return { ok: true, message: `you laid ${laid} blocks on slots 1 to ${a.blocks.length}` };

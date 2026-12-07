@@ -135,8 +135,9 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   // Every agent's mind, notebook and tally live for the whole run, across phases.
   const agents = o.bodies.map((body, idx) => {
     const persona = s.agents.find((a) => a.name === body.name)!;
-    // A notebook when the agent can write in one.
-    const notebook = !s.actions || s.actions.includes("note") || phases ? new Notebook() : undefined;
+    // A notebook when the agent can write in one, or starts with notes in it.
+    const notebook = !s.actions || s.actions.includes("note") || phases || persona.notes?.length ? new Notebook() : undefined;
+    for (const n of persona.notes ?? []) notebook!.add(n);
     const mind = new LlmMind(o.agentBackends?.[body.name] ?? o.backend, {
       persona, world: s.world, memorySteps: s.mind.memorySteps, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: s.actions, notebook,
     });
