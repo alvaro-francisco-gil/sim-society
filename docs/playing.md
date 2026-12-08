@@ -19,7 +19,8 @@ to people is `docs/plans/ideas/people-play-the-features.md`.
    comma-separated, as shown in their launcher) and `PLAY_OPS` to your own name. Each must be
    a real Minecraft Java account: the server looks every name up and will not start on one it
    cannot find.
-2. Make a free account at [playit.gg](https://playit.gg), add an agent of type Docker and copy
+2. Make a free account at [playit.gg](https://playit.gg) and verify its email (until then the
+   tunnel accepts no players), add an agent of type Docker and copy
    its secret key into `.env` as `PLAYIT_SECRET_KEY`.
 3. `pnpm play:up`. On playit.gg, add a tunnel: type *Minecraft Java*, local address
    `127.0.0.1`, local port `25566`. playit.gg shows its public address (like `name.playit.gg`):
