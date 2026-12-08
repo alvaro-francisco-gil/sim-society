@@ -56,6 +56,21 @@ Qwen3-4B, `scenarios/chain.json` (talk, level 1, seed 0): all four links laid th
 Level 1 is easy for a 4B model told the rule. The decay a chain is built to show needs harder levels
 or longer chains. Run `20261208-091237-chain-text-openai-s0-8f2a`.
 
+Harder levels, same day (`--set chain.level=…`, seed 0; tests, no record):
+
+| Level, mode | Ana → Bruno → Carla → Dario | Run |
+|---|---|---|
+| 2, talk | 1 → 0.33 → 0.33 → 0.22 | the run after `…092453…` |
+| 3, talk | 1 → 0.22 → 0.22 → 0.22 | `20261208-092212-chain-text-openai-s0-d86e` |
+| 3, show | 1 → 0.22 → 0.33 → 0.33 | `20261208-092453-chain-text-openai-s0-8e86` |
+
+From level 2 the rule is lost at the first hand-over, and the log shows where: Ana told it almost
+right ("repeat yellow, red, green, and then blue for the last slot"), Bruno wrote it down as a cycle
+of four ("yellow, red, green, blue repeated") and laid that, which matches the true pad on 3 of 9
+slots. Ana then praised a pad she had not checked. So at Qwen3-4B the chain shows a cliff, not a
+decay; a gentler curve needs level 1½ (an end block without the reversal is level 2), longer lessons,
+a learner who must lay the practice pad before the lesson ends, or a stronger model.
+
 ## Not built
 
 - **Minecraft.** The runner refuses a chain for now. It would need test pads per link, the practice
