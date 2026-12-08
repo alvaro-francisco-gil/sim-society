@@ -20,3 +20,6 @@ only, never a paper's text or tables. What the field knows per task is in [../so
 | collins-2004-interaction-ritual-chains | Interaction Ritual Chains (book) | academy | [digest](collins-2004-interaction-ritual-chains.md) |
 | rosa-2019-resonance | Resonance: A Sociology of Our Relationship to the World (book) | academy | [digest](rosa-2019-resonance.md) |
 | piatti-2024-govsim | Cooperate or Collapse: Emergence of Sustainable Cooperation in a Society of LLM Agents (GovSim) | commons | [digest](piatti-2024-govsim.md) |
+| meyerslevy-2007-ceiling-height | The Influence of Ceiling Height: The Effect of Priming on the Type of Processing That People Use | place | [digest](meyerslevy-2007-ceiling-height.md) |
+| piff-2015-awe-prosocial | Awe, the Small Self, and Prosocial Behavior | place | [digest](piff-2015-awe-prosocial.md) |
+| barrett-2015-classroom-design | The impact of classroom design on pupils' learning: final results of a holistic, multi-level analysis | place, academy | [digest](barrett-2015-classroom-design.md) |

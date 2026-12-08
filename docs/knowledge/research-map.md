@@ -26,6 +26,7 @@ The human sets the phase in [directions.md](directions.md).
 | method | no-teacher | Control: nobody teaches |
 | method | wrong-teacher | Control: the teacher teaches a wrong version |
 | method | structure | An academy or commons condition (rules, rooms, timetable, roles) |
+| method | place | The built environment is the condition (field, shed, hall), all else fixed (D-place) |
 | method | census | Counting or describing runs; not a model experiment |
 | setting | minecraft | The embodied world |
 | setting | text | The text twin: same scenario, no body |
@@ -66,11 +67,11 @@ Current run: 3 in teach-skill/told/minecraft.
 
 ### task × method (model experiments; * thin, under 2)
 
-| task \ method | dialogue | manual | told | demonstration | no-teacher | wrong-teacher | structure |
-|---|---|---|---|---|---|---|---|
-| teach-skill | 1* | 0 | 4 | 0 | 2 | 0 | 0 |
-| academy | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| commons | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| task \ method | dialogue | manual | told | demonstration | no-teacher | wrong-teacher | structure | place |
+|---|---|---|---|---|---|---|---|---|
+| teach-skill | 1* | 0 | 4 | 0 | 2 | 0 | 0 | 0 |
+| academy | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| commons | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 ### method × setting (model experiments; * thin, under 2)
 
@@ -83,6 +84,7 @@ Current run: 3 in teach-skill/told/minecraft.
 | no-teacher | 2 | 0 |
 | wrong-teacher | 0 | 0 |
 | structure | 0 | 0 |
+| place | 0 | 0 |
 
 ### Untested assumptions
 
@@ -93,4 +95,7 @@ Current run: 3 in teach-skill/told/minecraft.
 - A-timing-is-noise: real-time races between agents add noise, not bias — setting=minecraft (7 experiments)
 - A-copresence-tracks-interaction: being within 5 blocks of someone tracks interacting with them — task=academy (0 experiments)
 - A-no-theory-performance: agents do not act out a theory because its words are in their prompts — task=academy (0 experiments)
+- A-place-reaches-model: a language model's behaviour changes with where it is told, or perceives, that it is — method=place (0 experiments)
+- A-place-description-neutral: a physical-only description of a building carries no evaluative cue that does the work — method=place (0 experiments)
+- A-place-not-acoustics: a building's effect is not only the hearing distance and crowding it sets — method=place & setting=minecraft (0 experiments)
 <!-- coverage:end -->

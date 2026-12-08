@@ -33,3 +33,4 @@ social energy (co-presence, shared focus, initiative, solidarity, neutral self-r
 4. **Embodied vs text**: no study runs the same society in an embodied world and as text with a model game master.
 5. **Validity**: models have read the theories; every result needs prompts free of the theories' vocabulary, and two
    model families.
+6. **Place as the manipulated variable.** The building the academy lives in, assigned at random with all else fixed: [place.md](place.md), D-place.

@@ -8,8 +8,12 @@ runs until then; the seven teach-skill records of 2026-12-05 stand as they are.
 | Rank | Direction | Status | Budget | Kill criterion |
 |---|---|---|---|---|
 | 1 | D-teach-skill | blocked: the told ceiling is at chance (needs Álvaro) | 12 experiments, local GPU | the scripted controls cannot separate (see entry) |
-| 2 | D-embodiment | proposed; the text twin is built | 6 experiments | Minecraft and text rank conditions alike in 3 experiments |
-| 3 | D-academy | proposed, gated on D-teach-skill | to set after D-teach-skill | to set with Álvaro |
+| 2 | D-place | proposed (Álvaro, 2026-12-09), gated on buildings | 6 experiments, local GPU, text twin first | no place condition moves a social measure beyond seed spread in 2 experiments (see entry) |
+| 3 | D-embodiment | proposed; the text twin is built | 6 experiments | Minecraft and text rank conditions alike in 3 experiments |
+| 4 | D-academy | proposed, gated on D-teach-skill | to set after D-teach-skill | to set with Álvaro |
+
+D-place is ranked second by Álvaro's stated interest (2026-12-09) and because its social measures do not wait on
+the teach-skill ceiling; its learning experiments do. Álvaro may re-rank.
 
 Done and dropped directions keep their row here; their entries move verbatim to
 [directions-archive.md](directions-archive.md).
@@ -73,4 +77,58 @@ Done and dropped directions keep their row here; their entries move verbatim to
 - **Expected gain:** mechanisms to look for in real settings, and which of them are artefacts of the models.
 - **Kill criterion:** to set with Álvaro.
 - **Gates:** D-teach-skill.
+- **Progress:** (none yet)
+
+### D-place: does the built environment an agent lives and learns in shape how it learns, talks and treats others, and does the effect last after it leaves?
+- **Status:** proposed (2026-12-09); gated on parametric buildings and on Álvaro deciding the research
+- **Approved:** - (asked for by Álvaro, 2026-12-09: "where we are located also influences the people that we are
+  ... I think we need to take into account buildings. I want you to open a interesting question or path, research
+  path over this line"; runs wait for his decision on the research, 2026-12-05)
+- **Budget:** 6 experiments on the local GPU, the text twin first; each at most an hour of runs
+- **Why:** Collins: a place sets co-presence and the barrier, two ingredients of an interaction ritual, whose outcome
+  is emotional energy, Álvaro's "social energy" ([digest](papers/collins-2004-interaction-ritual-chains.md)). Rosa:
+  a room can be a resonance space or a mute one ([digest](papers/rosa-2019-resonance.md)). People in a high room
+  process more relationally ([Meyers-Levy 2007](papers/meyerslevy-2007-ceiling-height.md)); awe at something vast
+  raises helping ([Piff 2015](papers/piff-2015-awe-prosocial.md)); classroom design explains 16% of pupils'
+  progress in the field ([Barrett 2015](papers/barrett-2015-classroom-design.md)). No agent simulation assigns the
+  building as the condition, and whether a model responds to a place at all is untested ([sota/place.md](sota/place.md)).
+  The institutions and the economy (docs/institutions.md, docs/economy.md) give the rules and the giving to cross
+  with the place. Decision it changes: whether buildings become a varied factor in every later setting of
+  D-academy (and the academy is designed as places, not only as rules), or stay scenery fixed across conditions.
+- **Map:** method=place, in cells academy/place/text then academy/place/minecraft, then teach-skill/place; all empty.
+  Tests A-place-reaches-model and A-place-description-neutral first.
+- **Experiments:**
+  1. **Does a model respond to a described place?** The text twin, a small society (4 agents, flat institution, an
+     economy with pay, free time) told only where they are: an open field, a plain shed, a vast hall, and no
+     description, with descriptions physical only and of equal length. 3 seeds each. Measures below.
+  2. **Height only, in Minecraft.** The same society in a shed and a hall with the same footprint, only the ceiling
+     differs (the cathedral-effect analogue), built by the engine's parametric buildings; hearing distance, zone
+     area and agent count fixed. The perception line is generated from the blocks, never evaluative.
+  3. **What lasts, within a run.** A teach-skill lesson in the shed or the hall, the solo test later in a neutral
+     field. Needs students above chance when told the rule (F-small-students-at-chance; the model probe).
+  4. **What lasts, across runs.** The same agents (lives kept across runs) spend day 1 in the hall or the shed and
+     day 2 all in the same neutral place: does day 2 differ by where day 1 was?
+  5. **Building × status of the others present.** 2 × 2: hall or shed, crossed with a population trait making some
+     agents renowned elders or not. Who talks, who gives, who is listened to.
+  6. **Does a model "feel" a building it only reads about?** Description only, blocks only (no description line),
+     both: with D-embodiment, which channel carries any effect.
+- **Measures (all exist):** talk volume, initiative (messages started unprompted) and rhythm and attention
+  (`src/analysis/`); conversation edges and co-presence (the judge); gifts, pay and the money Gini (`economy.json`);
+  teach-skill gains; neutral survey probes without theory words.
+- **Confounds and controls:** evaluative or theory words in descriptions ("grand", "impressive", "awe", "status":
+  physical words only, A-no-theory-performance); description length (equal); crowding and sightlines (same agent
+  count, same footprint in experiment 2); hearing distance (fixed `hearing` radius, or the hall's echo is a second
+  variable); zone sizes (equal open area); build time and pathfinding (agents start inside; walking time measured);
+  a no-description control in every text experiment.
+- **Cost:** parametric buildings with theory-free perception lines (plan `docs/plans/ready/buildings.md`, being
+  written 2026-12-09); lives across runs for experiment 4 (the memory plan); no judge change.
+- **Expected gain:** if a described or built place moves talk or giving, buildings become a factor of every academy
+  design, and the Minecraft world earns its cost for this question; if nothing moves, buildings stay scenery and the
+  academy is studied through rules alone, at this model scale.
+- **Kill criterion:** in experiments 1 and 2, no place condition differs from the no-description control (text) or
+  from the shed (Minecraft) on any of messages per agent-minute, gifts plus pay, or co-presence, by more than the
+  seed-to-seed spread (3 seeds each); or an effect appears only when evaluative words are in the description. Then
+  park until a larger model, and record it as a finding.
+- **Gates:** Álvaro's decision on the research (no records until then); the buildings plan merged; experiment 3 needs
+  a model above chance on the told ceiling; experiment 4 needs lives across runs.
 - **Progress:** (none yet)

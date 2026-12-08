@@ -45,3 +45,23 @@ What our results take for granted and no experiment has tested. Tested ones move
 - **Cells:** task=academy
 - **Rests on it:** D-academy
 - **Test:** the same run with and without theory vocabulary in the prompts
+
+### A-place-reaches-model: a language model's behaviour changes with where it is told, or perceives, that it is
+- **Status:** untested
+- **Cells:** method=place
+- **Rests on it:** D-place
+- **Test:** D-place experiment 1: field, shed, hall and no description in the text twin; any social measure beyond
+  the seed spread
+
+### A-place-description-neutral: a physical-only description of a building carries no evaluative cue that does the work
+- **Status:** untested
+- **Cells:** method=place
+- **Rests on it:** D-place
+- **Test:** the same hall described physically and with evaluative words ("grand"); if only the evaluative version
+  moves behaviour, the effect is the words, not the place
+
+### A-place-not-acoustics: a building's effect is not only the hearing distance and crowding it sets
+- **Status:** untested
+- **Cells:** method=place & setting=minecraft
+- **Rests on it:** D-place
+- **Test:** D-place experiment 2 with the hearing radius and agent count fixed across shed and hall
