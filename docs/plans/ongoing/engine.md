@@ -2,7 +2,7 @@
 
 **Priority:** high
 **Gate:** none
-**Next:** waits on the research Álvaro picks; populations and joining as a player are built
+**Next:** waits on the research Álvaro picks; populations, joining as a player and an economy are built
 
 **Goal.** A world where N open-model agents live, talk and work, with every observation,
 prompt and action logged, cheap to reset and rerun, so agent-research experiments can sit
@@ -336,6 +336,23 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
   page no longer spreads every event into one call (Node overflows past about 120,000 events: a long
   run of 100 agents), and `memorySteps: 0` now remembers nothing (it kept everything). A test, not an
   experiment.
+- **Incentives and an economy** (2026-12-08, `docs/economy.md`, `src/sim/economy.ts`). A scenario's
+  `economy`: a currency per agent and earning rules:
+  - a wage per phase or per minute present;
+  - test slots right, or only those above chance, with a bonus for an exact pad;
+  - a teacher paid per slot each student gained.
+
+  It adds a `pay` action (optionally within a radius) and a World shop (`buy`; `{skill}` sells the
+  run's rule into the notebook).
+  - Payouts follow the run's own events: the pad the world read, scored with the judge's `scoreTest`.
+    The judge is untouched and has no money section: that is a judge change for Álvaro.
+  - It is engine-side, so it is the same in both settings. The Minecraft e2e pays one agent within 6
+    blocks and refuses one 40 blocks away.
+  - `economy.json`, a money column on the runs page, and earnings on the replay.
+  - Smoke run with Qwen (`scenarios/teach-skill-v2-paid.json`, seed 0; no record): the money line was
+    on every step. Nobody paid or bought (the hint cost 8, students held 3), and nobody earned: the
+    post-tests were at or below chance and no student gained, so the teacher's pay stayed 0. The
+    plumbing held; whether agents use money at all is a question for when the research is picked.
 
 ## Known rough edges
 
