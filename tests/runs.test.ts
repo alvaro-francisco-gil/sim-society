@@ -60,7 +60,7 @@ describe("the runs dashboard", () => {
     const root = fakeRuns();
     const dir = join(root, "20261208-090000-village-text-scripted-s0");
     mkdirSync(dir);
-    put(dir, "manifest.json", { scenarioId: "village", lives: { Ana: { life: "village-1/Ana", age: 2 } }, scenario: { agents: [{ name: "Ana" }] } });
+    put(dir, "manifest.json", { scenarioId: "village", lives: { id: "village-1", start: "head", saves: true, agents: { Ana: { life: "village-1/Ana", age: 2, startSha: "abc" } } }, scenario: { agents: [{ name: "Ana" }] } });
     put(dir, "events.jsonl", [{ t: 0, type: "run_start" }, { t: 5, type: "action", agent: "Ana", action: { action: "say", text: "hi" } }, { t: 6, type: "result", agent: "Ana", ok: true }].map((e) => JSON.stringify(e)).join("\n"));
     const r = runRow(dir);
     expect(r.lives).toEqual(["village-1/Ana"]);

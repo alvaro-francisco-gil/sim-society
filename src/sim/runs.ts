@@ -42,7 +42,7 @@ export interface RunRow {
   dirty?: boolean;
   /** How the population developed (analysis.json, else read from the log): the series panel's data. */
   trend?: DevelopmentTrend;
-  /** The lives the run's agents lived (the manifest's `lives`), as "<lives id>/<name>". */
+  /** The lives the run's agents lived (the manifest's `lives.agents`, docs/memory.md), as "<lives id>/<name>". */
   lives?: string[];
   view?: string;
   problem?: string;
@@ -117,7 +117,7 @@ export function runRow(dir: string, id = dir.split("/").filter(Boolean).at(-1)!)
       s[0] += v; s[1]++;
     }
     row.probeMeans = Object.fromEntries(Object.entries(sums).map(([k, [s, n]]) => [k, round(s / n, 2)]));
-    const lives = Object.values(manifest?.lives ?? {}).map((l: any) => String(typeof l === "string" ? l : l?.life ?? "")).filter(Boolean);
+    const lives = Object.values(manifest?.lives?.agents ?? {}).map((l: any) => String(l?.life ?? "")).filter(Boolean);
     if (lives.length) row.lives = lives;
     row.trend = readJson(join(dir, "analysis.json"))?.development ?? trendFromLog(dir);
     if (!manifest) row.problem = "no manifest.json";
