@@ -2,7 +2,7 @@
 
 **Priority:** high (approved by Álvaro, 2026-12-09: "yes to all")
 **Gate:** none for the engine and its plumbing tests; any recorded experiment waits for the research to be decided (2026-12-05)
-**Next:** step 2, the memory stream, on a branch stacked on step 1's
+**Next:** step 3, the skill library, on a branch stacked on step 2's
 
 **Goal.** Today an agent's memory lives within one run: its last `memorySteps` turns, a notebook of about
 1,500 characters, and on multi-day runs a nightly rewrite of it. Nothing survives between runs, nothing is
@@ -76,5 +76,5 @@ GPU lock only if free). Docs: `docs/memory.md`, AGENTS.md layout lines.
 ## Tasks
 
 - [x] Step 1: lives across runs (PR 1)
-- [ ] Step 2: memory stream, retrieval, reflection (PR 2, stacked on PR 1)
+- [x] Step 2: memory stream, retrieval, reflection (PR 2, stacked on PR 1)
 - [ ] Step 3: skill library (PR 3, stacked on PR 2); then retire this plan

@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { Action, ActionName, withActions } from "../agent/actions.js";
-import { LlmMind } from "../agent/mind.js";
+import { LlmMind, MindPart } from "../agent/mind.js";
+import { MemoryStream, StreamState } from "../agent/memory-stream.js";
 import { Notebook } from "../agent/notebook.js";
 import { Observation } from "../agent/observation.js";
 import { LlmBackend } from "../llm/backend.js";
@@ -200,8 +201,10 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     if (returning && life?.notebook) notebook!.restore(life.notebook);
     else for (const n of notes) notebook!.add(n);
     const own = o.agentBackends?.[body.name] ?? o.backend;
+    const kept = returning ? life?.mind ?? {} : {};
+    const parts: MindPart[] = s.mind.stream ? [new MemoryStream(s.mind.stream, kept.stream as StreamState | undefined)] : [];
     const mind = new LlmMind(o.wrapBackend ? o.wrapBackend(body.name, own) : own, {
-      persona, world: s.world, memorySteps: s.mind.memorySteps, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: withActions(s.actions, trading), notebook,
+      persona, world: s.world, memorySteps: s.mind.memorySteps, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: withActions(s.actions, trading), notebook, parts,
     });
     const sum: AgentSummary = { name: body.name, steps: 0, actions: {}, failedActions: 0, noDecision: 0, llmCalls: 0, llmMs: 0, inputTokens: 0, outputTokens: 0, finalInventory: {} };
     // Probes at set times fall due here, and are asked at the agent's next step.
@@ -250,6 +253,14 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
       for (const p of probes) if (p.afterPhases.includes(phase) && (!p.agents || p.agents.includes(a.body.name))) await ask(a, p, `after ${phase}`);
     }));
   };
+  /** What the mind's parts ask out of turn (a memory stream's reflection): thinking takes its time. */
+  const tend = async (a: Agent): Promise<void> => {
+    for (const r of await a.mind.tend()) {
+      const { replies, ...rest } = r;
+      log.event({ type: "memory", agent: a.body.name, step: a.sum.steps, ...rest, ...(r.error ? { replies } : {}) });
+      await clock.think([r.latencyMs]);
+    }
+  };
   /** Night: the world says so, each agent may rewrite its notebook, and notebooks are wiped for a control. */
   const night = async (n: { day: number; of: number }): Promise<void> => {
     announce(`Night falls: day ${n.day} of ${n.of} is over.`);
@@ -273,6 +284,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     try {
       while (sum.steps < s.budget.stepsPerAgent && clock.now() < until && !removed.has(body.name)) {
         await askDue(a);
+        await tend(a);
         sum.steps++;
         const obs = body.observe(a.last);
         if (bank) obs.purse = bank.view(body.name);
@@ -378,7 +390,8 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     log.event({ type: "agent_end", agent: a.body.name, steps: a.sum.steps });
   }
   if (lives) {
-    const ends = Object.fromEntries(agents.map((a): [string, LifeState] => [a.body.name, a.notebook ? { notebook: a.notebook.state() } : {}]));
+    const parts = (a: Agent) => (s.mind.stream ? { mind: a.mind.parts() } : {});
+    const ends = Object.fromEntries(agents.map((a): [string, LifeState] => [a.body.name, { ...(a.notebook ? { notebook: a.notebook.state() } : {}), ...(parts(a)) }]));
     const run = { runId: o.runId, scenarioId: s.id, setting: String(o.world.kind ?? "minecraft"), startedAt: manifest.startedAt, endedAt: new Date(clock.now()).toISOString() };
     for (const r of lives.save(run, ends)) log.event({ type: "life", life: lives.starts[r.agent].life, ...r });
   }
