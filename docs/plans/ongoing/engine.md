@@ -370,6 +370,23 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
     against a shuffled-pairs baseline.
   - Plumbing check with Qwen3-4B on diffusion: reports only 3 to 5, and r 0.32 inside the baseline
     (0.21 to 0.46).
+- **Institutions** (2026-12-08, `src/sim/institution.ts`, `docs/institutions.md`). A scenario's
+  `institution` sets rules one switch at a time:
+  - roles, assigned, read from a population trait, or chosen by each agent at the start;
+  - actions by role;
+  - speech that is flat, hierarchical (only the lead speaks to all; the others whisper to the lead) or
+    a whitelist of whom each role may address;
+  - a timetable of periods, each announced by the World, with its own actions, speech and open zones.
+
+  A refused action is told to the agent, costs a second, is logged with its rule, and is counted in
+  `institution.json`. The runs page has a `refused` column, and the replay shows roles and periods.
+  - Both settings. The Minecraft e2e refuses a walk into a closed hall and allows it once the hall
+    opens.
+  - Smoke run with Qwen (`scenarios/institution-lecture.json`, seed 0; a test, no record): a lecture
+    under a hierarchy, then free time with the hall closed. Students' public words in the lecture
+    were refused 13 times and the teacher's never. In free time agents walked back to the closed hall
+    100 times, refused each time, though the World had announced it closed and every prompt named
+    the open places: the 4B model does not follow a place rule from the prompt alone.
 
 ## Known rough edges
 

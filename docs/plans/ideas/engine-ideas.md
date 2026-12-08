@@ -13,6 +13,4 @@ Done).
 - **Hearing per room.** Hearing by distance is built (engine.md, Done); hearing bounded by a zone's walls in the
   text twin (which has none) is not.
 
-- **Institutions as rules on zones and time.** A timetable, rooms open only at set hours, roles assigned or chosen,
-  flat or hierarchical (who may speak to whom). The academy's structures, one switch at a time.
 - **A shift-tolerant score** (stops for Álvaro: a judge change): credit for the right rhythm laid one slot off.

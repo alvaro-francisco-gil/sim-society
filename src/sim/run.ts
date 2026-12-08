@@ -303,6 +303,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
       if (r.answer) inst.roles.set(a.body.name, r.answer);
       log.event({ type: "institution", kind: "choice", agent: a.body.name, question: chosen.question, ...rest, ...(r.error ? { replies } : {}) });
     }
+    for (const a of agents) inst.roles.set(a.body.name, inst.roleOf(a.body.name)); // the default, written down
     log.event({ type: "institution", kind: "roles", roles: Object.fromEntries(agents.map((a) => [a.body.name, inst.roleOf(a.body.name)])) });
     // Without a timetable the rules hold the whole run: each agent is told its role once.
     if (!s.institution!.timetable.length) for (const a of agents)
