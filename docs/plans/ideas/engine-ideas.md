@@ -22,7 +22,4 @@ Done).
   between co-present agents: contagion measured, not assumed.
 - **Transmission chains.** A skill passed A → B → C → D, each learning only from the one before: how fidelity decays
   with each hand-over, and whether demonstration decays slower than talk.
-- **Human in the loop.** Álvaro, or a guest, joins as teacher or student; the same judge grades the human.
-- **A dashboard across runs.** Every run's headline numbers in one page, filterable by scenario, model and
-  setting, linking each run's replay.
 - **A shift-tolerant score** (stops for Álvaro: a judge change): credit for the right rhythm laid one slot off.
