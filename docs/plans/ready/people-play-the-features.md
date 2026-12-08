@@ -1,0 +1,58 @@
+# People play the features: the economy, institutions and the rest, for humans too
+
+**Priority:** high (Álvaro's next step after the play world, 2026-12-08)
+**Gate:** none
+**Next:** step 1 (people in a run on this PC); step 2 (friends through a proxy) after Álvaro has tried it
+
+**Goal.** What we design for agents is playable by people with an ordinary Minecraft client:
+a person has a balance, pays, buys, holds a role, is bound by a zone or a timetable, exactly as
+an agent is. Álvaro: "i want the tools that i design for agents to be playable for normal users too."
+Approved 2026-12-08 ("go", all picks below), with: "design in mind so in the future we could be able
+also to interact with agents real time ideally".
+
+## Design: one implementation, two kinds of player
+
+People reach the same engine code, not a server plugin copy of it. A person in a run (`humans`) is
+one more holder in the run's `Bank` and one more player under its `InstitutionRules`. What they do in
+their own client is turned into the same `Action` an agent sends (`pay`, `buy`, `say`, `whisper`, a
+`go_to` into a zone) and goes through the same checks, logs and refusals, marked `human: true`.
+
+Built so live play grows from it: the person side is an action source beside the agents' loops,
+reading the world as it happens (chat, positions), never a replay or a batch. A long-lived host,
+voice or a web front end later feed the same actions in.
+
+## Step 1: people in a run on this PC (decided 2026-12-08)
+
+1. **Acting: chat commands.** `!pay Ana 3`, `!buy hint`, `!shop`, `!money`, `!role`, `!help`;
+   `!shop` and `!help` print click-to-fill buttons. Agents never hear a line starting with `!`.
+   (`/trigger` was dropped: it cannot name a payee.)
+2. **Money shown privately.** Your own balance on the action bar, refreshed; a chat line when you
+   earn or are paid. As an agent, you see only your own.
+3. **Speech rules.** Vanilla cannot stop a message, so a refused one is not passed to any agent, the
+   person is told what an agent is told, and the refusal is logged. Other people still see it.
+4. **Zones.** Position read by server command each second; stepping into a closed zone teleports you
+   back to your last spot outside, with the reason, logged as a zone refusal. Inside at closing: not moved.
+5. **Actions by role.** pay, buy, say, whisper checked exactly. A period whose role list has neither
+   `collect` nor any place action puts the person in adventure mode; else survival. Walking and
+   crafting are not restricted.
+6. **Roles.** `assigned` may name people; `chosen` is asked in chat with clickable options, 60 s,
+   then the default. People have no population traits.
+7. **No notebook for people:** what they buy is told in chat, as to an agent without one.
+8. **A session is a normal budgeted run**, logged like any run. The long-lived host waits for step 2.
+9. **`scenarios/play-features.json`:** Tomas (teacher), Ana (student) and POWERVARO (student);
+   10 coins each, pay within 6 blocks, a shop; a repeating lecture (hall, hierarchical) and market
+   (yard, flat, a wage). A plumbing check, not an experiment.
+
+## Step 2: friends (decided 2026-12-08, built after step 1 is tried)
+
+Agents need offline mode, which the play world refuses. A Velocity proxy in online mode checks
+every friend's account; the playit.gg tunnel points at it; the research server stays bound to
+localhost behind it, and while a game is open the engine sets its allow-list to the scenario's
+agents and people. Default skins (offline UUIDs). This rewrites the hard stop "the research server
+stays on localhost" to "reached only through the account-checking proxy, during a game": Álvaro's
+word on it is given with this plan's approval; AGENTS.md changes in step 2's PR.
+
+## Logging people
+
+Their events are logged as now (`human: true`), but play sessions are never research data unless
+the people agree and Álvaro decides (AGENTS.md: no data about real people).
