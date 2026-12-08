@@ -1,0 +1,16 @@
+[project]
+name = "sim-society-train"
+version = "0.1.0"
+description = "LoRA adapters for the next generation of agents, trained on a generation's runs (docs/generations.md)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "torch>=2.9",
+  "transformers>=4.57",
+  "peft>=0.17",
+  "bitsandbytes>=0.48",
+  "accelerate>=1.10",
+  "huggingface-hub>=0.35",
+]
+
+[tool.uv]
+package = false

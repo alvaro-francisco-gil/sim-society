@@ -19,6 +19,7 @@ import { InstitutionRules, timetablePhases } from "./institution.js";
 import { LifeState, RunLives } from "./lives.js";
 import type { Zone } from "../world/beacons.js";
 import { PlacedBuilding, describePlace } from "../world/buildings.js";
+import type { AdapterRecord } from "../generations/lineage.js";
 
 export interface ActionResult {
   ok: boolean;
@@ -164,6 +165,12 @@ async function write(notebook: Notebook | undefined, text: string, until: number
   return { ok: true, message: `you wrote in your notebook (${notebook.add(text)} notes)` };
 }
 
+/** The LoRA adapters agents think with, per agent: the run's place in a lineage of generations. */
+function adapters(o: RunOptions): { adapters?: Record<string, AdapterRecord> } {
+  const per = o.bodies.flatMap((b) => { const a = (o.agentBackends?.[b.name] ?? o.backend).adapter; return a ? [[b.name, a] as const] : []; });
+  return per.length ? { adapters: Object.fromEntries(per) } : {};
+}
+
 /** Runs every agent's loop (observe, decide, act) in parallel until the budget is spent. */
 export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   const { scenario: s, log } = o;
@@ -176,6 +183,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     runId: o.runId, scenarioId: s.id, scenarioSha256: o.scenarioSha256, scenario: s,
     backend: o.backend.id, seed: o.seed,
     ...(o.agentBackends ? { agentBackends: Object.fromEntries(Object.entries(o.agentBackends).map(([n, b]) => [n, b.id])) } : {}),
+    ...adapters(o),
     code: { commit: git("rev-parse", "HEAD"), dirty: git("status", "--porcelain") !== "" },
     world: o.world, node: process.version, startedAt: new Date(o.t0).toISOString(),
     clock: o.clock && o.clock !== realClock ? "virtual" : "wall",

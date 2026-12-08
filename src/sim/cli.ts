@@ -19,6 +19,7 @@ import { readFileSync } from "node:fs";
 import { runBranches } from "./branch-run.js";
 import { firstMessageAt } from "./branch.js";
 import type { RunEvent } from "./log.js";
+import { adapterRecord } from "../generations/lineage.js";
 
 loadEnv();
 
@@ -36,6 +37,7 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
                                         a text run continued from a virtual time with one change (docs/branches.md)
        pnpm sim run <scenario.json> [--backend openai|claude|scripted] [--seed N] [--reset]
                     [--setting minecraft|text] [--set path=value]... [--agent-model Name=model@baseUrl]...
+                    [--adapter name] [--agent-adapter Name=name]...
 
   --backend openai    the self-hosted model server at LLM_BASE_URL (default)
   --backend claude    Claude through the logged-in Claude Code subscription (plumbing tests only)
@@ -46,11 +48,13 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
                       (src/world/text/); minecraft is the default
   --set path=value    change the scenario for this run: --set teach.condition=manual --set teach.seed=3
   --agent-model Name=model@baseUrl   one agent thinks with another OpenAI-compatible server, e.g.
-                      --agent-model Tomas=AMead10/Llama-3.2-3B-Instruct-AWQ@http://127.0.0.1:8001/v1`;
+                      --agent-model Tomas=AMead10/Llama-3.2-3B-Instruct-AWQ@http://127.0.0.1:8001/v1
+  --adapter name      every agent thinks with a generation's LoRA adapter, served by vLLM beside the
+                      base model (VLLM_LORA; docs/generations.md); --agent-adapter Name=name for one agent`;
 
-function openAi(model: string, baseUrl: string): LlmBackend {
+function openAi(model: string, baseUrl: string, adapter?: string): LlmBackend {
   return new OpenAiCompatibleBackend({
-    baseUrl, model, apiKey: env("LLM_API_KEY", "local"),
+    baseUrl, model, apiKey: env("LLM_API_KEY", "local"), adapter: adapter ? adapterRecord(adapter) : undefined,
     // How many model calls are in flight at once; a shared server may want fewer.
     concurrency: Number(env("LLM_CONCURRENCY", "8")),
     // Qwen3 thinks before answering unless told not to; one action does not need it.
@@ -58,10 +62,11 @@ function openAi(model: string, baseUrl: string): LlmBackend {
   });
 }
 
-function backendFor(name: string): LlmBackend {
+function backendFor(name: string, adapter?: string): LlmBackend {
+  if (adapter && name !== "openai") throw new Error("an adapter needs --backend openai: it is served by vLLM");
   if (name === "claude") return new ClaudeCliBackend(env("CLAUDE_MODEL", "haiku"));
   if (name === "scripted") return helloPolicy();
-  if (name === "openai") return openAi(env("LLM_MODEL"), env("LLM_BASE_URL"));
+  if (name === "openai") return openAi(env("LLM_MODEL"), env("LLM_BASE_URL"), adapter);
   throw new Error(`unknown backend ${name}`);
 }
 
@@ -70,12 +75,23 @@ async function modelServerUp(baseUrl: string): Promise<boolean> {
   try { return (await fetch(`${baseUrl.replace(/\/$/, "")}/models`, { signal: AbortSignal.timeout(5000) })).ok; } catch { return false; }
 }
 
+/** Fails before the run when the model server does not serve an adapter the run asks for. */
+async function checkServed(backends: LlmBackend[]): Promise<void> {
+  const want = [...new Set(backends.filter((b) => b.adapter).map((b) => b.adapter!.name))];
+  if (!want.length) return;
+  const base = env("LLM_BASE_URL").replace(/\/$/, "");
+  const res = await fetch(`${base}/models`).catch((e: Error) => { throw new Error(`${base}: ${e.message}`); });
+  const served = ((await res.json()) as { data: { id: string }[] }).data.map((m) => m.id);
+  const missing = want.filter((a) => !served.includes(a));
+  if (missing.length) throw new Error(`${base} does not serve ${missing.join(", ")} (it serves ${served.join(", ")}): start it with VLLM_LORA (docs/generations.md)`);
+}
+
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: { backend: { type: "string", default: "openai" }, seed: { type: "string", default: "0" }, reset: { type: "boolean", default: false }, world: { type: "string" }, help: { type: "boolean" },
       set: { type: "string", multiple: true, default: [] }, at: { type: "string" }, remove: { type: "string", multiple: true, default: [] },
-      say: { type: "string", multiple: true, default: [] }, repeat: { type: "string", default: "1" }, "no-control": { type: "boolean", default: false }, setting: { type: "string", default: "minecraft" }, "agent-model": { type: "string", multiple: true, default: [] } },
+      say: { type: "string", multiple: true, default: [] }, adapter: { type: "string" }, "agent-adapter": { type: "string", multiple: true, default: [] }, repeat: { type: "string", default: "1" }, "no-control": { type: "boolean", default: false }, setting: { type: "string", default: "minecraft" }, "agent-model": { type: "string", multiple: true, default: [] } },
   });
   // A run against a model server that is down still ends and is graded, all zeros (2026-12-09):
   // check that every server a run will call answers before it starts.
@@ -164,7 +180,7 @@ async function main(): Promise<void> {
   if (values.help || positionals[0] !== "run" || !positionals[1]) { console.log(USAGE); process.exit(values.help ? 0 : 2); }
 
   const { scenario, sha256 } = loadScenario(positionals[1], values.set);
-  const backend = backendFor(values.backend!);
+  const backend = backendFor(values.backend!, values.adapter);
   const agentBackends: Record<string, LlmBackend> = {};
   for (const spec of values["agent-model"]!) {
     const m = /^(\w+)=(.+)@(https?:\/\/.+)$/.exec(spec);
@@ -172,6 +188,14 @@ async function main(): Promise<void> {
     if (!scenario.agents.some((a) => a.name === m[1])) throw new Error(`${m[1]} is not one of the scenario's agents`);
     agentBackends[m[1]] = openAi(m[2], m[3]);
   }
+  for (const spec of values["agent-adapter"]!) {
+    const m = /^(\w+)=([A-Za-z0-9][A-Za-z0-9._-]*)$/.exec(spec);
+    if (!m) throw new Error(`--agent-adapter is Name=adapter, not ${spec}`);
+    if (!scenario.agents.some((a) => a.name === m[1])) throw new Error(`${m[1]} is not one of the scenario's agents`);
+    if (agentBackends[m[1]]) throw new Error(`${m[1]} has both --agent-model and --agent-adapter`);
+    agentBackends[m[1]] = openAi(env("LLM_MODEL"), env("LLM_BASE_URL"), m[2]);
+  }
+  await checkServed([backend, ...Object.values(agentBackends)]);
   console.log(`${scenario.id} (${values.setting}): ${scenario.agents.length} agents, ${backend.id}${Object.keys(agentBackends).length ? ` (${Object.entries(agentBackends).map(([n, b]) => `${n}: ${b.id}`).join(", ")})` : ""}, up to ${scenario.budget.seconds} s`);
   if (values.setting !== "minecraft" && values.setting !== "text") throw new Error(`--setting is minecraft or text, not ${values.setting}`);
   if (values.setting === "text" && scenario.humans.length) throw new Error("people join with a Minecraft client: humans need --setting minecraft");
