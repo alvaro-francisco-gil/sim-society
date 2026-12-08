@@ -31,6 +31,7 @@ Why the layers and what was decided: `docs/decisions/`. Where the engine is goin
 | `src/sim/` | Scenario schema, the runner (one loop per agent, budgets), the Minecraft run and staging, the run log, run comparison, the CLI |
 | `scenarios/` | Scenario files. `hello-world.json`, `grove-commons.json` (GovSim's regrowing commons as a grove of trees) and `teach-skill.json` (a teacher, three students, a dev skill) are plumbing checks until an experiment record names them |
 | `infra/minecraft/compose.yml` | The vanilla server, localhost only |
+| `infra/minecraft/play.compose.yml` | The play world for Álvaro and friends: online mode, allow-list, playit.gg tunnel (`pnpm play:up`, `docs/playing.md`) |
 | `infra/models/serve-vllm.sh` | The model server |
 | `docs/knowledge/` | What the research believes and why: findings, directions, assumptions, the research map, the bibliography (`papers/`, `sota/`) |
 | `docs/experiments/` | One record per experiment and the ledger |
@@ -51,8 +52,10 @@ backend, seed, world), `events.jsonl` (every observation, model call, action and
   `JUDGE_VERSION`, and numbers from different versions are never compared as equals.
 - **The Claude backend is for checking that pieces fit, never for results.** It bills
   Álvaro's subscription, ignores seed and temperature, and is not an open model.
-- **The Minecraft server stays on localhost.** Agents join in offline mode, so anyone who
-  reaches the port can join as anyone.
+- **The research server stays on localhost.** Agents join in offline mode, so anyone who
+  reaches the port can join as anyone. The play world (`infra/minecraft/play.compose.yml`) is
+  the only server that faces the internet, through playit.gg: it checks real Minecraft accounts
+  and admits only `PLAY_PLAYERS`, and no agent joins it (Álvaro, 2026-12-08).
 - `MINECRAFT_EULA=TRUE` is Álvaro's acceptance (2026-12-02); it lives in his `.env`, which
   is never committed and which agents do not read.
 
@@ -110,6 +113,8 @@ The world and the model, when you want a live run:
     pnpm probe grid.json          # a grid of test runs in one table (format: top of scripts/probe.ts)
     pnpm sim view last            # replay a run in the browser: map, talk, actions, beacons, scores
                                   # watching live and recording: docs/watching.md
+
+Playing with friends, apart from the research: `pnpm play:up` / `play:down` / `play:status` (`docs/playing.md`).
 
 ## Long-term repo health
 <!-- base:health -->
