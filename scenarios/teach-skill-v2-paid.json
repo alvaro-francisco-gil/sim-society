@@ -1,0 +1,30 @@
+{
+  "id": "teach-skill-v2-paid",
+  "description": "teach-skill@2 with an economy: the teacher is paid 2 coins per slot each student gains from pre- to post-test, students 1 coin per post-test slot above chance and 5 for an exact pad, and the World sells the rule as a hint for 8 coins. Students start with 3 coins and may pay one another within 6 blocks. Shorter phases than teach-skill-v2.",
+  "world": "You live in a village whose people lay patterns of coloured wool on pads, following the village's rule. Each pad has numbered slots, and pads differ in length and in the ground they are laid on.",
+  "agents": [
+    { "name": "Tomas", "description": "You are patient and clear." },
+    { "name": "Ana", "description": "You are curious." },
+    { "name": "Bruno", "description": "You are quiet." },
+    { "name": "Carla", "description": "You like to ask questions." }
+  ],
+  "setup": ["time set day", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "weather clear"],
+  "spread": { "biome": "minecraft:plains", "radius": 4 },
+  "teach": {
+    "version": 2, "level": 3, "seed": 0, "slots": 9, "practiceSlots": 6, "kinds": 4, "condition": "dialogue", "teacher": "Tomas",
+    "students": ["Ana", "Bruno", "Carla"], "testSeconds": 60, "teachSeconds": 90
+  },
+  "economy": {
+    "currency": "coins",
+    "start": { "Ana": 3, "Bruno": 3, "Carla": 3 },
+    "earn": [
+      { "kind": "gain", "perSlot": 2 },
+      { "kind": "test", "agents": ["Ana", "Bruno", "Carla"], "tests": ["post"], "perSlot": 1, "aboveChance": true, "exact": 5 }
+    ],
+    "pay": { "radius": 6 },
+    "shop": [{ "item": "hint", "price": 8, "text": "The village's rule, bought from the World: {skill}" }]
+  },
+  "budget": { "seconds": 230, "stepsPerAgent": 600 },
+  "mind": { "memorySteps": 8, "temperature": 0.7 },
+  "actionTimeoutSeconds": 20
+}

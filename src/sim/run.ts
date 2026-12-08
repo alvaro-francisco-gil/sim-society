@@ -1,11 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { Action, ActionName } from "../agent/actions.js";
+import { Action, ActionName, withActions } from "../agent/actions.js";
 import { LlmMind } from "../agent/mind.js";
 import { Notebook } from "../agent/notebook.js";
 import { Observation } from "../agent/observation.js";
 import { LlmBackend } from "../llm/backend.js";
 import { Clock, realClock } from "./clock.js";
 import { withDays } from "./days.js";
+import { Bank, economyActions } from "./economy.js";
 import { RunLog } from "./log.js";
 import { SelfReport, probeTimes, writeSelfReports } from "./probes.js";
 import { Scenario } from "./scenario.js";
@@ -104,6 +105,8 @@ export const REPEAT_WINDOW = 3;
 /** After this many refused repeats in a row the notebook is put away for NOTES_AWAY_MS. */
 export const REPEATS_BEFORE_AWAY = 2;
 export const NOTES_AWAY_MS = 30_000;
+/** Paying or buying takes a moment, as handing over money does. */
+export const TRADE_MS = 1000;
 
 /** Per agent: refused repeats in a row, and until when its notebook is put away. */
 export interface NoteState { repeats: number; awayUntil: number }
@@ -148,6 +151,9 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
 
   const phases = withDays(s.days, o.phases, o.bodies.map((b) => b.name));
   const announce = o.announce ?? (() => {});
+  // The economy, when the scenario has one: balances, earning rules, pay and buy (src/sim/economy.ts).
+  const bank = s.economy ? new Bank(s.economy, o.bodies.map((b) => b.name), log) : undefined;
+  const trading: ActionName[] = s.economy ? economyActions(s.economy) : [];
   // Every agent's mind, notebook and tally live for the whole run, across phases.
   const agents = o.bodies.map((body, idx) => {
     const persona = s.agents.find((a) => a.name === body.name)!;
@@ -156,7 +162,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     for (const n of persona.notes ?? []) notebook!.add(n);
     const own = o.agentBackends?.[body.name] ?? o.backend;
     const mind = new LlmMind(o.wrapBackend ? o.wrapBackend(body.name, own) : own, {
-      persona, world: s.world, memorySteps: s.mind.memorySteps, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: s.actions, notebook,
+      persona, world: s.world, memorySteps: s.mind.memorySteps, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: withActions(s.actions, trading), notebook,
     });
     const sum: AgentSummary = { name: body.name, steps: 0, actions: {}, failedActions: 0, noDecision: 0, llmCalls: 0, llmMs: 0, inputTokens: 0, outputTokens: 0, finalInventory: {} };
     // Probes at set times fall due here, and are asked at the agent's next step.
@@ -171,7 +177,19 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     name: a.body.name, removed: removed.has(a.body.name), mind: a.mind.state(), notebook: a.notebook?.state(),
     notes: { ...a.notes }, steps: a.sum.steps, actions: { ...a.sum.actions }, failedActions: a.sum.failedActions,
     last: a.last, probesDue: a.due.length,
+    ...(bank ? { purse: bank.balance(a.body.name) } : {}),
   }));
+
+  /** pay and buy: engine-side, the same in every world. A hand-over takes a moment. */
+  const trade = async (a: Agent, action: Extract<Action, { action: "pay" | "buy" }>, obs: Observation, until: number): Promise<ActionResult> => {
+    if (!bank) return { ok: false, message: "there is no money here" };
+    await clock.sleep(Math.max(0, Math.min(TRADE_MS, until - clock.now())));
+    if (action.action === "pay") return bank.pay(a.body.name, action.player, action.amount, obs.nearbyPlayers);
+    const { text, ...r } = bank.buy(a.body.name, action.item);
+    if (!r.ok || text === undefined) return r;
+    if (a.notebook) { a.notebook.add(text); return { ...r, message: `${r.message}; it is written in your notebook: ${text}` }; }
+    return { ...r, message: `${r.message}: ${text}` };
+  };
 
   const reports: SelfReport[] = [];
   const ask = async (a: Agent, probe: Scenario["probes"][number], trigger: string): Promise<void> => {
@@ -216,6 +234,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
         await askDue(a);
         sum.steps++;
         const obs = body.observe(a.last);
+        if (bank) obs.purse = bank.view(body.name);
         log.event({ type: "observation", agent: body.name, step: sum.steps, observation: obs });
         let decided;
         try { decided = await mind.decide(obs); } catch (e) {
@@ -241,7 +260,9 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
         log.event({ type: "action", agent: body.name, step: sum.steps, action, thought });
         a.last = action.action === "note"
           ? await write(notebook, action.text, until, clock, a.notes)
-          : await body.execute(action, Math.min(s.actionTimeoutSeconds * 1000, Math.max(1000, until - clock.now())));
+          : action.action === "pay" || action.action === "buy"
+            ? await trade(a, action, obs, until)
+            : await body.execute(action, Math.min(s.actionTimeoutSeconds * 1000, Math.max(1000, until - clock.now())));
         if (!a.last.ok) sum.failedActions++;
         log.event({ type: "result", agent: body.name, step: sum.steps, ...a.last });
         if (action.action === "press" && a.last.ok) reports.push({ t: clock.now() - o.t0, agent: body.name, kind: "press" });
@@ -261,7 +282,8 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     await ph.before?.();
     const on = agents.filter((a) => ph.agents.includes(a.body.name) && !removed.has(a.body.name));
     for (const a of on) {
-      a.mind.setPhase({ brief: ph.brief?.(a.body.name), actions: ph.actions?.(a.body.name), keepMemory: ph.keepMemory });
+      const phaseActions = ph.actions?.(a.body.name);
+      a.mind.setPhase({ brief: ph.brief?.(a.body.name), actions: phaseActions && withActions(phaseActions, trading), keepMemory: ph.keepMemory });
       a.body.forget?.();
       a.last = undefined;
     }
@@ -273,6 +295,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     await askAfter(ph.name);
   }
   if (s.probes.length || reports.length) writeSelfReports(log.dir, reports);
+  bank?.end();
   for (const a of agents) {
     a.sum.finalInventory = a.body.observe(a.last).inventory;
     log.event({ type: "agent_end", agent: a.body.name, steps: a.sum.steps });

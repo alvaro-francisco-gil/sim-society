@@ -403,6 +403,9 @@ export class MinecraftBody {
         throw new Error("a notebook is kept by the runner, not the body");
       case "press": // the name tag records the press (src/world/beacons.ts reads it from the log)
         return { ok: true, message: "you pressed the button on your name tag" };
+      case "pay":
+      case "buy": // the runner's economy handles these (src/sim/economy.ts); a body has no money
+        return { ok: false, message: "there is no money here" };
       case "eat": {
         const item = this.mc.itemsByName[a.item];
         if (!item || this.count(a.item) < 1) throw new Error(`you have no ${a.item}`);

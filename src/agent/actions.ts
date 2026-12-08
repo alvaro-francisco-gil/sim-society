@@ -21,6 +21,8 @@ export const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("note"), text: z.string().min(1).max(300) }),
   z.object({ action: z.literal("place_pattern"), blocks: z.array(name).min(1).max(32) }),
   z.object({ action: z.literal("press") }),
+  z.object({ action: z.literal("pay"), player: name, amount: z.number().int().min(1).max(10000) }),
+  z.object({ action: z.literal("buy"), item: name }),
 ]);
 export type Action = z.infer<typeof Action>;
 
@@ -44,12 +46,22 @@ const DOCS: [ActionName, string][] = [
   ["place_pattern", '{"action":"place_pattern","blocks":["red_wool","blue_wool"]}   lay a whole pattern on the pad next to you in one go: the first block in slot 1, the next in slot 2, and so on ("empty" leaves a slot as it is)'],
   ["note", '{"action":"note","text":"..."}                      write in your notebook; only you read it, and you keep it'],
   ["wait", '{"action":"wait","seconds":5}                      do nothing for a while (max 15)'],
-  ["press", '{"action":"press"}                                 press the button on your name tag when something moves you'],
+  ["pay", '{"action":"pay","player":"<name>","amount":3}         give some of your money to a player'],
+  ["buy", '{"action":"buy","item":"<item>"}                    buy something the World sells, with your money'],
+  ["press",'{"action":"press"}                                 press the button on your name tag when something moves you'],
 ];
 
-/** Offered only when a scenario names them: a world without name tags has no button to press. */
-const OPT_IN: readonly ActionName[] = ["press"];
+/** Offered only when a scenario names them: a world without name tags has no button to press, and
+ *  one without an economy (src/sim/economy.ts) has no money to pay or spend. */
+export const OPT_IN: readonly ActionName[] = ["press", "pay", "buy"];
 const offered = (allowed?: readonly ActionName[]) => allowed ?? ACTION_NAMES.filter((n) => !OPT_IN.includes(n));
+
+/** The actions on offer plus some more (an economy's pay and buy), whether the list was named or not. */
+export function withActions(allowed: readonly ActionName[] | undefined, more: readonly ActionName[]): readonly ActionName[] | undefined {
+  if (!more.length) return allowed;
+  const base = offered(allowed);
+  return [...base, ...more.filter((m) => !base.includes(m))];
+}
 
 /** How to answer, listing only the actions a scenario allows (all but the opt-in ones when none are named). */
 export function actionDocs(allowed?: readonly ActionName[]): string {

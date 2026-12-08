@@ -14,6 +14,8 @@ export interface Observation {
   seen?: string[];                 // what others did nearby since the last step
   world?: string[];                // what the world states about itself (a commons), every step
   lastResult?: { ok: boolean; message: string };
+  /** What the agent holds of the run's currency, what it was paid since, what is for sale (src/sim/economy.ts). */
+  purse?: string;
   /** Where the agent faces (src/analysis/look.ts): logged for gaze, never shown in the prompt. */
   look?: { yaw: number; pitch: number };
 }
@@ -35,6 +37,7 @@ export function renderObservation(o: Observation): string {
     `Inventory: ${inv}`,
     `Around you: ${blocks}`,
     ...(o.world?.length ? [`World: ${o.world.join("; ")}`] : []),
+    ...(o.purse ? [`Money: ${o.purse}`] : []),
     `Players: ${players}`,
     `Heard:\n${chat}`,
   ];
