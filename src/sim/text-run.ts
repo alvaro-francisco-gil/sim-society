@@ -21,6 +21,7 @@ import { AgentSummary, Phase, runScenario } from "./run.js";
 import { Scenario } from "./scenario.js";
 import { briefs, padView, skillFor } from "./teach.js";
 import { diffusionBriefs, diffusionSetup, homes } from "./diffusion.js";
+import { chainBriefs, chainSetup } from "./chain.js";
 import { createHash } from "node:crypto";
 import { BranchBackend, CHECKPOINT_FILE, Change, Divergence, REPLIES_FILE, RecordedReply, RecordingBackend, applySet } from "./branch.js";
 import type { RunControl } from "./run.js";
@@ -79,7 +80,8 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
   });
   log.event({ type: "setup", command: "text world", output: `agents placed around ${CENTER.x} ${CENTER.z}; actions cost virtual time (src/world/text/timing.ts)` });
   const seasons = scenario.commons ? startSeasons(scenario, world, log, clock) : undefined;
-  const phases = scenario.teach ? teachPhases(scenario, world, bodies, log) : scenario.diffusion ? diffusionPhases(scenario, world, bodies, log) : undefined;
+  const phases = scenario.teach ? teachPhases(scenario, world, bodies, log) : scenario.diffusion ? diffusionPhases(scenario, world, bodies, log)
+    : scenario.chain ? chainPhases(scenario, world, bodies, log) : undefined;
   for (const z of scenario.zones) world.addPlace(z.name, { x: CENTER.x + (z.x1 + z.x2) / 2, z: CENTER.z + (z.z1 + z.z2) / 2 });
   const beacons = scenario.beacons ? startBeacons(scenario, bodies, log, o.seed, t0, clock) : undefined;
 
@@ -211,6 +213,77 @@ function diffusionPhases(scenario: Scenario, world: TextWorld, bodies: TextBody[
     after: async () => { for (const n of names.filter((x) => world.body(x))) log.event({ type: "world", diffusion: "test", agent: n, pad: pads.get(n)!.read() }); },
   };
   return [mingle, test];
+}
+
+/** A transmission chain (src/sim/chain.ts) in text: the first link tested, then per hand-over a lesson of
+ *  two (the teacher and the next link) and the learner's test alone; a teacher who has taught has left. */
+function chainPhases(scenario: Scenario, world: TextWorld, bodies: TextBody[], log: RunLog): Phase[] {
+  const c = scenario.chain!;
+  const b = chainBriefs(c);
+  const body = (n: string) => bodies.find((x) => x.name === n)!;
+  const x0 = CENTER.x + 10;
+  const practice = new TextPad("practice", { x: x0, z: CENTER.z }, b.skill.practiceSlots);
+  const pads = new Map(c.links.map((n, i) => [n, new TextPad(`test-${n}`, { x: x0, z: CENTER.z + c.spacing * (i + 1) }, c.slots, b.skill.testGround)]));
+  for (const p of [practice, ...pads.values()]) world.addPlace(p.name, p.front);
+  log.event({ type: "world", chain: "setup", ...chainSetup(c, b.skill) });
+  const kinds = WOOL.slice(0, c.kinds);
+  const handOut = (n: string, k: number) => { const me = body(n); me.inventory = {}; for (const w of kinds) me.give(w, k); };
+  // Everyone not in a phase waits far off and apart, out of sight, so nobody sees a lesson before its turn.
+  const park = (except: string[]) => c.links.forEach((n, i) => {
+    if (except.includes(n) || !world.body(n)) return;
+    const me = body(n);
+    me.pos = { x: CENTER.x - 100 - 40 * i, z: CENTER.z };
+    me.pads = []; me.worldStatus = undefined;
+  });
+  const test = (link: number): Phase => {
+    const n = c.links[link];
+    return {
+      name: `test-${link}`, seconds: c.testSeconds, agents: [n], keepMemory: c.keepMemory,
+      brief: () => b.test(n), actions: () => b.actions.test,
+      before: async () => {
+        park([n]);
+        if (!world.body(n)) return;
+        const pad = pads.get(n)!, me = body(n);
+        pad.clear();
+        handOut(n, c.slots);
+        me.pos = pad.front;
+        me.pads = [pad];
+        me.worldStatus = () => [`your pad: ${padView(pad.read(), c.countedPad)}`];
+      },
+      after: async () => { if (world.body(n)) log.event({ type: "world", chain: "test", link, agent: n, ...(link ? { from: c.links[link - 1] } : {}), pad: pads.get(n)!.read() }); },
+    };
+  };
+  const lesson = (link: number): Phase => {
+    const teacher = c.links[link - 1], learner = c.links[link];
+    const show = c.mode !== "talk";
+    return {
+      name: `lesson-${link}`, seconds: c.lessonSeconds, agents: [teacher, learner], keepMemory: c.keepMemory,
+      brief: (n) => (n === teacher ? b.teacher(link) : b.learner(link)),
+      actions: (n) => (n === teacher ? b.actions.teacher : b.actions.learner),
+      before: async () => {
+        park([teacher, learner]);
+        practice.clear();
+        const f = practice.front;
+        if (world.body(learner)) {
+          const me = body(learner);
+          me.inventory = {}; me.pads = [];
+          me.pos = { x: f.x, z: f.z + 2 };
+          me.worldStatus = show ? () => [`the practice pad: ${practice.describe()}`] : undefined;
+        }
+        if (world.body(teacher)) {
+          const me = body(teacher);
+          if (show) handOut(teacher, b.skill.practiceSlots); else me.inventory = {};
+          me.pos = f;
+          me.pads = show ? [practice] : [];
+          me.worldStatus = show ? () => [`the practice pad: ${practice.describe()}`] : undefined;
+        }
+      },
+      after: async () => { if (show) log.event({ type: "world", chain: "shown", link, agent: teacher, pad: practice.read() }); },
+    };
+  };
+  const phases: Phase[] = c.testFirst ? [test(0)] : [];
+  for (let i = 1; i < c.links.length; i++) phases.push(lesson(i), test(i));
+  return phases;
 }
 
 /** The teach-skill protocol (src/sim/teach.ts) in text: the same pads, briefs, actions and log events as in Minecraft. */

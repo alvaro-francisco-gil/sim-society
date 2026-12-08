@@ -7,6 +7,8 @@ import { Economy, economyProblems } from "./economy.js";
 import { Probe } from "./probes.js";
 import { Teach, teachProblems } from "./teach.js";
 import { Diffusion, diffusionProblems } from "./diffusion.js";
+import { Chain, chainProblems } from "./chain.js";
+import { Mood, moodProblems } from "./mood.js";
 import { drawPopulation, Population, populationProblems } from "./population.js";
 
 /** A scenario: who lives in the world, what they are told, how the world is set up, the budget. */
@@ -82,6 +84,10 @@ export const Scenario = z.object({
   twin: z.object({ windowMs: z.number().int().min(0).default(0) }).optional(),
   /** The spread of a skill from one holder (src/sim/diffusion.ts): no teacher, everyone tested at the end. */
   diffusion: Diffusion.optional(),
+  /** A transmission chain (src/sim/chain.ts): a rule passed A → B → C, each link tested alone. Text twin only. */
+  chain: Chain.optional(),
+  /** Mood as state (src/sim/mood.ts): agents report their energy out of turn; others near them may see it. */
+  mood: Mood.optional(),
   /** Named areas, in blocks relative to the placement centre (x1..x2, z1..z2). With beacons,
    *  each carries a room tag at its centre. */
   zones: z.array(z.object({
@@ -117,7 +123,9 @@ export const Scenario = z.object({
   if (s.teach) for (const message of teachProblems(s.teach, s.agents.map((a) => a.name), s.budget.seconds)) ctx.addIssue({ code: "custom", path: ["teach"], message });
   if (s.diffusion) for (const message of diffusionProblems(s.diffusion, s.agents.map((a) => a.name), s.budget.seconds)) ctx.addIssue({ code: "custom", path: ["diffusion"], message });
   if (s.economy) for (const message of economyProblems(s.economy, names, { teach: !!s.teach, teacher: s.teach?.teacher, diffusion: !!s.diffusion })) ctx.addIssue({ code: "custom", path: ["economy"], message });
-  if ([s.teach, s.commons, s.diffusion].filter(Boolean).length > 1) ctx.addIssue({ code: "custom", path: ["teach"], message: "a scenario has one of a grove, a teach-skill task or a diffusion, not several" });
+  if (s.chain) for (const message of chainProblems(s.chain, s.agents.map((a) => a.name), s.budget.seconds)) ctx.addIssue({ code: "custom", path: ["chain"], message });
+  if (s.mood) for (const message of moodProblems(s.mood, s.probes.map((p) => p.id))) ctx.addIssue({ code: "custom", path: ["mood"], message });
+  if ([s.teach, s.commons, s.diffusion, s.chain].filter(Boolean).length > 1) ctx.addIssue({ code: "custom", path: ["teach"], message: "a scenario has one of a grove, a teach-skill task, a diffusion or a chain, not several" });
 });
 export type Scenario = z.infer<typeof Scenario>;
 

@@ -9,7 +9,8 @@ export interface Observation {
   timeOfDay: number;               // 0..24000 game ticks
   inventory: Record<string, number>;
   nearbyBlocks: Record<string, number>;   // notable blocks within range, by count
-  nearbyPlayers: { name: string; distance: number }[];
+  /** look: how the player looks from its last mood report, when mood is visible (src/sim/mood.ts). */
+  nearbyPlayers: { name: string; distance: number; look?: string }[];
   chat: ChatLine[];                // heard since the last step
   seen?: string[];                 // what others did nearby since the last step
   world?: string[];                // what the world states about itself (a commons), every step
@@ -30,7 +31,7 @@ export function renderObservation(o: Observation): string {
   const inv = Object.entries(o.inventory).map(([k, v]) => `${k} x${v}`).join(", ") || "empty";
   const blocks = Object.entries(o.nearbyBlocks).map(([k, v]) => `${k} x${v}`).join(", ") || "nothing notable";
   const shown = o.nearbyPlayers.slice(0, PLAYERS_SHOWN), more = o.nearbyPlayers.length - shown.length;
-  const players = (shown.map((p) => `${p.name} (${r(p.distance)} m)`).join(", ") || "nobody in sight") + (more > 0 ? `, and ${more} more further away` : "");
+  const players = (shown.map((p) => `${p.name} (${r(p.distance)} m${p.look ? `, ${p.look}` : ""})`).join(", ") || "nobody in sight") + (more > 0 ? `, and ${more} more further away` : "");
   const chat = o.chat.length ? o.chat.map((c) => `  ${c.from}${c.private ? " (to you only)" : ""}: ${c.text}`).join("\n") : "  (silence)";
   const lines = [
     `Position: ${r(o.position.x)} ${r(o.position.y)} ${r(o.position.z)} | health ${r(o.health)}/20 | food ${r(o.food)}/20 | ${o.timeOfDay < 12000 ? "day" : "night"}`,
