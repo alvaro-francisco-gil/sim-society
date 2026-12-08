@@ -2,7 +2,7 @@
 
 **Priority:** high
 **Gate:** none
-**Next:** the noise floor as an experiment record (D-teach-skill 1, waits for the go on experiments); built: pads, place_at, the protocol, judge v3 (engine.md, Done)
+**Next:** check that what this plan states is built (pads, place_at, the protocol, judge v3: engine.md, Done) and that the noise floor ran (`docs/experiments/2026-12-05-noise-floor-v2.md`, `-v2b`: knowing students 15/16 and 8/8 exact), then retire it. What D-teach-skill does next (blocked at the told ceiling) is Álvaro's call in `docs/knowledge/directions.md`, not this plan's
 
 **Goal.** EducationQ's teacher, student and test, with the world as the evaluator: a student's knowledge is what it
 can build alone afterwards. Engine addition 1, approved by Álvaro 2026-12-04 ("i love everything u propose"). This
