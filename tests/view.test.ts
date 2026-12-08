@@ -41,6 +41,15 @@ describe("the run viewer", () => {
     expect(d.endT).toBe(1000);
   });
 
+  it("carries how the population developed, and ways to group agents", () => {
+    const d = viewData(fakeRun());
+    expect(d.dev.windowing).toBe("time");
+    expect(d.dev.population.messages.reduce((a, b) => a! + b!, 0)).toBe(2);
+    expect(d.dev.networks.talk.flat()).toEqual([["Ana", "Bruno", 2]]); // a say with no hearing list reaches everyone, and a whisper
+    expect(d.groups).toEqual({});
+    expect(viewHtml(d)).toContain('id="devsec"');
+  });
+
   it("writes one page whose data cannot break out of its script", () => {
     const html = viewHtml(viewData(fakeRun()));
     expect(html.startsWith("<!DOCTYPE html>")).toBe(true);

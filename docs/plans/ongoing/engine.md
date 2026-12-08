@@ -388,6 +388,11 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
     were refused 13 times and the teacher's never. In free time agents walked back to the closed hall
     100 times, refused each time, though the World had announced it closed and every prompt named
     the open places: the 4B model does not follow a place rule from the prompt alone.
+- **How a population developed** (2026-12-09, `src/analysis/development.ts`, `docs/watching.md`). The
+  replay cuts a run into days (or about 20 windows) and draws money, items, tests and a rule's reach,
+  conversation and proximity networks, probes and refusals per window, per agent or by role or trait;
+  the runs page sets runs side by side (ticked, one scenario's, one lives id's). One pass over the log:
+  120,000 events of 100 agents in well under a second.
 
 ## Known rough edges
 

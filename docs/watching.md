@@ -12,10 +12,37 @@ needed. It shows:
   thoughts, world events; tick the kinds to show, click a line to jump the map there;
 - who was near whom: the beacons' contact network (line width = contact records), or the judge's
   co-presence for a run without beacons;
-- the judge's numbers.
+- the judge's numbers;
+- how the population developed (below).
 
 Everything comes from the run's own files (`events.jsonl`, `manifest.json`, `judge.json`,
 `beacons.csv`), so a replay of an old run shows what it logged then.
+
+## How a population developed
+
+The replay's section *How the population developed* cuts the run into windows: its days when it has
+nights, else about 20 equal spans of a round length (5 s, 30 s, 1 min…). For each window it draws one
+small chart per measure, with dashed lines where phases start; hover for values, or open the table
+under them:
+
+- activity: agents acting, steps, failed actions;
+- conversation and contact: messages, whispers, speakers, pairs who talked (a whisper, or a say the
+  other heard; without hearing by distance a say reaches everyone), pairs who were near (within 5
+  blocks, the judge's radius for co-presence);
+- money, with an economy: the total and its Gini, earned, paid, bought;
+- items held: the total and its Gini;
+- knowledge: tests laid, their mean score (the judge's `scoreTest`) and exact ones; in a diffusion
+  run, how many the rule had reached;
+- each numeric probe's mean (mood and the rest), refusals by rule.
+
+Under them, one per-agent measure (money, items, test score, reached, a probe, steps…) as a line per
+agent, coloured up to 8 agents; with more, every agent in grey, their mean, and one agent you pick.
+*Show* averages agents by group instead: their role (an institution) or a population trait. Last,
+the two networks of a window (who talked, who was near), with a slider over the windows.
+
+This is analysis (`src/analysis/development.ts`), not the judge: no experiment reports these numbers
+until a judge version takes them in. `analysis.json` keeps the population-level part as
+`development`.
 
 ## Every run at once: the dashboard
 
@@ -23,6 +50,12 @@ Everything comes from the run's own files (`events.jsonl`, `manifest.json`, `jud
 its address. One row per run, newest first, with its headline numbers; click a column to sort,
 type in the box to filter, tick "hide e2e tests" to see only scenario runs. A run's id opens its
 replay.
+
+Its *Series* panel sets runs side by side: tick them in the ✓ column, or pick a scenario (or, once
+runs have lives, a lives id) in the filters. It draws a measure at the end of each run, oldest first,
+for the population or for one agent by name, and each run's curve over its own time (by day when every
+run has days, else by share of the run). `pnpm sim runs <scenario | lives id | run id>...` writes the
+page and prints its address with those runs already chosen.
 
 ## During the run: a spectator
 

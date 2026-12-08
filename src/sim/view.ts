@@ -7,6 +7,8 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { RunEvent } from "./log.js";
+import { Development, development } from "../analysis/development.js";
+import { CHART_CSS, CHART_JS } from "./charts.js";
 
 interface Point { t: number; x: number; z: number }
 export interface ViewData {
@@ -25,6 +27,10 @@ export interface ViewData {
   judge: unknown;
   /** analysis.json: attention, rhythm, the spread of a skill (src/analysis/), when present. */
   analysis?: unknown;
+  /** How the population developed, window by window (src/analysis/development.ts). */
+  dev: Development;
+  /** Ways to group agents: their role, and each population trait their profile has. */
+  groups: Record<string, Record<string, string>>;
 }
 
 function csvRows(path: string): Record<string, string>[] {
@@ -103,12 +109,17 @@ export function viewData(runDir: string): ViewData {
   // A run without beacons still has the judge's co-presence: share of observations within 5 blocks.
   const near = pairs.size === 0 && judge?.copresence ? Object.entries(judge.copresence as Record<string, number>) : [];
   for (const [k, v] of near) if (v > 0) pairs.set(k, Math.round(v * 100));
+  const dev = development(events);
+  const groups: ViewData["groups"] = {};
+  if (dev.roles) groups.role = dev.roles;
+  for (const a of (manifest.scenario?.agents ?? []) as { name: string; profile?: Record<string, string> }[])
+    for (const [trait, value] of Object.entries(a.profile ?? {})) (groups[trait] ??= {})[a.name] = value;
   const endT = events.reduce((m, e) => Math.max(m, e.t), 0); // no spread: a long run of 100 agents has more events than a call takes arguments
   return {
     runId: manifest.runId ?? runDir.split("/").pop(), scenario: manifest.scenarioId ?? "", description: manifest.scenario?.description ?? "",
     backend: manifest.backend ?? "", endT, agents, tracks, lines, zones, areas, scans: scanTimes.size, selfReports, presses,
     contacts: [...pairs].map(([k, n]) => { const [a, b] = k.split("|"); return { a, b, n }; }),
-    judge,
+    judge, dev, groups,
     ...(existsSync(join(runDir, "analysis.json")) ? { analysis: JSON.parse(readFileSync(join(runDir, "analysis.json"), "utf8")) } : {}),
   };
 }
@@ -135,7 +146,9 @@ select{font:inherit;padding:5px;border-radius:8px;border:1px solid var(--line);b
 .say{}.whisper{font-style:italic}.note{color:var(--muted)}.thought{color:var(--muted);font-size:12px}.bad{color:#c0392b}.world,.phase{color:var(--accent)}
 .filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px;font-size:12px;color:var(--muted)}
 table{border-collapse:collapse;width:100%;font-size:12px}td,th{border-bottom:1px solid var(--line);padding:3px 6px;text-align:right}th:first-child,td:first-child{text-align:left}
-.wide{grid-column:1/-1}pre{white-space:pre-wrap;font-size:12px;max-height:300px;overflow:auto}
+.wide{grid-column:1/-1}h3{font-size:13px;margin:14px 0 6px}
+.smalls{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px 18px}.nets{display:grid;grid-template-columns:1fr 1fr;gap:12px}.nets svg{width:100%;height:auto;max-height:340px}
+${CHART_CSS}pre{white-space:pre-wrap;font-size:12px;max-height:300px;overflow:auto}
 </style></head><body>
 <header><h1 id="title"></h1><p id="sub"></p></header>
 <main>
@@ -143,16 +156,23 @@ table{border-collapse:collapse;width:100%;font-size:12px}td,th{border-bottom:1px
 <div class="controls"><button id="play">▶ Play</button><input id="time" type="range" min="0" step="100"><span id="clock" class="t"></span>
 <select id="speed"><option value="1">1×</option><option value="4" selected>4×</option><option value="10">10×</option></select></div></section>
 <section><h2>What happened</h2><div class="filters" id="filters"></div><div id="log"></div></section>
+<section class="wide" id="devsec"><h2>How the population developed (analysis, not the judge)</h2><p class="t" id="devnote"></p>
+<div class="smalls" id="devpop"></div>
+<h3>Each agent</h3><div class="filters"><label>measure <select id="devmeasure"></select></label><label>show <select id="devgroup"></select></label><label>highlight <select id="devhl"></select></label><span id="devgroupnote"></span></div>
+<div id="devagents"></div><div id="devlegend"></div>
+<h3>Who talked with whom, who was near whom</h3><div class="controls"><input id="devwin" type="range" min="0" step="1"><span id="devwinlabel" class="t"></span></div>
+<div class="nets"><div><div class="t">talked (a whisper, or a say the other heard)</div><svg id="nettalk"></svg></div><div><div class="t">near (within 5 blocks)</div><svg id="netnear"></svg></div></div>
+<details><summary class="t">The population's numbers as a table</summary><div id="devtable" style="overflow:auto"></div></details></section>
 <section><h2>Who was near whom (beacons)</h2><svg id="net" viewBox="0 0 400 300" width="100%"></svg><p id="netnote" class="t"></p></section>
 <section><h2>Scores (judge)</h2><div id="judge"></div></section>
 <section class="wide"><h2>What agents said about it (probes and the button)</h2><div id="self"></div></section>
 <section><h2>Attention, rhythm, spread (analysis, not the judge)</h2><pre id="analysis"></pre></section>
 </main>
 <script>
+${CHART_JS}
 const D=${data};
 const $=(id)=>document.getElementById(id);
-const COLORS=["#2f6fde","#e0533d","#2e9e5b","#b8860b","#8e44ad","#16a2b8","#d35400","#7f8c8d","#c2185b","#5d6d1e"];
-const color=(n)=>COLORS[D.agents.indexOf(n)%COLORS.length]||"#888";
+const color=(n)=>D.agents.length>8?INK:PALETTE[D.agents.indexOf(n)]||INK;
 const fmt=(t)=>{const s=Math.floor(t/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
 $("title").textContent=D.scenario+" — "+D.runId;$("sub").textContent=D.description+(D.backend?" · "+D.backend:"");
 // Map bounds from every track point and area.
@@ -220,7 +240,45 @@ function step(now){if(!playing)return;setT(cur+(now-prev)*Number($("speed").valu
   for(const k of keys){const tr=document.createElement("tr");const th=document.createElement("td");th.textContent=k;tr.append(th);
    for(const a of D.agents){const td=document.createElement("td");const r=rs.find(x=>x.agent===a&&x.probe+" · "+x.trigger===k);if(r){td.textContent=r.answer;td.title=r.why}tr.append(td)}tb.append(tr)}box.append(tb)}
  const p=document.createElement("p");p.className="t";p.textContent=np?"Button presses: "+D.agents.map(a=>a+" "+(D.presses[a]||0)).join(", ")+". Hover an answer for the agent's reason.":"Hover an answer for the agent's reason.";box.append(p)})();
-$("analysis").textContent=D.analysis?JSON.stringify(D.analysis,null,1):"No analysis.json in this run: pnpm sim analyze <run>.";
+$("analysis").textContent=D.analysis?JSON.stringify({...D.analysis,development:undefined},null,1):"No analysis.json in this run: pnpm sim analyze <run>.";
+// How the population developed: population measures as small multiples, one per chart, on the run's time.
+(function(){const V=D.dev,box=$("devsec");if(!V.windows.length){box.hidden=true;return}
+ const xs=V.windows.map(w=>(w.from+w.to)/2),xMax=V.windows[V.windows.length-1].to;
+ const byDays=V.windowing==="days";
+ const ticks=byDays?V.windows.map((w,i)=>({x:xs[i],label:w.label})):[0,.25,.5,.75,1].map(f=>({x:f*xMax,label:fmt(f*xMax)}));
+ const marks=V.marks.map(m=>({x:m.t,label:m.label}));
+ const at=(i)=>V.windows[i].label;
+ $("devnote").textContent=(byDays?"One point per day.":"One point per "+fmt(V.windows[0].to-V.windows[0].from)+" of the run (the run has no days).")+" Dashed lines: phases. Hover a chart for values. Read from the log; not the judge.";
+ for(const [k,vals] of Object.entries(V.population)){const d=document.createElement("div");$("devpop").appendChild(d);
+  lineChart(d,{title:k,x:xs,xMin:0,xMax,ticks,marks,at,series:[{name:k,values:vals,color:PALETTE[0]}]})}
+ // Each agent: one measure, every agent a line (up to 8 in colour), or the mean per group.
+ const msel=$("devmeasure"),gsel=$("devgroup"),hsel=$("devhl");
+ for(const k of Object.keys(V.agentSeries)){const o=document.createElement("option");o.textContent=k;msel.appendChild(o)}
+ const prefer=Object.keys(V.agentSeries).find(k=>/^money|^test score|^reached|^probe/.test(k));if(prefer)msel.value=prefer;
+ for(const g of ["each agent",...Object.keys(D.groups)]){const o=document.createElement("option");o.value=g;o.textContent=g==="each agent"?g:"mean by "+g;gsel.appendChild(o)}
+ for(const a of V.agents){const o=document.createElement("option");o.textContent=a;hsel.appendChild(o)}
+ const many=V.agents.length>8;hsel.parentElement.hidden=!many;
+ const groupsOf=(g)=>{const m=D.groups[g]||{};const names=[...new Set(V.agents.map(a=>m[a]??"(none)"))].sort();return{m,names}};
+ const nodeColor=()=>{const g=gsel.value;if(g!=="each agent"){const {m,names}=groupsOf(g);if(names.length<=8)return a=>PALETTE[names.indexOf(m[a]??"(none)")]}
+  return many?()=>MUTED:a=>PALETTE[V.agents.indexOf(a)]};
+ const meanOf=(S,who,w)=>{let s=0,k=0;for(const a of who){const v=S[a][w];if(v!==null){s+=v;k++}}return k?s/k:null};
+ function drawAgents(){const S=V.agentSeries[msel.value],g=gsel.value;let series=[],items=[];$("devgroupnote").textContent="";
+  if(g==="each agent"&&!many){series=V.agents.map((a,i)=>({name:a,values:S[a],color:PALETTE[i]}));items=series}
+  else if(g==="each agent"){const mean=V.windows.map((_,w)=>meanOf(S,V.agents,w));
+   series=[...V.agents.filter(a=>a!==hsel.value).map(a=>({name:a,values:S[a],color:MUTED,width:1,alpha:.5,quiet:true})),{name:"mean of "+V.agents.length,values:mean,color:INK,width:2.5},{name:hsel.value,values:S[hsel.value],color:PALETTE[0],width:2.5}];
+   items=[{name:"every other agent",color:MUTED},series[series.length-2],series[series.length-1]]}
+  else{const {m,names}=groupsOf(g);
+   series=names.slice(0,8).map((n,i)=>{const who=V.agents.filter(a=>(m[a]??"(none)")===n);return{name:n+" ("+who.length+")",color:PALETTE[i],values:V.windows.map((_,w)=>meanOf(S,who,w))}});items=series;
+   if(names.length>8)$("devgroupnote").textContent=names.length+" groups; the first 8 shown."}
+  lineChart($("devagents"),{x:xs,xMin:0,xMax,ticks,marks,at,series,width:720,height:230});legend($("devlegend"),items);drawNet()}
+ // Networks per window: who talked (a whisper, or a say the other heard) and who was near (5 blocks).
+ const ws=$("devwin");ws.max=V.windows.length-1;let last=0;V.windows.forEach((_,w)=>{if(V.networks.talk[w].length||V.networks.near[w].length)last=w});ws.value=last;
+ function drawNet(){const w=Number(ws.value),c=nodeColor();$("devwinlabel").textContent=V.windows[w].label+": "+V.networks.talk[w].length+" pairs talked, "+V.networks.near[w].length+" pairs near";
+  networkChart($("nettalk"),V.agents,V.networks.talk[w],c,"messages");networkChart($("netnear"),V.agents,V.networks.near[w],c,"observations within 5 blocks")}
+ ws.oninput=drawNet;for(const s of [msel,gsel,hsel])s.onchange=drawAgents;drawAgents();
+ // The same numbers as a table.
+ const tb=document.createElement("table");tb.innerHTML="<tr><th>measure</th>"+V.windows.map(w=>"<th>"+esc(w.label)+"</th>").join("")+"<th>whole run</th></tr>"+
+  Object.entries(V.population).map(([k,vals])=>"<tr><td>"+esc(k)+"</td>"+vals.map(v=>"<td>"+num(v)+"</td>").join("")+"<td>"+num(V.run[k])+"</td></tr>").join("");$("devtable").appendChild(tb)})();
 renderLog();setT(0);
 </script></body></html>
 `;

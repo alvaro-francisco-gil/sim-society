@@ -139,7 +139,9 @@ The world and the model, when you want a live run:
     pnpm probe grid.json          # a grid of test runs in one table (format: top of scripts/probe.ts)
     pnpm probe grid.json --parallel 3   # text runs 3 at a time (default 6, fewer when RAM is short)
     pnpm gpu:status               # who holds gpu.lock and server.lock, the GPU, vLLM, free RAM
-    pnpm sim view last            # replay a run in the browser: map, talk, actions, beacons, scores
+    pnpm sim view last            # replay a run in the browser: map, talk, actions, beacons, scores,
+                                  # and how the population developed (money, tests, contact, mood, per day)
+    pnpm sim runs diffusion-12    # every run on one page; names given (scenario, lives, run ids) open a series
                                   # watching live and recording: docs/watching.md
 
 Playing with friends, apart from the research: `pnpm play:up` / `play:down` / `play:status` (`docs/playing.md`).
