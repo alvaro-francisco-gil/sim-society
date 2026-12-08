@@ -10,6 +10,7 @@ import { Diffusion, diffusionProblems } from "./diffusion.js";
 import { Chain, chainProblems } from "./chain.js";
 import { Mood, moodProblems } from "./mood.js";
 import { drawPopulation, Population, populationProblems } from "./population.js";
+import { Institution, institutionProblems } from "./institution.js";
 
 /** A scenario: who lives in the world, what they are told, how the world is set up, the budget. */
 export const Scenario = z.object({
@@ -108,6 +109,8 @@ export const Scenario = z.object({
   economy: Economy.optional(),
   /** Survey questions agents answer out of turn (src/sim/probes.ts). */
   probes: z.array(Probe).default([]),
+  /** Rules on roles, speech, zones and time (src/sim/institution.ts, docs/institutions.md). */
+  institution: Institution.optional(),
 }).transform((s, ctx) => {
   if (!s.population) return s;
   const problems = populationProblems(s.population, s.agents.length);
@@ -126,6 +129,7 @@ export const Scenario = z.object({
   if (s.chain) for (const message of chainProblems(s.chain, s.agents.map((a) => a.name), s.budget.seconds)) ctx.addIssue({ code: "custom", path: ["chain"], message });
   if (s.mood) for (const message of moodProblems(s.mood, s.probes.map((p) => p.id))) ctx.addIssue({ code: "custom", path: ["mood"], message });
   if ([s.teach, s.commons, s.diffusion, s.chain].filter(Boolean).length > 1) ctx.addIssue({ code: "custom", path: ["teach"], message: "a scenario has one of a grove, a teach-skill task, a diffusion or a chain, not several" });
+  if (s.institution) for (const message of institutionProblems(s.institution, { agents: names, zones: s.zones.map((z) => z.name), phased: !!(s.teach || s.diffusion || s.chain || s.days), budgetSeconds: s.budget.seconds })) ctx.addIssue({ code: "custom", path: ["institution"], message });
 });
 export type Scenario = z.infer<typeof Scenario>;
 

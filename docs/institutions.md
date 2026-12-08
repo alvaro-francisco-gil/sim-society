@@ -1,0 +1,72 @@
+# Institutions: rules on roles, speech, places and time
+
+A scenario's `institution` block sets the rules a group lives under. Each rule is a switch, off
+unless named, so a setting can be changed one rule at a time (a flat group against a hierarchical
+one, a hall open all day against open only in class). Code: `src/sim/institution.ts`. It works the
+same in the text twin and in Minecraft. The judge does not read it.
+
+## The switches
+
+```json
+"institution": {
+  "roles": {
+    "assigned": { "Tomas": "teacher" },
+    "trait": "job",
+    "chosen": { "question": "Will you teach or learn today?", "options": ["teacher", "student"] },
+    "default": "student",
+    "describe": { "teacher": "You teach the others.", "student": "You are here to learn." }
+  },
+  "lead": "teacher",
+  "speech": "flat",
+  "actions": { "student": ["say", "whisper", "wait"], "*": ["say", "whisper", "go_to", "wait"] },
+  "timetable": [
+    { "name": "lecture", "seconds": 60, "open": ["hall"], "speech": "hierarchical",
+      "actions": { "teacher": ["say", "wait"] }, "brief": { "student": "Listen." } },
+    { "name": "free-time", "seconds": 60, "open": ["yard"] }
+  ],
+  "repeat": false
+}
+```
+
+- **Roles.** An agent's role is, in order: `assigned` by name; the value of a `population` trait
+  named by `trait` (src/sim/population.ts); its own answer to `chosen`, asked of every agent still
+  without one before anyone acts; else `default`. Each agent is told its role and the role's
+  `describe` line in its prompt.
+- **Actions by role.** `actions` maps a role (or `"*"` for the others) to the actions it is offered.
+  A period's own `actions` win while it lasts; a period without them goes back to the institution's,
+  then to the scenario's. An action outside the list is refused if the model answers with it anyway.
+- **Who may speak to whom** (`speech`, run-wide or per period):
+  - `"flat"`: anyone to anyone.
+  - `"hierarchical"`: only the `lead` role says things to everyone; the others whisper to the lead only.
+  - `{ "whitelist": { "role": ["other-role", "all"] } }`: whom each role may whisper to; `"all"` lets
+    it speak in public too. A role not listed may not speak.
+- **Timetable.** Named periods in order become the run's phases. At each the World announces the
+  period ("Now: lecture, for 60 seconds. Open: hall; every other place is closed. Only the teacher
+  speaks to everyone."), or the period's own `announce`. `open` lists the zones open in it; a zone
+  not listed is closed (absent `open`: all open). `repeat` runs the timetable again until the budget
+  ends. A timetable is not combined with teach-skill, diffusion or days, which have phases of their own.
+
+## What a refusal does
+
+The action does not happen; the agent is told why ("only the teacher speaks to everyone now; nobody
+heard you. You may whisper to the teacher"), and being told no costs a second (`REFUSED_MS`), so a
+refused agent does not retry at once. A closed zone refuses `go_to` with a destination inside it, and
+`go_to_player` or `give` toward someone inside it. An agent already inside when a zone closes is not
+moved out, and a path that crosses a closed zone on the way elsewhere is not refused.
+
+## In the log
+
+- `institution` events: `choice` (an agent's answer to `chosen`), `roles` (every agent's role),
+  `period` (each period as it starts, with its open zones and speech rule), `refused` (agent, rule:
+  `actions`, `speech` or `zone`, the action, the period, the message).
+- `institution.json` in the run folder: roles, periods with their start times, refusals by agent and
+  rule, and the total. `pnpm sim runs` shows the total as the `refused` column; `pnpm sim view` shows
+  the roles and periods, and each refusal as its action's failed result.
+
+Branches (`docs/branches.md`) replay the role questions in the same order, so a branched run keeps
+its roles.
+
+## Example
+
+`scenarios/institution-lecture.json`: a teacher and three students; a lecture in the hall under a
+hierarchy, then free time in the yard with the hall closed.

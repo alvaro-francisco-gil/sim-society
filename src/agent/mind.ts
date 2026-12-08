@@ -107,6 +107,16 @@ export class LlmMind {
     return { ...rest, ...(value ? { answer: value.answer, why: value.why } : {}) };
   }
 
+  /** One choice among options out of turn (a role chosen at the start, src/sim/institution.ts). */
+  async choose(question: string, options: readonly string[]): Promise<OffTurn & { answer?: string; why?: string }> {
+    const Choice = z.object({ answer: z.enum(options as [string, ...string[]]), why: z.string().max(400).default("") });
+    const { value, ...rest } = await this.offTurn(
+      `A short question, only for you: answering takes no time.\n${question}\nReply with one JSON object only: {"answer": one of ${options.map((o) => `"${o}"`).join(", ")}, "why": "one short sentence"}`,
+      Choice,
+    );
+    return { ...rest, ...(value ? { answer: value.answer, why: value.why } : {}) };
+  }
+
   /** Night: the agent rewrites its notebook for the days ahead, in at most maxChars. Without a
    *  usable reply the notebook stays as it was. */
   async reflect(day: number, days: number, maxChars: number): Promise<Reflection> {

@@ -30,6 +30,8 @@ export interface RunRow {
   /** The economy's end (economy.json): money held in all, its inequality, paid between agents. */
   money?: { currency: string; total: number; gini: number; earned: number; paid: number; bought: number };
   probes: number;
+  /** Actions an institution refused (institution.json); absent without one. */
+  refused?: number;
   /** Mean answer per probe name, over agents and triggers (answers that are not numbers skipped). */
   probeMeans: Record<string, number>;
   dirty?: boolean;
@@ -89,6 +91,8 @@ export function runRow(dir: string, id = dir.split("/").filter(Boolean).at(-1)!)
     if (econ) row.money = { currency: econ.currency, total: econ.total, gini: econ.gini, earned: econ.earned ?? 0, paid: econ.paid ?? 0, bought: econ.bought ?? 0 };
     const probes = csvRows(join(dir, "probes.csv")).filter((r) => r.kind === "probe");
     row.probes = probes.length;
+    const inst = readJson(join(dir, "institution.json"));
+    if (inst) row.refused = inst.refusedTotal;
     const sums: Record<string, [number, number]> = {};
     for (const p of probes) {
       const v = Number(p.answer);
@@ -151,8 +155,8 @@ const ROWS = __DATA__;
 const COLS = [
  ["id","run"],["date","date"],["scenario","scenario"],["setting","setting"],["models","models"],["agents","agents"],
  ["seconds","s"],["steps","steps"],["failedShare","failed"],["messages","msgs"],["gifts","gifts"],["inequality","gini"],
- ["commonsFinal","grove"],["tPre","pre"],["tPost","post"],["tGain","gain"],["tExact","exact"],["money","money"],["probes","probes"]];
-const NUM = new Set(["agents","seconds","steps","failedShare","messages","gifts","inequality","commonsFinal","tPre","tPost","tGain","tExact","probes"]);
+ ["commonsFinal","grove"],["tPre","pre"],["tPost","post"],["tGain","gain"],["tExact","exact"],["money","money"],["probes","probes"],["refused","refused"]];
+const NUM = new Set(["agents","seconds","steps","failedShare","messages","gifts","inequality","commonsFinal","tPre","tPost","tGain","tExact","probes","refused"]);
 for (const r of ROWS) { if (r.teaching) { r.tPre=r.teaching.pre; r.tPost=r.teaching.post; r.tGain=r.teaching.gain; r.tExact=r.teaching.exactPost; } }
 let sortKey = "date", dir = -1;
 const head = document.getElementById("head"), body = document.getElementById("body");
