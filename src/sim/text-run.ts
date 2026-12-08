@@ -119,6 +119,7 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
     scenario, scenarioSha256: o.scenarioSha256, backend: o.backend, agentBackends: o.agentBackends, bodies, log, runId, seed: o.seed, t0,
     world: { kind: "text", timing, windowMs, places: world.places }, phases, clock, announce: (text) => world.announce(text),
     control, wrapBackend,
+    zones: scenario.zones.map((z) => ({ name: z.name, x1: CENTER.x + z.x1, z1: CENTER.z + z.z1, x2: CENTER.x + z.x2, z2: CENTER.z + z.z2 })),
     manifestExtra: br ? { branch: { parent: br.parent, atSeconds: br.atMs / 1000, change: br.change, salt: br.salt } } : undefined,
   });
   seasons?.end();

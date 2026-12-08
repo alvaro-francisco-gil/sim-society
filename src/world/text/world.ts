@@ -159,6 +159,7 @@ export class TextBody implements Body {
   }
   noteSeen(what: string): void { if (this.seen.length < 12) this.seen.push(what); }
   forget(): void { this.inbox = []; this.seen = []; }
+  where(): { x: number; z: number } { return { x: this.pos.x, z: this.pos.z }; }
   quit(): void {}
 
   give(item: string, n: number): void { this.inventory[item] = (this.inventory[item] ?? 0) + n; if (this.inventory[item] <= 0) delete this.inventory[item]; }

@@ -94,6 +94,7 @@ export class MinecraftBody {
 
   /** Drops what was heard and seen but not yet observed: a new phase starts with a clean slate. */
   forget(): void { this.inbox = []; this.seen = []; }
+  where(): { x: number; z: number } { const p = this.bot.entity.position; return { x: p.x, z: p.z }; }
 
   /** Whether a public message from this player reaches this body: within the radius and, with
    *  wallsBlock, nothing solid on the line between their eyes. A speaker out of sight is not heard. */

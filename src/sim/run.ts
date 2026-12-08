@@ -11,6 +11,8 @@ import { RunLog } from "./log.js";
 import { SelfReport, probeTimes, writeSelfReports } from "./probes.js";
 import { Demeanours, MOOD_PROBE_ID, moodProbe } from "./mood.js";
 import { Scenario } from "./scenario.js";
+import { InstitutionRules, timetablePhases } from "./institution.js";
+import type { Zone } from "../world/beacons.js";
 
 export interface ActionResult {
   ok: boolean;
@@ -27,6 +29,8 @@ export interface Body {
   quit(): void;
   /** Drops what was heard and seen but not yet observed, at the start of a phase. */
   forget?(): void;
+  /** Where the body stands now, without observing (an institution's closed zones). */
+  where?(): { x: number; z: number };
 }
 
 /**
@@ -78,6 +82,8 @@ export interface RunOptions {
   wrapBackend?: (agent: string, b: LlmBackend) => LlmBackend;
   /** More facts for the manifest (a branch's parent and change). */
   manifestExtra?: Record<string, unknown>;
+  /** The scenario's zones in world coordinates (an institution closes them). */
+  zones?: Zone[];
 }
 
 /** See RunOptions.control. */
@@ -101,6 +107,8 @@ function git(...args: string[]): string {
 /** Writing takes a moment, as it does for a person: a note that cost nothing was written in a
  *  loop (Qwen3-4B students wrote one about every second, the same line again and again). */
 export const NOTE_MS = 2000;
+/** What an action an institution refuses costs: without it a refused agent tries again at once. */
+export const REFUSED_MS = 1000;
 /** A note equal to one of the last this many is refused. */
 export const REPEAT_WINDOW = 3;
 /** After this many refused repeats in a row the notebook is put away for NOTES_AWAY_MS. */
@@ -150,7 +158,8 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   log.writeJson("manifest.json", manifest);
   log.event({ type: "run_start", runId: o.runId });
 
-  const phases = withDays(s.days, o.phases, o.bodies.map((b) => b.name));
+  const inst = s.institution ? new InstitutionRules(s.institution, o.zones ?? [], (e) => log.event(e), () => clock.now() - o.t0) : undefined;
+  const phases = (inst && timetablePhases(inst, o.bodies.map((b) => b.name), s.budget.seconds, s.actions)) ?? withDays(s.days, o.phases, o.bodies.map((b) => b.name));
   const announce = o.announce ?? (() => {});
   // The economy, when the scenario has one: balances, earning rules, pay and buy (src/sim/economy.ts).
   const bank = s.economy ? new Bank(s.economy, o.bodies.map((b) => b.name), log) : undefined;
@@ -265,7 +274,12 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
         const { action, thought } = decided.decision;
         sum.actions[action.action] = (sum.actions[action.action] ?? 0) + 1;
         log.event({ type: "action", agent: body.name, step: sum.steps, action, thought });
-        a.last = action.action === "note"
+        const refusal = inst?.check(body.name, action, (n) => agents.find((x) => x.body.name === n)?.body.where?.());
+        if (refusal) {
+          inst!.refused(body.name, action, refusal);
+          await clock.sleep(Math.max(0, Math.min(REFUSED_MS, until - clock.now()))); // being told no takes a moment
+        }
+        a.last = refusal ? { ok: false, message: refusal.message } : action.action === "note"
           ? await write(notebook, action.text, until, clock, a.notes)
           : action.action === "pay" || action.action === "buy"
             ? await trade(a, action, obs, until)
@@ -276,6 +290,24 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
       }
     } finally { clock.leave(); }
   });
+
+  if (inst) {
+    inst.alwaysOffered = trading;
+    // Roles before anyone acts: assigned or drawn, then chosen by the rest, one agent at a time
+    // (a fixed order, so a branch's replay asks in the same order).
+    const left = inst.presetRoles(s.agents);
+    const chosen = s.institution!.roles.chosen;
+    for (const a of agents) if (chosen && left.includes(a.body.name)) {
+      const r = await a.mind.choose(chosen.question, chosen.options);
+      const { replies, ...rest } = r;
+      if (r.answer) inst.roles.set(a.body.name, r.answer);
+      log.event({ type: "institution", kind: "choice", agent: a.body.name, question: chosen.question, ...rest, ...(r.error ? { replies } : {}) });
+    }
+    log.event({ type: "institution", kind: "roles", roles: Object.fromEntries(agents.map((a) => [a.body.name, inst.roleOf(a.body.name)])) });
+    // Without a timetable the rules hold the whole run: each agent is told its role once.
+    if (!s.institution!.timetable.length) for (const a of agents)
+      a.mind.setPhase({ brief: inst.briefFor(a.body.name), actions: inst.actionsFor(a.body.name) && withActions(inst.actionsFor(a.body.name), trading), keepMemory: true });
+  }
 
   if (!phases) await Promise.all(agents.map((a) => loop(a, deadline)));
   else for (const ph of phases) {
@@ -303,6 +335,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   }
   if (probes.length || reports.length) writeSelfReports(log.dir, reports);
   bank?.end();
+  inst?.write(log.dir);
   for (const a of agents) {
     a.sum.finalInventory = a.body.observe(a.last).inventory;
     log.event({ type: "agent_end", agent: a.body.name, steps: a.sum.steps });

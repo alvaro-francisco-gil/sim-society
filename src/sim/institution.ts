@@ -1,0 +1,237 @@
+/**
+ * Institutions: rules on zones, time and roles (docs/institutions.md). A scenario's `institution`
+ * is a set of switches, each off unless named:
+ *
+ * - roles: assigned by name, read from a population trait, or chosen by each agent at the start;
+ * - actions by role, for the whole run or per period;
+ * - who may speak to whom: flat (anyone), hierarchical (only the lead role speaks to all; the others
+ *   whisper to the lead), or a whitelist of the roles each role may address;
+ * - a timetable of named periods, each announced by the World, with its own actions, speech rule,
+ *   open zones (a closed zone refuses anyone walking into it) and brief.
+ *
+ * A refused action costs the agent its turn and is told to it; every refusal is logged with the
+ * rule that refused it, and institution.json counts them. The judge does not read any of it.
+ */
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { z } from "zod";
+import { ACTION_NAMES, Action, ActionName, OPT_IN } from "../agent/actions.js";
+import type { Zone } from "../world/beacons.js";
+import type { Phase } from "./run.js";
+
+const RoleName = z.string().regex(/^[a-z0-9_-]+$/);
+const ActionList = z.array(z.enum(ACTION_NAMES as [ActionName, ...ActionName[]])).min(1);
+/** By role; "*" for every role not named. */
+const ByRole = <T extends z.ZodType>(t: T) => z.record(z.string(), t);
+
+export const Speech = z.union([
+  z.enum(["flat", "hierarchical"]),
+  z.object({ whitelist: z.record(RoleName, z.array(z.string())) }),
+]);
+export type Speech = z.infer<typeof Speech>;
+
+export const Period = z.object({
+  name: z.string().regex(/^[a-z0-9-]+$/),
+  seconds: z.number().min(5),
+  /** The actions on offer in this period, by role. Absent: the institution's, else the scenario's. */
+  actions: ByRole(ActionList).optional(),
+  /** The zones open in this period; the others refuse entry. Absent: all open. */
+  open: z.array(z.string()).optional(),
+  /** Who may speak to whom in this period. Absent: the institution's. */
+  speech: Speech.optional(),
+  /** What each role is told for this period, by role. */
+  brief: ByRole(z.string()).optional(),
+  /** What the World says as the period starts; absent, a plain account of the period's rules. */
+  announce: z.string().optional(),
+});
+export type Period = z.infer<typeof Period>;
+
+export const Institution = z.object({
+  roles: z.object({
+    /** Roles by agent name. */
+    assigned: z.record(z.string(), RoleName).default({}),
+    /** A population trait whose drawn value is the agent's role. */
+    trait: z.string().optional(),
+    /** Asked of every agent without a role yet, before the run starts. */
+    chosen: z.object({ question: z.string(), options: z.array(RoleName).min(2) }).optional(),
+    /** The role of an agent given none. */
+    default: RoleName.default("member"),
+    /** What each role is told, every step, by role. */
+    describe: z.record(RoleName, z.string()).default({}),
+  }).default({ assigned: {}, default: "member", describe: {} }),
+  /** The role a hierarchy answers to. */
+  lead: RoleName.default("teacher"),
+  /** Who may speak to whom, outside any period that sets its own. */
+  speech: Speech.default("flat"),
+  /** The actions on offer by role, outside any period that sets its own. */
+  actions: ByRole(ActionList).optional(),
+  /** Named periods, in order; the run's phases. None: the rules hold the whole run. */
+  timetable: z.array(Period).default([]),
+  /** Run the timetable again from the top until the budget is spent. */
+  repeat: z.boolean().default(false),
+});
+export type Institution = z.infer<typeof Institution>;
+
+/** What an institution needs from the rest of its scenario. */
+export function institutionProblems(i: Institution, o: { agents: string[]; zones: string[]; phased: boolean; budgetSeconds: number }): string[] {
+  const out: string[] = [];
+  for (const n of Object.keys(i.roles.assigned)) if (!o.agents.includes(n)) out.push(`role assigned to ${n}, who is not one of the agents`);
+  for (const p of i.timetable) for (const z of p.open ?? []) if (!o.zones.includes(z)) out.push(`period ${p.name} opens ${z}, which is not a zone`);
+  if (i.timetable.length && o.phased) out.push("a timetable is the run's phases: it is not combined with teach-skill, diffusion, a chain or days");
+  if (new Set(i.timetable.map((p) => p.name)).size !== i.timetable.length) out.push("two periods share a name");
+  const total = i.timetable.reduce((n, p) => n + p.seconds, 0);
+  if (!i.repeat && total > o.budgetSeconds) out.push(`the timetable lasts ${total} s, more than the budget's ${o.budgetSeconds} s`);
+  return out;
+}
+
+const within = (z: Zone, p: { x: number; z: number }) =>
+  p.x >= Math.min(z.x1, z.x2) && p.x <= Math.max(z.x1, z.x2) && p.z >= Math.min(z.z1, z.z2) && p.z <= Math.max(z.z1, z.z2);
+
+/** A refusal: what the agent is told, and which rule said no. */
+export interface Refusal { rule: "actions" | "speech" | "zone"; message: string }
+
+export type LogFn = (e: Record<string, unknown>) => void;
+
+/** The institution while a run lasts: roles, the current period, and the checks. */
+export class InstitutionRules {
+  readonly roles = new Map<string, string>();
+  period?: Period;
+  private refusals: Record<string, Record<string, number>> = {};
+  private periods: { name: string; t: number }[] = [];
+  /** Actions the run adds to every list (an economy's pay and buy): never refused by role. */
+  alwaysOffered: readonly ActionName[] = [];
+
+  /** zones: the scenario's zones in world coordinates. */
+  constructor(readonly inst: Institution, private zones: Zone[], private log: LogFn, private now: () => number = () => 0) {}
+
+  roleOf(agent: string): string { return this.roles.get(agent) ?? this.inst.roles.default; }
+
+  /** Roles from the scenario: assigned, else the population trait. Returns who still has none. */
+  presetRoles(agents: { name: string; profile?: Record<string, string> }[]): string[] {
+    const r = this.inst.roles, left: string[] = [];
+    for (const a of agents) {
+      const role = r.assigned[a.name] ?? (r.trait ? a.profile?.[r.trait] : undefined);
+      if (role) this.roles.set(a.name, role); else left.push(a.name);
+    }
+    return left;
+  }
+
+  /** The actions on offer for an agent now; undefined leaves the scenario's. */
+  actionsFor(agent: string): readonly ActionName[] | undefined {
+    const role = this.roleOf(agent), p = this.period?.actions, i = this.inst.actions;
+    return p?.[role] ?? p?.["*"] ?? i?.[role] ?? i?.["*"];
+  }
+
+  speech(): Speech { return this.period?.speech ?? this.inst.speech; }
+
+  /** What the agent is told about the institution: its role, the role's description, the period. */
+  briefFor(agent: string): string {
+    const role = this.roleOf(agent);
+    const lines = [`Your role: ${role}.`];
+    const d = this.inst.roles.describe[role];
+    if (d) lines.push(d);
+    const sp = this.speech();
+    if (sp === "hierarchical") lines.push(role === this.inst.lead
+      ? `As the ${this.inst.lead}, you may speak to everyone.`
+      : `Only the ${this.inst.lead} speaks to everyone; you may whisper to the ${this.inst.lead} only.`);
+    else if (typeof sp === "object") {
+      const may = sp.whitelist[role] ?? [];
+      lines.push(may.includes("all") ? "You may speak to everyone." : may.length ? `You may whisper only to: ${may.join(", ")}.` : "You may not speak to anyone now.");
+    }
+    if (this.period) {
+      lines.push(`Now: ${this.period.name}.${this.period.open ? ` Open places: ${this.period.open.join(", ") || "none"}.` : ""}`);
+      const b = this.period.brief?.[role] ?? this.period.brief?.["*"];
+      if (b) lines.push(b);
+    }
+    return lines.join(" ");
+  }
+
+  /** Starts a period: the rules change, and it is logged. */
+  startPeriod(p: Period): void {
+    this.period = p;
+    this.periods.push({ name: p.name, t: this.now() });
+    this.log({ type: "institution", kind: "period", name: p.name, seconds: p.seconds, open: p.open, speech: p.speech ?? this.inst.speech });
+  }
+
+  /** What the World says as a period starts. */
+  announcement(p: Period): string {
+    if (p.announce) return p.announce;
+    const sp = p.speech ?? this.inst.speech;
+    const parts = [`Now: ${p.name}, for ${p.seconds} seconds.`];
+    if (p.open) parts.push(p.open.length ? `Open: ${p.open.join(", ")}; every other place is closed.` : "Every place is closed.");
+    if (sp === "hierarchical") parts.push(`Only the ${this.inst.lead} speaks to everyone.`);
+    else if (sp === "flat") parts.push("Anyone may speak to anyone.");
+    return parts.join(" ");
+  }
+
+  private closedAt(p: { x: number; z: number }): Zone | undefined {
+    const open = this.period?.open;
+    if (!open) return undefined;
+    return this.zones.find((z) => !open.includes(z.name) && within(z, p));
+  }
+
+  /** Why an action is refused, or undefined when the rules allow it. where: an agent's position. */
+  check(agent: string, a: Action, where: (name: string) => { x: number; z: number } | undefined): Refusal | undefined {
+    const role = this.roleOf(agent);
+    const allowed = this.actionsFor(agent);
+    if (allowed && !allowed.includes(a.action) && !this.alwaysOffered.includes(a.action))
+      return { rule: "actions", message: `${this.period ? `during ${this.period.name}, ` : ""}a ${role} may not ${a.action}` };
+    const sp = this.speech();
+    if (a.action === "say" && sp !== "flat") {
+      if (sp === "hierarchical" ? role !== this.inst.lead : !(sp.whitelist[role] ?? []).includes("all"))
+        return { rule: "speech", message: sp === "hierarchical"
+          ? `only the ${this.inst.lead} speaks to everyone now; nobody heard you. You may whisper to the ${this.inst.lead}`
+          : "you may not speak to everyone now; nobody heard you" };
+    }
+    if (a.action === "whisper" && sp !== "flat") {
+      const to = this.roleOf(a.player);
+      const ok = sp === "hierarchical" ? role === this.inst.lead || to === this.inst.lead
+        : (sp.whitelist[role] ?? []).some((r) => r === "all" || r === to);
+      if (!ok) return { rule: "speech", message: `a ${role} may not speak to a ${to} now; ${a.player} did not hear you` };
+    }
+    const dest = a.action === "go_to" ? { x: a.x, z: a.z }
+      : a.action === "go_to_player" || a.action === "give" ? where(a.player) : undefined;
+    const closed = dest && this.closedAt(dest);
+    if (closed) return { rule: "zone", message: `${closed.name} is closed now${this.period ? ` (${this.period.name})` : ""}; you cannot go in` };
+    return undefined;
+  }
+
+  /** Logs a refusal and counts it. */
+  refused(agent: string, a: Action, r: Refusal): void {
+    const per = (this.refusals[agent] ??= {});
+    per[r.rule] = (per[r.rule] ?? 0) + 1;
+    this.log({ type: "institution", kind: "refused", agent, rule: r.rule, action: a.action, period: this.period?.name, message: r.message });
+  }
+
+  /** institution.json: roles, periods as they started, refusals by agent and rule. */
+  write(dir: string): void {
+    const total = Object.values(this.refusals).reduce((n, per) => n + Object.values(per).reduce((m, k) => m + k, 0), 0);
+    writeFileSync(join(dir, "institution.json"), JSON.stringify({
+      roles: Object.fromEntries(this.roles), lead: this.inst.lead, periods: this.periods, refusals: this.refusals, refusedTotal: total,
+    }, null, 2));
+  }
+}
+
+/** The timetable as the run's phases: each period sets the rules, then the World announces it. */
+export function timetablePhases(rules: InstitutionRules, agents: string[], budgetSeconds: number, scenarioActions?: readonly ActionName[]): Phase[] | undefined {
+  const tt = rules.inst.timetable;
+  if (!tt.length) return undefined;
+  const out: Phase[] = [];
+  let total = 0;
+  for (let round = 1; total < budgetSeconds && (round === 1 || rules.inst.repeat); round++) {
+    for (const p of tt) {
+      if (total >= budgetSeconds) break;
+      const name = rules.inst.repeat ? `${p.name}-${round}` : p.name;
+      out.push({
+        name, seconds: p.seconds, agents, keepMemory: true,
+        before: async () => rules.startPeriod(p),
+        opening: rules.announcement(p),
+        brief: (a) => rules.briefFor(a),
+        // A period without its own actions goes back to the scenario's (setPhase keeps the last otherwise).
+        actions: (a) => rules.actionsFor(a) ?? scenarioActions ?? ACTION_NAMES.filter((n) => !OPT_IN.includes(n)),
+      });
+      total += p.seconds;
+    }
+  }
+  return out;
+}
