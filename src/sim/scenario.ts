@@ -11,6 +11,7 @@ import { Chain, chainProblems } from "./chain.js";
 import { Mood, moodProblems } from "./mood.js";
 import { drawPopulation, Population, populationProblems } from "./population.js";
 import { Institution, institutionProblems } from "./institution.js";
+import { Lives, livesProblems } from "./lives.js";
 
 /** A scenario: who lives in the world, what they are told, how the world is set up, the budget. */
 export const Scenario = z.object({
@@ -111,6 +112,8 @@ export const Scenario = z.object({
   probes: z.array(Probe).default([]),
   /** Rules on roles, speech, zones and time (src/sim/institution.ts, docs/institutions.md). */
   institution: Institution.optional(),
+  /** Agents who live on across runs, from SIM_HOME/lives (src/sim/lives.ts, docs/memory.md). */
+  lives: Lives.optional(),
 }).transform((s, ctx) => {
   if (!s.population) return s;
   const problems = populationProblems(s.population, s.agents.length);
@@ -129,6 +132,7 @@ export const Scenario = z.object({
   if (s.chain) for (const message of chainProblems(s.chain, s.agents.map((a) => a.name), s.budget.seconds)) ctx.addIssue({ code: "custom", path: ["chain"], message });
   if (s.mood) for (const message of moodProblems(s.mood, s.probes.map((p) => p.id))) ctx.addIssue({ code: "custom", path: ["mood"], message });
   if ([s.teach, s.commons, s.diffusion, s.chain].filter(Boolean).length > 1) ctx.addIssue({ code: "custom", path: ["teach"], message: "a scenario has one of a grove, a teach-skill task, a diffusion or a chain, not several" });
+  if (s.lives) for (const message of livesProblems(s.lives, names, s.humans)) ctx.addIssue({ code: "custom", path: ["lives"], message });
   if (s.institution) for (const message of institutionProblems(s.institution, { agents: names, humans: s.humans, zones: s.zones.map((z) => z.name), phased: !!(s.teach || s.diffusion || s.chain || s.days), budgetSeconds: s.budget.seconds })) ctx.addIssue({ code: "custom", path: ["institution"], message });
 });
 export type Scenario = z.infer<typeof Scenario>;

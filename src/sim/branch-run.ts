@@ -53,11 +53,17 @@ export async function runBranches(o: BranchOptions): Promise<BranchResult[]> {
     for (const a of arms) {
       const r = await runInText({
         // A fresh copy each time: a --set change edits the scenario it runs.
-        scenario: Scenario.parse(m.scenario), scenarioSha256: m.scenarioSha256, backend: o.backend, agentBackends: o.agentBackends,
+        scenario: parentScenario(m), scenarioSha256: m.scenarioSha256, backend: o.backend, agentBackends: o.agentBackends,
         label: `branch-${changeLabel(a.change)}-at${o.atSeconds}-k${salt}`, seed: m.seed, runsDir: o.runsDir,
         branch: { parent: m.runId, atMs, change: a.change, salt, replies },
       });
       out.push({ ...r, arm: a.arm, salt });
     }
   return out;
+}
+
+/** The parent's scenario; with lives, each starts from the state it had when the parent started, and is not saved. */
+function parentScenario(m: ParentManifest): Scenario {
+  const s = Scenario.parse(m.scenario);
+  return s.lives ? { ...s, lives: { ...s.lives, start: m.runId } } : s;
 }
