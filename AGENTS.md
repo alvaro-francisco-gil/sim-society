@@ -84,6 +84,18 @@ agent-research skills (`running-experiments`, `keeping-research-knowledge`, `dig
 
 Approved by Álvaro 2026-12-04 ("i love everything u propose"); narrowed 2026-12-05 to tests only: "yes, feel free to make experiments in this gpu but now only testing, not real experiments cause we havent still decided what we want to do".
 
+## Approval
+
+A plan in `docs/plans/ready/` or `docs/plans/ongoing/` is approved for what it states. "The PR
+rule" above: an agent builds it in a worktree, opens a pull request with `Plan: <slug>` in its
+body, and **merges that pull request itself once CI is green** (`gh pr merge <n> --merge
+--delete-branch`), without waiting for Álvaro (Álvaro, 2026-12-09). The hard stops and the
+"Stops for Álvaro" column still hold: a green PR does not make a recorded experiment, a judge
+change or a run on the Claude subscription beyond a plumbing check approved.
+
+Still his, every time: ideas in `docs/plans/ideas/` (not pre-approved), servers other than this
+machine, any spend or login, and anything sent to or shared with another person.
+
 ## Branches and commits
 
 Markdown-only changes go straight to `main`. Code goes through a pull request (workspace
