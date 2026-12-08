@@ -1,0 +1,43 @@
+# The play world: Álvaro and his friends play in it over the internet. Unlike compose.yml it
+# checks real Minecraft accounts (online mode) and lets in only the names in PLAY_PLAYERS, so
+# it is the one server that may face a network. No agents join it (they need offline mode).
+# Started by `pnpm play:up`, which sets PLAY_DATA. How to play: docs/playing.md.
+name: sim-society-play
+services:
+  play:
+    image: itzg/minecraft-server:java21
+    container_name: sim-society-play
+    environment:
+      EULA: ${MINECRAFT_EULA:?read https://www.minecraft.net/eula and set MINECRAFT_EULA=TRUE in .env if you accept it}
+      TYPE: VANILLA
+      VERSION: ${MINECRAFT_VERSION:-1.21.1}
+      SEED: ${PLAY_SEED:-sim-society-0}
+      ONLINE_MODE: "TRUE"
+      ENFORCE_WHITELIST: "TRUE"
+      WHITELIST: ${PLAY_PLAYERS:?set PLAY_PLAYERS in .env, the Minecraft names allowed in, comma-separated}
+      # The allow-list and operators follow .env on every start: a name removed there is removed here.
+      EXISTING_WHITELIST_FILE: SYNCHRONIZE
+      OPS: ${PLAY_OPS:-}
+      EXISTING_OPS_FILE: SYNCHRONIZE
+      DIFFICULTY: ${PLAY_DIFFICULTY:-normal}
+      MODE: survival
+      MAX_PLAYERS: "10"
+      MOTD: sim-society play world
+      ENABLE_RCON: "TRUE"
+      MEMORY: 4G
+    ports:
+      - "127.0.0.1:${PLAY_PORT:-25566}:25565"
+    volumes:
+      - ${PLAY_DATA:?run through pnpm play:up}:/data
+    restart: "no"
+
+  # playit.gg: gives the world a public address (xyz.playit.gg) without opening the router.
+  # Its tunnel points at 127.0.0.1:PLAY_PORT, set once on playit.gg.
+  tunnel:
+    image: ghcr.io/playit-cloud/playit-agent:0.15
+    container_name: sim-society-play-tunnel
+    profiles: [tunnel]
+    network_mode: host
+    environment:
+      SECRET_KEY: ${PLAYIT_SECRET_KEY:-}
+    restart: "no"
