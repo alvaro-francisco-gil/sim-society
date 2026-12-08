@@ -27,6 +27,8 @@ export interface RunRow {
   commonsFinal?: number;
   collapsed?: boolean;
   teaching?: { condition: string; pre: number; post: number; gain: number; exactPost: number; chance: number; n: number };
+  /** The economy's end (economy.json): money held in all, its inequality, paid between agents. */
+  money?: { currency: string; total: number; gini: number; earned: number; paid: number; bought: number };
   probes: number;
   /** Mean answer per probe name, over agents and triggers (answers that are not numbers skipped). */
   probeMeans: Record<string, number>;
@@ -83,6 +85,8 @@ export function runRow(dir: string, id = dir.split("/").filter(Boolean).at(-1)!)
       const t = judge.teaching;
       if (t?.mean) row.teaching = { condition: t.condition, pre: t.mean.pre, post: t.mean.post, gain: t.mean.gain, exactPost: t.mean.exactPost, chance: t.chance, n: t.mean.n };
     }
+    const econ = readJson(join(dir, "economy.json"));
+    if (econ) row.money = { currency: econ.currency, total: econ.total, gini: econ.gini, earned: econ.earned ?? 0, paid: econ.paid ?? 0, bought: econ.bought ?? 0 };
     const probes = csvRows(join(dir, "probes.csv")).filter((r) => r.kind === "probe");
     row.probes = probes.length;
     const sums: Record<string, [number, number]> = {};
@@ -147,7 +151,7 @@ const ROWS = __DATA__;
 const COLS = [
  ["id","run"],["date","date"],["scenario","scenario"],["setting","setting"],["models","models"],["agents","agents"],
  ["seconds","s"],["steps","steps"],["failedShare","failed"],["messages","msgs"],["gifts","gifts"],["inequality","gini"],
- ["commonsFinal","grove"],["tPre","pre"],["tPost","post"],["tGain","gain"],["tExact","exact"],["probes","probes"]];
+ ["commonsFinal","grove"],["tPre","pre"],["tPost","post"],["tGain","gain"],["tExact","exact"],["money","money"],["probes","probes"]];
 const NUM = new Set(["agents","seconds","steps","failedShare","messages","gifts","inequality","commonsFinal","tPre","tPost","tGain","tExact","probes"]);
 for (const r of ROWS) { if (r.teaching) { r.tPre=r.teaching.pre; r.tPost=r.teaching.post; r.tGain=r.teaching.gain; r.tExact=r.teaching.exactPost; } }
 let sortKey = "date", dir = -1;
@@ -161,6 +165,7 @@ function cell(r, k) {
   if (k === "id") return r.view ? '<a href="' + esc(r.view) + '">' + esc(v) + '</a>' : esc(v);
   if (k === "models") return esc((v || []).map(m => m.replace(/^openai:/, "")).join(", ")) + (r.humans && r.humans.length ? ' <span class="warn">+ human ' + esc(r.humans.join(", ")) + '</span>' : "");
   if (k === "commonsFinal" && v !== undefined) return esc(v) + (r.collapsed ? ' <span class="warn">collapsed</span>' : "");
+  if (k === "money" && v) return esc(v.total + " " + v.currency) + ' <small>(earned ' + esc(v.earned) + ', paid ' + esc(v.paid) + ', bought ' + esc(v.bought) + ', gini ' + esc(v.gini) + ')</small>';
   if (k === "probes" && v) return esc(v) + ' <small>' + esc(Object.entries(r.probeMeans).map(([p, m]) => p + " " + m).join(", ")) + '</small>';
   if (k === "tPre" && r.teaching) return esc(v) + ' <small>(' + esc(r.teaching.condition) + ', chance ' + esc(r.teaching.chance) + ')</small>';
   return v === undefined || v === null ? '<span class="muted">–</span>' : esc(v);

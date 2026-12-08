@@ -76,6 +76,8 @@ export function viewData(runDir: string): ViewData {
       if (e.beacons === "setup") zones = (e.zones as ViewData["zones"]) ?? [];
       else if (e.bounds) areas.push({ name: "grove", ...(e.bounds as { x1: number; z1: number; x2: number; z2: number }) });
       if (e.season !== undefined) lines.push({ t: e.t, kind: "world", text: e.final ? `end: ${e.standing} trees standing` : `season ${e.season}: ${e.standing} trees standing` });
+      else if (e.economy === "earn") lines.push({ t: e.t, agent: e.agent, kind: "world", text: `earned ${e.amount} (${e.rule}${e.phase ? `, ${e.phase}` : ""}${e.test ? `, ${e.test}-test` : ""}${e.student ? `, ${e.student} gained ${e.gained}` : ""}); holds ${e.balance}` });
+      else if (e.economy === "end") lines.push({ t: e.t, kind: "world", text: `money at the end: ${Object.entries(e.balances as Record<string, number>).map(([a, n]) => `${a} ${n}`).join(", ")}` });
       else if (e.teach === "test") lines.push({ t: e.t, agent: e.agent, kind: "world", text: `${e.test}-test pad: ${JSON.stringify(e.pad)}` });
     } else if (e.type === "probe" && e.agent) {
       const ans = e.error ? `no usable answer (${e.error})` : `${e.answer}${e.why ? ` — ${e.why}` : ""}`;

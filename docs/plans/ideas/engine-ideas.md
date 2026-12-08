@@ -13,9 +13,6 @@ Done).
 - **Hearing per room.** Hearing by distance is built (engine.md, Done); hearing bounded by a zone's walls in the
   text twin (which has none) is not.
 
-- **Incentives and an economy.** Tokens earned by passing a world-graded test; a teacher paid per hour, per student
-  gain, or not at all. Answers "how to incentivise a setup in which learning is fostered" directly, and lets
-  crowding-out of motivation by pay be tested.
 - **Institutions as rules on zones and time.** A timetable, rooms open only at set hours, roles assigned or chosen,
   flat or hierarchical (who may speak to whom). The academy's structures, one switch at a time.
 - **Mood and energy as state.** An agent-reported energy level each step (or a probe), and whether it spreads

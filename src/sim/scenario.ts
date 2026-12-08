@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { ACTION_NAMES, ActionName } from "../agent/actions.js";
 import { Days, daysProblems } from "./days.js";
+import { Economy, economyProblems } from "./economy.js";
 import { Probe } from "./probes.js";
 import { Teach, teachProblems } from "./teach.js";
 import { Diffusion, diffusionProblems } from "./diffusion.js";
@@ -97,6 +98,8 @@ export const Scenario = z.object({
   }).partial().optional(),
   /** Days with nights between them: reflection, forgetting, a wipe for controls (src/sim/days.ts). */
   days: Days.optional(),
+  /** Incentives: a currency, rules that pay for what the world grades, pay and buy (src/sim/economy.ts). */
+  economy: Economy.optional(),
   /** Survey questions agents answer out of turn (src/sim/probes.ts). */
   probes: z.array(Probe).default([]),
 }).transform((s, ctx) => {
@@ -113,6 +116,7 @@ export const Scenario = z.object({
   if (new Set(s.probes.map((p) => p.id)).size !== s.probes.length) ctx.addIssue({ code: "custom", path: ["probes"], message: "two probes share an id" });
   if (s.teach) for (const message of teachProblems(s.teach, s.agents.map((a) => a.name), s.budget.seconds)) ctx.addIssue({ code: "custom", path: ["teach"], message });
   if (s.diffusion) for (const message of diffusionProblems(s.diffusion, s.agents.map((a) => a.name), s.budget.seconds)) ctx.addIssue({ code: "custom", path: ["diffusion"], message });
+  if (s.economy) for (const message of economyProblems(s.economy, names, { teach: !!s.teach, teacher: s.teach?.teacher, diffusion: !!s.diffusion })) ctx.addIssue({ code: "custom", path: ["economy"], message });
   if ([s.teach, s.commons, s.diffusion].filter(Boolean).length > 1) ctx.addIssue({ code: "custom", path: ["teach"], message: "a scenario has one of a grove, a teach-skill task or a diffusion, not several" });
 });
 export type Scenario = z.infer<typeof Scenario>;
