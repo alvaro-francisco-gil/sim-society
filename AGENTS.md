@@ -28,7 +28,7 @@ Why the layers and what was decided: `docs/decisions/`. Where the engine is goin
 | `src/world/text/` | The text twin: the same scenarios with no body, on a virtual clock (`pnpm sim run <scenario> --setting text`; `docs/text-twin.md`) |
 | `src/world/beacons.ts` | Digital beacons: simulated proximity name tags and room tags, with the ground truth they stand for (`beacons*.csv`, `beacons.log` per run) |
 | `src/judge/` | **The frozen judge**: every reported number, computed from a run's log alone (`judge.json` per run, `pnpm sim judge <run>`) |
-| `src/sim/` | Scenario schema, the runner (one loop per agent, budgets), the Minecraft run and staging, the run log, run comparison, the CLI |
+| `src/sim/` | Scenario schema, the runner (one loop per agent, budgets), the Minecraft run and staging, the run log, run comparison, the CLI; people in a run (`humans.ts` records them, `people.ts` holds them to the bank and rules: `docs/playing-the-features.md`) |
 | `scenarios/` | Scenario files. `hello-world.json`, `grove-commons.json` (GovSim's regrowing commons as a grove of trees) and `teach-skill.json` (a teacher, three students, a dev skill) are plumbing checks until an experiment record names them |
 | `infra/minecraft/compose.yml` | The vanilla server, localhost only |
 | `infra/minecraft/play.compose.yml` | The play world for Álvaro and friends: online mode, allow-list, playit.gg tunnel (`pnpm play:up`, `docs/playing.md`) |
@@ -127,6 +127,7 @@ The world and the model, when you want a live run:
                                   # watching live and recording: docs/watching.md
 
 Playing with friends, apart from the research: `pnpm play:up` / `play:down` / `play:status` (`docs/playing.md`).
+Playing the research's features yourself, among agents: `pnpm sim run scenarios/play-features.json` (`docs/playing-the-features.md`).
 
 ## Long-term repo health
 <!-- base:health -->

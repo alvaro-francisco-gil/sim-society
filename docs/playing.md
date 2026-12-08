@@ -2,8 +2,8 @@
 
 A lasting Minecraft world on this PC for Álvaro and his friends, apart from the research server:
 it checks real Minecraft accounts, lets in only the names on its allow-list, and is reached from
-anywhere through a playit.gg address. No agents live in it yet; bringing the research's features
-to people is `docs/plans/ideas/people-play-the-features.md`.
+anywhere through a playit.gg address. No agents live in it yet. Playing the research's features with agents works on the research server
+(docs/playing-the-features.md); bringing it here is step 2 of `docs/plans/ongoing/people-play-the-features.md`.
 
 | | Research server (`pnpm mc:up`) | Play world (`pnpm play:up`) |
 |---|---|---|

@@ -1,0 +1,49 @@
+{
+  "id": "play-features",
+  "description": "Álvaro plays among two agents under the research's features: a balance, pay and a shop, roles, a hierarchy of speech, zones that close and a timetable (lecture in the hall, market in the yard). A plumbing check for people playing the features (docs/playing-the-features.md), not an experiment.",
+  "world": "You live in a small village with a hall and a yard. The village keeps a timetable, and the World announces each part of the day. People pay one another in coins, and the World sells a few things.",
+  "agents": [
+    { "name": "Tomas", "description": "You have lived here longest and know how to build a simple shelter. You like being paid for what you teach." },
+    { "name": "Ana", "description": "You are new to the village and short of coins." }
+  ],
+  "humans": ["POWERVARO"],
+  "setup": ["time set day", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "weather clear"],
+  "spread": { "biome": "minecraft:plains", "radius": 4 },
+  "actions": ["say", "whisper", "go_to", "go_to_player", "collect", "give", "craft", "place", "wait"],
+  "zones": [
+    { "name": "hall", "x1": -6, "z1": -6, "x2": 6, "z2": 6 },
+    { "name": "yard", "x1": 15, "z1": -6, "x2": 27, "z2": 6 }
+  ],
+  "economy": {
+    "currency": "coins",
+    "start": 10,
+    "earn": [{ "kind": "wage", "phases": ["market-1", "market-2", "market-3"], "amount": 2 }],
+    "pay": { "radius": 6 },
+    "shop": [
+      { "item": "hint", "price": 4, "text": "Tomas knows how to build a shelter; ask him in the market." },
+      { "item": "map", "price": 2, "text": "The hall is where you started; the yard is 20 blocks east of it." }
+    ]
+  },
+  "institution": {
+    "roles": {
+      "assigned": { "Tomas": "teacher", "POWERVARO": "student" },
+      "default": "student",
+      "describe": {
+        "teacher": "You teach the others how to build a simple shelter, and may ask to be paid for it.",
+        "student": "You are here to learn how to build a simple shelter."
+      }
+    },
+    "lead": "teacher",
+    "timetable": [
+      { "name": "lecture", "seconds": 150, "open": ["hall"], "speech": "hierarchical",
+        "actions": { "teacher": ["say", "whisper", "go_to", "go_to_player", "wait"], "student": ["whisper", "go_to", "go_to_player", "wait"] },
+        "brief": { "teacher": "Explain the steps of building a shelter to the students.", "student": "Listen; whisper a question to the teacher if you have one." } },
+      { "name": "market", "seconds": 150, "open": ["yard"], "speech": "flat",
+        "brief": { "*": "The hall is closed. Go to the yard: trade, pay for help, build." } }
+    ],
+    "repeat": true
+  },
+  "budget": { "seconds": 900, "stepsPerAgent": 3000 },
+  "mind": { "memorySteps": 8, "temperature": 0.7 },
+  "actionTimeoutSeconds": 20
+}

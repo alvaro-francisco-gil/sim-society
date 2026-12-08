@@ -70,7 +70,7 @@ describe("the economy's rules", () => {
   it("refuses an economy its scenario cannot pay out", () => {
     const base = { id: "e", description: "", world: "", agents: [{ name: "Ana", description: "" }], budget: { seconds: 30, stepsPerAgent: 5 } };
     expect(() => Scenario.parse({ ...base, economy: { earn: [{ kind: "gain", perSlot: 1 }] } })).toThrow(/needs a teach-skill task/);
-    expect(() => Scenario.parse({ ...base, economy: { start: { Zed: 3 } } })).toThrow(/Zed is not one of the agents/);
+    expect(() => Scenario.parse({ ...base, economy: { start: { Zed: 3 } } })).toThrow(/Zed is not one of the players/);
     expect(() => Scenario.parse({ ...base, economy: { earn: [{ kind: "wage" }] } })).toThrow(/pays nothing/);
   });
 

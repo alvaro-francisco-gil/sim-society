@@ -52,6 +52,8 @@ export class MinecraftBody {
   worldStatus?: () => string[];
   /** Hearing by distance (the scenario's `hearing`); absent, public chat is heard server-wide. */
   hearing?: Hearing;
+  /** Whether a line reaches this body at all (people's commands and refused speech do not; src/sim/people.ts). */
+  hears?: (from: string, text: string, to?: string) => boolean;
   /** Pads this body can lay blocks on with place_at; the nearest within reach is used. */
   pads: Pad[] = [];
   private mc: ReturnType<typeof minecraftData>;
@@ -59,7 +61,7 @@ export class MinecraftBody {
     this.mc = minecraftData(bot.version);
     const now = () => Date.now() - t0;
     bot.on("chat", (from, text) => {
-      if (from !== bot.username && this.canHear(from)) this.inbox.push({ from, text, t: now() });
+      if (from !== bot.username && this.canHear(from) && (this.hears?.(from, text) ?? true)) this.inbox.push({ from, text, t: now() });
     });
     // Announcements from the world itself (seasons, the state of a commons).
     // Mineflayer reports one tellraw twice, so a line just heard is not heard again.
@@ -70,7 +72,7 @@ export class MinecraftBody {
       this.inbox.push(line);
     });
     bot.on("whisper", (from, text) => {
-      if (from !== bot.username) this.inbox.push({ from, text, t: now(), private: true });
+      if (from !== bot.username && (this.hears?.(from, text, bot.username) ?? true)) this.inbox.push({ from, text, t: now(), private: true });
     });
     // What others do within sight: who picked up what, and notable blocks broken or placed.
     bot.on("playerCollect", (collector, collected) => {

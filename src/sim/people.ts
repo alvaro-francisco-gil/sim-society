@@ -1,0 +1,283 @@
+/**
+ * The people in a run under the same bank and rules as the agents (docs/playing-the-features.md).
+ * A person plays with an ordinary Minecraft client; what they do there becomes the Action an agent
+ * would send, and goes through the same Bank and InstitutionRules:
+ *
+ * - chat commands: `!pay Ana 3`, `!buy hint` (the pay and buy actions), `!money`, `!shop`, `!role`,
+ *   `!help`. Agents never hear a line starting with "!";
+ * - speech: a public message or a whisper the rules refuse is not passed to any agent, and the person
+ *   is told what an agent would be told;
+ * - zones: a person walking into a closed zone is moved back to where they stood outside it;
+ * - a period whose actions for the person's role include no mining or placing puts them in
+ *   adventure mode;
+ * - their own balance, role and period on the action bar; earnings and payments told in chat;
+ * - zones marked by wool pillars at their corners, since a person cannot see a zone otherwise.
+ *
+ * It reads the world as it happens (chat, positions), so later sources of a person's actions (a
+ * long-lived host, a web page, voice) feed the same actions in.
+ */
+import { Action, type ActionName } from "../agent/actions.js";
+import type { Bank } from "./economy.js";
+import type { InstitutionRules } from "./institution.js";
+import type { Zone } from "../world/beacons.js";
+import type { RunEvent, RunLog } from "./log.js";
+import type { ActionResult, PeopleSide } from "./run.js";
+
+/** What a person typed after "!". */
+export type Command =
+  | { kind: "trade"; action: Extract<Action, { action: "pay" | "buy" }> }
+  | { kind: "money" } | { kind: "shop" } | { kind: "help" }
+  | { kind: "role"; choice?: string }
+  | { kind: "usage"; message: string };
+
+const USAGE = { pay: "!pay <name> <amount>, e.g. !pay Ana 3", buy: "!buy <item>, e.g. !buy hint" };
+
+/** A chat line as a command, or undefined when it is not one (no leading "!"). */
+export function parseCommand(text: string): Command | undefined {
+  if (!text.startsWith("!")) return undefined;
+  const [word = "", ...args] = text.slice(1).trim().split(/\s+/);
+  switch (word.toLowerCase()) {
+    case "pay": {
+      const a = Action.safeParse({ action: "pay", player: args[0], amount: Number(args[1]) });
+      return a.success && a.data.action === "pay" && args.length === 2 ? { kind: "trade", action: a.data } : { kind: "usage", message: USAGE.pay };
+    }
+    case "buy": {
+      const a = Action.safeParse({ action: "buy", item: args[0]?.toLowerCase() });
+      return a.success && a.data.action === "buy" && args.length === 1 ? { kind: "trade", action: a.data } : { kind: "usage", message: USAGE.buy };
+    }
+    case "money": case "balance": return { kind: "money" };
+    case "shop": return { kind: "shop" };
+    case "role": return { kind: "role", choice: args[0]?.toLowerCase() };
+    default: return { kind: "help" };
+  }
+}
+
+/** A position from `data get entity <name> Pos`: "... entity data: [1.5d, 64.0d, -2.3d]". */
+export function parsePos(out: string): { x: number; y: number; z: number } | undefined {
+  const m = /\[(-?[\d.]+)d, (-?[\d.]+)d, (-?[\d.]+)d\]/.exec(out);
+  return m ? { x: Number(m[1]), y: Number(m[2]), z: Number(m[3]) } : undefined;
+}
+
+/** Corner colours of the zones, in the order of the scenario. */
+const ZONE_COLOURS = ["red", "lime", "light_blue", "yellow", "magenta", "orange"];
+
+/** The actions that break or place blocks: without any of them, a person plays in adventure mode. */
+const BUILDING: readonly ActionName[] = ["collect", "place", "place_at", "place_pattern"];
+
+type Pos = { x: number; y: number; z: number };
+type Part = { text: string; color?: string; clickEvent?: unknown; hoverEvent?: unknown };
+
+/** A clickable piece of chat that types a command for the person; they press Enter to send it. */
+const button = (label: string, command: string): Part => ({
+  text: ` [${label}]`, color: "aqua",
+  clickEvent: { action: "suggest_command", value: command },
+  hoverEvent: { action: "show_text", contents: `Click to type ${command.trim()}, then press Enter` },
+});
+
+export interface PeopleRulesOptions {
+  names: string[];
+  log: RunLog;
+  rcon: (cmd: string) => string;
+  /** Where every agent stands now (pay within a radius). */
+  agentsAt: () => ({ name: string } & Pos)[];
+  /** Logs a person's action and its result, as an agent's (HumanRecorder.record). */
+  record: (name: string, action: Record<string, unknown>, result: ActionResult) => void;
+  /** How long people have to choose a role, when the institution asks. */
+  chooseSeconds?: number;
+  zoneMs?: number;
+  barMs?: number;
+}
+
+export class PeopleRules implements PeopleSide {
+  readonly names: string[];
+  private bank?: Bank;
+  private inst?: InstitutionRules;
+  private timers: NodeJS.Timeout[] = [];
+  private choosing?: { options: string[]; answers: Record<string, string> };
+  /** Each person's last place outside any closed zone (or inside one they were in as it closed). */
+  private last = new Map<string, Pos>();
+  private mode = new Map<string, string>();
+  private corners: { x: number; z: number; block: string }[] = [];
+  private legend = "";
+
+  constructor(private o: PeopleRulesOptions) { this.names = o.names; }
+
+  private isPerson = (n: string) => this.names.includes(n);
+
+  attach(bank: Bank | undefined, inst: InstitutionRules | undefined): void {
+    this.bank = bank;
+    this.inst = inst;
+    this.o.log.listen((ev) => this.onEvent(ev));
+  }
+
+  async choose(question: string, options: string[], who: string[]): Promise<Record<string, string>> {
+    const answers: Record<string, string> = {};
+    this.choosing = { options, answers };
+    const seconds = this.o.chooseSeconds ?? 60;
+    for (const p of who) this.tell(p, `${question} You have ${seconds} seconds:`, options.map((r) => button(r, `!role ${r}`)));
+    const until = Date.now() + seconds * 1000;
+    while (Date.now() < until && who.some((p) => !answers[p])) await new Promise((r) => setTimeout(r, 250));
+    this.choosing = undefined;
+    return answers;
+  }
+
+  /** Puts a pillar of wool at each corner of every zone, one colour per zone. */
+  markZones(zones: Zone[]): void {
+    zones.forEach((z, i) => {
+      const block = `${ZONE_COLOURS[i % ZONE_COLOURS.length]}_wool`;
+      for (const x of [z.x1, z.x2]) for (const zz of [z.z1, z.z2]) {
+        this.corners.push({ x, z: zz, block });
+        this.o.rcon(`execute positioned ${x} 0 ${zz} positioned over motion_blocking_no_leaves run fill ~ ~ ~ ~ ~2 ~ ${block}`);
+      }
+    });
+    this.legend = zones.map((z, i) => `${z.name} (${ZONE_COLOURS[i % ZONE_COLOURS.length].replace("_", " ")} corners)`).join(", ");
+  }
+
+  ready(): void {
+    for (const p of this.names) {
+      this.tell(p, "You play by the same rules as the agents. Type !help for what you can do.", [button("help", "!help")]);
+      if (this.legend) this.tell(p, `Places: ${this.legend}.`);
+      if (this.inst) this.tell(p, this.inst.briefFor(p));
+      this.applyMode(p);
+    }
+    if (this.bank || this.inst) this.timers.push(setInterval(() => this.bar(), this.o.barMs ?? 2000));
+    if (this.inst?.inst.timetable.some((p) => p.open)) this.timers.push(setInterval(() => this.watchZones(), this.o.zoneMs ?? 1000));
+  }
+
+  /** For an agent's ears: does it hear this line from this player? to: the agent, for a whisper. */
+  hears = (from: string, text: string, to?: string): boolean => {
+    if (!this.isPerson(from)) return true;
+    if (text.startsWith("!")) return false;
+    return !this.inst?.check(from, to ? { action: "whisper", player: to, text } : { action: "say", text }, () => undefined);
+  };
+
+  /** A person spoke (say or whisper): the result an agent would get, refusals logged and told. */
+  spoke(name: string, action: Extract<Action, { action: "say" | "whisper" }>): ActionResult {
+    const r = this.inst?.check(name, action, () => undefined);
+    if (r) {
+      this.inst!.refused(name, action, r, { human: true });
+      this.tell(name, `Not heard: ${r.message}.`);
+      return { ok: false, message: r.message };
+    }
+    return action.action === "say" ? { ok: true, message: `said "${action.text}"` } : { ok: true, message: `whispered to ${action.player}: "${action.text}"` };
+  }
+
+  /** A "!" line from a person. */
+  command(name: string, text: string): void {
+    const c = parseCommand(text)!;
+    if (c.kind === "usage") return this.tell(name, `Type ${c.message}.`);
+    if (c.kind === "help") return this.help(name);
+    if (c.kind === "money") return this.tell(name, this.bank ? `You have ${this.bank.balance(name)} ${this.bank.e.currency}.` : "There is no money in this run.");
+    if (c.kind === "shop") {
+      const shop = this.bank?.e.shop ?? [];
+      return this.tell(name, shop.length ? "The World sells (one click types the command):" : "Nothing is for sale here.",
+        shop.map((s) => button(`${s.item}: ${s.price} ${this.bank!.e.currency}`, `!buy ${s.item}`)));
+    }
+    if (c.kind === "role") return this.role(name, c.choice);
+    this.trade(name, c.action);
+  }
+
+  private help(name: string): void {
+    const parts = [button("my money", "!money"), button("shop", "!shop"), button("pay someone", "!pay "), button("my role", "!role")];
+    this.tell(name, "Talk in chat as usual, whisper with /msg <name> <text>. Commands:", parts);
+    if (this.legend) this.tell(name, `Places: ${this.legend}.`);
+  }
+
+  private role(name: string, choice?: string): void {
+    if (this.choosing && choice) {
+      if (!this.choosing.options.includes(choice)) return this.tell(name, `Choose one of: ${this.choosing.options.join(", ")}.`);
+      this.choosing.answers[name] = choice;
+      return this.tell(name, `You chose ${choice}.`);
+    }
+    this.tell(name, this.inst ? this.inst.briefFor(name) : "There are no roles in this run.");
+  }
+
+  /** pay and buy, through the run's bank as an agent's. */
+  private trade(name: string, typed: Extract<Action, { action: "pay" | "buy" }>): void {
+    // A name typed in any case means the player of that name.
+    const action = typed.action === "pay"
+      ? { ...typed, player: Object.keys(this.bank?.all() ?? {}).find((n) => n.toLowerCase() === typed.player.toLowerCase()) ?? typed.player }
+      : typed;
+    let result: ActionResult;
+    const refusal = this.inst?.check(name, action, () => undefined);
+    if (refusal) { this.inst!.refused(name, action, refusal, { human: true }); result = { ok: false, message: refusal.message }; }
+    else if (!this.bank) result = { ok: false, message: "there is no money here" };
+    else if (action.action === "pay") result = this.bank.pay(name, action.player, action.amount, this.nearby(name));
+    else {
+      const { text, ...r } = this.bank.buy(name, action.item);
+      result = r.ok && text !== undefined ? { ...r, message: `${r.message}: ${text}` } : r;
+    }
+    this.o.record(name, action, result);
+    this.tell(name, `${result.ok ? "" : "No: "}${result.message[0].toUpperCase()}${result.message.slice(1)}.`);
+  }
+
+  private position(name: string): Pos | undefined {
+    try { return parsePos(this.o.rcon(`data get entity ${name} Pos`)); } catch { return undefined; }
+  }
+
+  private nearby(name: string): { name: string; distance: number }[] {
+    const me = this.position(name);
+    if (!me) return [];
+    const others = [...this.o.agentsAt(), ...this.names.filter((n) => n !== name).flatMap((n) => { const p = this.position(n); return p ? [{ name: n, ...p }] : []; })];
+    return others.map((p) => ({ name: p.name, distance: Math.hypot(p.x - me.x, p.y - me.y, p.z - me.z) })).sort((a, b) => a.distance - b.distance);
+  }
+
+  /** Stepping into a closed zone: moved back to the last spot outside, told and logged. */
+  private watchZones(): void {
+    for (const p of this.names) {
+      const now = this.position(p);
+      if (!now) continue;
+      const r = this.inst!.zoneRefusal(now), before = this.last.get(p);
+      if (!r || !before || this.inst!.zoneRefusal(before)) { this.last.set(p, now); continue; }
+      const action: Action = { action: "go_to", x: Math.round(now.x), y: Math.round(now.y), z: Math.round(now.z) };
+      this.inst!.refused(p, action, r, { human: true });
+      this.o.record(p, action, { ok: false, message: r.message });
+      this.o.rcon(`tp ${p} ${before.x} ${before.y} ${before.z}`);
+      this.tell(p, `${r.message[0].toUpperCase()}${r.message.slice(1)}: you were moved back.`);
+    }
+  }
+
+  /** Survival, or adventure when the person's role may neither mine nor place now. */
+  private applyMode(p: string): void {
+    const allowed = this.inst?.actionsFor(p);
+    const mode = !allowed || allowed.some((a) => BUILDING.includes(a)) ? "survival" : "adventure";
+    if (this.mode.get(p) === mode) return;
+    this.mode.set(p, mode);
+    try { this.o.rcon(`gamemode ${mode} ${p}`); } catch { /* offline for a moment */ }
+  }
+
+  private bar(): void {
+    for (const p of this.names) {
+      const parts = [
+        ...(this.inst ? [this.inst.roleOf(p), ...(this.inst.period ? [this.inst.period.name] : [])] : []),
+        ...(this.bank ? [`${this.bank.balance(p)} ${this.bank.e.currency}`] : []),
+      ];
+      try { this.o.rcon(`title ${p} actionbar ${JSON.stringify({ text: parts.join(" · "), color: "yellow" })}`); } catch { /* offline */ }
+    }
+  }
+
+  private onEvent(ev: RunEvent): void {
+    if (ev.type === "institution" && ev.kind === "period") {
+      for (const p of this.names) { this.tell(p, this.inst!.briefFor(p)); this.applyMode(p); }
+      return;
+    }
+    if (ev.type !== "world" || !this.bank) return;
+    const cur = this.bank.e.currency;
+    if (ev.economy === "earn" && this.isPerson(String(ev.agent))) this.tell(String(ev.agent), `You earned ${ev.amount} ${cur} ${ev.why}.`);
+    if (ev.economy === "pay" && this.isPerson(String(ev.to))) this.tell(String(ev.to), `${ev.agent} paid you ${ev.amount} ${cur}.`);
+  }
+
+  /** A line from the World to one person only (agents never receive it). */
+  private tell(name: string, text: string, parts: Part[] = []): void {
+    try { this.o.rcon(`tellraw ${name} ${JSON.stringify(["", { text: "[World] ", color: "gold" }, { text }, ...parts])}`); } catch { /* offline */ }
+  }
+
+  /** Stops watching; everyone back in survival. */
+  end(): void {
+    for (const t of this.timers) clearInterval(t);
+    this.timers = [];
+    for (const p of this.names) if (this.mode.get(p) === "adventure") try { this.o.rcon(`gamemode survival ${p}`); } catch { /* offline */ }
+    for (const c of this.corners) this.o.rcon(`execute positioned ${c.x} 0 ${c.z} positioned over motion_blocking_no_leaves run fill ~ ~-3 ~ ~ ~-1 ~ air replace ${c.block}`);
+    this.corners = [];
+  }
+}

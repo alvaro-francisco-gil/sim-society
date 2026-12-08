@@ -61,6 +61,9 @@ you say and whisper to agents, what you pick up, your health, food and inventory
 whispers to another person, or items you give by dropping them. Not with `--world` (a staged
 snapshot places agents only) or `--setting text`.
 
+Under an economy or an institution, you have a balance, pay and buy, hold a role and are held to the
+speech rules, zones and timetable as the agents are: docs/playing-the-features.md.
+
 To get commands in game (`/gamemode`, `/tp`), make yourself an operator once:
 
     docker exec sim-society-mc rcon-cli "op YourName"

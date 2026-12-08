@@ -73,9 +73,9 @@ export const Institution = z.object({
 export type Institution = z.infer<typeof Institution>;
 
 /** What an institution needs from the rest of its scenario. */
-export function institutionProblems(i: Institution, o: { agents: string[]; zones: string[]; phased: boolean; budgetSeconds: number }): string[] {
+export function institutionProblems(i: Institution, o: { agents: string[]; humans?: string[]; zones: string[]; phased: boolean; budgetSeconds: number }): string[] {
   const out: string[] = [];
-  for (const n of Object.keys(i.roles.assigned)) if (!o.agents.includes(n)) out.push(`role assigned to ${n}, who is not one of the agents`);
+  for (const n of Object.keys(i.roles.assigned)) if (!o.agents.includes(n) && !o.humans?.includes(n)) out.push(`role assigned to ${n}, who is neither an agent nor a person in the run`);
   for (const p of i.timetable) for (const z of p.open ?? []) if (!o.zones.includes(z)) out.push(`period ${p.name} opens ${z}, which is not a zone`);
   if (i.timetable.length && o.phased) out.push("a timetable is the run's phases: it is not combined with teach-skill, diffusion, a chain or days");
   if (new Set(i.timetable.map((p) => p.name)).size !== i.timetable.length) out.push("two periods share a name");
@@ -170,6 +170,12 @@ export class InstitutionRules {
     return this.zones.find((z) => !open.includes(z.name) && within(z, p));
   }
 
+  /** Why a place may not be entered now, or undefined when it is open. */
+  zoneRefusal(p: { x: number; z: number }): Refusal | undefined {
+    const closed = this.closedAt(p);
+    return closed && { rule: "zone", message: `${closed.name} is closed now${this.period ? ` (${this.period.name})` : ""}; you cannot go in` };
+  }
+
   /** Why an action is refused, or undefined when the rules allow it. where: an agent's position. */
   check(agent: string, a: Action, where: (name: string) => { x: number; z: number } | undefined): Refusal | undefined {
     const role = this.roleOf(agent);
@@ -191,16 +197,14 @@ export class InstitutionRules {
     }
     const dest = a.action === "go_to" ? { x: a.x, z: a.z }
       : a.action === "go_to_player" || a.action === "give" ? where(a.player) : undefined;
-    const closed = dest && this.closedAt(dest);
-    if (closed) return { rule: "zone", message: `${closed.name} is closed now${this.period ? ` (${this.period.name})` : ""}; you cannot go in` };
-    return undefined;
+    return dest && this.zoneRefusal(dest);
   }
 
   /** Logs a refusal and counts it. */
-  refused(agent: string, a: Action, r: Refusal): void {
+  refused(agent: string, a: Action, r: Refusal, extra: Record<string, unknown> = {}): void {
     const per = (this.refusals[agent] ??= {});
     per[r.rule] = (per[r.rule] ?? 0) + 1;
-    this.log({ type: "institution", kind: "refused", agent, rule: r.rule, action: a.action, period: this.period?.name, message: r.message });
+    this.log({ type: "institution", kind: "refused", agent, rule: r.rule, action: a.action, period: this.period?.name, message: r.message, ...extra });
   }
 
   /** institution.json: roles, periods as they started, refusals by agent and rule. */

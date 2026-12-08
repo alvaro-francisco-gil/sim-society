@@ -16,6 +16,7 @@ import { Scenario } from "./scenario.js";
 import { Pad, WOOL } from "../world/minecraft/pad.js";
 import { briefs, padView, skillFor } from "./teach.js";
 import { HumanRecorder } from "./humans.js";
+import { PeopleRules } from "./people.js";
 import { readFileSync } from "node:fs";
 import { diffusionBriefs, diffusionSetup, homes } from "./diffusion.js";
 
@@ -60,7 +61,13 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       log.event({ type: "join", agent: a.name });
       await new Promise((r) => setTimeout(r, 500));
     }
-    humans = scenario.humans.length ? new HumanRecorder({ humans: scenario.humans, bots: bodies.map((b) => b.bot), log, t0, rcon, sayRadius: scenario.hearing?.sayRadius }) : undefined;
+    // People are held to the run's bank and rules through the same engine code as the agents.
+    const people = scenario.humans.length ? new PeopleRules({
+      names: scenario.humans, log, rcon, record: (n, a, r) => humans!.record(n, a, r),
+      agentsAt: () => bodies.flatMap((b) => b.bot.entity ? [{ name: b.name, ...b.bot.entity.position }] : []),
+    }) : undefined;
+    if (people) for (const b of bodies) b.hears = people.hears;
+    humans = people ? new HumanRecorder({ humans: scenario.humans, bots: bodies.map((b) => b.bot), log, t0, rcon, sayRadius: scenario.hearing?.sayRadius, rules: people }) : undefined;
     if (humans) {
       const port = env("MINECRAFT_PORT", "25565");
       const missing = await humans.waitForAll(scenario.humanJoinSeconds, (m) => console.log(`waiting for ${m.join(", ")} to join localhost:${port} (Minecraft ${version}, multiplayer, direct connection)`));
@@ -68,6 +75,8 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     }
     if (staged) log.event({ type: "setup", command: `staged snapshot ${o.snapshot}: agents rejoin where it left them` });
     const center = staged ? undefined : await place(scenario, log);
+    const zones = worldZones(scenario, center);
+    if (people) people.markZones(zones);
     const seasons = scenario.commons ? await startSeasons(scenario, center, bodies, log) : undefined;
     const phases = scenario.teach ? await teachPhases(scenario, center, bodies, log) : scenario.diffusion ? await diffusionPhases(scenario, center, bodies, log) : undefined;
     humans?.start();
@@ -75,8 +84,8 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     const summaries = await runScenario({
       scenario, scenarioSha256: o.scenarioSha256, backend: o.backend, agentBackends: o.agentBackends, bodies, log, runId, seed: o.seed, t0,
       world: { kind: "minecraft", version, worldSeed: env("MINECRAFT_SEED", "sim-society-0"), freshWorld: o.freshWorld, snapshot: o.snapshot, snapshotHash },
-      phases, announce,
-      zones: center ? scenario.zones.map((z) => ({ name: z.name, x1: center.x + z.x1, z1: center.z + z.z1, x2: center.x + z.x2, z2: center.z + z.z2 })) : [],
+      phases, announce, people,
+      zones,
     });
     seasons?.end();
     beacons?.end();
@@ -95,6 +104,11 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     humans?.end();
     for (const b of bodies) b.quit();
   }
+}
+
+/** The scenario's zones in world coordinates, around where the agents were placed (none when staged). */
+function worldZones(scenario: Scenario, center: { x: number; z: number } | undefined): Zone[] {
+  return center ? scenario.zones.map((z) => ({ name: z.name, x1: center.x + z.x1, z1: center.z + z.z1, x2: center.x + z.x2, z2: center.z + z.z2 })) : [];
 }
 
 /** The world says something in chat; agents hear it as from "World". */
@@ -156,7 +170,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 function startBeacons(scenario: Scenario, center: { x: number; z: number } | undefined, bodies: MinecraftBody[], log: RunLog, seed: number, t0: number) {
   const c: BeaconConfig = { ...BEACON_DEFAULTS, ...scenario.beacons };
   const eye = bodies[0].bot;
-  const zones: Zone[] = center ? scenario.zones.map((z) => ({ name: z.name, x1: center.x + z.x1, z1: center.z + z.z1, x2: center.x + z.x2, z2: center.z + z.z2 })) : [];
+  const zones = worldZones(scenario, center);
   const rooms = roomTags(zones, (x, z) => groundY(eye, x, z));
   const chest = (b: MinecraftBody): Vec => { const p = b.bot.entity.position; return { x: p.x, y: p.y + 1.2, z: p.z }; };
   const solid = (x: number, y: number, z: number) => eye.blockAt(new Vec3(x, y, z))?.boundingBox === "block";

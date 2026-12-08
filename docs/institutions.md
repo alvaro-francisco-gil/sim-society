@@ -54,6 +54,8 @@ refused agent does not retry at once. A closed zone refuses `go_to` with a desti
 `go_to_player` or `give` toward someone inside it. An agent already inside when a zone closes is not
 moved out, and a path that crosses a closed zone on the way elsewhere is not refused.
 
+People in the run (`humans`) may be `assigned` a role and are held to the same rules: docs/playing-the-features.md.
+
 ## In the log
 
 - `institution` events: `choice` (an agent's answer to `chosen`), `roles` (every agent's role),
