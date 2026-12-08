@@ -15,8 +15,4 @@ Done).
 
 - **Institutions as rules on zones and time.** A timetable, rooms open only at set hours, roles assigned or chosen,
   flat or hierarchical (who may speak to whom). The academy's structures, one switch at a time.
-- **Mood and energy as state.** An agent-reported energy level each step (or a probe), and whether it spreads
-  between co-present agents: contagion measured, not assumed.
-- **Transmission chains.** A skill passed A → B → C → D, each learning only from the one before: how fidelity decays
-  with each hand-over, and whether demonstration decays slower than talk.
 - **A shift-tolerant score** (stops for Álvaro: a judge change): credit for the right rhythm laid one slot off.

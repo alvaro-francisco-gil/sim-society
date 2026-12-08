@@ -9,6 +9,7 @@ import { withDays } from "./days.js";
 import { Bank, economyActions } from "./economy.js";
 import { RunLog } from "./log.js";
 import { SelfReport, probeTimes, writeSelfReports } from "./probes.js";
+import { Demeanours, MOOD_PROBE_ID, moodProbe } from "./mood.js";
 import { Scenario } from "./scenario.js";
 
 export interface ActionResult {
@@ -154,6 +155,9 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   // The economy, when the scenario has one: balances, earning rules, pay and buy (src/sim/economy.ts).
   const bank = s.economy ? new Bank(s.economy, o.bodies.map((b) => b.name), log) : undefined;
   const trading: ActionName[] = s.economy ? economyActions(s.economy) : [];
+  // Survey probes, and mood reports as one more (src/sim/mood.ts); with visible mood, others see each agent's last report.
+  const probes = [...s.probes, ...(s.mood ? [moodProbe(s.mood)] : [])];
+  const looks = new Demeanours();
   // Every agent's mind, notebook and tally live for the whole run, across phases.
   const agents = o.bodies.map((body, idx) => {
     const persona = s.agents.find((a) => a.name === body.name)!;
@@ -166,7 +170,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     });
     const sum: AgentSummary = { name: body.name, steps: 0, actions: {}, failedActions: 0, noDecision: 0, llmCalls: 0, llmMs: 0, inputTokens: 0, outputTokens: 0, finalInventory: {} };
     // Probes at set times fall due here, and are asked at the agent's next step.
-    const due = s.probes.filter((p) => !p.agents || p.agents.includes(body.name))
+    const due = probes.filter((p) => !p.agents || p.agents.includes(body.name))
       .flatMap((p) => probeTimes(p, s.budget.seconds * 1000).map((t) => ({ t, probe: p })))
       .sort((x, y) => x.t - y.t);
     return { body, mind, notebook, sum, due, notes: { repeats: 0, awayUntil: 0 } as NoteState, last: undefined as ActionResult | undefined };
@@ -193,7 +197,9 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
 
   const reports: SelfReport[] = [];
   const ask = async (a: Agent, probe: Scenario["probes"][number], trigger: string): Promise<void> => {
+    const askedAt = clock.now();
     const r = await a.mind.ask(probe.question, probe.answer);
+    if (probe.id === MOOD_PROBE_ID && typeof r.answer === "number") looks.report(a.body.name, askedAt, r.answer);
     const { replies, ...rest } = r;
     log.event({ type: "probe", agent: a.body.name, probe: probe.id, question: probe.question, kind: probe.answer, trigger, ...rest, ...(r.error ? { replies } : {}) });
     reports.push({ t: clock.now() - o.t0, agent: a.body.name, kind: "probe", probe: probe.id, trigger, answer: r.answer, why: r.why, error: r.error });
@@ -206,7 +212,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   };
   const askAfter = async (phase: string): Promise<void> => {
     await Promise.all(agents.map(async (a) => {
-      for (const p of s.probes) if (p.afterPhases.includes(phase) && (!p.agents || p.agents.includes(a.body.name))) await ask(a, p, `after ${phase}`);
+      for (const p of probes) if (p.afterPhases.includes(phase) && (!p.agents || p.agents.includes(a.body.name))) await ask(a, p, `after ${phase}`);
     }));
   };
   /** Night: the world says so, each agent may rewrite its notebook, and notebooks are wiped for a control. */
@@ -235,6 +241,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
         sum.steps++;
         const obs = body.observe(a.last);
         if (bank) obs.purse = bank.view(body.name);
+        if (s.mood?.visible) for (const p of obs.nearbyPlayers) { const look = looks.look(p.name, clock.now()); if (look) p.look = look; }
         log.event({ type: "observation", agent: body.name, step: sum.steps, observation: obs });
         let decided;
         try { decided = await mind.decide(obs); } catch (e) {
@@ -294,7 +301,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     await ph.after?.();
     await askAfter(ph.name);
   }
-  if (s.probes.length || reports.length) writeSelfReports(log.dir, reports);
+  if (probes.length || reports.length) writeSelfReports(log.dir, reports);
   bank?.end();
   for (const a of agents) {
     a.sum.finalInventory = a.body.observe(a.last).inventory;

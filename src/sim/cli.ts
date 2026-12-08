@@ -162,6 +162,9 @@ async function main(): Promise<void> {
   const j = judgeRun(dir);
   console.log(`  judge v${j.judgeVersion}: gifts ${pairs(j.gifts)}, conversation ${pairs(j.conversation)}, together ${pairs(j.copresence)}, commons ${JSON.stringify(j.commons)}, inequality ${j.inequality}`);
   if (j.teaching) console.log(`  teaching (${j.teaching.condition}, seed ${j.teaching.seed}): ${JSON.stringify(j.teaching.mean)}, chance ${j.teaching.chance}`);
+  const an = analyzeRun(dir);
+  if (an.chain) console.log(`  chain (${an.chain.mode}, analysis): ${an.chain.links.map((l) => `${l.agent} ${l.score}`).join(" → ")}, chance ${an.chain.summary.chance}`);
+  if (an.mood) console.log(`  mood (analysis): ${an.mood.samples} samples, r ${an.mood.r ?? "–"}${an.mood.baseline ? `, shuffled pairs ${an.mood.baseline.mean} [${an.mood.baseline.low}, ${an.mood.baseline.high}]` : ""}`);
   console.log(`log: ${dir}`);
   console.log(`replay: file://${writeView(dir)}`);
 }

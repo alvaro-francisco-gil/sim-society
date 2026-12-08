@@ -41,6 +41,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   const staged = o.snapshot ? stagedFor(o.snapshot) : undefined;
   if (staged && staged !== scenario.id) throw new Error(`snapshot ${o.snapshot} was staged for ${staged}, not ${scenario.id}`);
   const snapshotHash = o.snapshot ? await restore(o.snapshot) : undefined;
+  if (scenario.chain) throw new Error("a transmission chain runs in the text twin only for now (docs/chains.md): --setting text");
   if (o.freshWorld) await reset();
   if (health() !== "healthy") throw new Error("the Minecraft server is not running: pnpm mc:up");
 

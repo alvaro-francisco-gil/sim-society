@@ -1,0 +1,15 @@
+{
+  "id": "chain",
+  "description": "A transmission chain: the village's rule passed from one villager to the next, four links, each learner meeting only the one before and tested alone after its lesson. A plumbing scenario until an experiment record names it. Text twin only.",
+  "world": "You live in a village whose people lay patterns of coloured wool on pads, following the village's rule. Each pad has numbered slots.",
+  "agents": [
+    { "name": "Ana", "description": "You are curious." },
+    { "name": "Bruno", "description": "You are quiet." },
+    { "name": "Carla", "description": "You like to ask questions." },
+    { "name": "Dario", "description": "You are practical." }
+  ],
+  "chain": { "links": ["Ana", "Bruno", "Carla", "Dario"], "mode": "talk", "level": 1, "seed": 0, "slots": 9, "kinds": 4, "lessonSeconds": 60, "testSeconds": 60 },
+  "budget": { "seconds": 420, "stepsPerAgent": 600 },
+  "mind": { "memorySteps": 8, "temperature": 0.7 },
+  "actionTimeoutSeconds": 20
+}

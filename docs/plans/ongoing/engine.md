@@ -353,6 +353,23 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
     on every step. Nobody paid or bought (the hint cost 8, students held 3), and nobody earned: the
     post-tests were at or below chance and no student gained, so the teacher's pay stayed 0. The
     plumbing held; whether agents use money at all is a question for when the research is picked.
+- **Transmission chains** (2026-12-08, `docs/chains.md`, `src/sim/chain.ts`, `src/analysis/chain.ts`).
+  - A scenario's `chain` passes a teach-skill@2 rule along links A → B → C → D. Each lesson has only
+    the teacher and the next link; the rest are parked out of sight, and a teacher who has taught has
+    left. Each link is then tested alone and graded.
+  - Modes: `talk`, `show` (practice pad only, no speech) and `talk-and-show`.
+  - The analysis gives the score curve along the chain and the drop at each hand-over.
+  - Text twin only; the Minecraft runner refuses a chain.
+  - Plumbing check with Qwen3-4B, talk, level 1: all four links exact. Level 1 is too easy to show decay.
+- **Mood as state** (2026-12-08, `docs/mood.md`, `src/sim/mood.ts`, `src/analysis/mood.ts`).
+  - A scenario's `mood` asks every agent its energy (1 to 5) as a survey probe at the start and every
+    N seconds.
+  - With `visible`, others see it as how the agent looks ("Ana (3 m, looks tired)"), from reports made
+    strictly before the moment, so branches replay exactly. Works in both settings.
+  - The analysis correlates each change in an agent's mood with the gap to its neighbours' mood,
+    against a shuffled-pairs baseline.
+  - Plumbing check with Qwen3-4B on diffusion: reports only 3 to 5, and r 0.32 inside the baseline
+    (0.21 to 0.46).
 
 ## Known rough edges
 
