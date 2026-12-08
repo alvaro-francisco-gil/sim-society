@@ -23,10 +23,15 @@ export const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("press") }),
   z.object({ action: z.literal("pay"), player: name, amount: z.number().int().min(1).max(10000) }),
   z.object({ action: z.literal("buy"), item: name }),
+  z.object({ action: z.literal("save_skill"), name: z.string().regex(/^[a-z0-9-]{1,40}$/, "a skill's name is lowercase words joined by -"), description: z.string().min(1).max(200), steps: z.number().int().min(1).max(32) }),
+  z.object({ action: z.literal("use_skill"), name }),
 ]);
 export type Action = z.infer<typeof Action>;
 
 export type ActionName = Action["action"];
+
+/** Actions that change the world when they succeed (a skill needs one; a memory of one weighs more). */
+export const CHANGES_WORLD: ReadonlySet<ActionName> = new Set(["collect", "give", "craft", "place", "eat", "store", "take", "place_at", "place_pattern", "pay", "buy"]);
 export const ACTION_NAMES = Action.options.map((o) => o.shape.action.value) as ActionName[];
 
 const DOCS: [ActionName, string][] = [
@@ -49,11 +54,15 @@ const DOCS: [ActionName, string][] = [
   ["pay", '{"action":"pay","player":"<name>","amount":3}         give some of your money to a player'],
   ["buy", '{"action":"buy","item":"<item>"}                    buy something the World sells, with your money'],
   ["press",'{"action":"press"}                                 press the button on your name tag when something moves you'],
+  ["save_skill", '{"action":"save_skill","name":"lay-the-row","description":"...","steps":3}   save your last 3 actions as a skill to run again later; kept only if they all worked and changed the world'],
+  ["use_skill", '{"action":"use_skill","name":"lay-the-row"}          run a skill you saved: its actions in order, stopping at the first that fails'],
 ];
 
-/** Offered only when a scenario names them: a world without name tags has no button to press, and
- *  one without an economy (src/sim/economy.ts) has no money to pay or spend. */
-export const OPT_IN: readonly ActionName[] = ["press", "pay", "buy"];
+/** Offered only when a scenario names them: a world without name tags has no button to press, one
+ *  without an economy (src/sim/economy.ts) has no money to pay or spend, and a mind without a skill
+ *  library (src/agent/skills.ts) has no skills to save or use. */
+export const OPT_IN: readonly ActionName[] = ["press", "pay", "buy", "save_skill", "use_skill"];
+export const SKILL_ACTIONS: readonly ActionName[] = ["save_skill", "use_skill"];
 const offered = (allowed?: readonly ActionName[]) => allowed ?? ACTION_NAMES.filter((n) => !OPT_IN.includes(n));
 
 /** The actions on offer plus some more (an economy's pay and buy), whether the list was named or not. */

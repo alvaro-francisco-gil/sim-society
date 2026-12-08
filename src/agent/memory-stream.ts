@@ -9,7 +9,7 @@
  * branch's replay stays exact.
  */
 import { z } from "zod";
-import type { Action, Decision } from "./actions.js";
+import { Action, CHANGES_WORLD, Decision } from "./actions.js";
 import { approxTokens, bm25, tokens } from "./bm25.js";
 import type { MindPart, OutOfTurn } from "./mind.js";
 import type { Observation } from "./observation.js";
@@ -49,7 +49,6 @@ export interface StreamState {
 /** Importance, 1 to 10, by kind of memory: what changes the world or is said to you weighs more than what passes by. */
 export const IMPORTANCE = { seen: 2, heard: 4, heardPrivately: 6, heardWorld: 6, did: 3, changedWorld: 4, failed: 5, note: 6, insight: 8 } as const;
 
-const CHANGES_WORLD: ReadonlySet<Action["action"]> = new Set(["collect", "give", "craft", "place", "eat", "store", "take", "place_at", "place_pattern", "pay", "buy"]);
 const REFLECT_ON = 20;
 const Insights = z.object({ insights: z.array(z.string().min(1).max(300)).max(3) });
 

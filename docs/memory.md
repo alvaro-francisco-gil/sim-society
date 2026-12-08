@@ -94,3 +94,34 @@ Off by default. With it, the mind keeps a stream of memories and recalls some of
   one off topic, and since recalled memories count as fresh again, the fresh ones keep winning (a test shows it).
 - **Recency by steps, not game time.** Steps are the same in the text twin and Minecraft, and go on across a
   life's runs.
+
+## The skill library (after Voyager)
+
+    "mind": { "skills": {} }
+
+Off by default. With it, every agent is offered two more actions, in every phase and role (as an economy's `pay`
+and `buy` are). Code: `src/agent/skills.ts`, the runner's `saveSkill` and `useSkill` in `src/sim/run.ts`; tests:
+`tests/skills.test.ts`. Paper: `docs/knowledge/papers/wang-2023-voyager.md`.
+
+- **`save_skill`** `{"name": "lay-the-row", "description": "...", "steps": 3}` keeps the agent's last 3 actions in
+  this run as a skill. **The world verifies it, not the model**: it is saved only if every one of those actions got a
+  successful result from the world, at least one of them changed the world (`CHANGES_WORLD` in
+  `src/agent/actions.ts`: collect, give, craft, place, eat, store, take, place_at, place_pattern, pay, buy), and all
+  are actions a body runs (no notes, money or skills inside a skill). Otherwise it is refused with the reason. The
+  world's answers are kept with the skill as its `evidence`. Saving takes the time a note does. A name saved again
+  replaces the skill.
+- **`use_skill`** `{"name": "lay-the-row"}` runs the skill's actions in order, each checked by the institution,
+  executed by the body and logged as the agent's own `action` and `result` (with `skill` and `skillStep`), so the
+  judge counts what was really done; it stops at the first that fails. The use itself is an `action` and its outcome
+  a `skill` event (`kind: "use"`); a save is a `skill` event (`kind: "save"`) with the skill. Each skill counts its
+  `uses` and `successes`.
+- **Bounded prompt.** The skills most relevant to the moment (BM25 on name, description and steps; then the most
+  successful) are listed in the system prompt with their steps, within `promptTokens` (150), and the rest counted.
+  At most `maxSkills` (30): past that the least successful, oldest first, is dropped. At most `maxSteps` (12)
+  actions in one skill.
+- **With a life**, skills are kept with it and offered from the first step of the next run.
+
+What a skill is not: a program with parameters, as Voyager's are. It is a fixed sequence of actions, so one that
+walks to coordinates or places in slot 3 does exactly that again. And "worked" means the world accepted every
+action, not that a goal was met: a pattern laid wrong is laid successfully. A task that grades its goal (a pad test)
+could verify a skill against the grade instead.
