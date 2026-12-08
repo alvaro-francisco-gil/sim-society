@@ -1,0 +1,72 @@
+{
+  "id": "place-hall",
+  "description": "Plumbing check, not an experiment: four agents in a vast stone hall; place-field, place-shed and place-hall differ only in the building (docs/buildings.md).",
+  "world": "You are here with three other people. You may talk with them, walk about, or wait.",
+  "agents": [
+    {
+      "name": "Ana",
+      "description": "You like to talk things through."
+    },
+    {
+      "name": "Bruno",
+      "description": "You are quiet and listen first."
+    },
+    {
+      "name": "Carla",
+      "description": "You are curious about other people."
+    },
+    {
+      "name": "Dario",
+      "description": "You prefer to keep to yourself."
+    }
+  ],
+  "setup": [
+    "time set day",
+    "gamerule doDaylightCycle false",
+    "gamerule doWeatherCycle false",
+    "weather clear"
+  ],
+  "spread": {
+    "biome": "minecraft:plains",
+    "radius": 2
+  },
+  "actions": [
+    "say",
+    "whisper",
+    "go_to",
+    "go_to_player",
+    "wait"
+  ],
+  "zones": [
+    {
+      "name": "building",
+      "x1": -20,
+      "z1": -15,
+      "x2": 19,
+      "z2": 14
+    }
+  ],
+  "buildings": {
+    "list": [
+      {
+        "zone": "building",
+        "height": 24,
+        "floor": "stone",
+        "walls": "quartz_block",
+        "windows": 4,
+        "columns": {
+          "every": 8,
+          "block": "stone_bricks"
+        },
+        "door": {
+          "side": "south",
+          "width": 3
+        }
+      }
+    ]
+  },
+  "budget": {
+    "seconds": 90,
+    "stepsPerAgent": 30
+  }
+}

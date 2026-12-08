@@ -14,6 +14,7 @@ import { Institution, institutionProblems } from "./institution.js";
 import { Lives, livesProblems } from "./lives.js";
 import { StreamConfig } from "../agent/memory-stream.js";
 import { SkillsConfig } from "../agent/skills.js";
+import { Buildings, buildingsProblems } from "../world/buildings.js";
 
 /** A scenario: who lives in the world, what they are told, how the world is set up, the budget. */
 export const Scenario = z.object({
@@ -101,6 +102,8 @@ export const Scenario = z.object({
   zones: z.array(z.object({
     name: z.string().regex(/^[a-z0-9-]+$/), x1: z.number().int(), z1: z.number().int(), x2: z.number().int(), z2: z.number().int(),
   })).default([]),
+  /** Parametric buildings on zones, and the Place line telling agents where they are (docs/buildings.md). */
+  buildings: Buildings.optional(),
   /** Digital beacons (src/world/beacons.ts): every agent wears a proximity name tag and every zone
    *  has a room tag. Defaults follow the real tags: a scan every 7 s, contacts with people kept at
    *  −80 dBm and above, with rooms at −100. Written to beacons.csv, beacons-truth.csv, beacons.log. */
@@ -140,6 +143,7 @@ export const Scenario = z.object({
   if ([s.teach, s.commons, s.diffusion, s.chain].filter(Boolean).length > 1) ctx.addIssue({ code: "custom", path: ["teach"], message: "a scenario has one of a grove, a teach-skill task, a diffusion or a chain, not several" });
   if (s.lives) for (const message of livesProblems(s.lives, names, s.humans)) ctx.addIssue({ code: "custom", path: ["lives"], message });
   if (s.institution) for (const message of institutionProblems(s.institution, { agents: names, humans: s.humans, zones: s.zones.map((z) => z.name), phased: !!(s.teach || s.diffusion || s.chain || s.days), budgetSeconds: s.budget.seconds })) ctx.addIssue({ code: "custom", path: ["institution"], message });
+  if (s.buildings) for (const message of buildingsProblems(s.buildings, s.zones)) ctx.addIssue({ code: "custom", path: ["buildings"], message });
 });
 export type Scenario = z.infer<typeof Scenario>;
 

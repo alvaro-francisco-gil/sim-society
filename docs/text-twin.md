@@ -47,6 +47,7 @@ What it leaves out is what D-embodiment measures. Per scenario:
 | teach-skill | A demonstration happening in front of a student: the twin shows the practice pad's state each step, which Minecraft also shows, but not the teacher walking and placing; standing where you can reach a slot |
 | hello-world | Crafting, chests, placing blocks freely, eating: `craft`, `place`, `store`, `take`, `look_in_chest` and `eat` are refused ("not possible in the text world") |
 | beacons | Walls between people and rooms: the signal falls with distance only |
+| buildings | Walls, a roof and a door: the twin describes a building in the same words, but walking ignores it (docs/buildings.md) |
 
 ## Scale
 

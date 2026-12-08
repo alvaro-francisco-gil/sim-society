@@ -18,6 +18,7 @@ import { SkillGrades } from "./skill-grades.js";
 import { InstitutionRules, timetablePhases } from "./institution.js";
 import { LifeState, RunLives } from "./lives.js";
 import type { Zone } from "../world/beacons.js";
+import { PlacedBuilding, describePlace } from "../world/buildings.js";
 
 export interface ActionResult {
   ok: boolean;
@@ -91,6 +92,8 @@ export interface RunOptions {
   zones?: Zone[];
   /** People in the run, held to the same bank and rules as the agents (src/sim/people.ts). */
   people?: PeopleSide;
+  /** Buildings at their world places: each agent's observation says where it is (src/world/buildings.ts). */
+  buildings?: PlacedBuilding[];
 }
 
 /** What the runner needs from the people in a run: who they are, and where to hand its bank and rules. */
@@ -333,6 +336,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
         await tend(a);
         sum.steps++;
         const obs = body.observe(a.last);
+        if (o.buildings) obs.place = describePlace(o.buildings, body.where?.() ?? obs.position, agents.filter((x) => x !== a && !removed.has(x.body.name)).flatMap((x) => x.body.where?.() ?? []));
         if (bank) obs.purse = bank.view(body.name);
         if (s.mood?.visible) for (const p of obs.nearbyPlayers) { const look = looks.look(p.name, clock.now()); if (look) p.look = look; }
         log.event({ type: "observation", agent: body.name, step: sum.steps, observation: obs });

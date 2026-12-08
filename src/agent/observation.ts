@@ -4,6 +4,8 @@ export interface ChatLine { from: string; text: string; t: number; private?: boo
 export interface Observation {
   t: number;                       // ms since run start
   position: { x: number; y: number; z: number };
+  /** Where the agent is, in physical words: inside a building or outdoors (src/world/buildings.ts). */
+  place?: string;
   health: number;
   food: number;
   timeOfDay: number;               // 0..24000 game ticks
@@ -35,6 +37,7 @@ export function renderObservation(o: Observation): string {
   const chat = o.chat.length ? o.chat.map((c) => `  ${c.from}${c.private ? " (to you only)" : ""}: ${c.text}`).join("\n") : "  (silence)";
   const lines = [
     `Position: ${r(o.position.x)} ${r(o.position.y)} ${r(o.position.z)} | health ${r(o.health)}/20 | food ${r(o.food)}/20 | ${o.timeOfDay < 12000 ? "day" : "night"}`,
+    ...(o.place ? [`Place: ${o.place}`] : []),
     `Inventory: ${inv}`,
     `Around you: ${blocks}`,
     ...(o.world?.length ? [`World: ${o.world.join("; ")}`] : []),

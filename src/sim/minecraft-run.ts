@@ -17,8 +17,10 @@ import { Pad, WOOL } from "../world/minecraft/pad.js";
 import { briefs, padView, skillFor } from "./teach.js";
 import { HumanRecorder } from "./humans.js";
 import { PeopleRules } from "./people.js";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { diffusionBriefs, diffusionSetup, homes } from "./diffusion.js";
+import { PlacedBuilding, buildingRecord, placeAll, plannedCells, planBoxes } from "../world/buildings.js";
+import { raiseBuildings } from "../world/minecraft/buildings.js";
 
 export interface MinecraftRunOptions {
   scenario: Scenario;
@@ -54,6 +56,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
 
   const bodies: MinecraftBody[] = [];
   let humans: HumanRecorder | undefined;
+  let buildings: Awaited<ReturnType<typeof raise>> | undefined;
   try {
     for (const a of scenario.agents) {
       bodies.push(await MinecraftBody.connect({ username: a.name, host: "127.0.0.1", port: Number(env("MINECRAFT_PORT", "25565")), version, t0 }));
@@ -77,15 +80,18 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     const center = staged ? undefined : await place(scenario, log);
     const zones = worldZones(scenario, center);
     if (people) people.markZones(zones);
+    buildings = scenario.buildings ? await raise(scenario, center, bodies, log) : undefined;
     const seasons = scenario.commons ? await startSeasons(scenario, center, bodies, log) : undefined;
     const phases = scenario.teach ? await teachPhases(scenario, center, bodies, log) : scenario.diffusion ? await diffusionPhases(scenario, center, bodies, log) : undefined;
     humans?.start();
     const beacons = scenario.beacons ? startBeacons(scenario, center, bodies, log, o.seed, t0) : undefined;
     const summaries = await runScenario({
       scenario, scenarioSha256: o.scenarioSha256, backend: o.backend, agentBackends: o.agentBackends, bodies, log, runId, seed: o.seed, t0,
-      world: { kind: "minecraft", version, worldSeed: env("MINECRAFT_SEED", "sim-society-0"), freshWorld: o.freshWorld, snapshot: o.snapshot, snapshotHash },
+      world: { kind: "minecraft", version, worldSeed: env("MINECRAFT_SEED", "sim-society-0"), freshWorld: o.freshWorld, snapshot: o.snapshot, snapshotHash,
+        ...(buildings ? { buildings: buildings.records } : {}) },
       phases, announce, people,
       zones,
+      buildings: scenario.buildings?.describe ? buildings?.placed : undefined,
     });
     seasons?.end();
     beacons?.end();
@@ -103,12 +109,64 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   } finally {
     humans?.end();
     for (const b of bodies) b.quit();
+    buildings?.remove();
   }
 }
 
 /** The scenario's zones in world coordinates, around where the agents were placed (none when staged). */
 function worldZones(scenario: Scenario, center: { x: number; z: number } | undefined): Zone[] {
   return center ? scenario.zones.map((z) => ({ name: z.name, x1: center.x + z.x1, z1: center.z + z.z1, x2: center.x + z.x2, z2: center.z + z.z2 })) : [];
+}
+
+/** The commands that put back what a run's buildings changed, in its run folder (`pnpm sim unbuild`). */
+export const UNDO_FILE = "buildings-undo.txt";
+
+/**
+ * Builds the scenario's buildings on their zones, each floor at the ground's height under its zone's
+ * middle, and moves every agent standing on a footprint onto its floor. Every block the build changes
+ * is read first; remove() puts them back at the end of the run or on Ctrl-C, and UNDO_FILE keeps the
+ * commands for a run that was killed.
+ */
+async function raise(scenario: Scenario, center: { x: number; z: number } | undefined, bodies: MinecraftBody[], log: RunLog) {
+  const b = scenario.buildings!;
+  if (!center) throw new Error("buildings need a placement centre; staged snapshots do not carry one yet");
+  const eye = bodies[0].bot;
+  const placed = placeAll(b, worldZones(scenario, center), (x, z) => groundY(eye, x, z));
+  const records = placed.map((p) => buildingRecord(p, b.build));
+  log.event({ type: "world", buildings: records });
+  if (!b.build || !placed.length) return { placed, records, remove: () => {} };
+  const { built, undo } = raiseBuildings(placed, eye, rcon);
+  writeFileSync(join(log.dir, UNDO_FILE), undo.join("\n") + "\n");
+  let removed = false;
+  const remove = () => {
+    if (removed) return;
+    removed = true;
+    process.off("SIGINT", interrupted);
+    for (const cmd of undo) rcon(cmd);
+    log.event({ type: "world", buildings: "removed", commands: undo.length });
+  };
+  const interrupted = () => { remove(); process.exit(130); };
+  process.once("SIGINT", interrupted);
+  log.event({ type: "setup", command: `build ${placed.map((p) => p.name).join(", ")}`, output: `${built.length} fill commands; ${undo.length} to undo` });
+  for (const body of bodies) {
+    const at = body.where(), p = placed.find((q) => at.x >= q.x1 && at.x < q.x2 + 1 && at.z >= q.z1 && at.z < q.z2 + 1);
+    if (!p) continue;
+    const to = floorSpot(p, at);
+    log.event({ type: "setup", command: `tp ${body.name}`, output: rcon(`tp ${body.name} ${to.x + 0.5} ${p.floorY + 1} ${to.z + 0.5}`) });
+  }
+  await sleep(1500); // the clients receive the building
+  for (const body of bodies) body.forget(); // its blocks going up are nothing anyone did
+  return { placed, records, remove };
+}
+
+/** The room's free cell nearest a point: inside the walls, clear of columns. */
+function floorSpot(p: PlacedBuilding, at: { x: number; z: number }): { x: number; z: number } {
+  const cells = plannedCells(planBoxes(p));
+  const free: { x: number; z: number }[] = [];
+  for (let x = p.x1 + 1; x < p.x2; x++) for (let z = p.z1 + 1; z < p.z2; z++)
+    if (cells.get(`${x},${p.floorY + 1},${z}`)?.block === "air" && cells.get(`${x},${p.floorY + 2},${z}`)?.block === "air") free.push({ x, z });
+  const d = (c: { x: number; z: number }) => Math.hypot(c.x + 0.5 - at.x, c.z + 0.5 - at.z);
+  return free.sort((a, c) => d(a) - d(c))[0];
 }
 
 /** The world says something in chat; agents hear it as from "World". */

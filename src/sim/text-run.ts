@@ -15,6 +15,7 @@ import { WOOL } from "../world/minecraft/pad.js";
 import { TEXT_TIMING, TextTiming } from "../world/text/timing.js";
 import { GROUND_Y, Point, TextBody, TextGrove, TextPad, TextWorld } from "../world/text/world.js";
 import { BeaconRecorder } from "./beacon-recorder.js";
+import { buildingRecord, placeAll } from "../world/buildings.js";
 import { Clock, VirtualClock } from "./clock.js";
 import { RunLog } from "./log.js";
 import { AgentSummary, Phase, runScenario } from "./run.js";
@@ -84,6 +85,10 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
     : scenario.chain ? chainPhases(scenario, world, bodies, log) : undefined;
   for (const z of scenario.zones) world.addPlace(z.name, { x: CENTER.x + (z.x1 + z.x2) / 2, z: CENTER.z + (z.z1 + z.z2) / 2 });
   const beacons = scenario.beacons ? startBeacons(scenario, bodies, log, o.seed, t0, clock) : undefined;
+  const zones = scenario.zones.map((z) => ({ name: z.name, x1: CENTER.x + z.x1, z1: CENTER.z + z.z1, x2: CENTER.x + z.x2, z2: CENTER.z + z.z2 }));
+  // Buildings are described, never built: the plane has no walls (docs/buildings.md).
+  const buildings = placeAll(scenario.buildings, zones, () => GROUND_Y);
+  if (scenario.buildings) log.event({ type: "world", buildings: buildings.map((b) => buildingRecord(b, false)) });
 
   // Every reply is recorded, so any text run can be branched later; a branch replays its parent's before T.
   const control: RunControl = { removed: new Set() };
@@ -117,9 +122,9 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
 
   const summaries = await runScenario({
     scenario, scenarioSha256: o.scenarioSha256, backend: o.backend, agentBackends: o.agentBackends, bodies, log, runId, seed: o.seed, t0,
-    world: { kind: "text", timing, windowMs, places: world.places }, phases, clock, announce: (text) => world.announce(text),
+    world: { kind: "text", timing, windowMs, places: world.places, ...(scenario.buildings ? { buildings: buildings.map((b) => buildingRecord(b, false)) } : {}) }, phases, clock, announce: (text) => world.announce(text),
     control, wrapBackend,
-    zones: scenario.zones.map((z) => ({ name: z.name, x1: CENTER.x + z.x1, z1: CENTER.z + z.z1, x2: CENTER.x + z.x2, z2: CENTER.z + z.z2 })),
+    zones, buildings: scenario.buildings?.describe ? buildings : undefined,
     manifestExtra: br ? { branch: { parent: br.parent, atSeconds: br.atMs / 1000, change: br.change, salt: br.salt } } : undefined,
   });
   seasons?.end();

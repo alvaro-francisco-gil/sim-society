@@ -2,7 +2,7 @@
 
 **Priority:** high (Álvaro, 2026-12-09)
 **Gate:** none
-**Next:** build it (one PR, `Plan: buildings`)
+**Next:** the PR (`Plan: buildings`) is in review; then retire this plan into docs/buildings.md
 
 **Goal.** The same society can be put in an open field, a plain small shed or a vast stone hall with
 everything else fixed, so D-place (`docs/knowledge/directions.md`) can be studied. Álvaro, 2026-12-09:
