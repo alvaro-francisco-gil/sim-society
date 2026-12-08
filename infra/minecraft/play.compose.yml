@@ -34,7 +34,7 @@ services:
   # playit.gg: gives the world a public address (xyz.playit.gg) without opening the router.
   # Its tunnel points at 127.0.0.1:PLAY_PORT, set once on playit.gg.
   tunnel:
-    image: ghcr.io/playit-cloud/playit-agent:0.15
+    image: ghcr.io/playit-cloud/playit-agent:1.0
     container_name: sim-society-play-tunnel
     profiles: [tunnel]
     network_mode: host
