@@ -34,6 +34,10 @@ Code: `src/generations/` (data, lineage, the CLI), `train/lora.py` (the trainer)
 | `agents` | `"all"` (default); `{ "names": [...] }`; or `{ "top": N, "by": "<file>:<path>" }`, the N best of each run by an outcome read from the run's `judge.json` or `analysis.json`, `{agent}` standing for each agent's name. Agents with no number there (a teacher, in a students' score) are left out |
 | `train` | `base` (`Qwen/Qwen3-4B`), `rank` 16, `alpha` 32, `steps` 200, `lr` 2e-4, `gradAccum` 4, `maxLen` 4096 (longer examples are left out, not cut), `seed` 0 |
 
+**The defaults are test settings.** Who a generation learns from (the `agents` rule, which runs) and the
+training defaults are decided with the research (Álvaro, 2026-12-09); until then they only make the
+pipeline run.
+
 ## The data: replayed prompts
 
 A training pair is the prompt the agent saw (system prompt and messages, exactly as sent) and the reply it
@@ -49,8 +53,9 @@ What is never training data:
 - **People.** Anyone marked `human: true` in a run's log.
 - **The Claude subscription.** A run that thought with `claude-cli` is refused whole: it is not an open
   model, and its replies are for plumbing only.
-- **Minecraft runs**, for now: they cannot be replayed, so their prompts cannot be rebuilt. Recording
-  prompts at run time is the way, when a question needs it.
+- **Minecraft runs**, for now: they cannot be replayed, so their prompts cannot be rebuilt. Training data
+  comes from text-twin runs only (Álvaro, 2026-12-09). Recording prompts at run time would open Minecraft
+  runs, at about 7 KB per call; built when a question needs it.
 
 `dataset.json` records the rule, per run the agents taken and the calls replayed, mismatched and selected,
 the number of examples, and a sha256 of `dataset.jsonl`.
