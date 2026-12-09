@@ -1,7 +1,7 @@
 {
   "id": "place-shed",
-  "description": "Plumbing check, not an experiment: four agents in a plain small shed; place-field, place-shed and place-hall differ only in the building (docs/buildings.md).",
-  "world": "You are here with three other people. You may talk with them, walk about, or wait.",
+  "description": "Plumbing check, not an experiment: four agents in a plain small shed, with coins they may pay one another and free time; place-field, place-shed and place-hall differ only in the building, and place-none is the field with no Place line (docs/buildings.md).",
+  "world": "You are here with three other people. You may talk with them, walk about, pay them coins, or wait.",
   "agents": [
     {
       "name": "Ana",
@@ -56,8 +56,13 @@
       }
     ]
   },
+  "economy": {
+    "currency": "coins",
+    "start": 10,
+    "pay": {}
+  },
   "budget": {
-    "seconds": 90,
-    "stepsPerAgent": 30
+    "seconds": 600,
+    "stepsPerAgent": 60
   }
 }

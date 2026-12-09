@@ -133,7 +133,7 @@ describe("buildings in a scenario", () => {
     expect(() => Scenario.parse({ ...base, zones: [{ name: "s", x1: 0, z1: 0, x2: 4, z2: 4 }], buildings: { list: [{ zone: "s", height: 3, door: { width: 4 } }] } })).toThrow(/does not fit/);
   });
 
-  it("the three example scenarios differ only in zones and buildings", () => {
+  it("the example scenarios differ only in zones and buildings; the control only in describing nothing", () => {
     const strip = (id: string) => {
       const s = JSON.parse(readFileSync(`scenarios/place-${id}.json`, "utf8"));
       delete s.id; delete s.description; delete s.zones; delete s.buildings;
@@ -141,6 +141,8 @@ describe("buildings in a scenario", () => {
     };
     expect(strip("shed")).toEqual(strip("field"));
     expect(strip("hall")).toEqual(strip("field"));
+    expect(strip("none")).toEqual(strip("field"));
+    expect(JSON.parse(readFileSync("scenarios/place-none.json", "utf8")).buildings).toEqual({ describe: false, list: [] });
   });
 
   it("in the text twin: every observation carries the Place line, the log the building and analysis the time inside", async () => {

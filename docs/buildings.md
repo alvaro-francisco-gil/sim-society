@@ -133,7 +133,11 @@ on the centre). Same Place line, same log.
 
 `scenarios/place-field.json`, `place-shed.json` (7 by 7, 3 high, oak planks) and `place-hall.json` (40 by
 30, 24 high, quartz walls, stone floor, windows, columns): four agents, identical but for zones and
-buildings. Plumbing checks, not experiments.
+buildings. `place-none.json` is the field with `describe` off, D-place's no-description control: no Place
+line at all. All four are D-place experiment 1's society: 10 coins each and the `pay` action at any distance
+(no radius, so a big room does not make paying harder), no earning rules, no timetable (free time), 600 s and
+60 steps per agent. `tests/buildings.test.ts` holds them identical but for zones and buildings. Plumbing checks,
+not experiments.
 
     pnpm sim run scenarios/place-hall.json --setting text --backend scripted
 
