@@ -35,8 +35,11 @@ export interface Skill {
 /** A test's verdict on a skill: the slots it laid (from 1), how many of them the graded pad shows right,
  *  and the whole pad's score. */
 export interface SkillGrade { test: string; slots: number[]; right: number; padRight: number; padSlots: number }
-/** pending: skills saved in a graded task and waiting for their test; never kept past a run. */
-export interface SkillsState { saved: number; skills: Skill[]; pending?: Skill[] }
+/** pending: skills saved in a graded task and waiting for their test; held: verdicts already in that the agent
+ *  is not told yet (teach-skill: until after its post-test). Neither is kept past a run. */
+export interface SkillsState { saved: number; skills: Skill[]; pending?: Skill[]; held?: Held[] }
+/** A verdict the agent is not told yet: the skill, kept or not, and why. */
+export interface Held { skill: Skill; kept: boolean; why: string }
 
 /** One action the agent took in this run, and the world's answer; in a graded task, the phase it was done in. */
 export interface Done { action: Action; ok: boolean; message: string; period?: number }
@@ -60,6 +63,8 @@ export class SkillLibrary implements MindPart {
   get skills(): readonly Skill[] { return this.s.skills; }
   get(name: string): Skill | undefined { return this.s.skills.find((k) => k.name === name); }
   isPending(name: string): boolean { return !!this.s.pending?.some((k) => k.name === name); }
+  /** Graded, but the agent is not told the verdict yet; to the agent it still waits. */
+  isHeld(name: string): boolean { return !!this.s.held?.some((h) => h.skill.name === name); }
 
   /**
    * Saves the last `steps` actions done as a skill, if the world says they worked. With `graded`, the task
@@ -86,14 +91,30 @@ export class SkillLibrary implements MindPart {
     return { ok: true, message: `saved the skill ${name} (${what})` };
   }
 
-  /** A test's verdict on a pending skill: kept with its grade, or dropped. The agent is told at its next step. */
-  resolve(name: string, kept: boolean, why: string, grade?: SkillGrade): void {
+  /**
+   * A test's verdict on a pending skill: kept with its grade, or dropped. The agent is told at its next step;
+   * with `hold`, not until `release`, and until then the skill is neither listed nor usable, kept or not.
+   */
+  resolve(name: string, kept: boolean, why: string, grade?: SkillGrade, hold = false): void {
     const k = this.s.pending?.find((x) => x.name === name);
     if (!k) return;
     this.s.pending = this.s.pending!.filter((x) => x !== k);
     if (!this.s.pending.length) delete this.s.pending;
-    if (kept) this.keep({ ...k, ...(grade ? { grade } : {}) });
-    this.news.push(kept ? `Your skill ${name} is kept: ${why}.` : `Your skill ${name} was not kept: ${why}.`);
+    const skill = { ...k, ...(grade ? { grade } : {}) };
+    if (hold) this.s.held = [...(this.s.held ?? []).filter((h) => h.skill.name !== name), { skill, kept, why }];
+    else this.apply({ skill, kept, why });
+  }
+
+  /** Every held verdict takes effect, and the agent is told them at its next step. */
+  release(): void {
+    const held = this.s.held ?? [];
+    delete this.s.held;
+    for (const h of held) this.apply(h);
+  }
+
+  private apply({ skill, kept, why }: Held): void {
+    if (kept) this.keep(skill);
+    this.news.push(kept ? `Your skill ${skill.name} is kept: ${why}.` : `Your skill ${skill.name} was not kept: ${why}.`);
   }
 
   private keep(skill: Skill): void {

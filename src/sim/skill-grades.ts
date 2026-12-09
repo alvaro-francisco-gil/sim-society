@@ -11,7 +11,8 @@ import type { Done, SkillGrade } from "../agent/skills.js";
 import { scoreTest } from "../judge/metrics.js";
 import type { RunEvent, RunLog } from "./log.js";
 
-export interface Verdict { agent: string; name: string; kept: boolean; why: string; grade?: SkillGrade }
+/** held: the agent is not told yet (in teach-skill, until after its post-test). */
+export interface Verdict { agent: string; name: string; kept: boolean; why: string; grade?: SkillGrade; held?: boolean }
 
 /** The slots a skill's actions lay (from 0) and the block each ends with: the last laid wins. */
 export function laidSlots(steps: readonly Action[]): Map<number, string> {
@@ -38,25 +39,32 @@ interface Pending { agent: string; name: string; period: number; laid: Map<numbe
  * Listens to the run's log. Each phase is a period; each action an agent does carries the period it was done
  * in (`period`), so a skill is graded by the test of the phase its pad actions were laid in, and by no other.
  * A skill whose phase ends with no test for its agent (a teacher's demonstration, an agent removed) is dropped.
+ * In teach-skill a verdict is held from the agent until after its post-test: told after the pre-test, it would
+ * say which pre-test slots were right, feedback no other condition gets. `release` says when an agent may hear.
  */
 export class SkillGrades {
   private periods = 0;
   /** Each agent's graded pad, by period. */
   private tests = new Map<string, { test: string; pad: string[] }>();
   private pending: Pending[] = [];
+  /** Agents whose held verdicts are out: past their post-test, or every agent once the run ends. */
+  private told = new Set<string>();
+  /** Agents with verdicts held from them. */
+  private held = new Set<string>();
 
   /** undefined when the run grades no goal: skills keep the world's plain rule. */
-  static forRun(log: RunLog, verdict: (v: Verdict) => void): SkillGrades | undefined {
+  static forRun(log: RunLog, verdict: (v: Verdict) => void, release: (agent: string) => void = () => {}): SkillGrades | undefined {
     if (!existsSync(log.eventsPath)) return undefined;
     const before = readFileSync(log.eventsPath, "utf8").split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l) as RunEvent);
     const setup = before.find(gradedTask);
     if (!setup) return undefined;
-    const g = new SkillGrades(setup.pattern as string[], verdict);
+    const g = new SkillGrades(setup.pattern as string[], verdict, setup.teach === "setup", release);
     log.listen((e) => g.onEvent(e));
     return g;
   }
 
-  constructor(private readonly pattern: string[], private verdict: (v: Verdict) => void) {}
+  constructor(private readonly pattern: string[], private verdict: (v: Verdict) => void,
+    private readonly holdUntilPost = false, private release: (agent: string) => void = () => {}) {}
 
   /** The current phase, as a number, for each action done. */
   get period(): number { return this.periods; }
@@ -81,6 +89,12 @@ export class SkillGrades {
   /** At the run's end: whatever is still waiting had no test. */
   end(): void {
     for (const p of this.pending.splice(0)) this.decide(p);
+    for (const a of this.held) this.tell(a);
+  }
+
+  private tell(agent: string): void {
+    this.told.add(agent);
+    if (this.held.delete(agent)) this.release(agent);
   }
 
   private onEvent(e: RunEvent): void {
@@ -98,11 +112,14 @@ export class SkillGrades {
     const now = this.pending.filter((p) => p.agent === agent && p.period === this.periods);
     this.pending = this.pending.filter((p) => !now.includes(p));
     for (const p of now) this.decide(p);
+    if (this.holdUntilPost && test === "post-test") this.tell(agent);
   }
 
   private decide(p: Pending): void {
     const t = this.tests.get(`${p.agent}|${p.period}`);
-    const out = (kept: boolean, why: string, grade?: SkillGrade) => this.verdict({ agent: p.agent, name: p.name, kept, why, ...(grade ? { grade } : {}) });
+    const held = this.holdUntilPost && !this.told.has(p.agent);
+    if (held) this.held.add(p.agent);
+    const out = (kept: boolean, why: string, grade?: SkillGrade) => this.verdict({ agent: p.agent, name: p.name, kept, why, ...(grade ? { grade } : {}), ...(held ? { held } : {}) });
     if (!t) return out(false, "no test graded the pad it laid on");
     const slots = [...p.laid.keys()].sort((a, b) => a - b);
     const changed = slots.find((i) => t.pad[i] !== p.laid.get(i));

@@ -209,8 +209,12 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   // In a task that grades its goal, a skill waits for the test that backs it up (src/sim/skill-grades.ts).
   const grades = s.mind.skills ? SkillGrades.forRun(log, (v) => {
     const a = agents.find((x) => x.body.name === v.agent);
-    a?.skills?.resolve(v.name, v.kept, v.why, v.grade);
-    log.event({ type: "skill", agent: v.agent, step: a?.sum.steps, kind: v.kept ? "verified" : "refused", name: v.name, why: v.why, ...(v.grade ? { grade: v.grade } : {}) });
+    a?.skills?.resolve(v.name, v.kept, v.why, v.grade, v.held);
+    log.event({ type: "skill", agent: v.agent, step: a?.sum.steps, kind: v.kept ? "verified" : "refused", name: v.name, why: v.why, ...(v.grade ? { grade: v.grade } : {}), ...(v.held ? { held: true } : {}) });
+  }, (agent) => {
+    const a = agents.find((x) => x.body.name === agent);
+    a?.skills?.release();
+    log.event({ type: "skill", agent, step: a?.sum.steps, kind: "told" });
   }) : undefined;
   const did = (action: Action, r: ActionResult): Done => ({ action, ok: r.ok, message: r.message, ...(grades ? { period: grades.period } : {}) });
   // Every agent's mind, notebook and tally live for the whole run, across phases.
@@ -300,6 +304,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   /** use_skill: the skill's actions in order, each checked, run and logged as the agent's own, until one fails. */
   const useSkill = async (a: Agent, name: string, until: number): Promise<ActionResult> => {
     const k = a.skills?.get(name);
+    if (!k && a.skills?.isHeld(name)) return { ok: false, message: `your skill ${name} has been tested; you hear whether it is kept after your last test, and until then it cannot be used` };
     if (!k && a.skills?.isPending(name)) return { ok: false, message: `your skill ${name} still waits for your test; it can be used once the test backs it up` };
     if (!k) return { ok: false, message: `you have no skill called ${name}${a.skills?.skills.length ? `; yours: ${a.skills.skills.map((x) => x.name).join(", ")}` : ""}` };
     let last: ActionResult = { ok: true, message: "" }, i = 0;
