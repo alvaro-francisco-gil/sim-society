@@ -2,7 +2,7 @@
 
 **Priority:** high (Álvaro's next step after the play world, 2026-12-08)
 **Gate:** none
-**Next:** step 1 (people in a run on this PC); step 2 (friends through a proxy) after Álvaro has tried it
+**Next:** step 2 (friends through a proxy), after Álvaro has tried step 1 (built: docs/playing-the-features.md)
 
 **Goal.** What we design for agents is playable by people with an ordinary Minecraft client:
 a person has a balance, pays, buys, holds a role, is bound by a zone or a timetable, exactly as
@@ -21,7 +21,7 @@ Built so live play grows from it: the person side is an action source beside the
 reading the world as it happens (chat, positions), never a replay or a batch. A long-lived host,
 voice or a web front end later feed the same actions in.
 
-## Step 1: people in a run on this PC (decided 2026-12-08)
+## Step 1: people in a run on this PC (decided and built 2026-12-08; how to play: docs/playing-the-features.md)
 
 1. **Acting: chat commands.** `!pay Ana 3`, `!buy hint`, `!shop`, `!money`, `!role`, `!help`;
    `!shop` and `!help` print click-to-fill buttons. Agents never hear a line starting with `!`.
@@ -42,6 +42,9 @@ voice or a web front end later feed the same actions in.
 9. **`scenarios/play-features.json`:** Tomas (teacher), Ana (student) and POWERVARO (student);
    10 coins each, pay within 6 blocks, a shop; a repeating lecture (hall, hierarchical) and market
    (yard, flat, a wage). A plumbing check, not an experiment.
+
+Found building it: zones are invisible to a person, so the engine puts wool pillars at their corners
+while people play.
 
 ## Step 2: friends (decided 2026-12-08, built after step 1 is tried)
 

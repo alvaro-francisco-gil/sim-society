@@ -13,11 +13,13 @@
  *   for the summary.
  *
  * Not logged: what a person whispers to another person, gives by dropping items, or thinks.
+ * With `rules` (src/sim/people.ts), what they say and type is also held to the run's bank and rules.
  */
 import type { Bot } from "mineflayer";
 import type { Observation } from "../agent/observation.js";
 import { RunLog } from "./log.js";
-import type { AgentSummary } from "./run.js";
+import type { PeopleRules } from "./people.js";
+import type { ActionResult, AgentSummary } from "./run.js";
 
 const SPECTATOR = 3;
 
@@ -60,6 +62,8 @@ export interface HumanRecorderOptions {
   sayRadius?: number;
   observeMs?: number;
   statusMs?: number;
+  /** The run's bank and rules for people: speech checked, "!" commands handled. */
+  rules?: PeopleRules;
 }
 
 export class HumanRecorder {
@@ -81,12 +85,13 @@ export class HumanRecorder {
   private isHuman = (n: string | undefined): n is string => !!n && this.sums.has(n);
 
   /** A person's action, logged as an agent's: the action, then its result. */
-  private act(name: string, action: Record<string, unknown>, message: string, extra: Record<string, unknown> = {}): void {
+  record(name: string, action: Record<string, unknown>, result: ActionResult): void {
     const sum = this.sums.get(name)!;
     const kind = String(action.action);
     sum.actions[kind] = (sum.actions[kind] ?? 0) + 1;
+    if (!result.ok) sum.failedActions++;
     this.o.log.event({ type: "action", agent: name, human: true, step: sum.steps, action });
-    this.o.log.event({ type: "result", agent: name, human: true, step: sum.steps, ok: true, message, ...extra });
+    this.o.log.event({ type: "result", agent: name, human: true, step: sum.steps, ...result });
   }
 
   /** Where a person is, from the first agent's client that sees them. */
@@ -128,22 +133,29 @@ export class HumanRecorder {
     const { bots, log } = this.o;
     const eye = bots[0];
     for (const h of this.o.humans) log.event({ type: "join", agent: h, human: true });
+    const rules = this.o.rules;
     const onChat = (from: string, text: string) => {
       if (!this.isHuman(from)) return;
+      if (rules && text.startsWith("!")) return rules.command(from, text);
+      const result = rules?.spoke(from, { action: "say", text }) ?? { ok: true, message: `said "${text}"` };
       const pos = this.sighting(from);
       const r = this.o.sayRadius;
-      const heard = r !== undefined && pos ? this.distances(pos, from).filter((p) => p.distance <= r).map((p) => p.name) : undefined;
-      this.act(from, { action: "say", text }, `said "${text}"`, heard ? { heard } : {});
+      const heard = result.ok && r !== undefined && pos ? this.distances(pos, from).filter((p) => p.distance <= r).map((p) => p.name) : undefined;
+      this.record(from, { action: "say", text }, heard ? { ...result, heard } : result);
     };
     eye.on("chat", onChat);
     this.off.push(() => eye.off("chat", onChat));
     for (const b of bots) {
-      const onWhisper = (from: string, text: string) => { if (this.isHuman(from)) this.act(from, { action: "whisper", player: b.username, text }, `whispered to ${b.username}: "${text}"`); };
+      const onWhisper = (from: string, text: string) => {
+        if (!this.isHuman(from)) return;
+        const action = { action: "whisper" as const, player: b.username, text };
+        this.record(from, action, rules?.spoke(from, action) ?? { ok: true, message: `whispered to ${b.username}: "${text}"` });
+      };
       const onCollect = (collector: { username?: string; id: number }, collected: { id: number }) => {
         if (!this.isHuman(collector.username) || this.seenDrops.has(collected.id)) return;
         this.seenDrops.add(collected.id);
         const item = (collected as unknown as { getDroppedItem?: () => { name: string; count: number } | null }).getDroppedItem?.();
-        if (item) this.act(collector.username, { action: "pick_up", item: item.name, count: item.count }, `picked up ${item.count} ${item.name}`);
+        if (item) this.record(collector.username, { action: "pick_up", item: item.name, count: item.count }, { ok: true, message: `picked up ${item.count} ${item.name}` });
       };
       b.on("whisper", onWhisper);
       b.on("playerCollect", onCollect as never);
@@ -186,6 +198,7 @@ export class HumanRecorder {
     if (this.ended) return this.ended;
     for (const t of this.timers) clearInterval(t);
     for (const f of this.off) f();
+    this.o.rules?.end();
     this.readStatus();
     return this.ended = this.o.humans.map((h) => {
       const sum = this.sums.get(h)!;

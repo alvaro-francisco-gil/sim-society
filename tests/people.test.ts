@@ -1,0 +1,145 @@
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Bank, Economy } from "../src/sim/economy.js";
+import { Institution, InstitutionRules } from "../src/sim/institution.js";
+import { RunLog, type RunEvent } from "../src/sim/log.js";
+import { PeopleRules, parseCommand, parsePos } from "../src/sim/people.js";
+import type { ActionResult } from "../src/sim/run.js";
+import { Scenario } from "../src/sim/scenario.js";
+
+const hall = { name: "hall", x1: 0, z1: 0, x2: 10, z2: 10 };
+
+/** A person (Me) beside two agents, under a bank and a hierarchy; the server is a fake rcon. */
+function setup(inst: object = {}) {
+  const log = new RunLog(mkdtempSync(join(tmpdir(), "sim-people-")), 0, () => 0);
+  const sent: string[] = [];
+  const records: { name: string; action: Record<string, unknown>; result: ActionResult }[] = [];
+  let me = { x: 20, y: 64, z: 20 };
+  const rcon = (cmd: string) => {
+    sent.push(cmd);
+    return cmd === "data get entity Me Pos" ? `Me has the following entity data: [${me.x}d, ${me.y}d, ${me.z}d]` : "";
+  };
+  const people = new PeopleRules({
+    names: ["Me"], log, rcon, chooseSeconds: 1,
+    agentsAt: () => [{ name: "Tea", x: 22, y: 64, z: 20 }, { name: "Ana", x: 90, y: 64, z: 90 }],
+    record: (name, action, result) => records.push({ name, action, result }),
+  });
+  const bank = new Bank(Economy.parse({ start: 10, pay: { radius: 6 }, shop: [{ item: "hint", price: 4, text: "lay red first" }] }), ["Tea", "Ana", "Me"], log);
+  const rules = new InstitutionRules(Institution.parse({ roles: { assigned: { Tea: "teacher" }, default: "student" }, ...inst }), [hall], (e) => log.event(e as never));
+  rules.presetRoles([{ name: "Tea" }, { name: "Ana" }, { name: "Me" }]);
+  people.attach(bank, rules);
+  const told = () => sent.filter((c) => c.startsWith("tellraw Me")).map((c) => JSON.parse(c.slice("tellraw Me ".length)).map((p: { text?: string }) => p.text ?? "").join(""));
+  const events = (): RunEvent[] => readFileSync(log.eventsPath, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  return { people, bank, rules, sent, records, told, events, log, move: (p: typeof me) => { me = p; } };
+}
+
+afterEach(() => vi.useRealTimers());
+
+describe("people's commands", () => {
+  it("reads pay, buy and the rest, and says how to type a malformed one", () => {
+    expect(parseCommand("hello")).toBeUndefined();
+    expect(parseCommand("!pay Ana 3")).toEqual({ kind: "trade", action: { action: "pay", player: "Ana", amount: 3 } });
+    expect(parseCommand("!buy HINT")).toEqual({ kind: "trade", action: { action: "buy", item: "hint" } });
+    expect(parseCommand("!pay Ana lots")).toMatchObject({ kind: "usage" });
+    expect(parseCommand("!money")).toEqual({ kind: "money" });
+    expect(parseCommand("!role student")).toEqual({ kind: "role", choice: "student" });
+    expect(parseCommand("!whatever")).toEqual({ kind: "help" });
+    expect(parsePos("Me has the following entity data: [1.5d, 64.0d, -2.25d]")).toEqual({ x: 1.5, y: 64, z: -2.25 });
+  });
+});
+
+describe("a person under the run's bank and rules", () => {
+  it("pays through the same bank, within the radius, in any case of the name", () => {
+    const s = setup();
+    s.people.command("Me", "!pay tea 3");
+    s.people.command("Me", "!pay Ana 3"); // 70 blocks away
+    expect(s.bank.all()).toMatchObject({ Me: 7, Tea: 13, Ana: 10 });
+    expect(s.records.map((r) => r.result.ok)).toEqual([true, false]);
+    expect(s.records[1].result.message).toMatch(/Ana is not close enough/);
+    expect(s.events().filter((e) => e.economy === "pay")).toHaveLength(1);
+  });
+
+  it("buys from the shop and is told what was bought", () => {
+    const s = setup();
+    s.people.command("Me", "!buy hint");
+    expect(s.bank.balance("Me")).toBe(6);
+    expect(s.told().at(-1)).toMatch(/You bought hint for 4 coins: lay red first/);
+  });
+
+  it("is told when an agent pays them", () => {
+    const s = setup();
+    s.bank.pay("Tea", "Me", 2, [{ name: "Me", distance: 2 }]);
+    expect(s.told().at(-1)).toBe("[World] Tea paid you 2 coins.");
+  });
+
+  it("is not heard by agents when the speech rule refuses, and is told why", () => {
+    const s = setup({ speech: "hierarchical" });
+    expect(s.people.hears("Me", "hello all")).toBe(false);
+    expect(s.people.hears("Me", "a question", "Tea")).toBe(true);
+    expect(s.people.hears("Me", "!money")).toBe(false);
+    expect(s.people.hears("Tea", "hello all")).toBe(true);
+    expect(s.people.spoke("Me", { action: "say", text: "hello all" })).toMatchObject({ ok: false });
+    expect(s.told().at(-1)).toMatch(/Not heard: only the teacher speaks to everyone/);
+    expect(s.events().find((e) => e.kind === "refused")).toMatchObject({ agent: "Me", human: true, rule: "speech" });
+  });
+
+  it("is moved back out of a closed zone, but not out of one they were in as it closed", () => {
+    vi.useFakeTimers();
+    const s = setup({ timetable: [{ name: "market", seconds: 60, open: [] }] });
+    s.rules.startPeriod(s.rules.inst.timetable[0]);
+    s.people.ready();
+    vi.advanceTimersByTime(1000); // outside: noted
+    s.move({ x: 5, y: 64, z: 5 });
+    vi.advanceTimersByTime(1000); // walked into the closed hall
+    expect(s.sent).toContain("tp Me 20 64 20");
+    expect(s.records.at(-1)).toMatchObject({ action: { action: "go_to" }, result: { ok: false } });
+    // Inside when it closed (no earlier spot outside): left there.
+    const t = setup({ timetable: [{ name: "market", seconds: 60, open: [] }] });
+    t.move({ x: 5, y: 64, z: 5 });
+    t.rules.startPeriod(t.rules.inst.timetable[0]);
+    t.people.ready();
+    vi.advanceTimersByTime(2000);
+    expect(t.sent.some((c) => c.startsWith("tp "))).toBe(false);
+    s.people.end(); t.people.end();
+  });
+
+  it("plays in adventure mode while the role may neither mine nor place", () => {
+    const s = setup({ timetable: [{ name: "lecture", seconds: 60, actions: { "*": ["say", "wait"] } }, { name: "work", seconds: 60 }] });
+    s.people.ready();
+    s.rules.startPeriod(s.rules.inst.timetable[0]);
+    expect(s.sent).toContain("gamemode adventure Me");
+    s.rules.startPeriod(s.rules.inst.timetable[1]);
+    expect(s.sent.at(-1 - s.sent.slice().reverse().findIndex((c) => c.startsWith("gamemode")))).toBe("gamemode survival Me");
+    s.people.end();
+  });
+
+  it("marks the zones with wool corners for people to see, and takes them away at the end", () => {
+    const s = setup();
+    s.people.markZones([hall]);
+    expect(s.sent.filter((c) => c.endsWith("fill ~ ~ ~ ~ ~2 ~ red_wool"))).toHaveLength(4);
+    s.people.command("Me", "!help");
+    expect(s.told().at(-1)).toBe("[World] Places: hall (red corners).");
+    s.people.end();
+    expect(s.sent.filter((c) => c.endsWith("air replace red_wool"))).toHaveLength(4);
+  });
+
+  it("chooses a role in chat, or keeps the default when time runs out", async () => {
+    const s = setup();
+    const answer = s.people.choose("Teach or learn?", ["teacher", "student"], ["Me"]);
+    s.people.command("Me", "!role pilot");
+    s.people.command("Me", "!role teacher");
+    expect(await answer).toEqual({ Me: "teacher" });
+    expect(s.told().join("\n")).toMatch(/Choose one of: teacher, student[\s\S]*You chose teacher/);
+    expect(await s.people.choose("Again?", ["teacher", "student"], ["Me"])).toEqual({});
+  });
+});
+
+describe("a scenario with people in it", () => {
+  const base = { id: "p", description: "", world: "", agents: [{ name: "Tea", description: "" }], humans: ["Mia"], budget: { seconds: 60, stepsPerAgent: 5 } };
+  it("may give a person a starting balance and a role", () => {
+    const s = Scenario.parse({ ...base, economy: { start: { Mia: 5 } }, institution: { roles: { assigned: { Mia: "student" } } } });
+    expect(s.humans).toEqual(["Mia"]);
+  });
+});

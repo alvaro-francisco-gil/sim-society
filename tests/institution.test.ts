@@ -85,7 +85,7 @@ describe("institution rules", () => {
   it("finds a scenario's mistakes", () => {
     const base = { id: "inst", description: "", world: "", agents: [{ name: "Ana", description: "" }], budget: { seconds: 60, stepsPerAgent: 5 } };
     expect(() => Scenario.parse({ ...base, institution: { roles: { assigned: { Zed: "teacher" } }, timetable: [{ name: "a", seconds: 90, open: ["nowhere"] }] } }))
-      .toThrow(/Zed, who is not one of the agents[\s\S]*opens nowhere, which is not a zone[\s\S]*lasts 90 s/);
+      .toThrow(/Zed, who is neither an agent nor a person in the run[\s\S]*opens nowhere, which is not a zone[\s\S]*lasts 90 s/);
     expect(() => Scenario.parse({ ...base, days: { count: 1, dayMinutes: 1 }, institution: { timetable: [{ name: "a", seconds: 30 }] } })).toThrow(/not combined/);
     expect(Scenario.parse({ ...base, institution: { timetable: [{ name: "a", seconds: 30 }], repeat: true } }).institution?.repeat).toBe(true);
   });

@@ -125,11 +125,11 @@ export const Scenario = z.object({
   if (new Set(s.probes.map((p) => p.id)).size !== s.probes.length) ctx.addIssue({ code: "custom", path: ["probes"], message: "two probes share an id" });
   if (s.teach) for (const message of teachProblems(s.teach, s.agents.map((a) => a.name), s.budget.seconds)) ctx.addIssue({ code: "custom", path: ["teach"], message });
   if (s.diffusion) for (const message of diffusionProblems(s.diffusion, s.agents.map((a) => a.name), s.budget.seconds)) ctx.addIssue({ code: "custom", path: ["diffusion"], message });
-  if (s.economy) for (const message of economyProblems(s.economy, names, { teach: !!s.teach, teacher: s.teach?.teacher, diffusion: !!s.diffusion })) ctx.addIssue({ code: "custom", path: ["economy"], message });
+  if (s.economy) for (const message of economyProblems(s.economy, [...names, ...s.humans], { teach: !!s.teach, teacher: s.teach?.teacher, diffusion: !!s.diffusion })) ctx.addIssue({ code: "custom", path: ["economy"], message });
   if (s.chain) for (const message of chainProblems(s.chain, s.agents.map((a) => a.name), s.budget.seconds)) ctx.addIssue({ code: "custom", path: ["chain"], message });
   if (s.mood) for (const message of moodProblems(s.mood, s.probes.map((p) => p.id))) ctx.addIssue({ code: "custom", path: ["mood"], message });
   if ([s.teach, s.commons, s.diffusion, s.chain].filter(Boolean).length > 1) ctx.addIssue({ code: "custom", path: ["teach"], message: "a scenario has one of a grove, a teach-skill task, a diffusion or a chain, not several" });
-  if (s.institution) for (const message of institutionProblems(s.institution, { agents: names, zones: s.zones.map((z) => z.name), phased: !!(s.teach || s.diffusion || s.chain || s.days), budgetSeconds: s.budget.seconds })) ctx.addIssue({ code: "custom", path: ["institution"], message });
+  if (s.institution) for (const message of institutionProblems(s.institution, { agents: names, humans: s.humans, zones: s.zones.map((z) => z.name), phased: !!(s.teach || s.diffusion || s.chain || s.days), budgetSeconds: s.budget.seconds })) ctx.addIssue({ code: "custom", path: ["institution"], message });
 });
 export type Scenario = z.infer<typeof Scenario>;
 

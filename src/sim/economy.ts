@@ -52,7 +52,7 @@ export type Economy = z.infer<typeof Economy>;
 /** Checks an economy against its scenario; returns the problems. */
 export function economyProblems(e: Economy, agents: string[], ctx: { teach?: boolean; teacher?: string; diffusion?: boolean; phases?: boolean }): string[] {
   const out: string[] = [];
-  const known = (list: string[] | undefined, what: string) => { for (const n of list ?? []) if (!agents.includes(n)) out.push(`${what}: ${n} is not one of the agents`); };
+  const known = (list: string[] | undefined, what: string) => { for (const n of list ?? []) if (!agents.includes(n)) out.push(`${what}: ${n} is not one of the players`); };
   if (typeof e.start === "object") known(Object.keys(e.start), "start");
   for (const r of e.earn) {
     known(r.agents, `earn ${r.kind}`);

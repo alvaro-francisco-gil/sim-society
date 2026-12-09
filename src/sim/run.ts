@@ -84,6 +84,19 @@ export interface RunOptions {
   manifestExtra?: Record<string, unknown>;
   /** The scenario's zones in world coordinates (an institution closes them). */
   zones?: Zone[];
+  /** People in the run, held to the same bank and rules as the agents (src/sim/people.ts). */
+  people?: PeopleSide;
+}
+
+/** What the runner needs from the people in a run: who they are, and where to hand its bank and rules. */
+export interface PeopleSide {
+  names: string[];
+  /** The run's bank and rules, as soon as they exist and before any role is set. */
+  attach(bank: Bank | undefined, inst: InstitutionRules | undefined): void;
+  /** The people's answers to the institution's chosen-role question, by name (unanswered: absent). */
+  choose(question: string, options: string[], who: string[]): Promise<Record<string, string>>;
+  /** Every role is set: the people are told theirs. */
+  ready(): void;
 }
 
 /** See RunOptions.control. */
@@ -158,12 +171,15 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   log.writeJson("manifest.json", manifest);
   log.event({ type: "run_start", runId: o.runId });
 
+  const people = o.people?.names ?? [];
   const inst = s.institution ? new InstitutionRules(s.institution, o.zones ?? [], (e) => log.event(e), () => clock.now() - o.t0) : undefined;
-  const phases = (inst && timetablePhases(inst, o.bodies.map((b) => b.name), s.budget.seconds, s.actions)) ?? withDays(s.days, o.phases, o.bodies.map((b) => b.name));
+  const phases = (inst && timetablePhases(inst, [...o.bodies.map((b) => b.name), ...people], s.budget.seconds, s.actions)) ?? withDays(s.days, o.phases, o.bodies.map((b) => b.name));
   const announce = o.announce ?? (() => {});
   // The economy, when the scenario has one: balances, earning rules, pay and buy (src/sim/economy.ts).
-  const bank = s.economy ? new Bank(s.economy, o.bodies.map((b) => b.name), log) : undefined;
+  const bank = s.economy ? new Bank(s.economy, [...o.bodies.map((b) => b.name), ...people], log) : undefined;
   const trading: ActionName[] = s.economy ? economyActions(s.economy) : [];
+  if (inst) inst.alwaysOffered = trading;
+  o.people?.attach(bank, inst);
   // Survey probes, and mood reports as one more (src/sim/mood.ts); with visible mood, others see each agent's last report.
   const probes = [...s.probes, ...(s.mood ? [moodProbe(s.mood)] : [])];
   const looks = new Demeanours();
@@ -292,7 +308,6 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   });
 
   if (inst) {
-    inst.alwaysOffered = trading;
     // Roles before anyone acts: assigned or drawn, then chosen by the rest, one agent at a time
     // (a fixed order, so a branch's replay asks in the same order).
     const left = inst.presetRoles(s.agents);
@@ -303,12 +318,23 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
       if (r.answer) inst.roles.set(a.body.name, r.answer);
       log.event({ type: "institution", kind: "choice", agent: a.body.name, question: chosen.question, ...rest, ...(r.error ? { replies } : {}) });
     }
-    for (const a of agents) inst.roles.set(a.body.name, inst.roleOf(a.body.name)); // the default, written down
-    log.event({ type: "institution", kind: "roles", roles: Object.fromEntries(agents.map((a) => [a.body.name, inst.roleOf(a.body.name)])) });
+    // People choose too, in chat, all at once: a person's answer is not a model's reply to replay.
+    const peopleLeft = inst.presetRoles(people.map((name) => ({ name })));
+    if (chosen && peopleLeft.length) {
+      const answers = await o.people!.choose(chosen.question, chosen.options, peopleLeft);
+      for (const p of peopleLeft) {
+        if (answers[p]) inst.roles.set(p, answers[p]);
+        log.event({ type: "institution", kind: "choice", agent: p, human: true, question: chosen.question, answer: answers[p] ?? null });
+      }
+    }
+    const everyone = [...agents.map((a) => a.body.name), ...people];
+    for (const n of everyone) inst.roles.set(n, inst.roleOf(n)); // the default, written down
+    log.event({ type: "institution", kind: "roles", roles: Object.fromEntries(everyone.map((n) => [n, inst.roleOf(n)])) });
     // Without a timetable the rules hold the whole run: each agent is told its role once.
     if (!s.institution!.timetable.length) for (const a of agents)
       a.mind.setPhase({ brief: inst.briefFor(a.body.name), actions: inst.actionsFor(a.body.name) && withActions(inst.actionsFor(a.body.name), trading), keepMemory: true });
   }
+  o.people?.ready();
 
   if (!phases) await Promise.all(agents.map((a) => loop(a, deadline)));
   else for (const ph of phases) {

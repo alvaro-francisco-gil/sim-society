@@ -58,6 +58,8 @@ Payouts are computed from the run's own events, never from what an agent says.
 - **What is logged.** Every change is logged as a `world` event with `economy` set to `start`, `earn`, `pay`, `buy` or `end`, with the balances it changed.
 - **At the end.** The run writes `economy.json`: the balances, the total, their Gini, and what was earned, paid and bought.
 
+A person in the run (`humans`) holds a balance too, and pays and buys with chat commands: docs/playing-the-features.md.
+
 ## Where to read it
 
 - **The runs page** (`pnpm sim runs`) has a *money* column: the total, and what was earned, paid and bought, with the Gini.
