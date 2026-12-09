@@ -42,6 +42,20 @@ the repo and never in `/tmp`: `runs/<run-id>/manifest.json` (code commit, scenar
 backend, seed, world), `events.jsonl` (every observation, model call, action and result),
 `summary.json`.
 
+## Sharing the machine
+
+Several agents share this PC's GPU, Minecraft server and RAM. Two `flock` locks in `SIM_HOME` say who has what;
+every agent takes them, and `pnpm gpu:status` shows who holds or waits for each, what is on the GPU, which
+models vLLM serves and the RAM free.
+
+- **`gpu.lock`**: anything that loads a model on the GPU (vLLM, a training or fine-tuning job). Hold it for the
+  whole job, model server included: `flock ~/.cache/sim-society/gpu.lock <command>`. Runs that only call a
+  server already up do not take it.
+- **`server.lock`**: the Minecraft research server (runs, staging, resets, snapshots, `pnpm test:e2e`), one
+  user at a time: `flock ~/.cache/sim-society/server.lock <command>`. `pnpm probe` takes it for Minecraft cells.
+- RAM is often short (other projects can leave under 6 GB free): each text-twin run is a Node process of about
+  150 MB, and `pnpm probe` runs fewer at once when RAM is low.
+
 ## Hard stops
 
 - **No recorded experiment until a stronger model is in place.** The research is decided (D-academy, Álvaro 2026-12-09, "go"); recorded experiments wait for a stronger open model: access to the lab server is pending (Álvaro, 2026-12-09: "for 2 we need to wait"). Before that (2026-12-05): "yes, feel free to make experiments in this gpu but now only testing, not real experiments cause we havent still decided what we want to do".
@@ -123,6 +137,8 @@ The world and the model, when you want a live run:
     pnpm sim compare <run-id> <run-id>   # where two runs part
     pnpm sim run scenarios/teach-skill-v2.json --setting text --backend scripted   # no server: the text twin
     pnpm probe grid.json          # a grid of test runs in one table (format: top of scripts/probe.ts)
+    pnpm probe grid.json --parallel 3   # text runs 3 at a time (default 6, fewer when RAM is short)
+    pnpm gpu:status               # who holds gpu.lock and server.lock, the GPU, vLLM, free RAM
     pnpm sim view last            # replay a run in the browser: map, talk, actions, beacons, scores
                                   # watching live and recording: docs/watching.md
 

@@ -235,7 +235,8 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
 - **`pnpm probe <grid.json>`** (`scripts/probe.ts`, format at its top): a grid of test runs, scenario
   overrides × settings × models × seeds, in one command and one table (post-test, exact pads, the
   mean answer per survey probe); Minecraft runs take the shared server lock. Saved to
-  `SIM_HOME/probes/`. A test tool: it writes no record.
+  `SIM_HOME/probes/`. A test tool: it writes no record. `--parallel N` (2026-12-09) runs text cells N at a
+  time against one model server, output in grid order; `pnpm gpu:status` shows the locks, GPU, vLLM and RAM.
 - **Hearing by distance** (2026-12-05, `src/world/hearing.ts`). A scenario's `hearing: { sayRadius,
   wallsBlock?, whisperRadius? }` makes a `say` reach only agents within the radius (Minecraft: and,
   with `wallsBlock`, nothing solid on the line between their eyes; the text plane has no walls);

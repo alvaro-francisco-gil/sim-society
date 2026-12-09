@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { cells, runNumbers, table } from "../scripts/probe.js";
+import { cells, defaultParallel, inOrder, pool, runNumbers, table } from "../scripts/probe.js";
 
 describe("pnpm probe", () => {
   it("expands a grid into one cell per combination, setting and model", () => {
@@ -40,5 +40,39 @@ describe("pnpm probe", () => {
     const [head, row] = out.split("\n");
     expect(head.split(/\s+/)).toEqual(["cell", "runs", "students", "post", "exact", "belong"]);
     expect(row.split(/\s{2,}/)).toEqual(["text default", "2/3", "4", "0.75", "0.75", "3.00"]);
+  });
+
+  it("runs at most n tasks at once and keeps their order, whatever order they finish in", async () => {
+    let running = 0, peak = 0;
+    const finished: number[] = [];
+    const delays = [30, 5, 20, 1, 10];
+    const out = await pool(2, delays.map((ms, i) => async () => {
+      peak = Math.max(peak, ++running);
+      await new Promise((r) => setTimeout(r, ms));
+      running--; finished.push(i);
+      return i * 10;
+    }));
+    expect(out).toEqual([0, 10, 20, 30, 40]);
+    expect(peak).toBe(2);
+    expect(finished).not.toEqual([0, 1, 2, 3, 4]);
+    expect(await pool(3, [])).toEqual([]);
+  });
+
+  it("prints results in grid order, holding back the ones that finish early", () => {
+    const seen: string[] = [];
+    const put = inOrder<string>((i, v) => seen.push(`${i}:${v}`));
+    put(2, "c"); put(1, "b");
+    expect(seen).toEqual([]);
+    put(0, "a");
+    expect(seen).toEqual(["0:a", "1:b", "2:c"]);
+    put(3, "d");
+    expect(seen.at(-1)).toBe("3:d");
+  });
+
+  it("defaults to 6 runs at once, fewer when RAM is short, never none", () => {
+    const gb = 2 ** 30;
+    expect(defaultParallel(16 * gb)).toBe(6);
+    expect(defaultParallel(1.5 * gb)).toBe(2);
+    expect(defaultParallel(0.5 * gb)).toBe(1);
   });
 });
