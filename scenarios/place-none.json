@@ -48,6 +48,6 @@
   },
   "budget": {
     "seconds": 600,
-    "stepsPerAgent": 60
+    "stepsPerAgent": 1000
   }
 }
