@@ -17,7 +17,25 @@ export interface MindConfig {
   actions?: readonly ActionName[];
   /** What the agent has written down, shown in every prompt when present. */
   notebook?: Notebook;
+  /** What the mind keeps beyond its recent steps (docs/memory.md). */
+  parts?: readonly MindPart[];
 }
+
+/**
+ * Something the mind keeps beyond its recent steps (a memory stream, a skill library; docs/memory.md):
+ * a section of the system prompt for the moment, what it learns of each decision, a question it asks
+ * out of turn when one falls due, and its state as plain data (a checkpoint's part, and what a life keeps).
+ */
+export interface MindPart {
+  readonly name: string;
+  recall?(o: Observation): string | undefined;
+  decided?(o: Observation, d: Decision): void;
+  due?(): OutOfTurn | undefined;
+  state(): unknown;
+}
+
+/** A question a part asks out of turn, the reply's schema, and what it does with a usable reply. */
+export interface OutOfTurn { kind: string; question: string; schema: z.ZodType; take(value: unknown): void }
 
 /** How a survey question is answered (src/sim/probes.ts). */
 export type ProbeKind = "yes-no" | "scale";
@@ -42,6 +60,8 @@ export class LlmMind {
   private history: ChatMessage[] = [];
   /** Instructions for the current phase of a run (a test, a lesson), when it has phases. */
   private brief?: string;
+  /** The parts' sections of the system prompt, recalled for the current decision. */
+  private recalled: string[] = [];
   constructor(private llm: LlmBackend, private c: MindConfig) {}
 
   /** Starts a new phase: its instructions and actions; the recent steps are forgotten unless kept.
@@ -53,8 +73,29 @@ export class LlmMind {
   }
 
   /** What the mind holds, as plain data: a checkpoint's part (src/sim/branch.ts). */
-  state(): { history: ChatMessage[]; brief?: string; actions?: readonly ActionName[] } {
-    return { history: this.history.map((m) => ({ ...m })), brief: this.brief, actions: this.c.actions ? [...this.c.actions] : undefined };
+  state(): { history: ChatMessage[]; brief?: string; actions?: readonly ActionName[]; parts?: Record<string, unknown> } {
+    return {
+      history: this.history.map((m) => ({ ...m })), brief: this.brief, actions: this.c.actions ? [...this.c.actions] : undefined,
+      ...(this.c.parts?.length ? { parts: this.parts() } : {}),
+    };
+  }
+
+  /** Each part's state, by name: what a life keeps of the mind (src/sim/lives.ts). */
+  parts(): Record<string, unknown> {
+    return Object.fromEntries((this.c.parts ?? []).map((p) => [p.name, p.state()]));
+  }
+
+  /** Asks the questions the parts have due (a reflection), out of turn. */
+  async tend(): Promise<(OffTurn & { part: string; kind: string })[]> {
+    const out: (OffTurn & { part: string; kind: string })[] = [];
+    for (const p of this.c.parts ?? []) {
+      const q = p.due?.();
+      if (!q) continue;
+      const { value, ...rest } = await this.offTurn(q.question, q.schema);
+      if (value !== undefined) q.take(value);
+      out.push({ part: p.name, kind: q.kind, ...rest });
+    }
+    return out;
   }
 
   systemPrompt(): string {
@@ -64,6 +105,7 @@ export class LlmMind {
       `The situation: ${this.c.world}`,
       ...(this.brief ? [this.brief] : []),
       ...(this.c.notebook ? [this.c.notebook.render()] : []),
+      ...this.recalled,
       `Each turn you see what you perceive and choose one action.`,
       actionDocs(this.c.actions),
     ].join("\n\n");
@@ -131,6 +173,7 @@ export class LlmMind {
   }
 
   async decide(o: Observation): Promise<MindStep> {
+    this.recalled = (this.c.parts ?? []).flatMap((p) => p.recall?.(o) ?? []);
     const user: ChatMessage = { role: "user", content: renderObservation(o) };
     const messages = [...this.history, user];
     const step: MindStep = { attempts: [] };
@@ -143,6 +186,7 @@ export class LlmMind {
         step.decision = parseDecision(res.text, this.c.actions);
         step.attempts.push({ reply: res.text, latencyMs: res.latencyMs, inputTokens: res.inputTokens, outputTokens: res.outputTokens });
         this.history.push(user, { role: "assistant", content: JSON.stringify({ ...step.decision.action }) });
+        for (const p of this.c.parts ?? []) p.decided?.(o, step.decision);
       } catch (e) {
         const error = (e as Error).message;
         step.attempts.push({ reply: res.text, error, latencyMs: res.latencyMs });
