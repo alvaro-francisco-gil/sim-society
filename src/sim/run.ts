@@ -13,7 +13,7 @@ import { Bank, economyActions } from "./economy.js";
 import { RunLog } from "./log.js";
 import { SelfReport, probeTimes, writeSelfReports } from "./probes.js";
 import { Demeanours, MOOD_PROBE_ID, moodProbe } from "./mood.js";
-import { Scenario } from "./scenario.js";
+import { SEEN_BEFORE_CAP, Scenario } from "./scenario.js";
 import { SkillGrades } from "./skill-grades.js";
 import { InstitutionRules, timetablePhases } from "./institution.js";
 import { LifeState, RunLives } from "./lives.js";
@@ -237,7 +237,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const skills = s.mind.skills ? new SkillLibrary(s.mind.skills, kept.skills as SkillsState | undefined) : undefined;
     const parts: MindPart[] = [...(s.mind.stream ? [new MemoryStream(s.mind.stream, kept.stream as StreamState | undefined)] : []), ...(skills ? [skills] : [])];
     const mind = new LlmMind(o.wrapBackend ? o.wrapBackend(body.name, own) : own, {
-      persona, world: s.world, memorySteps: s.mind.memorySteps, heardChars: s.mind.heardChars, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: withActions(s.actions, alwaysOffered), notebook, parts,
+      persona, world: s.world, memorySteps: s.mind.memorySteps, heardChars: s.mind.heardChars, seenChars: s.mind.seenChars, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: withActions(s.actions, alwaysOffered), notebook, parts,
     });
     const sum: AgentSummary = { name: body.name, steps: 0, actions: {}, failedActions: 0, noDecision: 0, llmErrors: 0, llmCalls: 0, llmMs: 0, inputTokens: 0, outputTokens: 0, finalInventory: {} };
     // Probes at set times fall due here, and are asked at the agent's next step.
@@ -363,6 +363,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
         await tend(a);
         sum.steps++;
         const obs = body.observe(a.last);
+        if (s.mind.seenChars === null && obs.seen) obs.seen = obs.seen.slice(0, SEEN_BEFORE_CAP);
         if (o.buildings) obs.place = describePlace(o.buildings, { ...obs.position, ...body.where?.(), ground: body.ground?.() }, agents.filter((x) => x !== a && !removed.has(x.body.name)).flatMap((x) => x.body.where?.() ?? []));
         if (bank) obs.purse = bank.view(body.name);
         if (s.mood?.visible) for (const p of obs.nearbyPlayers) { const look = looks.look(p.name, clock.now()); if (look) p.look = look; }

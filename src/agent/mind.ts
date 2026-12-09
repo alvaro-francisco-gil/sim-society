@@ -2,17 +2,16 @@ import { ChatMessage, LlmBackend } from "../llm/backend.js";
 import { z } from "zod";
 import { ActionName, Decision, actionDocs, firstJsonObject, parseDecision } from "./actions.js";
 import { Notebook } from "./notebook.js";
-import { Observation, renderObservation } from "./observation.js";
+import { Observation, PromptCaps, renderObservation } from "./observation.js";
 
 export interface Persona { name: string; description: string }
 
-export interface MindConfig {
+/** heardChars, seenChars: how much of what was heard and seen one observation shows (renderObservation). */
+export interface MindConfig extends PromptCaps {
   persona: Persona;
   /** The situation all agents share, from the scenario. */
   world: string;
   memorySteps: number;
-  /** How much of what was heard one observation shows (renderObservation); no cap when absent. */
-  heardChars?: number | null;
   temperature: number;
   seed?: number;
   /** The actions on offer; all when absent. */
@@ -177,7 +176,7 @@ export class LlmMind {
 
   async decide(o: Observation): Promise<MindStep> {
     this.recalled = (this.c.parts ?? []).flatMap((p) => p.recall?.(o) ?? []);
-    const user: ChatMessage = { role: "user", content: renderObservation(o, this.c.heardChars) };
+    const user: ChatMessage = { role: "user", content: renderObservation(o, this.c) };
     const messages = [...this.history, user];
     const step: MindStep = { attempts: [] };
     for (let attempt = 0; attempt < 2 && !step.decision; attempt++) {

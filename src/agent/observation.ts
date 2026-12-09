@@ -29,26 +29,38 @@ const r = (n: number) => Math.round(n);
  *  co-presence reads them). A village of 100 would otherwise name 99 people at every step. */
 export const PLAYERS_SHOWN = 12;
 
-/** What one prompt shows of what was heard: the most recent lines that fit in `heardChars` characters,
- *  at least the last one, and how many earlier ones it leaves out. The log keeps every line. Without
- *  a cap (runs recorded before it, 2026-12-10) everything is shown. */
-export function heardLines(chat: readonly ChatLine[], heardChars?: number | null): { shown: string[]; dropped: number } {
-  const all = chat.map((c) => `  ${c.from}${c.private ? " (to you only)" : ""}: ${c.text}`);
-  if (heardChars == null) return { shown: all, dropped: 0 };
+/** The most recent of `all` that fit in `maxChars` characters, at least the last one, and how many
+ *  earlier ones are left out. Without a cap (runs recorded before it) everything is shown. */
+function recentLines(all: string[], maxChars?: number | null): { shown: string[]; dropped: number } {
+  if (maxChars == null) return { shown: all, dropped: 0 };
   let used = 0, i = all.length;
-  while (i > 0 && (i === all.length || used + all[i - 1].length + 1 <= heardChars)) used += all[--i].length + 1;
+  while (i > 0 && (i === all.length || used + all[i - 1].length + 1 <= maxChars)) used += all[--i].length + 1;
   return { shown: all.slice(i), dropped: i };
 }
 
-export function renderObservation(o: Observation, heardChars?: number | null): string {
+/** What one prompt shows of what was heard, within `heardChars` (mind.heardChars). The log keeps every line. */
+export function heardLines(chat: readonly ChatLine[], heardChars?: number | null): { shown: string[]; dropped: number } {
+  return recentLines(chat.map((c) => `  ${c.from}${c.private ? " (to you only)" : ""}: ${c.text}`), heardChars);
+}
+
+/** What one prompt shows of what others were seen doing, within `seenChars` (mind.seenChars). The log keeps every line. */
+export function seenLines(seen: readonly string[], seenChars?: number | null): { shown: string[]; dropped: number } {
+  return recentLines(seen.map((x) => `  ${x}`), seenChars);
+}
+
+/** How much of what was heard and seen one prompt shows; no cap when absent. */
+export interface PromptCaps { heardChars?: number | null; seenChars?: number | null }
+
+const earlier = (n: number, what: string) => (n ? [`  (${n} earlier ${what}${n === 1 ? "" : "s"} not shown)`] : []);
+
+export function renderObservation(o: Observation, caps: PromptCaps = {}): string {
   const inv = Object.entries(o.inventory).map(([k, v]) => `${k} x${v}`).join(", ") || "empty";
   const blocks = Object.entries(o.nearbyBlocks).map(([k, v]) => `${k} x${v}`).join(", ") || "nothing notable";
   const shown = o.nearbyPlayers.slice(0, PLAYERS_SHOWN), more = o.nearbyPlayers.length - shown.length;
   const players = (shown.map((p) => `${p.name} (${r(p.distance)} m${p.look ? `, ${p.look}` : ""})`).join(", ") || "nobody in sight") + (more > 0 ? `, and ${more} more further away` : "");
-  const heard = heardLines(o.chat, heardChars);
-  const chat = heard.shown.length
-    ? [...(heard.dropped ? [`  (${heard.dropped} earlier message${heard.dropped === 1 ? "" : "s"} not shown)`] : []), ...heard.shown].join("\n")
-    : "  (silence)";
+  const heard = heardLines(o.chat, caps.heardChars);
+  const chat = heard.shown.length ? [...earlier(heard.dropped, "message"), ...heard.shown].join("\n") : "  (silence)";
+  const seen = seenLines(o.seen ?? [], caps.seenChars);
   const lines = [
     `Position: ${r(o.position.x)} ${r(o.position.y)} ${r(o.position.z)} | health ${r(o.health)}/20 | food ${r(o.food)}/20 | ${o.timeOfDay < 12000 ? "day" : "night"}`,
     ...(o.place ? [`Place: ${o.place}`] : []),
@@ -59,7 +71,7 @@ export function renderObservation(o: Observation, heardChars?: number | null): s
     `Players: ${players}`,
     `Heard:\n${chat}`,
   ];
-  if (o.seen?.length) lines.push(`Seen:\n${o.seen.map((s) => `  ${s}`).join("\n")}`);
+  if (seen.shown.length) lines.push(`Seen:\n${[...earlier(seen.dropped, "sighting"), ...seen.shown].join("\n")}`);
   if (o.lastResult) lines.unshift(`Your last action ${o.lastResult.ok ? "succeeded" : "failed"}: ${o.lastResult.message}`);
   return lines.join("\n");
 }

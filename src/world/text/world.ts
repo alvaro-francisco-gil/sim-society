@@ -160,7 +160,7 @@ export class TextBody implements Body {
     return { name: this.name, pos: { ...this.pos }, inventory: { ...this.inventory }, facing: this.facing && { ...this.facing },
       pads: this.pads.map((p) => p.name), inbox: this.inbox.map((l) => ({ ...l })), seen: [...this.seen], status: this.worldStatus?.() };
   }
-  noteSeen(what: string): void { if (this.seen.length < 12) this.seen.push(what); }
+  noteSeen(what: string): void { this.seen.push(what); }
   forget(): void { this.inbox = []; this.seen = []; }
   where(): { x: number; z: number } { return { x: this.pos.x, z: this.pos.z }; }
   ground(): string { return GROUND_BLOCK; }

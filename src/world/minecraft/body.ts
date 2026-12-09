@@ -123,7 +123,7 @@ export class MinecraftBody {
   }
 
   private note(what: string): void {
-    if (this.seen.length < 12) this.seen.push(what);
+    this.seen.push(what);
   }
 
   static connect(o: ConnectOptions): Promise<MinecraftBody> {
