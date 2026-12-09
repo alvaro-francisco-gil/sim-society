@@ -44,7 +44,7 @@ backend, seed, world), `events.jsonl` (every observation, model call, action and
 
 ## Hard stops
 
-- **No recorded experiment until Álvaro decides the research** (Álvaro, 2026-12-05: "yes, feel free to make experiments in this gpu but now only testing, not real experiments cause we havent still decided what we want to do").
+- **No recorded experiment until a stronger model is in place.** The research is decided (D-academy, Álvaro 2026-12-09, "go"); recorded experiments wait for a stronger open model: access to the lab server is pending (Álvaro, 2026-12-09: "for 2 we need to wait"). Before that (2026-12-05): "yes, feel free to make experiments in this gpu but now only testing, not real experiments cause we havent still decided what we want to do".
   On this machine's GPU agents may run tests: plumbing checks, engine tests, probes that a
   piece works. They write no experiment record, draw no finding and spend no direction's budget.
   Earlier: 2026-12-02, "we don't run any big experiment until I say so".
@@ -75,7 +75,7 @@ agent-research skills (`running-experiments`, `keeping-research-knowledge`, `dig
 
 | Runs on its own | Stops for Álvaro (batched) |
 |---|---|
-| Tests on this machine's GPU (open model or scripted): plumbing, engine tests, probes; no records or findings | Any recorded experiment, until the research is decided (2026-12-05) |
+| Tests on this machine's GPU (open model or scripted): plumbing, engine tests, probes; no records or findings | Any recorded experiment, until a stronger model is in place (2026-12-09) |
 | | Any run on the Claude subscription beyond a plumbing check |
 | Code for approved plans, merged by the PR rule | Servers other than this machine; any spend; any login |
 | Records, ledger, knowledge, papers, plans | Changing a judge or a task version; opening a held-out read beyond the budget |

@@ -22,8 +22,9 @@ an embodied world (Minecraft) shows that text-only agents do not.
   Álvaro says so. (Álvaro, 2026-12-04, approving the data rules: "i love everything u propose".)
 - **Theory vocabulary is a confound.** Models have read the sociology; a result that depends on prompts carrying a
   theory's words needs a run with prompts free of them before it counts.
-- **No recorded experiment until the research is decided** (Álvaro, 2026-12-05: "yes, feel free to make experiments in this gpu but now only testing, not real experiments cause we havent still decided what we want to do"). The directions below
-  are proposals; tests on the GPU are allowed, records are not. What runs alone is in `AGENTS.md`.
+- **The research is decided: D-academy** (Álvaro, 2026-12-09, "go"; see directions.md). Recorded experiments wait for a stronger open
+  model, on the lab server, once access comes (Álvaro, 2026-12-09: "for 2 we need to wait"). Until
+  then tests on the GPU are allowed, records are not (2026-12-05: "now only testing"). What runs alone is in `AGENTS.md`.
 
 ## Reading order
 

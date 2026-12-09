@@ -2,15 +2,22 @@
 
 **Phase: explore.**
 
-Every direction is a proposal until Álvaro decides the research (2026-12-05: "yes, feel free to make experiments in this gpu but now only testing, not real experiments cause we havent still decided what we want to do"). No recorded experiment
-runs until then; the seven teach-skill records of 2026-12-05 stand as they are.
+**The research is decided: D-academy** (Álvaro, 2026-12-09, "go" to these picks): which structures and
+incentives of a residential academy foster learning, measured by what learners can then do in the world
+(D-teach-skill's test). D-embodiment, Minecraft against text, is run once as a check. The same "go" took the
+shifted score and the economy into the judge (v4), the standard student setup, and teach-skill@2 as the task
+version.
+
+Recorded experiments wait for a stronger open model. Access to the lab server is pending (Álvaro, 2026-12-09:
+"for 2 we need to wait"). Qwen3-4B lays harder rules at chance, so no structure could show an effect with it.
+Until then, tests on this GPU only, as before (2026-12-05).
 
 | Rank | Direction | Status | Budget | Kill criterion |
 |---|---|---|---|---|
-| 1 | D-teach-skill | blocked: the told ceiling is at chance (needs Álvaro) | 12 experiments, local GPU | the scripted controls cannot separate (see entry) |
+| 1 | D-academy | decided (2026-12-09); waits for a stronger model | to set with Álvaro | to set with Álvaro |
 | 2 | D-place | proposed (Álvaro, 2026-12-09), gated on buildings | 6 experiments, local GPU, text twin first | no place condition moves a social measure beyond seed spread in 2 experiments (see entry) |
-| 3 | D-embodiment | proposed; the text twin is built | 6 experiments | Minecraft and text rank conditions alike in 3 experiments |
-| 4 | D-academy | proposed, gated on D-teach-skill | to set after D-teach-skill | to set with Álvaro |
+| 3 | D-teach-skill | the academy's measure; blocked until a stronger model (told ceiling at chance at 4B) | 12 experiments, local GPU | the scripted controls cannot separate (see entry) |
+| 4 | D-embodiment | one check inside D-academy (2026-12-09); the text twin is built | 6 experiments | Minecraft and text rank conditions alike in 3 experiments |
 
 D-place is ranked second by Álvaro's stated interest (2026-12-09) and because its social measures do not wait on
 the teach-skill ceiling; its learning experiments do. Álvaro may re-rank.
@@ -20,7 +27,8 @@ Done and dropped directions keep their row here; their entries move verbatim to
 
 ### D-teach-skill: can an agent teach another a skill the world can grade, and which ways of teaching work?
 - **Status:** blocked (2026-12-05): with Qwen3-4B and Llama 3.2 3B students the told ceiling is at chance;
-  larger students or a new task version are Álvaro's call
+  larger students are needed: the lab server, once access comes (2026-12-09). teach-skill@2 is the task version
+  (Álvaro, 2026-12-09, "go")
 - **Approved:** Álvaro, 2026-12-04, "i love everything u propose"
 - **Budget:** 12 experiments on the local GPU (Qwen3-4B AWQ), each at most an hour of runs
 - **Why:** EducationQ measures teaching by a student model's quiz after a dialogue; nobody has measured it by what
@@ -64,8 +72,10 @@ Done and dropped directions keep their row here; their entries move verbatim to
 - **Progress:** (none yet)
 
 ### D-academy: which structures and practices of a residential academy foster learning, and for whom?
-- **Status:** proposed (gated: D-teach-skill; zones, digital beacons, days, survey probes and populations
-  are built)
+- **Status:** decided as the research (Álvaro, 2026-12-09, "go"); waits for a stronger open model (lab server
+  access pending). Built for it: zones, beacons, days, survey probes, populations, the economy, institutions
+  (roles, speech rules, timetable, closed zones), transmission chains, mood, counterfactual branches, 100 agents
+  in text.
 - **Approved:** Álvaro, 2026-12-04, "i love everything u propose"
 - **Budget:** to set with Álvaro once D-teach-skill has a working judge
 - **Why:** Collins' interaction rituals and Rosa's work on resonance predict that co-presence, a shared focus and
@@ -76,7 +86,7 @@ Done and dropped directions keep their row here; their entries move verbatim to
 - **Cost:** days, rooms and a timetable; populations; survey probes; zones.
 - **Expected gain:** mechanisms to look for in real settings, and which of them are artefacts of the models.
 - **Kill criterion:** to set with Álvaro.
-- **Gates:** D-teach-skill.
+- **Gates:** a stronger model; D-teach-skill's told ceiling above chance with it.
 - **Progress:** (none yet)
 
 ### D-place: does the built environment an agent lives and learns in shape how it learns, talks and treats others, and does the effect last after it leaves?

@@ -13,4 +13,3 @@ Done).
 - **Hearing per room.** Hearing by distance is built (engine.md, Done); hearing bounded by a zone's walls in the
   text twin (which has none) is not.
 
-- **A shift-tolerant score** (stops for Álvaro: a judge change): credit for the right rhythm laid one slot off.
