@@ -2,7 +2,7 @@
 
 **Priority:** high (approved by Álvaro, 2026-12-09: "yes to all")
 **Gate:** none for the engine and its plumbing tests; any recorded experiment waits for the research to be decided (2026-12-05)
-**Next:** build step 1 (lives) as its own PR, then steps 2 and 3, one PR each, stacked
+**Next:** step 2, the memory stream, on a branch stacked on step 1's
 
 **Goal.** Today an agent's memory lives within one run: its last `memorySteps` turns, a notebook of about
 1,500 characters, and on multi-day runs a nightly rewrite of it. Nothing survives between runs, nothing is
@@ -63,3 +63,18 @@ GPU lock only if free). Docs: `docs/memory.md`, AGENTS.md layout lines.
 
 - Any comparison of memory designs or claim that one helps learning: that is research, and waits for Álvaro.
 - Task-graded skill verification (a skill counted only when a pad test scores): an open question for Álvaro.
+
+## File structure
+
+- Step 1: `src/sim/lives.ts` (new), `src/sim/run.ts`, `src/sim/scenario.ts`, `src/sim/branch-run.ts`,
+  `src/agent/notebook.ts` (`restore`), `src/sim/log.ts` (the `life` event), `tests/lives.test.ts`, `docs/memory.md`.
+- Step 2: `src/agent/mind.ts` (`MindPart`), `src/agent/bm25.ts`, `src/agent/memory-stream.ts`, `src/sim/run.ts`,
+  `tests/memory-stream.test.ts`, `docs/memory.md`.
+- Step 3: `src/agent/skills.ts`, `src/agent/actions.ts` (`save_skill`, `use_skill`), `src/sim/run.ts`,
+  `tests/skills.test.ts`, `docs/memory.md`.
+
+## Tasks
+
+- [x] Step 1: lives across runs (PR 1)
+- [ ] Step 2: memory stream, retrieval, reflection (PR 2, stacked on PR 1)
+- [ ] Step 3: skill library (PR 3, stacked on PR 2); then retire this plan

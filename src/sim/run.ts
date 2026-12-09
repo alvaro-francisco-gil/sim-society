@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { dirname, join } from "node:path";
 import { Action, ActionName, withActions } from "../agent/actions.js";
 import { LlmMind } from "../agent/mind.js";
 import { Notebook } from "../agent/notebook.js";
@@ -12,6 +13,7 @@ import { SelfReport, probeTimes, writeSelfReports } from "./probes.js";
 import { Demeanours, MOOD_PROBE_ID, moodProbe } from "./mood.js";
 import { Scenario } from "./scenario.js";
 import { InstitutionRules, timetablePhases } from "./institution.js";
+import { LifeState, RunLives } from "./lives.js";
 import type { Zone } from "../world/beacons.js";
 
 export interface ActionResult {
@@ -159,6 +161,9 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   const { scenario: s, log } = o;
   const clock = o.clock ?? realClock;
   const deadline = o.t0 + s.budget.seconds * 1000;
+  // Lives sit beside the runs folder: SIM_HOME/lives next to SIM_HOME/runs (src/sim/lives.ts).
+  const runsDir = dirname(log.dir);
+  const lives = s.lives ? new RunLives(s.lives, s.agents.map((a) => a.name), join(dirname(runsDir), "lives"), runsDir) : undefined;
   const manifest = {
     runId: o.runId, scenarioId: s.id, scenarioSha256: o.scenarioSha256, scenario: s,
     backend: o.backend.id, seed: o.seed,
@@ -166,6 +171,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     code: { commit: git("rev-parse", "HEAD"), dirty: git("status", "--porcelain") !== "" },
     world: o.world, node: process.version, startedAt: new Date(o.t0).toISOString(),
     clock: o.clock && o.clock !== realClock ? "virtual" : "wall",
+    ...(lives ? { lives: lives.manifest() } : {}),
     ...o.manifestExtra,
   };
   log.writeJson("manifest.json", manifest);
@@ -186,9 +192,13 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   // Every agent's mind, notebook and tally live for the whole run, across phases.
   const agents = o.bodies.map((body, idx) => {
     const persona = s.agents.find((a) => a.name === body.name)!;
+    // A returning life starts where it left off; a new one with the persona's notes, its prior knowledge.
+    const returning = !!lives?.starts[body.name]?.startSha, life = lives?.state(body.name);
+    const notes = returning ? life?.notebook?.notes ?? [] : persona.notes ?? [];
     // A notebook when the agent can write in one, or starts with notes in it.
-    const notebook = !s.actions || s.actions.includes("note") || phases || persona.notes?.length ? new Notebook() : undefined;
-    for (const n of persona.notes ?? []) notebook!.add(n);
+    const notebook = !s.actions || s.actions.includes("note") || phases || notes.length ? new Notebook() : undefined;
+    if (returning && life?.notebook) notebook!.restore(life.notebook);
+    else for (const n of notes) notebook!.add(n);
     const own = o.agentBackends?.[body.name] ?? o.backend;
     const mind = new LlmMind(o.wrapBackend ? o.wrapBackend(body.name, own) : own, {
       persona, world: s.world, memorySteps: s.mind.memorySteps, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: withActions(s.actions, trading), notebook,
@@ -366,6 +376,11 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   for (const a of agents) {
     a.sum.finalInventory = a.body.observe(a.last).inventory;
     log.event({ type: "agent_end", agent: a.body.name, steps: a.sum.steps });
+  }
+  if (lives) {
+    const ends = Object.fromEntries(agents.map((a): [string, LifeState] => [a.body.name, a.notebook ? { notebook: a.notebook.state() } : {}]));
+    const run = { runId: o.runId, scenarioId: s.id, setting: String(o.world.kind ?? "minecraft"), startedAt: manifest.startedAt, endedAt: new Date(clock.now()).toISOString() };
+    for (const r of lives.save(run, ends)) log.event({ type: "life", life: lives.starts[r.agent].life, ...r });
   }
   const summaries = agents.map((a) => a.sum);
   log.writeJson("summary.json", { runId: o.runId, endedAt: new Date(clock.now()).toISOString(), seconds: (clock.now() - o.t0) / 1000, agents: summaries });
