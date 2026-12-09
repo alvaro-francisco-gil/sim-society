@@ -1,0 +1,11 @@
+{
+  "scenario": "scenarios/teach-skill-v2.json",
+  "settings": ["text"],
+  "seeds": [0, 1],
+  "models": [{ "label": "candidate", "backend": "openai" }],
+  "variants": {
+    "told": ["teach.condition=told", "teach.teacher=null"],
+    "taught": ["teach.condition=dialogue"]
+  },
+  "grid": { "teach.level": [2, 3] }
+}

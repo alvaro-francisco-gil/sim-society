@@ -1,0 +1,35 @@
+# Is a model good enough for the academy?
+
+`pnpm probe probes/model-check.json` answers it in about ten minutes, in the text twin, with whichever model
+`LLM_BASE_URL` and `LLM_MODEL` name. A test, not an experiment: no record, no finding.
+
+It crosses two ways a student meets teach-skill@2's rule with two levels, two seeds each, three students a run:
+
+- **told**: the rule is written in the student's instructions. Can the model follow a rule at all?
+- **taught**: a teacher agent of the same model explains it in conversation. Can the model pass a rule on and
+  learn it from a peer? The academy (D-academy) is made of this.
+
+Both use the standard student setup (place_at, a counted pad, no notes in tests). The table gives the strict
+post-test, the share of exact pads and the shifted score (judge 4). Guessing scores 0.25 strict.
+
+A run that gets no model reply is reported as failed, not as zeros, and the probe stops before starting if the
+server does not answer.
+
+## Qwen3-4B AWQ, this machine (2026-12-09)
+
+| | level 2 | level 3 |
+|---|---|---|
+| told | 0.98 strict, 5 of 6 exact | 1.00, 6 of 6 exact |
+| taught | 0.78, 4 of 6 exact | 0.26 (chance), 0 exact; shifted 0.52 |
+
+An earlier run of the same told cells gave 0.74 at level 3 (2 of 6 exact): with sampling on, one run of two
+seeds varies by that much, so read differences under about 0.2 as noise.
+
+So a 4B model follows a told rule; what it cannot do is teach or learn the harder rule from another agent,
+the same cliff the transmission chains showed (`docs/chains.md`). **The bar proposed for a candidate model:
+taught at level 3 at or above 0.8 strict.** Below it, structures and incentives in the academy would be
+measured against a floor no structure can lift.
+
+Against the lab server, once there is access:
+
+    LLM_BASE_URL=http://<server>:<port>/v1 LLM_MODEL=<model> pnpm probe probes/model-check.json --parallel 6
