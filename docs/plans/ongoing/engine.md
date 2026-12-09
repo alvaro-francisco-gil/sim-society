@@ -393,6 +393,10 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
   conversation and proximity networks, probes and refusals per window, per agent or by role or trait;
   the runs page sets runs side by side (ticked, one scenario's, one lives id's). One pass over the log:
   120,000 events of 100 agents in well under a second.
+- **Memory on the replay** (2026-12-09, `src/sim/view.ts`, `docs/watching.md`; plan `replay-memory` retired). The
+  replay's timeline has insights, skills and lives; a section shows what each agent keeps: its life and age, its
+  skills with their verdicts and grades (those its life brought included), its insights. For that the log now
+  carries a reflection's insights (`stored`) and each life's start (`life`, `kind: "start"`, what it brings).
 
 ## Known rough edges
 

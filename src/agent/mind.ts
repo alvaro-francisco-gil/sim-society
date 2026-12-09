@@ -34,8 +34,9 @@ export interface MindPart {
   state(): unknown;
 }
 
-/** A question a part asks out of turn, the reply's schema, and what it does with a usable reply. */
-export interface OutOfTurn { kind: string; question: string; schema: z.ZodType; take(value: unknown): void }
+/** A question a part asks out of turn, the reply's schema, and what it does with a usable reply:
+ *  it returns what it stored, for the log. */
+export interface OutOfTurn { kind: string; question: string; schema: z.ZodType; take(value: unknown): string[] }
 
 /** How a survey question is answered (src/sim/probes.ts). */
 export type ProbeKind = "yes-no" | "scale";
@@ -86,14 +87,14 @@ export class LlmMind {
   }
 
   /** Asks the questions the parts have due (a reflection), out of turn. */
-  async tend(): Promise<(OffTurn & { part: string; kind: string })[]> {
-    const out: (OffTurn & { part: string; kind: string })[] = [];
+  async tend(): Promise<(OffTurn & { part: string; kind: string; stored?: string[] })[]> {
+    const out: (OffTurn & { part: string; kind: string; stored?: string[] })[] = [];
     for (const p of this.c.parts ?? []) {
       const q = p.due?.();
       if (!q) continue;
       const { value, ...rest } = await this.offTurn(q.question, q.schema);
-      if (value !== undefined) q.take(value);
-      out.push({ part: p.name, kind: q.kind, ...rest });
+      const stored = value === undefined ? undefined : q.take(value);
+      out.push({ part: p.name, kind: q.kind, ...rest, ...(stored ? { stored } : {}) });
     }
     return out;
   }

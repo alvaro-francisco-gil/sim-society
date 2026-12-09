@@ -14,7 +14,13 @@ needed. It shows:
   Past 16 agents the map shows agents on one spot as one dot with their count, an orange ring where
   someone just spoke, and names, trails and talk for the followed agent only; hover a dot for names;
 - what happened, in order: talk, whispers, notes, actions with their results (failures in red),
-  thoughts, world events; tick the kinds to show, click a line to jump the map there;
+  thoughts, world events, and what agents keep (`docs/memory.md`): insights from the memory stream's
+  reflections, skills saved, waiting for their test, kept, refused and used, and each life's start and
+  save; tick the kinds to show, click a line to jump the map there;
+- what each agent keeps, with lives, a memory stream or skills: one row per agent (its life and age,
+  whether the run was saved to it, its skills kept, waiting and refused, uses, insights); click a row,
+  or follow an agent, for its life, every skill with its steps, verdict and grade (those its life
+  brought from earlier runs included), and its insights in order;
 - who was near whom: the beacons' contact network (line width = contact records), or the judge's
   co-presence for a run without beacons; past 16 agents names show on hover (which also lights that
   agent's links) and for the followed agent;

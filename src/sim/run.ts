@@ -225,6 +225,13 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     return { body, mind, notebook, sum, due, skills, done: [] as Done[], notes: { repeats: 0, awayUntil: 0 } as NoteState, last: undefined as ActionResult | undefined };
   });
   type Agent = (typeof agents)[number];
+  // What each life brings into the run, so its replay shows skills and memories kept from earlier runs.
+  if (lives) for (const a of agents.filter((x) => lives.has(x.body.name))) {
+    const st = lives.state(a.body.name), memories = (st?.mind?.stream as StreamState | undefined)?.memories ?? [];
+    log.event({ type: "life", kind: "start", agent: a.body.name, ...lives.starts[a.body.name], brings: {
+      notes: st?.notebook?.notes.length ?? 0, memories: memories.length, insights: memories.filter((m) => m.kind === "insight").length,
+      skills: (st?.mind?.skills as SkillsState | undefined)?.skills ?? [] } });
+  }
   const removed = o.control?.removed ?? new Set<string>();
   if (o.control) o.control.agentsState = () => agents.map((a) => ({
     name: a.body.name, removed: removed.has(a.body.name), mind: a.mind.state(), notebook: a.notebook?.state(),
@@ -272,7 +279,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const r = a.skills.save(action.name, action.description, action.steps, a.done, grades && ((last) => grades.check(last)));
     if (!r.ok) return r;
     if (grades) {
-      log.event({ type: "skill", agent: a.body.name, step: a.sum.steps, kind: "save", pending: true, name: action.name, steps: a.done.slice(-action.steps).map((d) => d.action) });
+      log.event({ type: "skill", agent: a.body.name, step: a.sum.steps, kind: "save", pending: true, name: action.name, description: action.description, steps: a.done.slice(-action.steps).map((d) => d.action) });
       grades.submit(a.body.name, action.name, a.done.slice(-action.steps));
     } else log.event({ type: "skill", agent: a.body.name, step: a.sum.steps, kind: "save", skill: a.skills.get(action.name) });
     return r;
@@ -446,7 +453,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const mind = (a: Agent) => (s.mind.stream || s.mind.skills ? { mind: a.mind.parts() } : {});
     const ends = Object.fromEntries(agents.map((a): [string, LifeState] => [a.body.name, { ...(a.notebook ? { notebook: a.notebook.state() } : {}), ...mind(a) }]));
     const run = { runId: o.runId, scenarioId: s.id, setting: String(o.world.kind ?? "minecraft"), startedAt: manifest.startedAt, endedAt: new Date(clock.now()).toISOString() };
-    for (const r of lives.save(run, ends)) log.event({ type: "life", life: lives.starts[r.agent].life, ...r });
+    for (const r of lives.save(run, ends)) log.event({ type: "life", kind: "end", life: lives.starts[r.agent].life, ...r });
   }
   const summaries = agents.map((a) => a.sum);
   log.writeJson("summary.json", { runId: o.runId, endedAt: new Date(clock.now()).toISOString(), seconds: (clock.now() - o.t0) / 1000, agents: summaries });
