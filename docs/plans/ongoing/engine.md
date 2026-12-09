@@ -2,7 +2,7 @@
 
 **Priority:** high
 **Gate:** none
-**Next:** waits on the research Álvaro picks; populations, joining as a player and an economy are built
+**Next:** research may start: pre-register D-place experiment 1 (field, shed, hall and no description, social measures) in the text twin and run it on the local GPU; buildings is merged (#37). The hard stop in AGENTS.md and directions.md still say recorded experiments wait for a stronger model: narrow it to «experiments in a chosen direction» in the same change
 
 **Goal.** A world where N open-model agents live, talk and work, with every observation,
 prompt and action logged, cheap to reset and rerun, so agent-research experiments can sit
@@ -400,6 +400,10 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
   replay's timeline has insights, skills and lives; a section shows what each agent keeps: its life and age, its
   skills with their verdicts and grades (those its life brought included), its insights. For that the log now
   carries a reflection's insights (`stored`) and each life's start (`life`, `kind: "start"`, what it brings).
+
+## Decisions
+
+- **Álvaro, 2026-12-09** (/advance decision 8): the research is decided enough to start, and **D-place goes first, in the text twin**; recorded experiments may start. Agents pre-register D-place experiment 1 (field vs shed vs hall, social measures) and run it on the local GPU, with the kill criterion already in directions.md. The hard stop narrows to «experiments in a chosen direction». D-academy stays the research's main direction (decided earlier the same day) and still waits for a stronger model on the lab server; D-place's social measures do not wait on student models.
 
 ## Known rough edges
 
