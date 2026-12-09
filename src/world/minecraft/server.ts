@@ -1,7 +1,8 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { env, simHome } from "../../env.js";
+import { closeRcon, rconCommand } from "./rcon.js";
 
 export const CONTAINER = "sim-society-mc";
 const COMPOSE = resolve(import.meta.dirname, "../../../infra/minecraft/compose.yml");
@@ -57,6 +58,7 @@ export async function up(timeoutMs = 300_000): Promise<void> {
 }
 
 export function down(): void {
+  closeRcon(CONTAINER);
   if (health() !== "absent") compose("down");
 }
 
@@ -69,7 +71,7 @@ export async function reset(): Promise<void> {
 
 /** Runs a server command (time, gamerule, spreadplayers...) and returns its output. */
 export function rcon(command: string): string {
-  return execFileSync("docker", ["exec", CONTAINER, "rcon-cli", command], { encoding: "utf8" }).trim();
+  return rconCommand(CONTAINER, Number(env("MINECRAFT_RCON_PORT", "25575")), command);
 }
 
 /** What a staged snapshot was staged for: the scenario, and the centre its agents were placed around. */
