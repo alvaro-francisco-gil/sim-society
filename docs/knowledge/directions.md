@@ -9,7 +9,8 @@ shifted score and the economy into the judge (v4), the standard student setup, a
 version.
 
 Recorded experiments wait for a stronger open model. Access to the lab server is pending (Álvaro, 2026-12-09:
-"for 2 we need to wait"). Qwen3-4B lays harder rules at chance, so no structure could show an effect with it.
+"for 2 we need to wait"). Qwen3-4B follows a told rule but passes the harder rule from agent to agent at chance (docs/model-check.md), so
+no structure could show an effect with it.
 Until then, tests on this GPU only, as before (2026-12-05).
 
 | Rank | Direction | Status | Budget | Kill criterion |
@@ -77,15 +78,30 @@ Done and dropped directions keep their row here; their entries move verbatim to
   (roles, speech rules, timetable, closed zones), transmission chains, mood, counterfactual branches, 100 agents
   in text.
 - **Approved:** Álvaro, 2026-12-04, "i love everything u propose"
-- **Budget:** to set with Álvaro once D-teach-skill has a working judge
+- **Budget:** proposed 12 experiments, text twin first, the best and worst condition confirmed once in Minecraft
+  (a proposal: Álvaro sets it)
 - **Why:** Collins' interaction rituals and Rosa's work on resonance predict that co-presence, a shared focus and
   open structures circulate energy and learning, unequally; a simulation can vary one structure at a time, which an
   observational field study cannot (sota/academy.md).
 - **Map:** task=academy across structure conditions and population=mixed.
-- **Experiments:** to write after D-teach-skill.
-- **Cost:** days, rooms and a timetable; populations; survey probes; zones.
+- **Experiments** (proposed 2026-12-09; every outcome is the world-graded post-test, strict and shifted):
+  (1) the model check (`probes/model-check.json`, `docs/model-check.md`): students told the rule against
+  students taught it by a peer agent, levels 2 and 3; go on only if taught at level 3 clears 0.8 strict
+  (Qwen3-4B, 2026-12-09: told 1.00, taught 0.26, chance 0.25);
+  (2) the baseline academy day: one teacher, eight students, lesson, practice and test, flat speech;
+  (3) incentives: unpaid, a teacher paid per student gain, students paid per score above chance (does pay
+  crowd out teaching or practice?);
+  (4) structure: a hierarchical lecture against flat peer time against a timetable mixing both;
+  (5) mixing: free periods where students meet, against none, measured by spread among students
+  (diffusion analysis) and co-presence (beacons);
+  (6) for whom: populations with high and low prior knowledge under the best and worst structure of (4);
+  (7) the embodiment check (D-embodiment): the best and worst condition of (3) to (5) in Minecraft.
+- **Cost:** built: days, zones, roles and speech rules, the economy, populations, probes, beacons, the
+  diffusion analysis. To build: a timetable inside a teach-skill run (institutions cannot yet be combined
+  with teach-skill, docs/institutions.md, Limits).
 - **Expected gain:** mechanisms to look for in real settings, and which of them are artefacts of the models.
-- **Kill criterion:** to set with Álvaro.
+- **Kill criterion:** proposed: once the model check passes, no structure or incentive moves the mean post-test
+  beyond the spread between seeds in 3 experiments.
 - **Gates:** a stronger model; D-teach-skill's told ceiling above chance with it.
 - **Progress:** (none yet)
 
