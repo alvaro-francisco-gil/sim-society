@@ -8,6 +8,7 @@ import { RunLog, type RunEvent } from "../src/sim/log.js";
 import { PeopleRules, parseCommand, parsePos } from "../src/sim/people.js";
 import type { ActionResult } from "../src/sim/run.js";
 import { Scenario } from "../src/sim/scenario.js";
+import type { Box } from "../src/world/buildings.js";
 
 const hall = { name: "hall", x1: 0, z1: 0, x2: 10, z2: 10 };
 
@@ -115,14 +116,26 @@ describe("a person under the run's bank and rules", () => {
     s.people.end();
   });
 
-  it("marks the zones with wool corners for people to see, and takes them away at the end", () => {
+  it("fences the zones for people to see, red corners for the first, and takes the fences down at the end", () => {
     const s = setup();
-    s.people.markZones([hall]);
-    expect(s.sent.filter((c) => c.endsWith("fill ~ ~ ~ ~ ~2 ~ red_wool"))).toHaveLength(4);
+    const yard = { name: "yard", x1: 30, z1: 0, x2: 34, z2: 4 };
+    const built: Box[][] = [];
+    s.people.markZones([hall, yard], (boxes) => { built.push(boxes); return [`undo ${boxes[0].block}`]; }, () => 63);
+    expect(built[0].filter((b) => b.block === "red_wool").map((b) => [b.x1, b.z1, b.y1, b.y2])).toEqual([[0, 0, 64, 65], [10, 0, 64, 65], [10, 10, 64, 65], [0, 10, 64, 65]]);
+    expect(built[0].filter((b) => b.block === "oak_fence")).toHaveLength(16);
+    expect(built[1].filter((b) => b.block === "lime_wool")).toHaveLength(4);
     s.people.command("Me", "!help");
-    expect(s.told().at(-1)).toBe("[World] Places: hall (red corners).");
+    expect(s.told().at(-1)).toBe("[World] Places: hall (red corners), yard (lime corners).");
     s.people.end();
-    expect(s.sent.filter((c) => c.endsWith("air replace red_wool"))).toHaveLength(4);
+    expect(s.sent.slice(-2)).toEqual(["undo lime_wool", "undo red_wool"]);
+  });
+
+  it("leaves a zone it cannot fence unmarked and out of the places it tells", () => {
+    const s = setup();
+    s.people.markZones([hall], () => { throw new Error("the block at 0 64 0 is not loaded"); }, () => 63);
+    s.people.command("Me", "!help");
+    expect(s.told().some((t) => t.startsWith("[World] Places"))).toBe(false);
+    expect(s.events()).toContainEqual(expect.objectContaining({ type: "setup", command: "fence zone hall", output: expect.stringMatching(/not loaded/) }));
   });
 
   it("chooses a role in chat, or keeps the default when time runs out", async () => {

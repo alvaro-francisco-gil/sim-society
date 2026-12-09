@@ -14,7 +14,7 @@ import { baseSnapshot } from "./e2e-world.js";
 /** A person under the run's bank and rules: a plain Mineflayer bot stands in for a real client. */
 const scenario = Scenario.parse({
   id: "e2e-people",
-  description: "A person pays, buys, is refused speech, is put in adventure mode and is moved out of a closed zone.",
+  description: "A person sees the zones fenced, pays, buys, is refused speech, is put in adventure mode and is moved out of a closed zone.",
   world: "A field with a hall.",
   agents: [{ name: "PplTea", description: "" }, { name: "PplAna", description: "" }],
   humans: ["Guest"],
@@ -39,6 +39,12 @@ describe("a person under the run's bank and rules", () => {
   let events: RunEvent[];
   let dir: string;
   const modes: string[] = [];
+  /** Red wool (the hall's corners) and fence posts the person's client sees within 40 blocks. */
+  const marks = () => ({
+    wool: guest.findBlocks({ matching: guest.registry.blocksByName.red_wool.id, maxDistance: 40, count: 100 }).length,
+    fence: guest.findBlocks({ matching: guest.registry.blocksByName.oak_fence.id, maxDistance: 40, count: 100 }).length,
+  });
+  let during = { wool: 0, fence: 0 };
 
   beforeAll(async () => {
     loadEnv();
@@ -52,6 +58,7 @@ describe("a person under the run's bank and rules", () => {
       at(5, () => guest.chat("!pay PplTea 3"));
       at(6, () => guest.chat("!buy hint"));
       at(7, () => guest.whisper("PplTea", "a question"));      // allowed: to the lead
+      at(10, () => { during = marks(); });
       at(19, () => rcon("execute at PplTea run tp Guest ~40 ~5 ~"));  // out of the hall, now closed
       at(22, () => rcon("execute at PplTea run tp Guest ~ ~2 ~"));    // back in: refused
     });
@@ -59,8 +66,15 @@ describe("a person under the run's bank and rules", () => {
     const run = await runInMinecraft({ scenario, scenarioSha256: "e2e", backend, label: "e2e", seed: 0, freshWorld: false });
     dir = run.dir;
     events = readFileSync(join(dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    await new Promise((r) => setTimeout(r, 1000)); // the client receives the fences coming down
   }, 180_000);
   afterAll(() => guest?.quit());
+
+  it("sees the hall fenced, red corners two high, and nothing of it left after the run", () => {
+    expect(during.wool).toBe(8);
+    expect(during.fence).toBe(16);
+    expect(marks()).toEqual({ wool: 0, fence: 0 });
+  });
 
   it("pays, buys and earns a wage through the run's bank", () => {
     const economy = JSON.parse(readFileSync(join(dir, "economy.json"), "utf8"));

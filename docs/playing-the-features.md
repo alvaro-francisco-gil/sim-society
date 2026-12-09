@@ -45,9 +45,13 @@ Agents never hear a line that starts with `!`.
 - **Speech.** When the rules refuse what you say (a student speaking in public during the lecture), no
   agent hears it, you are told why (`[World] Not heard: ...`), and it is logged as a refusal. Other
   people still see it in their chat: vanilla Minecraft cannot hold a message back.
-- **Zones.** Each zone has wool pillars at its corners (hall red, yard lime; the order is the
-  scenario's). Walk into a closed one and you are moved back to where you stood a second before. If
-  you were inside when it closed, you may stay, as an agent may.
+- **Zones.** Each zone's edge is fenced while you play: an oak fence post on every other block, so
+  you and the agents walk through the gaps, and a wool post two blocks high at each corner in the
+  zone's colour (hall red, yard lime; the order is the scenario's; `!help` repeats it). A zone with a
+  building has no fence: its walls are its edge. Walk into a closed zone and you are moved back to
+  where you stood a second before. If you were inside when it closed, you may stay, as an agent may.
+  The fences come down when the run ends; they are put up and taken down with the buildings' code
+  (`zoneFence`, docs/buildings.md), so a run killed outright is cleaned up by `pnpm sim unbuild <run>`.
 - **What your role may do.** Pay, buy, speak and whisper are checked as an agent's. In a period where
   your role may neither mine nor place (the lecture), you are in adventure mode: you cannot break or
   place blocks. Walking and crafting are not restricted.

@@ -88,11 +88,11 @@ export class Grove {
   }
 }
 
-/** The highest solid block at (x, z), from what a bot has loaded. */
-export function groundY(bot: Bot, x: number, z: number): number {
+/** The highest solid block at (x, z), from what a bot has loaded; with water, a water surface counts too. */
+export function groundY(bot: Bot, x: number, z: number, water = false): number {
   for (let y = 200; y > -60; y--) {
     const b = bot.blockAt(new Vec3(x, y, z));
-    if (b && b.boundingBox === "block" && !b.name.includes("leaves") && !b.name.endsWith("_log")) return y;
+    if (b && ((b.boundingBox === "block" && !b.name.includes("leaves") && !b.name.endsWith("_log")) || (water && b.name === "water"))) return y;
   }
   throw new Error(`no ground at ${x} ${z}: is the area loaded?`);
 }
