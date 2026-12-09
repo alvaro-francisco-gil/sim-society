@@ -61,6 +61,7 @@ export const Scenario = z.object({
     seasonSeconds: z.number().int().min(10),
   }).optional(),
   budget: z.object({
+    /** Counted from run_start, after setup (joining, building, staging, placing). */
     seconds: z.number().int().min(10),
     stepsPerAgent: z.number().int().min(1),
   }),

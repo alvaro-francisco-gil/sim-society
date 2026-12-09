@@ -15,7 +15,10 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
   go_to_player, collect, give, craft, wait).
 - Minecraft body on Mineflayer; vanilla 1.21.1 server in Docker, localhost, offline,
   peaceful; reset to the same seed.
-- Runner: one loop per agent, time and step budgets, manifest + events.jsonl + summary.
+- Runner: one loop per agent, time and step budgets, manifest + events.jsonl + summary. The time
+  budget counts from `run_start`, once joining, building, staging and placing are done, so setup never
+  eats the agents' time (Álvaro, 2026-12-09); `run_start` logs `budgetSeconds` and `setupMs`, the setup
+  before it. Event times still count from the run's beginning. The text twin's setup takes no virtual time.
 - Unit tests for parsing, rendering, the mind and the runner.
 - Plumbing runs of `hello-world` passed on all three backends. What they taught: players
   kept inventories between runs (now cleared at start); the pathfinder gave up among

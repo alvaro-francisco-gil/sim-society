@@ -76,6 +76,7 @@ export interface RunOptions {
   log: RunLog;
   runId: string;
   seed: number;
+  /** When the run began (Minecraft: before the first join): the log's time origin. The budget counts from run_start. */
   t0: number;
   world: Record<string, unknown>;   // world facts for the manifest (version, seed...)
   /** The run's phases, in order; one phase of every agent when absent. */
@@ -175,7 +176,6 @@ function adapters(o: RunOptions): { adapters?: Record<string, AdapterRecord> } {
 export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   const { scenario: s, log } = o;
   const clock = o.clock ?? realClock;
-  const deadline = o.t0 + s.budget.seconds * 1000;
   // Lives sit beside the runs folder: SIM_HOME/lives next to SIM_HOME/runs (src/sim/lives.ts).
   const runsDir = dirname(log.dir);
   const lives = s.lives ? new RunLives(s.lives, s.agents.map((a) => a.name), join(dirname(runsDir), "lives"), runsDir) : undefined;
@@ -191,7 +191,9 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     ...o.manifestExtra,
   };
   log.writeJson("manifest.json", manifest);
-  log.event({ type: "run_start", runId: o.runId });
+  // The budget counts from here, once joining, building, staging and placing are done (Álvaro, 2026-12-09).
+  const start = clock.now(), deadline = start + s.budget.seconds * 1000;
+  log.event({ type: "run_start", runId: o.runId, budgetSeconds: s.budget.seconds, setupMs: start - o.t0 });
 
   const people = o.people?.names ?? [];
   const inst = s.institution ? new InstitutionRules(s.institution, o.zones ?? [], (e) => log.event(e), () => clock.now() - o.t0) : undefined;
@@ -278,7 +280,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     reports.push({ t: clock.now() - o.t0, agent: a.body.name, kind: "probe", probe: probe.id, trigger, answer: r.answer, why: r.why, error: r.error });
   };
   const askDue = async (a: Agent): Promise<void> => {
-    while (a.due.length && a.due[0].t <= clock.now() - o.t0) {
+    while (a.due.length && a.due[0].t <= clock.now() - start) {
       const { t, probe } = a.due.shift()!;
       await ask(a, probe, `at ${t / 1000} s`);
     }

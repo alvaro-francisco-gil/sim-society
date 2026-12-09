@@ -9,6 +9,7 @@ import { Observation, PLAYERS_SHOWN, renderObservation } from "../src/agent/obse
 import { ScriptedBackend } from "../src/llm/scripted.js";
 import { RunLog } from "../src/sim/log.js";
 import { Body, Phase, runScenario } from "../src/sim/run.js";
+import { VirtualClock } from "../src/sim/clock.js";
 import { Teach, applyRule, briefs, describePattern, describeRule, padView, patternFor, ruleFor, skillFor, wrongPattern, wrongRule } from "../src/sim/teach.js";
 import { WOOL } from "../src/world/minecraft/pad.js";
 import { Scenario, loadScenario } from "../src/sim/scenario.js";
@@ -127,6 +128,23 @@ describe("runScenario", () => {
     expect(events.at(-1).type).toBe("run_end");
     expect(events.filter((e) => e.type === "observation")).toHaveLength(6);
     expect(JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")).backend).toBe("scripted:p");
+  });
+
+  it("counts the budget from run_start, after setup, and logs when it starts", async () => {
+    const scenario = Scenario.parse({
+      id: "t", description: "", world: "w", agents: [{ name: "Ana", description: "" }],
+      budget: { seconds: 10, stepsPerAgent: 100 },
+    });
+    // Joining, building and placing took 30 s: longer than the whole budget.
+    const t0 = 1_000_000, clock = new VirtualClock(t0 + 30_000, 0);
+    const body: Body = { name: "Ana", quit() {}, observe: () => obs(), execute: async () => { await clock.sleep(2000); return { ok: true, message: "waited" }; } };
+    const dir = mkdtempSync(join(tmpdir(), "sim-run-"));
+    const log = new RunLog(dir, t0, () => clock.now());
+    const [sum] = await runScenario({ scenario, scenarioSha256: "x", backend: new ScriptedBackend("w", () => '{"action":"wait","seconds":2}'), bodies: [body], log, runId: "r", seed: 1, t0, world: {}, clock });
+    const events = readFileSync(log.eventsPath, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    expect(events[0]).toMatchObject({ type: "run_start", t: 30_000, budgetSeconds: 10, setupMs: 30_000 });
+    expect(sum.steps).toBe(5);
+    expect(events.filter((e) => e.type === "action").every((e) => e.t < 40_000)).toBe(true);
   });
 });
 

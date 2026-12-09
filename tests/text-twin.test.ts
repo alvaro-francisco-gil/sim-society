@@ -235,6 +235,8 @@ describe("teach-skill@2 in the text twin", () => {
     const { r } = await teachRun("told", 1);
     const ev = events(r.dir);
     expect(ev.filter((e) => e.type === "phase").map((e) => e.name)).toEqual(["pre-test", "lesson", "post-test"]);
+    // Setup takes no virtual time: the budget starts at t 0, as it starts after setup in Minecraft.
+    expect(ev.find((e) => e.type === "run_start")).toMatchObject({ t: 0, budgetSeconds: 130, setupMs: 0 });
     expect(ev.find((e) => e.type === "world" && e.teach === "setup")).toMatchObject({ version: 2, testGround: "sand", practiceSlots: 6 });
     expect(ev.filter((e) => e.type === "world" && e.teach === "test")).toHaveLength(2 * STUDENTS.length);
     const obs = ev.find((e) => e.type === "observation" && e.agent === "FloorAna")!.observation as Record<string, unknown>;
