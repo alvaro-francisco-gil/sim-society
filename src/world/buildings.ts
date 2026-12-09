@@ -114,6 +114,26 @@ export function planBoxes(b: PlacedBuilding): Box[] {
   return out;
 }
 
+/**
+ * A zone's edge as markers only, no building: a fence post on every other cell of the edge, so anyone
+ * walks through the gaps, and a corner post of `corner` two blocks high. Each stands on the ground
+ * under it, `groundY` being the top solid block there.
+ */
+export function zoneFence(zone: Zone, corner: string, groundY: (x: number, z: number) => number, post = "oak_fence"): Box[] {
+  const { x1, z1, x2, z2 } = zone;
+  const edge: { x: number; z: number }[] = [];
+  for (let x = x1; x < x2; x++) edge.push({ x, z: z1 });
+  for (let z = z1; z < z2; z++) edge.push({ x: x2, z });
+  for (let x = x2; x > x1; x--) edge.push({ x, z: z2 });
+  for (let z = z2; z > z1; z--) edge.push({ x: x1, z });
+  const isCorner = (c: { x: number; z: number }) => (c.x === x1 || c.x === x2) && (c.z === z1 || c.z === z2);
+  return edge.filter((c, i) => i % 2 === 0 || isCorner(c))
+    .map((c) => {
+      const y = groundY(c.x, c.z) + 1;
+      return { x1: c.x, z1: c.z, x2: c.x, z2: c.z, y1: y, y2: isCorner(c) ? y + 1 : y, block: isCorner(c) ? corner : post };
+    });
+}
+
 /** The fill command's limit on blocks changed at once. */
 export const FILL_LIMIT = 32768;
 

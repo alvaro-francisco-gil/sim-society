@@ -9,7 +9,7 @@ import { runInText } from "../src/sim/text-run.js";
 import { analyzeBuildings } from "../src/analysis/buildings.js";
 import { renderObservation } from "../src/agent/observation.js";
 import {
-  Building, Cell, FILL_LIMIT, describePlace, fillCommands, mergeCells, placeAll, placeBuilding, planBoxes, plannedCells,
+  Building, Cell, FILL_LIMIT, describePlace, fillCommands, mergeCells, placeAll, placeBuilding, planBoxes, plannedCells, zoneFence,
 } from "../src/world/buildings.js";
 
 const hall = placeBuilding(Building.parse({ zone: "hall", height: 24, floor: "stone", walls: "quartz_block", windows: 4, columns: { every: 8 }, door: { side: "south", width: 3 } }),
@@ -68,6 +68,21 @@ describe("a parametric building", () => {
     const back = plannedCells(boxes);
     expect(back.size).toBe(cells.length);
     for (const c of cells) expect(back.get(`${c.x},${c.y},${c.z}`)?.block).toBe(c.block);
+  });
+});
+
+describe("a zone's fence (markers only)", () => {
+  it("puts a post on every other edge cell, on the ground under it, and a two-high corner in the zone's colour", () => {
+    const zone = { name: "yard", x1: 0, z1: 0, x2: 6, z2: 4 };
+    const cells = plannedCells(zoneFence(zone, "lime_wool", (x) => 63 + (x > 3 ? 1 : 0)));
+    for (const [x, z] of [[0, 0], [6, 0], [6, 4], [0, 4]]) {
+      const y = x > 3 ? 65 : 64;
+      expect([cells.get(`${x},${y},${z}`)?.block, cells.get(`${x},${y + 1},${z}`)?.block]).toEqual(["lime_wool", "lime_wool"]);
+    }
+    expect(cells.get("2,64,0")?.block).toBe("oak_fence");
+    expect(cells.get("6,65,2")?.block).toBe("oak_fence");
+    expect(cells.has("1,64,0") || cells.has("6,65,1")).toBe(false); // gaps anyone walks through
+    expect([...cells.values()].every((c) => c.x === 0 || c.x === 6 || c.z === 0 || c.z === 4)).toBe(true); // nothing inside
   });
 });
 

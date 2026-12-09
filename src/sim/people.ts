@@ -11,7 +11,8 @@
  * - a period whose actions for the person's role include no mining or placing puts them in
  *   adventure mode;
  * - their own balance, role and period on the action bar; earnings and payments told in chat;
- * - zones marked by wool pillars at their corners, since a person cannot see a zone otherwise.
+ * - zones marked by a fence of posts on their edge with coloured wool corners, since a person cannot
+ *   see a zone otherwise.
  *
  * It reads the world as it happens (chat, positions), so later sources of a person's actions (a
  * long-lived host, a web page, voice) feed the same actions in.
@@ -20,6 +21,7 @@ import { Action, type ActionName } from "../agent/actions.js";
 import type { Bank } from "./economy.js";
 import type { InstitutionRules } from "./institution.js";
 import type { Zone } from "../world/beacons.js";
+import { type Box, zoneFence } from "../world/buildings.js";
 import type { RunEvent, RunLog } from "./log.js";
 import type { ActionResult, PeopleSide } from "./run.js";
 
@@ -97,7 +99,8 @@ export class PeopleRules implements PeopleSide {
   /** Each person's last place outside any closed zone (or inside one they were in as it closed). */
   private last = new Map<string, Pos>();
   private mode = new Map<string, string>();
-  private corners: { x: number; z: number; block: string }[] = [];
+  /** The commands that put back what the zone fences changed. */
+  private unmark: string[] = [];
   private legend = "";
 
   constructor(private o: PeopleRulesOptions) { this.names = o.names; }
@@ -121,17 +124,26 @@ export class PeopleRules implements PeopleSide {
     return answers;
   }
 
-  /** Puts a pillar of wool at each corner of every zone, one colour per zone. */
-  markZones(zones: Zone[]): void {
+  /**
+   * Fences every zone's edge (zoneFence), corners in one wool colour per zone. build raises the boxes
+   * and returns the commands that undo them, run at end(); a zone it cannot build is left unmarked.
+   */
+  markZones(zones: Zone[], build: (boxes: Box[]) => string[], groundY: (x: number, z: number) => number): void {
+    const marked: string[] = [];
     zones.forEach((z, i) => {
-      const block = `${ZONE_COLOURS[i % ZONE_COLOURS.length]}_wool`;
-      for (const x of [z.x1, z.x2]) for (const zz of [z.z1, z.z2]) {
-        this.corners.push({ x, z: zz, block });
-        this.o.rcon(`execute positioned ${x} 0 ${zz} positioned over motion_blocking_no_leaves run fill ~ ~ ~ ~ ~2 ~ ${block}`);
+      const colour = ZONE_COLOURS[i % ZONE_COLOURS.length];
+      try {
+        this.unmark.unshift(...build(zoneFence(z, `${colour}_wool`, groundY)));
+        marked.push(`${z.name} (${colour.replace("_", " ")} corners)`);
+      } catch (e) {
+        this.o.log.event({ type: "setup", command: `fence zone ${z.name}`, output: `not marked: ${(e as Error).message}` });
       }
     });
-    this.legend = zones.map((z, i) => `${z.name} (${ZONE_COLOURS[i % ZONE_COLOURS.length].replace("_", " ")} corners)`).join(", ");
+    this.legend = marked.join(", ");
   }
+
+  /** The commands that put back what the zone fences changed, last fence first. */
+  get unmarkCommands(): readonly string[] { return this.unmark; }
 
   ready(): void {
     for (const p of this.names) {
@@ -272,12 +284,12 @@ export class PeopleRules implements PeopleSide {
     try { this.o.rcon(`tellraw ${name} ${JSON.stringify(["", { text: "[World] ", color: "gold" }, { text }, ...parts])}`); } catch { /* offline */ }
   }
 
-  /** Stops watching; everyone back in survival. */
+  /** Stops watching; everyone back in survival; the zone fences taken down. */
   end(): void {
     for (const t of this.timers) clearInterval(t);
     this.timers = [];
     for (const p of this.names) if (this.mode.get(p) === "adventure") try { this.o.rcon(`gamemode survival ${p}`); } catch { /* offline */ }
-    for (const c of this.corners) this.o.rcon(`execute positioned ${c.x} 0 ${c.z} positioned over motion_blocking_no_leaves run fill ~ ~-3 ~ ~ ~-1 ~ air replace ${c.block}`);
-    this.corners = [];
+    for (const cmd of this.unmark) this.o.rcon(cmd);
+    this.unmark = [];
   }
 }

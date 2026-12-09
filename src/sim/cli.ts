@@ -30,7 +30,7 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
                                         every run on one page, sortable, linking each replay (index.html in the runs
                                         folder); names given open its series panel on those runs
        pnpm sim analyze <run-id|last>   attention, rhythm and the spread of a skill (analysis.json; not the judge)
-       pnpm sim unbuild <run-id|last>   put back the blocks a killed run's buildings changed (docs/buildings.md)
+       pnpm sim unbuild <run-id|last>   put back the blocks a killed run's buildings and zone fences changed (docs/buildings.md)
        pnpm sim branch <run-id|last> --at <seconds|first-message:Name> [--remove Name]... [--say text]...
                     [--set path=value]... [--repeat N] [--no-control] [--backend ...] [--agent-model ...]
                                         a text run continued from a virtual time with one change (docs/branches.md)

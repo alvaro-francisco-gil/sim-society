@@ -43,8 +43,8 @@ voice or a web front end later feed the same actions in.
    10 coins each, pay within 6 blocks, a shop; a repeating lecture (hall, hierarchical) and market
    (yard, flat, a wage). A plumbing check, not an experiment.
 
-Found building it: zones are invisible to a person, so the engine puts wool pillars at their corners
-while people play.
+Found building it: zones are invisible to a person, so the engine fences their edges while people play
+(docs/playing-the-features.md, Zones).
 
 ## Step 2: friends (decided 2026-12-08, built after step 1 is tried)
 

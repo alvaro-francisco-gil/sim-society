@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
+import type { Bot } from "mineflayer";
 import { Vec3 } from "vec3";
 import { BEACON_DEFAULTS, BeaconConfig, Vec, Zone, roomTags, solidBlocksOnLine } from "../world/beacons.js";
 import { BeaconRecorder } from "./beacon-recorder.js";
@@ -17,10 +18,10 @@ import { Pad, WOOL } from "../world/minecraft/pad.js";
 import { briefs, padView, skillFor } from "./teach.js";
 import { HumanRecorder } from "./humans.js";
 import { PeopleRules } from "./people.js";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { diffusionBriefs, diffusionSetup, homes } from "./diffusion.js";
 import { PlacedBuilding, buildingRecord, placeAll, plannedCells, planBoxes } from "../world/buildings.js";
-import { raiseBuildings } from "../world/minecraft/buildings.js";
+import { raiseBoxes } from "../world/minecraft/buildings.js";
 
 export interface MinecraftRunOptions {
   scenario: Scenario;
@@ -79,8 +80,8 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     if (staged) log.event({ type: "setup", command: `staged snapshot ${o.snapshot}: agents rejoin where it left them` });
     const center = staged ? staged.center : await place(scenario, log);
     const zones = worldZones(scenario, center);
-    if (people) people.markZones(zones);
     buildings = scenario.buildings ? await raise(scenario, center, bodies, log) : undefined;
+    if (people) markZones(people, zones.filter((z) => !buildings?.placed.some((b) => b.name === z.name)), bodies[0].bot, log);
     const seasons = scenario.commons ? await startSeasons(scenario, center, bodies, log) : undefined;
     const phases = scenario.teach ? await teachPhases(scenario, center, bodies, log) : scenario.diffusion ? await diffusionPhases(scenario, center, bodies, log) : undefined;
     humans?.start();
@@ -118,7 +119,18 @@ function worldZones(scenario: Scenario, center: { x: number; z: number } | undef
   return center ? scenario.zones.map((z) => ({ name: z.name, x1: center.x + z.x1, z1: center.z + z.z1, x2: center.x + z.x2, z2: center.z + z.z2 })) : [];
 }
 
-/** The commands that put back what a run's buildings changed, in its run folder (`pnpm sim unbuild`). */
+/**
+ * Fences the zones for people to see, after the buildings (a building's walls already mark its zone), and
+ * puts the fences' undo ahead of the buildings' in UNDO_FILE: taken down first, as people.end() does.
+ */
+function markZones(people: PeopleRules, zones: Zone[], eye: Bot, log: RunLog): void {
+  people.markZones(zones, (boxes) => raiseBoxes(boxes, eye, rcon).undo, (x, z) => groundY(eye, x, z, true));
+  if (!people.unmarkCommands.length) return;
+  const file = join(log.dir, UNDO_FILE);
+  writeFileSync(file, [...people.unmarkCommands, ...(existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : [])].join("\n") + "\n");
+}
+
+/** The commands that put back what a run's buildings and zone fences changed, in its run folder (`pnpm sim unbuild`). */
 export const UNDO_FILE = "buildings-undo.txt";
 
 /**
@@ -135,7 +147,7 @@ async function raise(scenario: Scenario, center: { x: number; z: number } | unde
   const records = placed.map((p) => buildingRecord(p, b.build));
   log.event({ type: "world", buildings: records });
   if (!b.build || !placed.length) return { placed, records, remove: () => {} };
-  const { built, undo } = raiseBuildings(placed, eye, rcon);
+  const { built, undo } = raiseBoxes(placed.flatMap(planBoxes), eye, rcon);
   writeFileSync(join(log.dir, UNDO_FILE), undo.join("\n") + "\n");
   let removed = false;
   const remove = () => {

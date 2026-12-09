@@ -106,6 +106,14 @@ floor cell. For repeat runs of one condition with the agents on the very same sp
 The building is raised at run time, not staged: the snapshot keeps the world before it, and the run puts the
 blocks back when it ends. A snapshot name is taken until it is dropped: `pnpm mc:drop <name>`.
 
+## Markers only: a zone's fence
+
+`zoneFence` plans a zone's edge with no building: an oak fence post on every other edge cell, on the ground
+(or a water surface) under it, so anyone walks through the gaps, and a post of a given block two high at each
+corner. It is raised and undone by the same code as a building (`raiseBoxes`). While people play, every zone
+without a building is fenced, corners in the zone's wool colour (docs/playing-the-features.md); the fences'
+undo goes first in `buildings-undo.txt`.
+
 ## In the text twin
 
 Buildings are described, never built: the plane has no walls, so walking ignores them and the door is
