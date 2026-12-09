@@ -2,7 +2,8 @@
  * `pnpm probe <grid.json>`: a grid of test runs in one command, and one table. A test, never an
  * experiment: it writes no record and draws no finding (AGENTS.md). Each cell of the grid is one
  * combination of scenario overrides, setting and model; each cell runs once per seed through
- * `sim run`. The table gives, per cell: runs, students, mean post-test and exact pads (teach-skill),
+ * `sim run`. The table gives, per cell: runs, students, mean post-test, exact pads and the shifted
+ * post-test (judge 4; teach-skill),
  * mean answer per probe, and the run folders; the whole result is saved to SIM_HOME/probes/<time>.json.
  *
  * `pnpm probe grid.json [--parallel N]`: text-twin runs go N at a time against the same model
@@ -24,6 +25,8 @@
  *     ],
  *     "set": ["teach.condition=told", "teach.teacher=null"],   overrides every run gets
  *     "grid": { "teach.level": [1, 3], "teach.countedPad": [false, true] }   one cell per combination
+ *     "variants": { "told": ["teach.condition=told", "teach.teacher=null"],     named bundles of overrides,
+ *                   "taught": ["teach.condition=dialogue"] }                 crossed with the grid
  *   }
  */
 import { spawn } from "node:child_process";
@@ -35,11 +38,11 @@ import { parseArgs } from "node:util";
 export interface ProbeModel { label: string; backend: string; env?: Record<string, string>; args?: string[] }
 export interface ProbeGrid {
   scenario: string; settings?: string[]; seeds?: number[]; models?: ProbeModel[];
-  set?: string[]; grid?: Record<string, unknown[]>;
+  set?: string[]; grid?: Record<string, unknown[]>; variants?: Record<string, string[]>;
 }
 export interface Cell { key: string; setting: string; model: ProbeModel; set: string[] }
 export interface RunNumbers {
-  dir: string; students: number; post?: number; exactPost?: number; pre?: number;
+  dir: string; students: number; post?: number; exactPost?: number; shiftedPost?: number; pre?: number;
   probes: Record<string, number>;
   error?: string;
 }
@@ -50,19 +53,30 @@ export function cells(g: ProbeGrid): Cell[] {
   for (const [path, values] of Object.entries(g.grid ?? {}))
     combos = combos.flatMap((c) => values.map((v) => [...c, [path, v] as [string, unknown]]));
   const out: Cell[] = [];
+  const variants: [string | undefined, string[]][] = g.variants ? Object.entries(g.variants) : [[undefined, []]];
   for (const setting of g.settings ?? ["text"])
     for (const model of g.models ?? [{ label: "default", backend: "openai" }])
-      for (const c of combos)
-        out.push({
-          key: [setting, model.label, ...c.map(([p, v]) => `${p.split(".").at(-1)}=${JSON.stringify(v)}`)].join(" "),
-          setting, model, set: [...(g.set ?? []), ...c.map(([p, v]) => `${p}=${JSON.stringify(v)}`)],
-        });
+      for (const [vName, vSet] of variants)
+        for (const c of combos)
+          out.push({
+            key: [setting, model.label, ...(vName ? [vName] : []), ...c.map(([p, v]) => `${p.split(".").at(-1)}=${JSON.stringify(v)}`)].join(" "),
+            setting, model, set: [...(g.set ?? []), ...vSet, ...c.map(([p, v]) => `${p}=${JSON.stringify(v)}`)],
+          });
   return out;
 }
 
 /** The numbers a probe reads from a finished run's own files. */
 export function runNumbers(dir: string): RunNumbers {
   const judge = JSON.parse(readFileSync(join(dir, "judge.json"), "utf8"));
+  // A run whose agents never got a model reply still ends and is graded (empty pads, all zeros):
+  // that is the model server gone, not a result (2026-12-09: a probe reported 0.00 everywhere).
+  const sumPath = join(dir, "summary.json");
+  if (existsSync(sumPath)) {
+    const sum = JSON.parse(readFileSync(sumPath, "utf8")) as { agents?: { llmCalls?: number; steps?: number }[] };
+    const steps = (sum.agents ?? []).reduce((a, x) => a + (x.steps ?? 0), 0);
+    const calls = (sum.agents ?? []).reduce((a, x) => a + (x.llmCalls ?? 0), 0);
+    if (steps > 0 && calls === 0) return { dir, students: 0, probes: {}, error: "no model call succeeded: is the model server up?" };
+  }
   const t = judge.teaching?.mean;
   const probes: Record<string, number[]> = {};
   const csv = join(dir, "probes.csv");
@@ -77,7 +91,7 @@ export function runNumbers(dir: string): RunNumbers {
     }
   }
   return {
-    dir, students: t?.n ?? 0, post: t?.post, exactPost: t?.exactPost, pre: t?.pre,
+    dir, students: t?.n ?? 0, post: t?.post, exactPost: t?.exactPost, shiftedPost: t?.shiftedPost, pre: t?.pre,
     probes: Object.fromEntries(Object.entries(probes).map(([k, xs]) => [k, xs.reduce((a, b) => a + b, 0) / xs.length])),
   };
 }
@@ -102,12 +116,12 @@ const f2 = (x: number) => (Number.isFinite(x) ? x.toFixed(2) : "-");
 /** One line per cell: runs, students, post-test and exact pads weighted by students, probe means. */
 export function table(results: { cell: Cell; runs: RunNumbers[] }[]): string {
   const probeIds = [...new Set(results.flatMap((r) => r.runs.flatMap((x) => Object.keys(x.probes))))].sort();
-  const head = ["cell", "runs", "students", "post", "exact", ...probeIds];
+  const head = ["cell", "runs", "students", "post", "exact", "shifted", ...probeIds];
   const rows = results.map(({ cell, runs }) => {
     const ok = runs.filter((r) => !r.error);
     const n = ok.reduce((s, r) => s + r.students, 0);
-    const w = (k: "post" | "exactPost") => (n ? ok.reduce((s, r) => s + (r[k] ?? 0) * r.students, 0) / n : NaN);
-    return [cell.key, `${ok.length}/${runs.length}`, String(n), f2(w("post")), f2(w("exactPost")),
+    const w = (k: "post" | "exactPost" | "shiftedPost") => (n ? ok.reduce((s, r) => s + (r[k] ?? 0) * r.students, 0) / n : NaN);
+    return [cell.key, `${ok.length}/${runs.length}`, String(n), f2(w("post")), f2(w("exactPost")), f2(ok.every((r) => r.shiftedPost !== undefined) ? w("shiftedPost") : NaN),
       ...probeIds.map((p) => f2(avg(ok.map((r) => r.probes[p]).filter((x): x is number => x !== undefined))))];
   });
   const widths = head.map((h, i) => Math.max(h.length, ...rows.map((r) => r[i].length)));
@@ -151,6 +165,17 @@ function exec(cmd: string, args: string[], env?: Record<string, string>): Promis
   });
 }
 
+/** The line that says what went wrong: a thrown validation error ends in "]", its message is above. */
+export function errorLine(out: string): string {
+  const m = [...out.matchAll(/"message":\s*"([^"]*)"/g)].at(-1)?.[1];
+  return m ?? out.trim().split("\n").at(-1) ?? "";
+}
+
+/** Whether an OpenAI-compatible server answers its model list. */
+export async function reachable(baseUrl: string): Promise<boolean> {
+  try { return (await fetch(`${baseUrl.replace(/\/$/, "")}/models`, { signal: AbortSignal.timeout(5000) })).ok; } catch { return false; }
+}
+
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { parallel: { type: "string" } } });
   const path = positionals[0];
@@ -163,6 +188,12 @@ async function main(): Promise<void> {
   mkdirSync(home, { recursive: true });
   const all = cells(g), seeds = g.seeds ?? [0];
   const jobs = all.flatMap((cell) => seeds.map((seed) => ({ cell, seed })));
+  for (const m of new Set(all.map((c) => c.model))) {
+    if (m.backend !== "openai") continue;
+    const url = m.env?.LLM_BASE_URL ?? process.env.LLM_BASE_URL;
+    if (!url) continue; // the run reads .env itself and will say so
+    if (!(await reachable(url))) { console.error(`model ${m.label}: nothing answers at ${url}/models; start the server first`); process.exit(1); }
+  }
   console.log(`${all.length} cells × ${seeds.length} seeds = ${jobs.length} runs; text runs ${parallel} at a time`);
   const print = inOrder<RunNumbers>((i, r) => console.log(`  ${jobs[i].cell.key} seed ${jobs[i].seed}: ${r.error
     ? `failed: ${r.error}` : `post ${f2(r.post ?? NaN)}, exact ${f2(r.exactPost ?? NaN)} (${r.dir})`}`));
@@ -177,7 +208,7 @@ async function main(): Promise<void> {
       : await exec(process.execPath, sim, cell.model.env);
     const dir = /^log: (.+)$/m.exec(p.stdout)?.[1];
     const r: RunNumbers = p.status !== 0 || !dir
-      ? { dir: dir ?? "", students: 0, probes: {}, error: (p.stderr || p.stdout).trim().split("\n").at(-1) }
+      ? { dir: dir ?? "", students: 0, probes: {}, error: errorLine(p.stderr || p.stdout) }
       : runNumbers(dir);
     print(i, r);
     return r;

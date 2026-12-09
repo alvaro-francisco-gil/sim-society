@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { cells, defaultParallel, inOrder, pool, runNumbers, table } from "../scripts/probe.js";
+import { cells, defaultParallel, errorLine, inOrder, pool, reachable, runNumbers, table } from "../scripts/probe.js";
 
 describe("pnpm probe", () => {
   it("expands a grid into one cell per combination, setting and model", () => {
@@ -18,7 +18,7 @@ describe("pnpm probe", () => {
 
   it("reads a run's teaching means and probe answers, quoted commas and all", () => {
     const dir = mkdtempSync(join(tmpdir(), "probe-"));
-    writeFileSync(join(dir, "judge.json"), JSON.stringify({ teaching: { mean: { n: 3, pre: 0.2, post: 0.8, exactPost: 0.67 } } }));
+    writeFileSync(join(dir, "judge.json"), JSON.stringify({ teaching: { mean: { n: 3, pre: 0.2, post: 0.8, exactPost: 0.67, shiftedPost: 0.9 } } }));
     writeFileSync(join(dir, "probes.csv"), [
       "t,agent,kind,probe,trigger,answer,why,error",
       '10,A,probe,belong,at 10 s,4,"I like it, mostly",',
@@ -27,19 +27,41 @@ describe("pnpm probe", () => {
       "13,B,probe,moved,after day-1,no,,",
       "14,A,press,,,,,",
     ].join("\n"));
-    expect(runNumbers(dir)).toMatchObject({ students: 3, post: 0.8, exactPost: 0.67, probes: { belong: 3, moved: 0.5 } });
+    expect(runNumbers(dir)).toMatchObject({ students: 3, post: 0.8, exactPost: 0.67, shiftedPost: 0.9, probes: { belong: 3, moved: 0.5 } });
+  });
+
+  it("crosses named variants with the grid", () => {
+    const c = cells({ scenario: "s.json", variants: { told: ["teach.condition=told", "teach.teacher=null"], taught: ["teach.condition=dialogue"] }, grid: { "teach.level": [2, 3] } });
+    expect(c.map((x) => x.key)).toEqual(["text default told level=2", "text default told level=3", "text default taught level=2", "text default taught level=3"]);
+    expect(c[1].set).toEqual(["teach.condition=told", "teach.teacher=null", "teach.level=3"]);
+  });
+
+  it("reports a run with no model reply as failed, not as zeros", () => {
+    const dir = mkdtempSync(join(tmpdir(), "probe-"));
+    writeFileSync(join(dir, "judge.json"), JSON.stringify({ teaching: { mean: { n: 3, pre: 0, post: 0, exactPost: 0 } } }));
+    writeFileSync(join(dir, "summary.json"), JSON.stringify({ agents: [{ steps: 450, llmCalls: 0 }, { steps: 450, llmCalls: 0 }] }));
+    expect(runNumbers(dir).error).toMatch(/no model call succeeded/);
+  });
+
+  it("names a validation error by its message, not its closing bracket", () => {
+    expect(errorLine('ZodError: [\n  {\n    "message": "condition told has no teacher"\n  }\n]')).toBe("condition told has no teacher");
+    expect(errorLine("Error: boom\n")).toBe("Error: boom");
+  });
+
+  it("finds no server where none listens", async () => {
+    expect(await reachable("http://127.0.0.1:9")).toBe(false);
   });
 
   it("prints one row per cell, weighting means by students", () => {
     const [cell] = cells({ scenario: "s.json" });
     const out = table([{ cell, runs: [
-      { dir: "a", students: 3, post: 1, exactPost: 1, probes: { belong: 4 } },
-      { dir: "b", students: 1, post: 0, exactPost: 0, probes: { belong: 2 } },
+      { dir: "a", students: 3, post: 1, exactPost: 1, shiftedPost: 1, probes: { belong: 4 } },
+      { dir: "b", students: 1, post: 0, exactPost: 0, shiftedPost: 0.5, probes: { belong: 2 } },
       { dir: "", students: 0, probes: {}, error: "boom" },
     ] }]);
     const [head, row] = out.split("\n");
-    expect(head.split(/\s+/)).toEqual(["cell", "runs", "students", "post", "exact", "belong"]);
-    expect(row.split(/\s{2,}/)).toEqual(["text default", "2/3", "4", "0.75", "0.75", "3.00"]);
+    expect(head.split(/\s+/)).toEqual(["cell", "runs", "students", "post", "exact", "shifted", "belong"]);
+    expect(row.split(/\s{2,}/)).toEqual(["text default", "2/3", "4", "0.75", "0.75", "0.88", "3.00"]);
   });
 
   it("runs at most n tasks at once and keeps their order, whatever order they finish in", async () => {

@@ -65,6 +65,11 @@ function backendFor(name: string): LlmBackend {
   throw new Error(`unknown backend ${name}`);
 }
 
+/** Whether an OpenAI-compatible server answers its model list. */
+async function modelServerUp(baseUrl: string): Promise<boolean> {
+  try { return (await fetch(`${baseUrl.replace(/\/$/, "")}/models`, { signal: AbortSignal.timeout(5000) })).ok; } catch { return false; }
+}
+
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -72,6 +77,14 @@ async function main(): Promise<void> {
       set: { type: "string", multiple: true, default: [] }, at: { type: "string" }, remove: { type: "string", multiple: true, default: [] },
       say: { type: "string", multiple: true, default: [] }, repeat: { type: "string", default: "1" }, "no-control": { type: "boolean", default: false }, setting: { type: "string", default: "minecraft" }, "agent-model": { type: "string", multiple: true, default: [] } },
   });
+  // A run against a model server that is down still ends and is graded, all zeros (2026-12-09):
+  // check that every server a run will call answers before it starts.
+  if (positionals[0] === "run" || positionals[0] === "branch") {
+    const urls = new Set<string>();
+    if (values.backend === "openai") urls.add(env("LLM_BASE_URL"));
+    for (const spec of values["agent-model"]!) { const u = /@(https?:\/\/.+)$/.exec(spec)?.[1]; if (u) urls.add(u); }
+    for (const u of urls) if (!(await modelServerUp(u))) throw new Error(`nothing answers at ${u}/models: start the model server first (pnpm model:serve)`);
+  }
   if (positionals[0] === "stage" && positionals[2]) {
     const hash = await stage(loadScenario(positionals[1]).scenario, positionals[2], values.world);
     console.log(`staged ${positionals[2]} (${hash}): run with --world ${positionals[2]}`);
