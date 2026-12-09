@@ -102,7 +102,11 @@ parents. `pnpm gen lineage` walks that chain back.
   call whose hash no longer matches left out; a Claude run refused; agents ranked by an outcome, people
   never taken; an adapter named by its weights and a changed one refused; the server asked for the adapter
   by name; each agent's adapter in the manifest.
-- Not yet run: the plumbing test on the GPU (a 10-step adapter, `steps: 10, gradAccum: 2`, on the two best
-  students of `20261208-091405-teach-skill-v2-paid-text-openai-s0-a1d5`, 71 examples, then a short text run
-  with `--adapter`). The data step ran (402 of 402 calls replayed, none mismatched); the training waited for
-  the GPU lock behind another session's vLLM and was stopped when the machine ran short of RAM (2026-12-09).
+- The plumbing test on the GPU (2026-12-09, a test, not an experiment): a 10-step adapter (`steps: 10,
+  gradAccum: 2`) on the two best students of `20261208-091405-teach-skill-v2-paid-text-openai-s0-a1d5`, 71
+  examples (402 of 402 calls replayed, none mismatched). Training took 54 s (47 s of steps), peak GPU memory
+  5.8 GiB allocated by torch (6.9 GB on the card), about 2.2 GB of RAM for the trainer and 5 GB less RAM
+  available while it loaded. vLLM served it beside the base (`--enable-lora`; 9.2 GB on the card at
+  `VLLM_GPU_UTIL` 0.77, 6.1 GiB of KV cache), and a told text run with `--adapter plumbing-g1`
+  (`20261209-100525-teach-skill-v2-text-openai-s0-151e`, 186 calls in 41 s) recorded the adapter in its
+  manifest; `pnpm gen lineage` walks it back to the training run.

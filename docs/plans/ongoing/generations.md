@@ -2,7 +2,7 @@
 
 **Priority:** high (approved by Álvaro, 2026-12-09)
 **Gate:** none for the pipeline and its plumbing test; any recorded experiment waits for the research to be decided (2026-12-05)
-**Next:** the plumbing test on the GPU (docs/generations.md, Checked); then a first generation, when the research asks for one
+**Next:** a first generation, when the research asks for one (the plumbing test passed, 2026-12-09: docs/generations.md, Checked)
 
 **Goal.** Today an agent never changes: what it "learns" is only what is in its prompt and notebook.
 A generation of agents lives through runs; from their logs a training set is made; a LoRA adapter is
