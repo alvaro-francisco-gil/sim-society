@@ -29,11 +29,13 @@ Why the layers and what was decided: `docs/decisions/`. Where the engine is goin
 | `src/world/beacons.ts` | Digital beacons: simulated proximity name tags and room tags, with the ground truth they stand for (`beacons*.csv`, `beacons.log` per run) |
 | `src/world/buildings.ts` | Parametric buildings on zones (the variable of D-place) and the `Place:` line telling an agent where it is; built and undone in Minecraft by `src/world/minecraft/buildings.ts` (`docs/buildings.md`) |
 | `src/judge/` | **The frozen judge**: every reported number, computed from a run's log alone (`judge.json` per run, `pnpm sim judge <run>`) |
+| `src/generations/` | Learning in the weights: a generation's runs → a training set (replayed prompts, a selection rule) → a LoRA adapter the next generation thinks with; lineage in every manifest (`pnpm gen`, `docs/generations.md`) |
+| `train/` | The LoRA trainer (Python, uv): QLoRA on the base model, under the GPU lock (`pnpm gen train`) |
 | `src/sim/` | Scenario schema, the runner (one loop per agent, budgets), the Minecraft run and staging, the run log, run comparison, the CLI; people in a run (`humans.ts` records them, `people.ts` holds them to the bank and rules: `docs/playing-the-features.md`) |
 | `scenarios/` | Scenario files. `hello-world.json`, `grove-commons.json` (GovSim's regrowing commons as a grove of trees), `teach-skill.json` (a teacher, three students, a dev skill) and `place-field`/`place-shed`/`place-hall.json` (one society in three buildings) are plumbing checks until an experiment record names them |
 | `infra/minecraft/compose.yml` | The vanilla server, localhost only |
 | `infra/minecraft/play.compose.yml` | The play world for Álvaro and friends: online mode, allow-list, playit.gg tunnel (`pnpm play:up`, `docs/playing.md`) |
-| `infra/models/serve-vllm.sh` | The model server |
+| `infra/models/serve-vllm.sh` | The model server; `VLLM_LORA` serves generations' adapters beside the base model |
 | `docs/knowledge/` | What the research believes and why: findings, directions, assumptions, the research map, the bibliography (`papers/`, `sota/`) |
 | `docs/experiments/` | One record per experiment and the ledger |
 | `tests/` | Unit tests (`pnpm test`); `*.e2e.test.ts` run real agents in Minecraft from snapshot `base`, one file at a time (`pnpm test:e2e`, needs Docker) |
@@ -42,6 +44,7 @@ Runs, the world, snapshots and job state live in `SIM_HOME` (default `~/.cache/s
 the repo and never in `/tmp`: `runs/<run-id>/manifest.json` (code commit, scenario hash,
 backend, seed, world), `events.jsonl` (every observation, model call, action and result),
 `summary.json`; and `lives/<id>/<name>/`, an agent's life across runs (`docs/memory.md`).
+A generation's data set and adapter live in `generations/<name>/`.
 
 ## Sharing the machine
 
@@ -140,6 +143,11 @@ The world and the model, when you want a live run:
     pnpm probe grid.json          # a grid of test runs in one table (format: top of scripts/probe.ts)
     pnpm probe grid.json --parallel 3   # text runs 3 at a time (default 6, fewer when RAM is short)
     pnpm gpu:status               # who holds gpu.lock and server.lock, the GPU, vLLM, free RAM
+    (cd train && uv sync)         # once per machine: the LoRA trainer's Python (torch, CUDA wheels)
+    pnpm gen data g1.json         # a generation's training set from its runs (docs/generations.md)
+    pnpm gen train g1.json        # its LoRA adapter, under the GPU lock (no vLLM meanwhile)
+    VLLM_LORA="g1=$HOME/.cache/sim-society/generations/g1/adapter" pnpm model:serve
+    pnpm sim run scenarios/teach-skill-v2.json --setting text --adapter g1   # the next generation
     pnpm sim view last            # replay a run in the browser: map, talk, actions, beacons, scores,
                                   # and how the population developed (money, tests, contact, mood, per day)
     pnpm sim runs diffusion-12    # every run on one page; names given (scenario, lives, run ids) open a series

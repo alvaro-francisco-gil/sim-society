@@ -14,10 +14,16 @@
 # then pnpm sim run ... --agent-model Tomas=AMead10/Llama-3.2-3B-Instruct-AWQ@http://127.0.0.1:8001/v1
 set -eu
 MODEL="${LLM_MODEL:-Qwen/Qwen3-4B-AWQ}"
+# LoRA adapters of agent generations, served beside the base model (docs/generations.md):
+#   VLLM_LORA="g1=$HOME/.cache/sim-society/generations/g1/adapter" pnpm model:serve
+if [ -n "${VLLM_LORA:-}" ]; then
+  set -- --enable-lora --max-lora-rank "${VLLM_MAX_LORA_RANK:-16}" --max-loras "${VLLM_MAX_LORAS:-2}" --lora-modules $VLLM_LORA "$@"
+fi
 exec vllm serve "$MODEL" \
   --host 127.0.0.1 --port "${VLLM_PORT:-8000}" \
   --gpu-memory-utilization "${VLLM_GPU_UTIL:-0.77}" \
   --max-model-len "${VLLM_MAX_LEN:-6144}" \
   --max-num-seqs "${VLLM_MAX_SEQS:-16}" \
   --seed 0 \
-  --generation-config vllm
+  --generation-config vllm \
+  "$@"

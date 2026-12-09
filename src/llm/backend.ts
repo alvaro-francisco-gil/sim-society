@@ -1,3 +1,5 @@
+import type { AdapterRecord } from "../generations/lineage.js";
+
 export type Role = "user" | "assistant";
 export interface ChatMessage { role: Role; content: string }
 
@@ -21,6 +23,8 @@ export interface Completion {
 export interface LlmBackend {
   /** Stable id written into every run manifest, e.g. "vllm:Qwen/Qwen3-8B-AWQ". */
   readonly id: string;
+  /** A LoRA adapter the model thinks with, recorded in the run's manifest (docs/generations.md). */
+  readonly adapter?: AdapterRecord;
   complete(req: CompletionRequest): Promise<Completion>;
 }
 
