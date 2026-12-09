@@ -63,7 +63,8 @@ People in the run (`humans`) may be `assigned` a role and are held to the same r
   `actions`, `speech` or `zone`, the action, the period, the message).
 - `institution.json` in the run folder: roles, periods with their start times, refusals by agent and
   rule, and the total. `pnpm sim runs` shows the total as the `refused` column; `pnpm sim view` shows
-  the roles and periods, and each refusal as its action's failed result.
+  the roles and periods, each refusal as its action's failed result, refusals by rule over time, and any
+  per-agent measure averaged by role.
 
 Branches (`docs/branches.md`) replay the role questions in the same order, so a branched run keeps
 its roles.

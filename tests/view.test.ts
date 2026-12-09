@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { viewData, viewHtml } from "../src/sim/view.js";
+import { cameras, viewData, viewHtml } from "../src/sim/view.js";
 
 /** A tiny run on disk: two agents, one talks and one whispers, a failed action, beacon contacts. */
 function fakeRun(): string {
@@ -41,6 +41,15 @@ describe("the run viewer", () => {
     expect(d.endT).toBe(1000);
   });
 
+  it("carries how the population developed, and ways to group agents", () => {
+    const d = viewData(fakeRun());
+    expect(d.dev.windowing).toBe("time");
+    expect(d.dev.population.messages.reduce((a, b) => a! + b!, 0)).toBe(2);
+    expect(d.dev.networks.talk.flat()).toEqual([["Ana", "Bruno", 2]]); // a say with no hearing list reaches everyone, and a whisper
+    expect(d.groups).toEqual({});
+    expect(viewHtml(d)).toContain('id="devsec"');
+  });
+
   it("writes one page whose data cannot break out of its script", () => {
     const html = viewHtml(viewData(fakeRun()));
     expect(html.startsWith("<!DOCTYPE html>")).toBe(true);
@@ -56,6 +65,31 @@ describe("the run viewer", () => {
     const d = viewData(dir);
     expect(d.endT).toBe(149_999);
     expect(d.agents).toHaveLength(100);
-    expect(viewHtml(d)).toContain("lo(pts.map");
+    expect(d.cameras).toHaveLength(1);
+    expect(viewHtml(d)).toContain('id="focus"');
+  });
+
+  it("frames the map on where the agents are: a village and a far line of test pads are two frames", () => {
+    const track = (i: number) => [{ t: 0, x: (i % 10) * 8 - 36, z: Math.floor(i / 10) * 8 - 36 }, { t: 60_000, x: 14, z: 42 + 20 * i }];
+    const tracks = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`A${i}`, track(i)]));
+    const cams = cameras(tracks, 90_000);
+    expect(cams).toHaveLength(2);
+    expect(cams[0]).toMatchObject({ from: 0 });
+    expect(cams[0].to).toBeGreaterThan(59_000);
+    expect(cams[0].to).toBeLessThanOrEqual(60_500);
+    expect(cams[0].z2).toBeLessThan(60); // the village, not stretched to the pads
+    expect(cams[1].z2).toBeGreaterThan(1_900);
+  });
+
+  it("leaves a few wanderers out of a crowd's frame, pads a lone pair, and widens to a zone it touches", () => {
+    const tracks: Record<string, { t: number; x: number; z: number }[]> = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`A${i}`, [{ t: 0, x: i % 5, z: Math.floor(i / 5) }]]));
+    tracks.Far = [{ t: 0, x: 900, z: 900 }];
+    const [c] = cameras(tracks, 1_000);
+    expect(c.x2).toBeLessThan(50);
+    const [pair] = cameras({ A: [{ t: 0, x: 0, z: 0 }], B: [{ t: 0, x: 1, z: 0 }] }, 1_000);
+    expect(pair.x2 - pair.x1).toBeGreaterThanOrEqual(16);
+    const [zoned] = cameras({ A: [{ t: 0, x: 0, z: 0 }] }, 1_000, [{ x1: -2, z1: -2, x2: 30, z2: 2 }]);
+    expect(zoned.x2).toBeGreaterThan(31);
+    expect(cameras({}, 0)).toEqual([{ from: 0, to: 0, x1: -10, z1: -10, x2: 10, z2: 10 }]);
   });
 });

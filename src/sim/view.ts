@@ -7,12 +7,19 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { RunEvent } from "./log.js";
+import { Development, development } from "../analysis/development.js";
+import { CHART_CSS, CHART_JS } from "./charts.js";
 
 interface Point { t: number; x: number; z: number }
+interface Box { x1: number; z1: number; x2: number; z2: number }
+/** A stretch of the run and the part of the world the map frames for it. */
+export interface Camera extends Box { from: number; to: number }
 export interface ViewData {
   runId: string; scenario: string; description: string; backend: string; endT: number;
   agents: string[];
   tracks: Record<string, Point[]>;
+  /** Where the map looks, stretch by stretch: the area the agents occupied then (see cameras()). */
+  cameras: Camera[];
   /** Everything worth a line in the timeline, in order. */
   lines: { t: number; agent?: string; kind: string; text: string; ok?: boolean; to?: string }[];
   zones: { name: string; x1: number; z1: number; x2: number; z2: number }[];
@@ -25,6 +32,10 @@ export interface ViewData {
   judge: unknown;
   /** analysis.json: attention, rhythm, the spread of a skill (src/analysis/), when present. */
   analysis?: unknown;
+  /** How the population developed, window by window (src/analysis/development.ts). */
+  dev: Development;
+  /** Ways to group agents: their role, and each population trait their profile has. */
+  groups: Record<string, Record<string, string>>;
 }
 
 function csvRows(path: string): Record<string, string>[] {
@@ -40,6 +51,52 @@ const describe = (a: Record<string, unknown>): string => {
   const args = Object.entries(rest).map(([k, v]) => `${k} ${typeof v === "string" ? JSON.stringify(v) : v}`).join(", ");
   return args ? `${action} (${args})` : String(action);
 };
+
+/** Where an agent was at t: its last observed position, or its first before it was seen. */
+function at(tr: Point[], t: number): Point {
+  let lo = 0, hi = tr.length - 1;
+  if (t < tr[0].t) return tr[0];
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (tr[m].t <= t) lo = m; else hi = m - 1; }
+  return tr[lo];
+}
+
+const SLICES = 200, MIN_SPAN = 16;
+const spanned = (b: Box): Box => {
+  const grow = (lo: number, hi: number): [number, number] => { const s = hi - lo, pad = Math.max(4, 0.08 * s), half = Math.max(s + 2 * pad, MIN_SPAN) / 2, mid = (lo + hi) / 2; return [mid - half, mid + half]; };
+  const [x1, x2] = grow(b.x1, b.x2), [z1, z2] = grow(b.z1, b.z2);
+  return { x1, z1, x2, z2 };
+};
+const area = (b: Box) => { const p = spanned(b); return (p.x2 - p.x1) * (p.z2 - p.z1); };
+const union = (a: Box, b: Box): Box => ({ x1: Math.min(a.x1, b.x1), z1: Math.min(a.z1, b.z1), x2: Math.max(a.x2, b.x2), z2: Math.max(a.z2, b.z2) });
+const meets = (a: Box, b: Box) => a.x1 <= b.x2 && b.x1 <= a.x2 && a.z1 <= b.z2 && b.z1 <= a.z2;
+
+/**
+ * The map's frames: the run cut into 200 slices, each framed on where its agents stood (the outer
+ * 5% on each side left out, so a few wanderers do not shrink everyone else to a dot; they show on
+ * the frame's edge), consecutive slices merged while the merged frame stays under 2.5 times either
+ * one's area. A village and a far line of test pads become two frames, not one empty map.
+ * Zones and areas that touch a frame widen it to show them whole; every frame gets padding.
+ */
+export function cameras(tracks: Record<string, Point[]>, endT: number, zones: Box[] = []): Camera[] {
+  const seen = Object.values(tracks).filter((tr) => tr.length);
+  if (!seen.length) return [{ from: 0, to: endT, x1: -10, z1: -10, x2: 10, z2: 10 }];
+  const n = endT > 0 ? SLICES : 1, w = endT / n || 1;
+  const drop = Math.floor(seen.length * 0.05);
+  const cams: Camera[] = [];
+  for (let i = 0; i < n; i++) {
+    const ps = seen.map((tr) => at(tr, (i + 0.5) * w));
+    const xs = ps.map((p) => p.x).sort((a, b) => a - b), zs = ps.map((p) => p.z).sort((a, b) => a - b);
+    const b = { x1: xs[drop], x2: xs[xs.length - 1 - drop], z1: zs[drop], z2: zs[zs.length - 1 - drop] };
+    const last = cams[cams.length - 1];
+    if (last) { const u = union(last, b); if (area(u) <= 2.5 * Math.max(area(last), area(b))) { Object.assign(last, u, { to: (i + 1) * w }); continue; } }
+    cams.push({ from: i * w, to: (i + 1) * w, ...b });
+  }
+  const norm = zones.map((z) => ({ x1: Math.min(z.x1, z.x2), z1: Math.min(z.z1, z.z2), x2: Math.max(z.x1, z.x2) + 1, z2: Math.max(z.z1, z.z2) + 1 }));
+  return cams.map((c) => {
+    const b = norm.filter((z) => meets(z, c)).reduce<Box>(union, c);
+    return { from: c.from, to: c.to, ...spanned(b) };
+  });
+}
 
 /** Pulls what the page shows out of a run's files. */
 export function viewData(runDir: string): ViewData {
@@ -103,12 +160,17 @@ export function viewData(runDir: string): ViewData {
   // A run without beacons still has the judge's co-presence: share of observations within 5 blocks.
   const near = pairs.size === 0 && judge?.copresence ? Object.entries(judge.copresence as Record<string, number>) : [];
   for (const [k, v] of near) if (v > 0) pairs.set(k, Math.round(v * 100));
+  const dev = development(events);
+  const groups: ViewData["groups"] = {};
+  if (dev.roles) groups.role = dev.roles;
+  for (const a of (manifest.scenario?.agents ?? []) as { name: string; profile?: Record<string, string> }[])
+    for (const [trait, value] of Object.entries(a.profile ?? {})) (groups[trait] ??= {})[a.name] = value;
   const endT = events.reduce((m, e) => Math.max(m, e.t), 0); // no spread: a long run of 100 agents has more events than a call takes arguments
   return {
     runId: manifest.runId ?? runDir.split("/").pop(), scenario: manifest.scenarioId ?? "", description: manifest.scenario?.description ?? "",
-    backend: manifest.backend ?? "", endT, agents, tracks, lines, zones, areas, scans: scanTimes.size, selfReports, presses,
+    backend: manifest.backend ?? "", endT, agents, tracks, cameras: cameras(tracks, endT, [...zones, ...areas]), lines, zones, areas, scans: scanTimes.size, selfReports, presses,
     contacts: [...pairs].map(([k, n]) => { const [a, b] = k.split("|"); return { a, b, n }; }),
-    judge,
+    judge, dev, groups,
     ...(existsSync(join(runDir, "analysis.json")) ? { analysis: JSON.parse(readFileSync(join(runDir, "analysis.json"), "utf8")) } : {}),
   };
 }
@@ -135,77 +197,117 @@ select{font:inherit;padding:5px;border-radius:8px;border:1px solid var(--line);b
 .say{}.whisper{font-style:italic}.note{color:var(--muted)}.thought{color:var(--muted);font-size:12px}.bad{color:#c0392b}.world,.phase{color:var(--accent)}
 .filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px;font-size:12px;color:var(--muted)}
 table{border-collapse:collapse;width:100%;font-size:12px}td,th{border-bottom:1px solid var(--line);padding:3px 6px;text-align:right}th:first-child,td:first-child{text-align:left}
-.wide{grid-column:1/-1}pre{white-space:pre-wrap;font-size:12px;max-height:300px;overflow:auto}
+.wide{grid-column:1/-1}h3{font-size:13px;margin:14px 0 6px}
+.smalls{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px 18px}.nets{display:grid;grid-template-columns:1fr 1fr;gap:12px}.nets svg{width:100%;height:auto;max-height:340px}
+${CHART_CSS}pre{white-space:pre-wrap;font-size:12px;max-height:300px;overflow:auto}
 </style></head><body>
 <header><h1 id="title"></h1><p id="sub"></p></header>
 <main>
 <section><h2>Where everyone is</h2><svg id="map" viewBox="0 0 600 450"></svg>
 <div class="controls"><button id="play">▶ Play</button><input id="time" type="range" min="0" step="100"><span id="clock" class="t"></span>
-<select id="speed"><option value="1">1×</option><option value="4" selected>4×</option><option value="10">10×</option></select></div></section>
+<select id="speed"><option value="1">1×</option><option value="4" selected>4×</option><option value="10">10×</option></select></div>
+<div class="filters" style="margin-top:8px"><label>follow <select id="focus"></select></label><label>frame <select id="frame"><option value="follow">where they are</option><option value="whole">the whole run</option></select></label></div>
+<p id="mapnote" class="t"></p></section>
 <section><h2>What happened</h2><div class="filters" id="filters"></div><div id="log"></div></section>
-<section><h2>Who was near whom (beacons)</h2><svg id="net" viewBox="0 0 400 300" width="100%"></svg><p id="netnote" class="t"></p></section>
+<section class="wide" id="devsec"><h2>How the population developed (analysis, not the judge)</h2><p class="t" id="devnote"></p>
+<div class="smalls" id="devpop"></div>
+<h3>Each agent</h3><div class="filters"><label>measure <select id="devmeasure"></select></label><label>show <select id="devgroup"></select></label><label>highlight <select id="devhl"></select></label><span id="devgroupnote"></span></div>
+<div id="devagents"></div><div id="devlegend"></div>
+<h3>Who talked with whom, who was near whom</h3><div class="controls"><input id="devwin" type="range" min="0" step="1"><span id="devwinlabel" class="t"></span></div>
+<div class="nets"><div><div class="t">talked (a whisper, or a say the other heard)</div><svg id="nettalk"></svg></div><div><div class="t">near (within 5 blocks)</div><svg id="netnear"></svg></div></div>
+<details><summary class="t">The population's numbers as a table</summary><div id="devtable" style="overflow:auto"></div></details></section>
+<section><h2>Who was near whom (beacons)</h2><svg id="net" style="width:100%;height:auto;max-height:420px"></svg><p id="netnote" class="t"></p></section>
 <section><h2>Scores (judge)</h2><div id="judge"></div></section>
 <section class="wide"><h2>What agents said about it (probes and the button)</h2><div id="self"></div></section>
 <section><h2>Attention, rhythm, spread (analysis, not the judge)</h2><pre id="analysis"></pre></section>
 </main>
 <script>
+${CHART_JS}
 const D=${data};
 const $=(id)=>document.getElementById(id);
-const COLORS=["#2f6fde","#e0533d","#2e9e5b","#b8860b","#8e44ad","#16a2b8","#d35400","#7f8c8d","#c2185b","#5d6d1e"];
-const color=(n)=>COLORS[D.agents.indexOf(n)%COLORS.length]||"#888";
+const color=(n)=>D.agents.length>8?INK:PALETTE[D.agents.indexOf(n)]||INK;
 const fmt=(t)=>{const s=Math.floor(t/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
 $("title").textContent=D.scenario+" — "+D.runId;$("sub").textContent=D.description+(D.backend?" · "+D.backend:"");
-// Map bounds from every track point and area.
-const pts=Object.values(D.tracks).flat();const boxes=[...D.zones,...D.areas];
-const lo=(a)=>a.reduce((m,v)=>v<m?v:m,Infinity),hi=(a)=>a.reduce((m,v)=>v>m?v:m,-Infinity);
-let x1=Math.min(lo(pts.map(p=>p.x)),lo(boxes.map(b=>Math.min(b.x1,b.x2)))),x2=Math.max(hi(pts.map(p=>p.x)),hi(boxes.map(b=>Math.max(b.x1,b.x2)+1)));
-let z1=Math.min(lo(pts.map(p=>p.z)),lo(boxes.map(b=>Math.min(b.z1,b.z2)))),z2=Math.max(hi(pts.map(p=>p.z)),hi(boxes.map(b=>Math.max(b.z1,b.z2)+1)));
-if(!isFinite(x1)){x1=-10;x2=10;z1=-10;z2=10}
-const pad=4;x1-=pad;x2+=pad+8;z1-=pad;z2+=pad;const W=600,H=450,sc=Math.min(W/(x2-x1),H/(z2-z1));
-const X=(x)=>(x-x1)*sc+(W-(x2-x1)*sc)/2,Z=(z)=>(z-z1)*sc+(H-(z2-z1)*sc)/2;
-const svg=$("map"),NS="http://www.w3.org/2000/svg";
+// The map frames where the agents were (D.cameras), easing from one frame to the next. Past 16 agents,
+// agents at one spot draw as one dot with their count, and names, trails and talk show for the followed agent only.
+const CROWD=D.agents.length>16,R=CROWD?3.5:6,W=600,H=450,svg=$("map"),NS="http://www.w3.org/2000/svg";
 const el=(tag,attrs,parent=svg)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent.appendChild(e);return e};
-for(const b of boxes){const r=el("rect",{x:X(Math.min(b.x1,b.x2)),y:Z(Math.min(b.z1,b.z2)),width:(Math.abs(b.x2-b.x1)+1)*sc,height:(Math.abs(b.z2-b.z1)+1)*sc,fill:"none",stroke:"currentColor","stroke-opacity":.3,"stroke-dasharray":"4 3",rx:4});
- el("text",{x:X(Math.min(b.x1,b.x2))+4,y:Z(Math.min(b.z1,b.z2))+12,"font-size":11,fill:"currentColor","fill-opacity":.55}).textContent=b.name}
-// A 10-block scale bar.
-el("line",{x1:10,y1:H-12,x2:10+10*sc,y2:H-12,stroke:"currentColor","stroke-opacity":.5});el("text",{x:10,y:H-16,"font-size":10,fill:"currentColor","fill-opacity":.6}).textContent="10 blocks";
-const trails={},dots={},labels={},bubbles={};
-for(const a of D.agents){trails[a]=el("polyline",{fill:"none",stroke:color(a),"stroke-opacity":.35,"stroke-width":1.5});
- dots[a]=el("circle",{r:6,fill:color(a),stroke:"#fff","stroke-width":1.5});labels[a]=el("text",{"font-size":11,"font-weight":600,fill:color(a)});labels[a].textContent=a;
- bubbles[a]=el("text",{"font-size":11,fill:"currentColor"})}
+const CAMS=D.cameras,EASE=D.endT/200||1;
+const WHOLE=CAMS.reduce((u,c)=>({x1:Math.min(u.x1,c.x1),z1:Math.min(u.z1,c.z1),x2:Math.max(u.x2,c.x2),z2:Math.max(u.z2,c.z2)}),{x1:Infinity,z1:Infinity,x2:-Infinity,z2:-Infinity});
+function camAt(t){if($("frame").value==="whole")return WHOLE;let i=0;while(i+1<CAMS.length&&CAMS[i+1].from<=t)i++;
+ let a,b;if(i>0&&t<CAMS[i].from+EASE){a=CAMS[i-1];b=CAMS[i]}else if(i+1<CAMS.length&&t>CAMS[i+1].from-EASE){a=CAMS[i];b=CAMS[i+1]}else return CAMS[i];
+ let f=(t-(b.from-EASE))/(2*EASE);f=f*f*(3-2*f);const m=(k)=>a[k]+(b[k]-a[k])*f;return{x1:m("x1"),z1:m("z1"),x2:m("x2"),z2:m("z2")}}
+let sc=1,ox=0,oz=0;const X=(x)=>(x-ox)*sc,Z=(z)=>(z-oz)*sc;
+function frame(c){sc=Math.min(W/(c.x2-c.x1),H/(c.z2-c.z1));ox=(c.x1+c.x2)/2-W/2/sc;oz=(c.z1+c.z2)/2-H/2/sc}
+const boxes=[...D.zones,...D.areas];
+const gZones=el("g",{}),gTrails=el("g",{}),gDots=el("g",{}),gTop=el("g",{}),gScale=el("g",{});
+$("frame").parentElement.hidden=CAMS.length<2;
+$("mapnote").textContent=(CAMS.length>1?"The map frames where the agents were: "+CAMS.length+" frames over the run (“the whole run” shows them all at once). ":"")+
+ (CROWD?D.agents.length+" agents: a number is how many stand there, an orange ring that someone there just spoke. Hover a dot for names; click it, or a line on the right, to follow one agent.":"Click a dot, or a line on the right, to follow one agent.");
 function posAt(a,t){const tr=D.tracks[a]||[];if(!tr.length)return null;let lo=0,hi=tr.length-1;if(t<=tr[0].t)return tr[0];if(t>=tr[hi].t)return tr[hi];
  while(hi-lo>1){const m=(lo+hi)>>1;if(tr[m].t<=t)lo=m;else hi=m}const p=tr[lo],q=tr[hi],f=(t-p.t)/(q.t-p.t||1);return{x:p.x+(q.x-p.x)*f,z:p.z+(q.z-p.z)*f}}
+// Each agent's talk in order, for the line beside its dot.
+const talk={};for(const l of D.lines)if(l.agent&&(l.kind==="say"||l.kind==="whisper"))(talk[l.agent]??=[]).push(l);
+function saidAt(a,t){const ls=talk[a];if(!ls)return null;let lo=0,hi=ls.length-1,best=-1;while(lo<=hi){const m=(lo+hi)>>1;if(ls[m].t<=t){best=m;lo=m+1}else hi=m-1}
+ const s=best>=0?ls[best]:null;return s&&t-s.t<6000?s:null}
+let focus="";const onFocus=[];
+const fsel=$("focus");for(const a of ["",...D.agents]){const o=document.createElement("option");o.value=a;o.textContent=a||"nobody";fsel.appendChild(o)}
+function setFocus(a){focus=a;fsel.value=a;for(const f of onFocus)f()}
+fsel.onchange=()=>setFocus(fsel.value);$("frame").onchange=()=>setT(cur);
+function trail(a,stroke){const pts=[];for(const q of D.tracks[a]||[]){if(q.t>cur)break;pts.push(X(q.x).toFixed(1)+","+Z(q.z).toFixed(1))}
+ el("polyline",{fill:"none",stroke,"stroke-opacity":.45,"stroke-width":1.5,points:pts.join(" ")},gTrails)}
+function bubble(a,x,y,g){const s=saidAt(a,cur);if(!s)return;el("text",{x:x+R+3,y:y-R-3,"font-size":11,fill:"currentColor",stroke:DARK?"#18181a":"#f7f6f3","stroke-width":3,"paint-order":"stroke"},g).textContent=(s.kind==="whisper"?"(to "+s.to+") ":"")+s.text.slice(0,60)+(s.text.length>60?"…":"")}
+const hover=(node,names,out)=>{node.style.cursor="pointer";
+ node.addEventListener("mousemove",(ev)=>{tip.innerHTML=names.slice(0,15).map(esc).join(", ")+(names.length>15?" and "+(names.length-15)+" more":"")+(out?"<br><span style='opacity:.7'>beyond the frame's edge</span>":"");
+  tip.style.display="block";tip.style.left=Math.min(ev.clientX+14,innerWidth-330)+"px";tip.style.top=(ev.clientY+12)+"px"});
+ node.addEventListener("mouseleave",()=>{tip.style.display="none"});
+ node.addEventListener("click",()=>{const i=names.indexOf(focus);setFocus(names[(i+1)%names.length])})};
+svg.addEventListener("mouseleave",()=>{tip.style.display="none"});
+function drawMap(){frame(camAt(cur));for(const g of [gZones,gTrails,gDots,gTop,gScale])g.textContent="";
+ for(const b of boxes){const x=X(Math.min(b.x1,b.x2)),y=Z(Math.min(b.z1,b.z2));el("rect",{x,y,width:(Math.abs(b.x2-b.x1)+1)*sc,height:(Math.abs(b.z2-b.z1)+1)*sc,fill:"none",stroke:"currentColor","stroke-opacity":.3,"stroke-dasharray":"4 3",rx:4},gZones);
+  el("text",{x:x+4,y:y+12,"font-size":11,fill:"currentColor","fill-opacity":.55},gZones).textContent=b.name}
+ const len=[1,2,5,10,20,50,100,200,500,1000,2000,5000].filter(v=>v*sc<=120).pop()||1;
+ el("line",{x1:10,y1:H-12,x2:10+len*sc,y2:H-12,stroke:"currentColor","stroke-opacity":.5},gScale);el("text",{x:10,y:H-16,"font-size":10,fill:"currentColor","fill-opacity":.6},gScale).textContent=len+(len===1?" block":" blocks");
+ // Agents on the same 2-block square share a spot; one past the frame's edge sits on the edge.
+ const spots=new Map();
+ for(const a of D.agents){const p=posAt(a,cur);if(!p)continue;let x=X(p.x),y=Z(p.z);const out=x<R||x>W-R||y<R||y>H-R;
+  x=Math.max(R,Math.min(W-R,x));y=Math.max(R,Math.min(H-R,y));const k=out?Math.round(x)+","+Math.round(y):Math.round(p.x/2)+","+Math.round(p.z/2);
+  if(!spots.has(k))spots.set(k,{xs:0,ys:0,who:[],out:false});const s=spots.get(k);s.xs+=x;s.ys+=y;s.who.push(a);s.out=s.out||out}
+ for(const s of spots.values()){const x=s.xs/s.who.length,y=s.ys/s.who.length,n=s.who.length;
+  if(CROWD){const r=n>1?R+1.8*Math.sqrt(n-1):R,talking=s.who.some(a=>saidAt(a,cur));
+   const c=el("circle",{cx:x,cy:y,r,fill:n>1?INK:color(s.who[0]),"fill-opacity":s.out?.35:.8,stroke:talking?PALETTE[1]:(DARK?"#18181a":"#fff"),"stroke-width":talking?2.5:1},gDots);hover(c,s.who,s.out);
+   if(n>1&&r>=7){const t=el("text",{x,y:y+3.5,"text-anchor":"middle","font-size":10,"font-weight":600,fill:DARK?"#18181a":"#fff","pointer-events":"none"},gDots);t.textContent=n}}
+  else s.who.forEach((a,i)=>{const g=2*Math.PI*i/n,ax=n>1?x+R*1.7*Math.cos(g):x,ay=n>1?y+R*1.7*Math.sin(g):y;trail(a,color(a));
+   const c=el("circle",{cx:ax,cy:ay,r:R,fill:color(a),"fill-opacity":s.out?.35:1,stroke:a===focus?INK:"#fff","stroke-width":a===focus?2.5:1.5},gDots);hover(c,[a],s.out);
+   el("text",{x:ax+R+2,y:ay+4,"font-size":11,"font-weight":600,fill:color(a)},gDots).textContent=a;bubble(a,ax,ay,gDots)})}
+ if(CROWD&&focus){const p=posAt(focus,cur);if(p){const x=Math.max(R,Math.min(W-R,X(p.x))),y=Math.max(R,Math.min(H-R,Z(p.z)));trail(focus,PALETTE[0]);
+  el("circle",{cx:x,cy:y,r:R+2,fill:PALETTE[0],stroke:DARK?"#18181a":"#fff","stroke-width":2,"pointer-events":"none"},gTop);
+  el("text",{x:x+R+4,y:y+4,"font-size":12,"font-weight":600,fill:PALETTE[0],stroke:DARK?"#18181a":"#fff","stroke-width":3,"paint-order":"stroke"},gTop).textContent=focus;bubble(focus,x,y+26,gTop)}}}
+onFocus.push(drawMap);
 const show=new Set(["say","whisper","note","act","world","phase","probe","reflection","error"]);
 const KINDS=[["say","talk"],["whisper","whispers"],["note","notes"],["act","actions"],["thought","thoughts"],["probe","probes"],["reflection","nights"],["world","world"],["error","errors"]];
 for(const [k,label] of KINDS){const l=document.createElement("label");const c=document.createElement("input");c.type="checkbox";c.checked=show.has(k);
  c.onchange=()=>{c.checked?show.add(k):show.delete(k);renderLog()};l.append(c," "+label);$("filters").append(l)}
-let rows=[];
-function renderLog(){const log=$("log");log.innerHTML="";rows=[];
- for(const ln of D.lines){if(!show.has(ln.kind))continue;const d=document.createElement("div");d.className="ln "+ln.kind+(ln.ok===false?" bad":"");
+// Log rows in time order; past counts the rows at or before the slider, so a move restyles only the rows it crosses.
+let rows=[],past=0;
+function renderLog(){const log=$("log");log.innerHTML="";rows=[];past=0;
+ for(const ln of D.lines){if(!show.has(ln.kind))continue;const d=document.createElement("div");d.className="ln future "+ln.kind+(ln.ok===false?" bad":"");
   const t=document.createElement("span");t.className="t";t.textContent=fmt(ln.t);d.append(t);
   if(ln.agent){const w=document.createElement("span");w.className="who";w.style.color=color(ln.agent);w.textContent=ln.agent+(ln.to?" → "+ln.to:"")+": ";d.append(w)}
-  d.append(document.createTextNode(ln.kind==="say"||ln.kind==="whisper"?"“"+ln.text+"”":ln.text));d.onclick=()=>setT(ln.t);d.dataset.t=ln.t;log.append(d);rows.push(d)}
+  d.append(document.createTextNode(ln.kind==="say"||ln.kind==="whisper"?"“"+ln.text+"”":ln.text));d.onclick=()=>{if(ln.agent)setFocus(ln.agent);setT(ln.t)};d.t=ln.t;log.append(d);rows.push(d)}
  setT(cur)}
-let cur=0;const slider=$("time");slider.max=D.endT;
-function setT(t){cur=Math.max(0,Math.min(D.endT,t));slider.value=cur;$("clock").textContent=fmt(cur)+" / "+fmt(D.endT);
- for(const a of D.agents){const p=posAt(a,cur);if(!p){dots[a].style.display="none";continue}
-  dots[a].setAttribute("cx",X(p.x));dots[a].setAttribute("cy",Z(p.z));labels[a].setAttribute("x",X(p.x)+8);labels[a].setAttribute("y",Z(p.z)+4);
-  trails[a].setAttribute("points",(D.tracks[a]||[]).filter(q=>q.t<=cur).map(q=>X(q.x)+","+Z(q.z)).join(" "));
-  const said=D.lines.filter(l=>l.agent===a&&(l.kind==="say"||l.kind==="whisper")&&l.t<=cur&&cur-l.t<6000).pop();
-  bubbles[a].textContent=said?(said.kind==="whisper"?"(to "+said.to+") ":"")+said.text.slice(0,60)+(said.text.length>60?"…":""):"";
-  bubbles[a].setAttribute("x",X(p.x)+8);bubbles[a].setAttribute("y",Z(p.z)-8)}
- let last=null;for(const r of rows){const f=Number(r.dataset.t)>cur;r.classList.toggle("future",f);if(!f)last=r}
- if(playing&&last)last.scrollIntoView({block:"nearest"})}
+let cur=0,playing=false,prev=0;const slider=$("time");slider.max=D.endT;
+function setT(t){cur=Math.max(0,Math.min(D.endT,t));slider.value=cur;$("clock").textContent=fmt(cur)+" / "+fmt(D.endT);drawMap();
+ let lo=0,hi=rows.length;while(lo<hi){const m=(lo+hi)>>1;if(rows[m].t<=cur)lo=m+1;else hi=m}
+ for(let i=Math.min(lo,past);i<Math.max(lo,past);i++)rows[i].classList.toggle("future",i>=lo);past=lo;
+ if(playing&&lo)rows[lo-1].scrollIntoView({block:"nearest"})}
 slider.oninput=()=>setT(Number(slider.value));
-let playing=false,prev=0;$("play").onclick=()=>{playing=!playing;$("play").textContent=playing?"❚❚ Pause":"▶ Play";if(playing){if(cur>=D.endT)cur=0;prev=performance.now();requestAnimationFrame(step)}};
+$("play").onclick=()=>{playing=!playing;$("play").textContent=playing?"❚❚ Pause":"▶ Play";if(playing){if(cur>=D.endT)cur=0;prev=performance.now();requestAnimationFrame(step)}};
 function step(now){if(!playing)return;setT(cur+(now-prev)*Number($("speed").value));prev=now;if(cur>=D.endT){playing=false;$("play").textContent="▶ Play";return}requestAnimationFrame(step)}
-// Network: agents on a circle, edges by beacon contacts.
-(function(){const net=$("net");const n=D.agents.length;const at={};D.agents.forEach((a,i)=>{const ang=2*Math.PI*i/n-Math.PI/2;at[a]={x:200+110*Math.cos(ang),y:150+110*Math.sin(ang)}});
- const max=D.contacts.reduce((m,c)=>Math.max(m,c.n),1);
- for(const c of D.contacts){if(!at[c.a]||!at[c.b])continue;const l=el("line",{x1:at[c.a].x,y1:at[c.a].y,x2:at[c.b].x,y2:at[c.b].y,stroke:"currentColor","stroke-opacity":.15+.6*c.n/max,"stroke-width":1+7*c.n/max},net);
-  const tt=document.createElementNS(NS,"title");tt.textContent=c.a+" – "+c.b+": "+c.n+(D.scans?" contact records":"% of the time within 5 blocks");l.appendChild(tt)}
- for(const a of D.agents){el("circle",{cx:at[a].x,cy:at[a].y,r:9,fill:color(a)},net);const t=el("text",{x:at[a].x,y:at[a].y-14,"text-anchor":"middle","font-size":11,"font-weight":600,fill:color(a)},net);t.textContent=a}
- $("netnote").textContent=D.scans?D.contacts.length+" pairs met, from "+D.scans+" beacon scans (line width: contact records, both directions). Hover a line for the count.":D.contacts.length?"No beacons in this run: lines show the judge's co-presence instead (% of observations within 5 blocks). Add \\"beacons\\": {} to a scenario for name-tag records.":"No beacons in this run: add \\"beacons\\": {} to the scenario."})();
+// The beacons' network: the shared chart, names on hover past 16 agents.
+function drawBeaconNet(){networkChart($("net"),D.agents,D.contacts.map(c=>[c.a,c.b,c.n]),color,D.scans?"contact records":"% of the time within 5 blocks",focus)}
+drawBeaconNet();onFocus.push(drawBeaconNet);
+$("netnote").textContent=D.scans?D.contacts.length+" pairs met, from "+D.scans+" beacon scans (line width: contact records, both directions). Hover a dot or a line for the counts.":D.contacts.length?"No beacons in this run: lines show the judge's co-presence instead (% of observations within 5 blocks). Add \\"beacons\\": {} to a scenario for name-tag records.":"No beacons in this run: add \\"beacons\\": {} to the scenario.";
 // Judge: per-agent table of the plain numbers, then the rest as text.
 (function(){const j=D.judge;const box=$("judge");if(!j){box.textContent="No judge.json in this run.";return}
  const ag=j.agents||{};const names=Object.keys(ag);if(names.length){const cols=["steps","failedActions","noDecision","given","received","finalItems"];
@@ -220,7 +322,45 @@ function step(now){if(!playing)return;setT(cur+(now-prev)*Number($("speed").valu
   for(const k of keys){const tr=document.createElement("tr");const th=document.createElement("td");th.textContent=k;tr.append(th);
    for(const a of D.agents){const td=document.createElement("td");const r=rs.find(x=>x.agent===a&&x.probe+" · "+x.trigger===k);if(r){td.textContent=r.answer;td.title=r.why}tr.append(td)}tb.append(tr)}box.append(tb)}
  const p=document.createElement("p");p.className="t";p.textContent=np?"Button presses: "+D.agents.map(a=>a+" "+(D.presses[a]||0)).join(", ")+". Hover an answer for the agent's reason.":"Hover an answer for the agent's reason.";box.append(p)})();
-$("analysis").textContent=D.analysis?JSON.stringify(D.analysis,null,1):"No analysis.json in this run: pnpm sim analyze <run>.";
+$("analysis").textContent=D.analysis?JSON.stringify({...D.analysis,development:undefined},null,1):"No analysis.json in this run: pnpm sim analyze <run>.";
+// How the population developed: population measures as small multiples, one per chart, on the run's time.
+(function(){const V=D.dev,box=$("devsec");if(!V.windows.length){box.hidden=true;return}
+ const xs=V.windows.map(w=>(w.from+w.to)/2),xMax=V.windows[V.windows.length-1].to;
+ const byDays=V.windowing==="days";
+ const ticks=byDays?V.windows.map((w,i)=>({x:xs[i],label:w.label})):[0,.25,.5,.75,1].map(f=>({x:f*xMax,label:fmt(f*xMax)}));
+ const marks=V.marks.map(m=>({x:m.t,label:m.label}));
+ const at=(i)=>V.windows[i].label;
+ $("devnote").textContent=(byDays?"One point per day.":"One point per "+fmt(V.windows[0].to-V.windows[0].from)+" of the run (the run has no days).")+" Dashed lines: phases. Hover a chart for values. Read from the log; not the judge.";
+ for(const [k,vals] of Object.entries(V.population)){const d=document.createElement("div");$("devpop").appendChild(d);
+  lineChart(d,{title:k,x:xs,xMin:0,xMax,ticks,marks,at,series:[{name:k,values:vals,color:PALETTE[0]}]})}
+ // Each agent: one measure, every agent a line (up to 8 in colour), or the mean per group.
+ const msel=$("devmeasure"),gsel=$("devgroup"),hsel=$("devhl");
+ for(const k of Object.keys(V.agentSeries)){const o=document.createElement("option");o.textContent=k;msel.appendChild(o)}
+ const prefer=Object.keys(V.agentSeries).find(k=>/^money|^test score|^reached|^probe/.test(k));if(prefer)msel.value=prefer;
+ for(const g of ["each agent",...Object.keys(D.groups)]){const o=document.createElement("option");o.value=g;o.textContent=g==="each agent"?g:"mean by "+g;gsel.appendChild(o)}
+ for(const a of V.agents){const o=document.createElement("option");o.textContent=a;hsel.appendChild(o)}
+ const many=V.agents.length>8;hsel.parentElement.hidden=!many;
+ const groupsOf=(g)=>{const m=D.groups[g]||{};const names=[...new Set(V.agents.map(a=>m[a]??"(none)"))].sort();return{m,names}};
+ const nodeColor=()=>{const g=gsel.value;if(g!=="each agent"){const {m,names}=groupsOf(g);if(names.length<=8)return a=>PALETTE[names.indexOf(m[a]??"(none)")]}
+  return many?()=>MUTED:a=>PALETTE[V.agents.indexOf(a)]};
+ const meanOf=(S,who,w)=>{let s=0,k=0;for(const a of who){const v=S[a][w];if(v!==null){s+=v;k++}}return k?s/k:null};
+ function drawAgents(){const S=V.agentSeries[msel.value],g=gsel.value;let series=[],items=[];$("devgroupnote").textContent="";
+  if(g==="each agent"&&!many){series=V.agents.map((a,i)=>({name:a,values:S[a],color:PALETTE[i]}));items=series}
+  else if(g==="each agent"){const mean=V.windows.map((_,w)=>meanOf(S,V.agents,w));
+   series=[...V.agents.filter(a=>a!==hsel.value).map(a=>({name:a,values:S[a],color:MUTED,width:1,alpha:.5,quiet:true})),{name:"mean of "+V.agents.length,values:mean,color:INK,width:2.5},{name:hsel.value,values:S[hsel.value],color:PALETTE[0],width:2.5}];
+   items=[{name:"every other agent",color:MUTED},series[series.length-2],series[series.length-1]]}
+  else{const {m,names}=groupsOf(g);
+   series=names.slice(0,8).map((n,i)=>{const who=V.agents.filter(a=>(m[a]??"(none)")===n);return{name:n+" ("+who.length+")",color:PALETTE[i],values:V.windows.map((_,w)=>meanOf(S,who,w))}});items=series;
+   if(names.length>8)$("devgroupnote").textContent=names.length+" groups; the first 8 shown."}
+  lineChart($("devagents"),{x:xs,xMin:0,xMax,ticks,marks,at,series,width:720,height:230});legend($("devlegend"),items);drawNet()}
+ // Networks per window: who talked (a whisper, or a say the other heard) and who was near (5 blocks).
+ const ws=$("devwin");ws.max=V.windows.length-1;let last=0;V.windows.forEach((_,w)=>{if(V.networks.talk[w].length||V.networks.near[w].length)last=w});ws.value=last;
+ function drawNet(){const w=Number(ws.value),c=nodeColor();$("devwinlabel").textContent=V.windows[w].label+": "+V.networks.talk[w].length+" pairs talked, "+V.networks.near[w].length+" pairs near";
+  networkChart($("nettalk"),V.agents,V.networks.talk[w],c,"messages",focus);networkChart($("netnear"),V.agents,V.networks.near[w],c,"observations within 5 blocks",focus)}
+ ws.oninput=drawNet;onFocus.push(drawNet);for(const s of [msel,gsel,hsel])s.onchange=drawAgents;drawAgents();
+ // The same numbers as a table.
+ const tb=document.createElement("table");tb.innerHTML="<tr><th>measure</th>"+V.windows.map(w=>"<th>"+esc(w.label)+"</th>").join("")+"<th>whole run</th></tr>"+
+  Object.entries(V.population).map(([k,vals])=>"<tr><td>"+esc(k)+"</td>"+vals.map(v=>"<td>"+num(v)+"</td>").join("")+"<td>"+num(V.run[k])+"</td></tr>").join("");$("devtable").appendChild(tb)})();
 renderLog();setT(0);
 </script></body></html>
 `;

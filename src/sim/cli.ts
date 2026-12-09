@@ -25,7 +25,9 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
        pnpm sim compare <run-id> <run-id>
        pnpm sim judge <run-id>
        pnpm sim view <run-id|last>      a replay of the run in the browser (view.html in its folder)
-       pnpm sim runs                    every run on one page, sortable, linking each replay (index.html in the runs folder)
+       pnpm sim runs [<scenario|lives id|run-id>...]
+                                        every run on one page, sortable, linking each replay (index.html in the runs
+                                        folder); names given open its series panel on those runs
        pnpm sim analyze <run-id|last>   attention, rhythm and the spread of a skill (analysis.json; not the judge)
        pnpm sim branch <run-id|last> --at <seconds|first-message:Name> [--remove Name]... [--say text]...
                     [--set path=value]... [--repeat N] [--no-control] [--backend ...] [--agent-model ...]
@@ -81,7 +83,8 @@ async function main(): Promise<void> {
     return join(simHome(), "runs", runs.at(-1)!);
   };
   if (positionals[0] === "runs") {
-    console.log(`open in a browser: file://${writeRunsIndex(join(simHome(), "runs"))}`);
+    const series = positionals.slice(1);
+    console.log(`open in a browser: file://${writeRunsIndex(join(simHome(), "runs"))}${series.length ? `#series=${encodeURIComponent(series.join(","))}` : ""}`);
     return;
   }
   if (positionals[0] === "view" && positionals[1]) {

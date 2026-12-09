@@ -65,7 +65,8 @@ A person in the run (`humans`) holds a balance too, and pays and buys with chat 
 - **The runs page** (`pnpm sim runs`) has a *money* column: the total, and what was earned, paid and bought, with the Gini.
 - **The replay page** (`pnpm sim view`):
   - shows earnings and the final balances on the timeline;
-  - shows `pay` and `buy` as actions, with their results.
+  - shows `pay` and `buy` as actions, with their results;
+  - draws each balance, the total and its Gini, and what was earned, paid and bought, day by day or window by window (`docs/watching.md`).
 - **`economyFromEvents`** in `src/sim/economy.ts` reads the same numbers back from a log.
 
 **For Álvaro: the judge does not grade money.** `judge.json` has no economy section. Adding one is a judge change (a new `JUDGE_VERSION`), and it is yours to decide. Until then `economy.json` holds the numbers. The Gini there is of money, and the judge's `inequality` stays of items.

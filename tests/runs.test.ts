@@ -56,6 +56,22 @@ describe("the runs dashboard", () => {
     expect(html).not.toMatch(/(src|href)="https?:/);
   });
 
+  it("reads each run's development for the series panel, and the lives its agents lived", () => {
+    const root = fakeRuns();
+    const dir = join(root, "20261208-090000-village-text-scripted-s0");
+    mkdirSync(dir);
+    put(dir, "manifest.json", { scenarioId: "village", lives: { id: "village-1", start: "head", saves: true, agents: { Ana: { life: "village-1/Ana", age: 2, startSha: "abc" } } }, scenario: { agents: [{ name: "Ana" }] } });
+    put(dir, "events.jsonl", [{ t: 0, type: "run_start" }, { t: 5, type: "action", agent: "Ana", action: { action: "say", text: "hi" } }, { t: 6, type: "result", agent: "Ana", ok: true }].map((e) => JSON.stringify(e)).join("\n"));
+    const r = runRow(dir);
+    expect(r.lives).toEqual(["village-1/Ana"]);
+    expect(r.trend?.run.messages).toBe(1);
+    put(dir, "analysis.json", { development: { windowing: "days", windows: [], marks: [], population: {}, run: { messages: 9 }, end: {} } });
+    expect(runRow(dir).trend?.run.messages).toBe(9);
+    const html = runsPage([r]);
+    expect(html).toContain('id="series"');
+    expect(html).toContain("function lineChart");
+  });
+
   it("keeps a run's text from closing the page's script", () => {
     const html = runsPage([{ id: "x</script><b>", date: "", scenario: "s", setting: "text", models: [], agents: 0, humans: [], probes: 0, probeMeans: {} }]);
     expect(html).not.toContain("x</script>");
