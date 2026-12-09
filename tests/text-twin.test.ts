@@ -206,7 +206,7 @@ function student(pattern: string[], seed: number) {
   const h = (s: string) => { let x = 2166136261; for (const c of s) x = Math.imul(x ^ c.charCodeAt(0), 16777619); return x >>> 0; };
   const mix = (x: number) => { x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); x = Math.imul(x ^ (x >>> 16), 0x45d9f3b); return (x ^ (x >>> 16)) >>> 0; };
   return new ScriptedBackend("floor2", (req) => {
-    const pad = /your pad: (.*)/.exec(String(req.messages.at(-1)?.content ?? ""))?.[1];
+    const pad = /your pad: (?:.*?\. )?(slot 1 .*)/.exec(String(req.messages.at(-1)?.content ?? ""))?.[1];
     if (!pad) return '{"action":"wait","seconds":2}';
     const now = pad.split(", ").map((s) => s.split(" ")[2]);
     const knows = req.system.includes("You are told the village's rule");
@@ -239,7 +239,7 @@ describe("teach-skill@2 in the text twin", () => {
     expect(ev.filter((e) => e.type === "world" && e.teach === "test")).toHaveLength(2 * STUDENTS.length);
     const obs = ev.find((e) => e.type === "observation" && e.agent === "FloorAna")!.observation as Record<string, unknown>;
     expect(Object.keys(obs).sort()).toEqual(["chat", "food", "health", "inventory", "look", "nearbyBlocks", "nearbyPlayers", "position", "seen", "t", "timeOfDay", "world"]);
-    expect((obs.world as string[])[0]).toMatch(/^your pad: slot 1 empty, /);
+    expect((obs.world as string[])[0]).toMatch(/^your pad: 9 slots, 0 filled, .*slot 1 empty, /);
     const manifest = JSON.parse(readFileSync(join(r.dir, "manifest.json"), "utf8"));
     expect(manifest.world.kind).toBe("text");
     expect(manifest.clock).toBe("virtual");

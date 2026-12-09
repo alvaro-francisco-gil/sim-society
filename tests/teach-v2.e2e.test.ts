@@ -38,7 +38,7 @@ function scenarioFor(condition: "told" | "no-teacher", seed: number) {
 function student(pattern: string[], seed: number) {
   const h = (s: string) => { let x = 2166136261; for (const c of s) x = Math.imul(x ^ c.charCodeAt(0), 16777619); return x >>> 0; };
   return new ScriptedBackend("floor2", (req) => {
-    const pad = /your pad: (.*)/.exec(String(req.messages.at(-1)?.content ?? ""))?.[1];
+    const pad = /your pad: (?:.*?\. )?(slot 1 .*)/.exec(String(req.messages.at(-1)?.content ?? ""))?.[1];
     if (!pad) return '{"action":"wait","seconds":2}';
     const now = pad.split(", ").map((s) => s.split(" ")[2]);
     const knows = req.system.includes("You are told the village's rule");

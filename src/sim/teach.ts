@@ -50,15 +50,17 @@ export const Teach = z.object({
   teachSeconds: z.number().int().min(5),
   /** Keep the recent steps across phases; by default only the notebook carries over. */
   keepMemory: z.boolean().default(false),
-  /** Opt-in changes to how a student acts in a test, for probing whether the interface or the
-   *  knowledge is the bottleneck (2026-12-05: small students at chance even when told). None of
-   *  them changes the skill or how it is graded.
+  /** How a student acts in a test. None of these changes the skill or how it is graded. The
+   *  standard setup, from the interface probe (docs/plans/ongoing/engine.md, 2026-12-05) and
+   *  Álvaro's go (2026-12-09): place_at one slot at a time, a counted pad, no notes in tests.
+   *  Runs before 2026-12-09 defaulted to notes in tests and an uncounted pad; their manifests
+   *  carry the values they ran with.
    *  placePattern: tests offer place_pattern (the whole pad in one action) instead of place_at. */
   placePattern: z.boolean().default(false),
   /** notesInTests: false takes note away during tests (Qwen3-4B looped on notes there). */
-  notesInTests: z.boolean().default(true),
+  notesInTests: z.boolean().default(false),
   /** countedPad: the pad is shown with how many slots are filled and which are still empty. */
-  countedPad: z.boolean().default(false),
+  countedPad: z.boolean().default(true),
   /** Blocks between pads, so no student sees or hears another's test up close. */
   spacing: z.number().int().min(10).default(20),
 });
