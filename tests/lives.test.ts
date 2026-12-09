@@ -56,7 +56,10 @@ describe("lives across runs", () => {
     expect(stateSha(end)).toBe(ana.head);
     expect(manifestLives(r1.dir).agents.Ana).toEqual({ life: "village-1/Ana", age: 0, startSha: null });
     expect(manifestLives(r2.dir).agents.Ana).toEqual({ life: "village-1/Ana", age: 1, startSha: ana.runs[0].end });
-    expect(events(r2.dir).filter((e) => e.type === "life").map((e) => [e.agent, e.saved])).toEqual([["Ana", true], ["Bob", true]]);
+    const life = events(r2.dir).filter((e) => e.type === "life");
+    expect(life.filter((e) => e.kind === "end").map((e) => [e.agent, e.saved])).toEqual([["Ana", true], ["Bob", true]]);
+    // At the start, what each life brings, for the replay: Ana's two notes from her birth and her first run.
+    expect(life.find((e) => e.kind === "start" && e.agent === "Ana")).toMatchObject({ life: "village-1/Ana", age: 1, startSha: ana.runs[0].end, brings: { notes: 2, memories: 0, insights: 0, skills: [] } });
   });
 
   it("a fresh life is the control: it starts empty, as at birth, and is never saved", async () => {

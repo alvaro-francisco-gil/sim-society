@@ -40,8 +40,10 @@ Every run with lives also records them in its **manifest**, under `lives`:
 
 `age` is how many runs the life had lived before this one; `startSha` the state it started from (`null`: new or
 fresh). To follow a life across runs, read `life.json`'s `runs`, or filter manifests by `lives.agents.<name>.life`;
-a run that was not saved (fresh, a rerun, a branch) is only in its manifest. At the end of a run each agent's
-save is logged as a `life` event (`saved`, the end hash, and `why` when not saved).
+a run that was not saved (fresh, a rerun, a branch) is only in its manifest. Each agent's life is logged twice as a
+`life` event: at the start (`kind: "start"`, `age`, `startSha`, and `brings`: its skills, how many memories,
+insights and notes), and at the end its save (`kind: "end"`, `saved`, the end hash, and `why` when not saved).
+The replay (`docs/watching.md`) shows both.
 
 ### Reruns, branches, two runs at once
 
@@ -75,8 +77,8 @@ Off by default. With it, the mind keeps a stream of memories and recalls some of
   counts as fresh again. What was heard this very step is in the observation, so it is stored after recalling.
 - **Reflection.** When the importance gathered since the last reflection reaches `reflectAfter` (150), the agent
   is asked out of turn, before its next step, for at most three insights from its 20 latest memories; they are
-  stored as memories of importance 8. Logged as a `memory` event (`kind: "reflection"`, the reply's cost, and the
-  replies when unusable). It costs a model call's think time on the virtual clock.
+  stored as memories of importance 8. Logged as a `memory` event (`kind: "reflection"`, the reply's cost, the
+  insights it stored as `stored`, and the replies when unusable). It costs a model call's think time on the virtual clock.
 - **Bounded.** Past `maxMemories` (2,000) the least important memory, oldest first, is forgotten.
 - **With a life**, the stream is kept with it, and its step count goes on across runs.
 
@@ -145,7 +147,7 @@ laid successfully. There **a skill counts as working only if the test backs it u
   the run ends. A pending skill is never kept with a life.
 - **Refused at once**: a skill none of whose actions lays on a pad ("here a skill counts only if a test backs it
   up"), and one whose pad actions span two phases (one test grades one pad).
-- **Logged**: the save is a `skill` event with `pending: true` and the steps; the verdict a `skill` event with
+- **Logged**: the save is a `skill` event with `pending: true`, the description and the steps; the verdict a `skill` event with
   `kind: "verified"` or `"refused"`, `why`, and `grade` (`test`, the skill's `slots` from 1, how many of them are
   `right`, and the whole pad's `padRight` of `padSlots`). A kept skill carries its `grade`. The agent is told the
   verdict at its next step, in the skills section of its prompt.

@@ -152,7 +152,7 @@ export class MemoryStream implements MindPart {
       kind: "reflection",
       question: `A moment to think, only for you: it takes no time. These are your most recent memories:\n${recent}\nWhat have you learned from them that will matter later? Write at most three short insights.\nReply with one JSON object only: {"insights": ["an insight", "another"]}`,
       schema: Insights,
-      take: (v) => { for (const t of (v as z.infer<typeof Insights>).insights) this.add("insight", `I realised: ${t.trim()}`, IMPORTANCE.insight); },
+      take: (v) => (v as z.infer<typeof Insights>).insights.map((t) => { const text = `I realised: ${t.trim()}`; this.add("insight", text, IMPORTANCE.insight); return text; }),
     };
   }
 

@@ -1,19 +1,38 @@
 /**
  * A run, replayed in a browser: `pnpm sim view <run>` writes `view.html` into the run's folder.
  * One self-contained file, no server: a top-down map of the agents over time (a slider and a play
- * button), what they said and whispered, what they did and how it went, their notebooks, who was
- * near whom by the beacons, and the judge's numbers. Read from the run's own files only.
+ * button), what they said and whispered, what they did and how it went, their notebooks, what each
+ * keeps (its life, insights and skills), who was near whom by the beacons, and the judge's numbers.
+ * Read from the run's own files only.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { RunEvent } from "./log.js";
 import { Development, development } from "../analysis/development.js";
 import { CHART_CSS, CHART_JS } from "./charts.js";
+import type { Skill, SkillGrade } from "../agent/skills.js";
 
 interface Point { t: number; x: number; z: number }
 interface Box { x1: number; z1: number; x2: number; z2: number }
 /** A stretch of the run and the part of the world the map frames for it. */
 export interface Camera extends Box { from: number; to: number }
+/** A skill as the run left it. saved: the world accepted every action; kept: the test backed it up;
+ *  waiting: saved in a graded task, no verdict yet; refused: the test did not back it up. */
+export interface SkillView {
+  name: string; description: string; steps: string[]; status: "saved" | "kept" | "waiting" | "refused";
+  why?: string; grade?: SkillGrade; uses: number; successes: number;
+  /** When it was saved in this run; absent for a skill the agent's life brought from an earlier run. */
+  t?: number;
+}
+/** What an agent keeps (docs/memory.md): its life, its skills, the insights its memory stream stored. */
+export interface MindView {
+  life?: { life: string; age: number; startSha: string | null; saved?: boolean; end?: string; why?: string;
+    brings?: { notes: number; memories: number; insights: number } };
+  skills: SkillView[];
+  insights: { t: number; text: string }[];
+  /** Reflections in this run, and how many had no usable reply. */
+  reflections: number; failedReflections: number;
+}
 export interface ViewData {
   runId: string; scenario: string; description: string; backend: string; endT: number;
   agents: string[];
@@ -36,6 +55,9 @@ export interface ViewData {
   dev: Development;
   /** Ways to group agents: their role, and each population trait their profile has. */
   groups: Record<string, Record<string, string>>;
+  /** The run's lives (docs/memory.md), and what each agent keeps; only agents that keep something. */
+  lives?: { id: string; start: string; saves: boolean };
+  minds: Record<string, MindView>;
 }
 
 function csvRows(path: string): Record<string, string>[] {
@@ -98,6 +120,65 @@ export function cameras(tracks: Record<string, Point[]>, endT: number, zones: Bo
   });
 }
 
+const stepsOf = (steps: unknown): string[] => ((steps ?? []) as Record<string, unknown>[]).map(describe);
+const skillView = (k: Skill, t?: number): SkillView => ({
+  name: k.name, description: k.description, steps: stepsOf(k.steps), status: k.grade ? "kept" : "saved",
+  ...(k.grade ? { grade: k.grade } : {}), uses: k.uses, successes: k.successes, ...(t === undefined ? {} : { t }),
+});
+const count = (n = 0, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const gradeText = (g: SkillGrade) => `slots ${g.slots.join(", ")}; the ${g.test} pad ${g.padRight}/${g.padSlots}`;
+
+/** Reads the memory events (lives, reflections, skills) one by one, as timeline lines and what each agent keeps. */
+function mindsReader(manifest: { lives?: { agents?: Record<string, { life: string; age: number; startSha: string | null }> } }, lines: ViewData["lines"]) {
+  const out: Record<string, MindView> = {};
+  const of = (a: string) => (out[a] ??= { skills: [], insights: [], reflections: 0, failedReflections: 0 });
+  for (const [a, l] of Object.entries(manifest.lives?.agents ?? {})) of(a).life = { life: l.life, age: l.age, startSha: l.startSha };
+  const put = (m: MindView, k: SkillView) => { const i = m.skills.findIndex((x) => x.name === k.name); if (i >= 0) m.skills[i] = k; else m.skills.push(k); };
+  const read = (e: RunEvent): void => {
+    if (!e.agent) return;
+    const say = (text: string, ok = true) => lines.push({ t: e.t, agent: e.agent, kind: e.type, text, ok });
+    if (e.type === "life") {
+      const m = of(e.agent), life = String(e.life);
+      m.life ??= { life, age: Number(e.age ?? 0), startSha: (e.startSha as string | null) ?? null };
+      if (e.kind === "start") {
+        const b = e.brings as { notes: number; memories: number; insights: number; skills: Skill[] } | undefined;
+        if (b) { m.life.brings = { notes: b.notes, memories: b.memories, insights: b.insights }; for (const k of b.skills) put(m, skillView(k)); }
+        say(e.startSha ? `${life}, run ${Number(e.age) + 1}: brings ${count(b?.skills.length, "skill")}, ${count(b?.memories, "memory", "memories")} (${count(b?.insights, "insight")}), ${count(b?.notes, "note")}`
+          : `${life}: starts empty, as at birth`);
+      } else {
+        Object.assign(m.life, { saved: Boolean(e.saved), end: String(e.end), ...(e.why ? { why: String(e.why) } : {}) });
+        say(e.saved ? `${life} saved: its state is now ${String(e.end).slice(0, 8)}` : `${life} not saved: ${e.why}`);
+      }
+    } else if (e.type === "memory") {
+      const m = of(e.agent), stored = (e.stored as string[] | undefined) ?? [];
+      m.reflections++;
+      if (e.error) m.failedReflections++;
+      for (const text of stored) m.insights.push({ t: e.t, text: text.replace(/^I realised: /, "") });
+      say(e.error ? `reflected, no usable reply (${e.error})` : stored.length ? `reflected: ${stored.map((x) => x.replace(/^I realised: /, "")).join(" | ")}` : "reflected (this run did not log the insights)", !e.error);
+    } else if (e.type === "skill") {
+      const m = of(e.agent), name = String(e.name ?? (e.skill as Skill | undefined)?.name);
+      const k = m.skills.find((x) => x.name === name);
+      if (e.kind === "save" && e.pending) {
+        const steps = stepsOf(e.steps);
+        put(m, { name, description: String(e.description ?? ""), steps, status: "waiting", uses: 0, successes: 0, t: e.t });
+        say(`saved skill ${name} (${steps.length} actions), waiting for its test: ${steps.join("; ")}`);
+      } else if (e.kind === "save") {
+        const v = skillView(e.skill as Skill, e.t);
+        put(m, v);
+        say(`saved skill ${name}: ${v.description} (${v.steps.join("; ")})`);
+      } else if (e.kind === "verified" || e.kind === "refused") {
+        const grade = e.grade as SkillGrade | undefined;
+        if (k) Object.assign(k, { status: e.kind === "verified" ? "kept" : "refused", why: String(e.why), ...(grade ? { grade } : {}) });
+        say(`skill ${name} ${e.kind === "verified" ? "kept" : "refused"}: ${e.why}${grade ? ` (${gradeText(grade)})` : ""}`, e.kind === "verified");
+      } else if (e.kind === "use") {
+        if (k && k.status !== "waiting") { k.uses++; if (e.ok) k.successes++; }
+        say(`used skill ${name}: ${e.message}`, Boolean(e.ok));
+      }
+    }
+  };
+  return { read, minds: out };
+}
+
 /** Pulls what the page shows out of a run's files. */
 export function viewData(runDir: string): ViewData {
   const events = readFileSync(join(runDir, "events.jsonl"), "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l) as RunEvent);
@@ -111,8 +192,10 @@ export function viewData(runDir: string): ViewData {
   const pending = new Map<string, Record<string, unknown>>();
   const selfReports: ViewData["selfReports"] = [];
   const presses: Record<string, number> = {};
+  const keeps = mindsReader(manifest, lines);
   for (const e of events) {
-    if (e.type === "observation" && e.agent) {
+    if (e.type === "life" || e.type === "memory" || e.type === "skill") keeps.read(e);
+    else if (e.type === "observation" && e.agent) {
       const p = (e.observation as { position: { x: number; z: number } }).position;
       (tracks[e.agent] ??= []).push({ t: e.t, x: p.x, z: p.z });
     } else if (e.type === "action" && e.agent) {
@@ -127,7 +210,7 @@ export function viewData(runDir: string): ViewData {
       const a = pending.get(e.agent);
       pending.delete(e.agent);
       if (a && !["say", "whisper", "note"].includes(String(a.action)) || e.ok === false)
-        lines.push({ t: e.t, agent: e.agent, kind: "act", text: `${a ? describe(a) : "?"} → ${e.message}`, ok: Boolean(e.ok) });
+        lines.push({ t: e.t, agent: e.agent, kind: "act", text: `${a ? describe(a) : "?"} → ${e.message}${e.skill ? ` (skill ${e.skill}, step ${e.skillStep})` : ""}`, ok: Boolean(e.ok) });
     } else if (e.type === "phase") lines.push({ t: e.t, kind: "phase", text: `phase: ${e.name}` });
     else if (e.type === "world") {
       if (e.beacons === "setup") zones = (e.zones as ViewData["zones"]) ?? [];
@@ -170,7 +253,8 @@ export function viewData(runDir: string): ViewData {
     runId: manifest.runId ?? runDir.split("/").pop(), scenario: manifest.scenarioId ?? "", description: manifest.scenario?.description ?? "",
     backend: manifest.backend ?? "", endT, agents, tracks, cameras: cameras(tracks, endT, [...zones, ...areas]), lines, zones, areas, scans: scanTimes.size, selfReports, presses,
     contacts: [...pairs].map(([k, n]) => { const [a, b] = k.split("|"); return { a, b, n }; }),
-    judge, dev, groups,
+    judge, dev, groups, minds: keeps.minds,
+    ...(manifest.lives ? { lives: { id: manifest.lives.id, start: manifest.lives.start, saves: manifest.lives.saves } } : {}),
     ...(existsSync(join(runDir, "analysis.json")) ? { analysis: JSON.parse(readFileSync(join(runDir, "analysis.json"), "utf8")) } : {}),
   };
 }
@@ -197,7 +281,8 @@ select{font:inherit;padding:5px;border-radius:8px;border:1px solid var(--line);b
 .say{}.whisper{font-style:italic}.note{color:var(--muted)}.thought{color:var(--muted);font-size:12px}.bad{color:#c0392b}.world,.phase{color:var(--accent)}
 .filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px;font-size:12px;color:var(--muted)}
 table{border-collapse:collapse;width:100%;font-size:12px}td,th{border-bottom:1px solid var(--line);padding:3px 6px;text-align:right}th:first-child,td:first-child{text-align:left}
-.wide{grid-column:1/-1}h3{font-size:13px;margin:14px 0 6px}
+.wide{grid-column:1/-1}h3{font-size:13px;margin:14px 0 6px}.scroll{max-height:360px;overflow:auto}.minds td{vertical-align:top}.minds .left td,.minds .left th{text-align:left}.minds .left td:last-child,.minds .left th:last-child{text-align:right}.minds tr.pick{cursor:pointer}.minds tr.pick:hover{background:var(--bg)}
+.ok{color:#2e7d4f}.wait{color:var(--muted);font-style:italic}.memory,.skill,.life{color:#7a4fbf}@media (prefers-color-scheme:dark){.ok{color:#5cc98a}.memory,.skill,.life{color:#b39ae8}}
 .smalls{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px 18px}.nets{display:grid;grid-template-columns:1fr 1fr;gap:12px}.nets svg{width:100%;height:auto;max-height:340px}
 ${CHART_CSS}pre{white-space:pre-wrap;font-size:12px;max-height:300px;overflow:auto}
 </style></head><body>
@@ -209,6 +294,7 @@ ${CHART_CSS}pre{white-space:pre-wrap;font-size:12px;max-height:300px;overflow:au
 <div class="filters" style="margin-top:8px"><label>follow <select id="focus"></select></label><label>frame <select id="frame"><option value="follow">where they are</option><option value="whole">the whole run</option></select></label></div>
 <p id="mapnote" class="t"></p></section>
 <section><h2>What happened</h2><div class="filters" id="filters"></div><div id="log"></div></section>
+<section class="wide" id="mindsec"><h2>What each agent keeps (lives, insights, skills)</h2><p class="t" id="mindnote"></p><div id="minds" class="minds"></div></section>
 <section class="wide" id="devsec"><h2>How the population developed (analysis, not the judge)</h2><p class="t" id="devnote"></p>
 <div class="smalls" id="devpop"></div>
 <h3>Each agent</h3><div class="filters"><label>measure <select id="devmeasure"></select></label><label>show <select id="devgroup"></select></label><label>highlight <select id="devhl"></select></label><span id="devgroupnote"></span></div>
@@ -227,7 +313,7 @@ const D=${data};
 const $=(id)=>document.getElementById(id);
 const color=(n)=>D.agents.length>8?INK:PALETTE[D.agents.indexOf(n)]||INK;
 const fmt=(t)=>{const s=Math.floor(t/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
-$("title").textContent=D.scenario+" — "+D.runId;$("sub").textContent=D.description+(D.backend?" · "+D.backend:"");
+$("title").textContent=D.scenario+" — "+D.runId;$("sub").textContent=D.description+(D.backend?" · "+D.backend:"")+(D.lives?" · lives "+D.lives.id+" from "+D.lives.start+(D.lives.saves?"":", not saved"):"");
 // The map frames where the agents were (D.cameras), easing from one frame to the next. Past 16 agents,
 // agents at one spot draw as one dot with their count, and names, trails and talk show for the followed agent only.
 const CROWD=D.agents.length>16,R=CROWD?3.5:6,W=600,H=450,svg=$("map"),NS="http://www.w3.org/2000/svg";
@@ -284,8 +370,8 @@ function drawMap(){frame(camAt(cur));for(const g of [gZones,gTrails,gDots,gTop,g
   el("circle",{cx:x,cy:y,r:R+2,fill:PALETTE[0],stroke:DARK?"#18181a":"#fff","stroke-width":2,"pointer-events":"none"},gTop);
   el("text",{x:x+R+4,y:y+4,"font-size":12,"font-weight":600,fill:PALETTE[0],stroke:DARK?"#18181a":"#fff","stroke-width":3,"paint-order":"stroke"},gTop).textContent=focus;bubble(focus,x,y+26,gTop)}}}
 onFocus.push(drawMap);
-const show=new Set(["say","whisper","note","act","world","phase","probe","reflection","error"]);
-const KINDS=[["say","talk"],["whisper","whispers"],["note","notes"],["act","actions"],["thought","thoughts"],["probe","probes"],["reflection","nights"],["world","world"],["error","errors"]];
+const show=new Set(["say","whisper","note","act","world","phase","probe","reflection","memory","skill","life","error"]);
+const KINDS=[["say","talk"],["whisper","whispers"],["note","notes"],["act","actions"],["thought","thoughts"],["probe","probes"],["reflection","nights"],["memory","insights"],["skill","skills"],["life","lives"],["world","world"],["error","errors"]];
 for(const [k,label] of KINDS){const l=document.createElement("label");const c=document.createElement("input");c.type="checkbox";c.checked=show.has(k);
  c.onchange=()=>{c.checked?show.add(k):show.delete(k);renderLog()};l.append(c," "+label);$("filters").append(l)}
 // Log rows in time order; past counts the rows at or before the slider, so a move restyles only the rows it crosses.
@@ -322,6 +408,39 @@ $("netnote").textContent=D.scans?D.contacts.length+" pairs met, from "+D.scans+"
   for(const k of keys){const tr=document.createElement("tr");const th=document.createElement("td");th.textContent=k;tr.append(th);
    for(const a of D.agents){const td=document.createElement("td");const r=rs.find(x=>x.agent===a&&x.probe+" · "+x.trigger===k);if(r){td.textContent=r.answer;td.title=r.why}tr.append(td)}tb.append(tr)}box.append(tb)}
  const p=document.createElement("p");p.className="t";p.textContent=np?"Button presses: "+D.agents.map(a=>a+" "+(D.presses[a]||0)).join(", ")+". Hover an answer for the agent's reason.":"Hover an answer for the agent's reason.";box.append(p)})();
+// What each agent keeps: everyone at a glance, or the followed agent's life, skills and insights (as the run left them).
+const MINDS=D.minds,MNAMES=D.agents.filter(a=>MINDS[a]);$("mindsec").hidden=!MNAMES.length;
+const verdict=(k)=>k.status==="saved"?"saved: the world accepted every action":k.status==="waiting"?"waiting for its test":
+ (k.status==="kept"?"kept: ":"refused: ")+(k.why||"the test backed it up in an earlier run")+(k.grade?" (slots "+k.grade.slots.join(", ")+"; the "+k.grade.test+" pad "+k.grade.padRight+"/"+k.grade.padSlots+")":"");
+const cell=(tr,text,cls)=>{const c=document.createElement(tr.tagName==="TR"?"td":"div");c.textContent=text;if(cls)c.className=cls;tr.append(c);return c};
+function lifeText(l){if(!l)return"no life: nothing is kept after this run.";const b=l.brings;
+ return l.life+", "+(l.age?"its run "+(l.age+1)+" (age "+l.age+"), from state "+String(l.startSha).slice(0,8):"its first run")+"."+
+  (b&&l.startSha?" It brought "+b.memories+" memories ("+b.insights+" insights) and "+b.notes+" notes.":"")+
+  (l.saved===undefined?"":l.saved?" Saved at the end, as state "+l.end.slice(0,8)+".":" Not saved: "+(l.why||"")+".")}
+function drawMinds(){const box=$("minds");box.textContent="";if(!MNAMES.length)return;const m=focus&&MINDS[focus];
+ if(!m){$("mindnote").textContent=(D.lives?"Lives "+D.lives.id+", started from "+D.lives.start+(D.lives.saves?"; this run is saved to them. ":"; this run is not saved to them. "):"")+
+   (focus?focus+" keeps nothing here. ":"")+"Skills as the run left them, those a life brought included. Click a row, or follow an agent, for its skills and insights.";
+  const wrap=document.createElement("div");wrap.className="scroll";const tb=document.createElement("table");
+  tb.innerHTML="<tr><th>agent</th><th style='text-align:left'>life</th><th>age</th><th>saved</th><th>skills kept</th><th>waiting</th><th>refused</th><th>uses (worked)</th><th>insights</th></tr>";
+  for(const a of MNAMES){const x=MINDS[a],l=x.life,tr=document.createElement("tr");tr.className="pick";tr.onclick=()=>setFocus(a);
+   const n=(s)=>x.skills.filter(k=>k.status===s).length,u=x.skills.reduce((s,k)=>s+k.uses,0),w=x.skills.reduce((s,k)=>s+k.successes,0);
+   cell(tr,a).style.color=color(a);cell(tr,l?l.life:"—").style.textAlign="left";cell(tr,l?l.age:"");cell(tr,!l||l.saved===undefined?"":l.saved?"yes":"no").title=l&&l.why||"";
+   cell(tr,n("kept")+n("saved"));cell(tr,n("waiting"));cell(tr,n("refused"),n("refused")?"bad":"");cell(tr,u?u+" ("+w+")":"0");
+   cell(tr,x.insights.length+(l&&l.brings&&l.brings.insights?" (+"+l.brings.insights+" before)":""));tb.append(tr)}
+  wrap.append(tb);box.append(wrap);return}
+ $("mindnote").textContent="";
+ const head=document.createElement("h3");head.textContent=focus+" ";head.style.color=color(focus);const all=document.createElement("button");all.textContent="everyone";all.onclick=()=>setFocus("");head.append(all);box.append(head);
+ cell(box,"Life: "+lifeText(m.life));
+ const sh=document.createElement("h3");sh.textContent="Skills ("+m.skills.length+")";box.append(sh);
+ if(!m.skills.length)cell(box,"No skills.","t");else{const tb=document.createElement("table");tb.className="left";tb.innerHTML="<tr><th>skill</th><th>what it does</th><th>verdict</th><th>uses (worked)</th></tr>";
+  for(const k of m.skills){const tr=document.createElement("tr");const nm=cell(tr,k.name);nm.style.fontWeight=600;nm.title=k.t===undefined?"brought by its life from an earlier run":"saved at "+fmt(k.t);
+   cell(tr,(k.description?k.description+": ":"")+k.steps.join("; "));cell(tr,verdict(k),k.status==="refused"?"bad":k.status==="waiting"?"wait":"ok");
+   cell(tr,k.uses+" ("+k.successes+")");if(k.t!==undefined){tr.className="pick";tr.onclick=()=>setT(k.t)}tb.append(tr)}box.append(tb)}
+ const ih=document.createElement("h3");ih.textContent="Insights ("+m.insights.length+" in this run, from "+m.reflections+" reflections"+(m.failedReflections?", "+m.failedReflections+" with no usable reply":"")+")";box.append(ih);
+ if(m.life&&m.life.brings&&m.life.brings.insights)cell(box,"Its life brought "+m.life.brings.insights+" insights from earlier runs; they are not in this run's log.","t");
+ if(!m.insights.length)cell(box,"None in this run.","t");else{const list=document.createElement("div");list.className="scroll";
+  for(const i of m.insights){const d=document.createElement("div");d.className="ln";const t=document.createElement("span");t.className="t";t.textContent=fmt(i.t);d.append(t,i.text);d.onclick=()=>setT(i.t);list.append(d)}box.append(list)}}
+drawMinds();onFocus.push(drawMinds);
 $("analysis").textContent=D.analysis?JSON.stringify({...D.analysis,development:undefined},null,1):"No analysis.json in this run: pnpm sim analyze <run>.";
 // How the population developed: population measures as small multiples, one per chart, on the run's time.
 (function(){const V=D.dev,box=$("devsec");if(!V.windows.length){box.hidden=true;return}

@@ -83,7 +83,7 @@ describe("the memory stream", () => {
     const q = m.due()!;
     expect(q.question).toContain('- Ana said: "c"');
     expect(m.due()).toBeUndefined();
-    q.take({ insights: ["Ana talks a lot"] });
+    expect(q.take({ insights: ["Ana talks a lot"] })).toEqual(["I realised: Ana talks a lot"]);
     expect(m.memories.at(-1)).toMatchObject({ kind: "insight", text: "I realised: Ana talks a lot", importance: IMPORTANCE.insight });
   });
 
@@ -148,6 +148,7 @@ describe("a run with a memory stream", () => {
     expect(reflections.length).toBeGreaterThan(1);
     expect(reflections[0]).toMatchObject({ part: "stream", kind: "reflection" });
     expect(reflections[0].error).toBeUndefined();
+    expect((reflections[0].stored as string[])[0]).toMatch(/^I realised: \w+ heard \d+ lines$/);
     const [b] = await runBranches({ parentDir: parent.dir, atSeconds: 20, change: { remove: [], say: [], set: [] }, backend: talker(), runsDir });
     expect(b.divergences).toEqual([]);
     expect(b.checkpointSha256).toBe(parent.checkpointSha256);

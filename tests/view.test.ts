@@ -50,6 +50,51 @@ describe("the run viewer", () => {
     expect(viewHtml(d)).toContain('id="devsec"');
   });
 
+  it("shows what each agent keeps: its life, its insights and its skills with their verdicts", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sim-view-mind-"));
+    const place = (slot: number, block: string) => ({ action: "place_at", slot, block });
+    const brought = { name: "fell-two", description: "fell two logs", steps: [{ action: "collect", block: "oak_log", count: 2 }], evidence: ["ok"], saved: 1, uses: 3, successes: 2 };
+    const events = [
+      { t: 0, type: "run_start" },
+      { t: 0, type: "life", kind: "start", agent: "Ana", life: "v/Ana", age: 2, startSha: "abcdef0123", brings: { notes: 3, memories: 40, insights: 2, skills: [brought] } },
+      { t: 0, type: "life", kind: "start", agent: "Bruno", life: "v/Bruno", age: 0, startSha: null, brings: { notes: 0, memories: 0, insights: 0, skills: [] } },
+      { t: 100, type: "memory", agent: "Ana", part: "stream", kind: "reflection", latencyMs: 5, stored: ["I realised: Bruno knows the pattern"] },
+      { t: 150, type: "memory", agent: "Bruno", part: "stream", kind: "reflection", latencyMs: 5, error: "no JSON", replies: ["hmm"] },
+      { t: 200, type: "skill", agent: "Ana", kind: "save", pending: true, name: "first-two", description: "lay slots 1 and 2", steps: [place(0, "red_wool"), place(1, "blue_wool")] },
+      { t: 210, type: "skill", agent: "Bruno", kind: "save", pending: true, name: "guess", description: "", steps: [place(0, "white_wool")] },
+      { t: 300, type: "skill", agent: "Ana", kind: "verified", name: "first-two", why: "the post backs it up", grade: { test: "post", slots: [1, 2], right: 2, padRight: 5, padSlots: 9 } },
+      { t: 300, type: "skill", agent: "Bruno", kind: "refused", name: "guess", why: "the post does not back it up: 0 of the 1 slots it laid are right", grade: { test: "post", slots: [1], right: 0, padRight: 1, padSlots: 9 } },
+      { t: 400, type: "action", agent: "Ana", action: { action: "use_skill", name: "fell-two" } },
+      { t: 410, type: "action", agent: "Ana", action: brought.steps[0], skill: "fell-two", skillStep: 1 },
+      { t: 420, type: "result", agent: "Ana", ok: true, message: "collected 2 oak_log", skill: "fell-two", skillStep: 1 },
+      { t: 430, type: "skill", agent: "Ana", kind: "use", name: "fell-two", ok: true, message: "you did fell-two" },
+      { t: 500, type: "life", kind: "end", agent: "Ana", life: "v/Ana", end: "ffff0000aa", saved: true },
+      { t: 500, type: "life", kind: "end", agent: "Bruno", life: "v/Bruno", end: "eeee0000aa", saved: false, why: "another run moved the life meanwhile" },
+    ];
+    writeFileSync(join(dir, "events.jsonl"), events.map((e) => JSON.stringify(e)).join("\n") + "\n");
+    writeFileSync(join(dir, "manifest.json"), JSON.stringify({ runId: "r2", scenarioId: "demo", backend: "scripted", scenario: { agents: [{ name: "Ana" }, { name: "Bruno" }, { name: "Cleo" }] },
+      lives: { id: "v", start: "head", saves: true, agents: { Ana: { life: "v/Ana", age: 2, startSha: "abcdef0123" }, Bruno: { life: "v/Bruno", age: 0, startSha: null } } } }));
+    const d = viewData(dir);
+    expect(d.lives).toEqual({ id: "v", start: "head", saves: true });
+    expect(Object.keys(d.minds)).toEqual(["Ana", "Bruno"]);
+    const ana = d.minds.Ana;
+    expect(ana.life).toMatchObject({ life: "v/Ana", age: 2, saved: true, end: "ffff0000aa", brings: { notes: 3, memories: 40, insights: 2 } });
+    expect(ana.insights).toEqual([{ t: 100, text: "Bruno knows the pattern" }]);
+    expect(ana.skills.map((k) => [k.name, k.status, k.uses, k.successes, k.t])).toEqual([["fell-two", "saved", 4, 3, undefined], ["first-two", "kept", 0, 0, 200]]);
+    expect(ana.skills[1]).toMatchObject({ steps: ['place_at (slot 0, block "red_wool")', 'place_at (slot 1, block "blue_wool")'], grade: { right: 2 } });
+    expect(d.minds.Bruno).toMatchObject({ reflections: 1, failedReflections: 1, insights: [], life: { saved: false, why: "another run moved the life meanwhile" } });
+    expect(d.minds.Bruno.skills[0]).toMatchObject({ name: "guess", status: "refused" });
+    const kinds = d.lines.map((l) => [l.t, l.kind, l.ok]);
+    expect(kinds.filter(([, k]) => k !== "act")).toEqual([[0, "life", true], [0, "life", true], [100, "memory", true], [150, "memory", false], [200, "skill", true], [210, "skill", true],
+      [300, "skill", true], [300, "skill", false], [430, "skill", true], [500, "life", true], [500, "life", true]]);
+    expect(d.lines.find((l) => l.kind === "act")!.text).toBe('collect (block "oak_log", count 2) → collected 2 oak_log (skill fell-two, step 1)');
+    expect(d.lines[0].text).toBe("v/Ana, run 3: brings 1 skill, 40 memories (2 insights), 3 notes");
+    expect(d.lines.find((l) => l.t === 300 && l.agent === "Ana")!.text).toBe("skill first-two kept: the post backs it up (slots 1, 2; the post pad 5/9)");
+    const html = viewHtml(d);
+    expect(html).toContain('id="mindsec"');
+    expect(html).toContain('["memory","insights"]');
+  });
+
   it("writes one page whose data cannot break out of its script", () => {
     const html = viewHtml(viewData(fakeRun()));
     expect(html.startsWith("<!DOCTYPE html>")).toBe(true);
@@ -60,12 +105,16 @@ describe("the run viewer", () => {
 
   it("reads a run longer than a function call takes arguments (a long run of 100 agents)", () => {
     const dir = mkdtempSync(join(tmpdir(), "sim-view-big-"));
-    const lines = Array.from({ length: 150_000 }, (_, i) => JSON.stringify({ t: i, type: "observation", agent: `A${i % 100}`, observation: { position: { x: i % 7, y: 64, z: 0 } } }));
+    const lines = Array.from({ length: 150_000 }, (_, i) => JSON.stringify(Math.floor(i / 100) % 50 === 0
+      ? { t: i, type: "memory", agent: `A${i % 100}`, part: "stream", kind: "reflection", stored: [`I realised: ${i}`] }
+      : { t: i, type: "observation", agent: `A${i % 100}`, observation: { position: { x: i % 7, y: 64, z: 0 } } }));
     writeFileSync(join(dir, "events.jsonl"), lines.join("\n") + "\n");
     const d = viewData(dir);
     expect(d.endT).toBe(149_999);
     expect(d.agents).toHaveLength(100);
     expect(d.cameras).toHaveLength(1);
+    expect(Object.keys(d.minds)).toHaveLength(100);
+    expect(d.minds.A7.insights).toHaveLength(30);
     expect(viewHtml(d)).toContain('id="focus"');
   });
 
