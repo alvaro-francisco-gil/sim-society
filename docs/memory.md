@@ -150,10 +150,19 @@ laid successfully. There **a skill counts as working only if the test backs it u
 - **Logged**: the save is a `skill` event with `pending: true`, the description and the steps; the verdict a `skill` event with
   `kind: "verified"` or `"refused"`, `why`, and `grade` (`test`, the skill's `slots` from 1, how many of them are
   `right`, and the whole pad's `padRight` of `padSlots`). A kept skill carries its `grade`. The agent is told the
-  verdict at its next step, in the skills section of its prompt.
-- **What it reveals.** Being told a skill was kept, or not, tells the agent whether those slots were right: in a
-  teach-skill run that is feedback on the pre-test. A run with a skill library in a graded task is a different
-  condition from one without.
+  verdict at its next step, in the skills section of its prompt, except in teach-skill (below).
+- **teach-skill: no verdict before the post-test** (Álvaro, 2026-12-09). Being told a skill was kept, or not, tells
+  the agent whether those slots were right; after the pre-test that is feedback on the pre-test no condition without
+  a skill library gets. So in teach-skill the verdict is logged at once (with `held: true`) but held from the agent
+  until its post-test is graded: until then the skill is neither listed nor usable, kept or not (`use_skill` says it
+  has been tested and the verdict comes after the last test), and nothing in the prompt reveals its grade. After the
+  post-test the held verdicts take effect, a `skill` event with `kind: "told"` marks it, and a kept skill goes to the
+  life as usual; at the run's end every held verdict is released. A held verdict sits in the library's state as
+  `held`, so a branch replays it exactly.
+- **The chain keeps the grade check** (Álvaro, 2026-12-09). In a transmission chain a link's skill is graded by its
+  own test, and told at once: each link is tested once, and a link that hears its skill was right before teaching
+  the next is part of what the chain studies, not a leak between conditions. A run with a skill library in a
+  graded task is still a different condition from one without.
 
 ### What a skill is not
 

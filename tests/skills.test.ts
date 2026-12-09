@@ -13,6 +13,7 @@ import type { LifeFile, LifeState } from "../src/sim/lives.js";
 import { RunEvent, RunLog } from "../src/sim/log.js";
 import { Scenario } from "../src/sim/scenario.js";
 import { SkillGrades, Verdict } from "../src/sim/skill-grades.js";
+import { skillFor } from "../src/sim/teach.js";
 import { runInText } from "../src/sim/text-run.js";
 
 const obs = (over: Partial<Observation> = {}): Observation => ({
@@ -233,5 +234,87 @@ describe("skills in a task that grades its goal", () => {
     expect(kept("Ana").skills.map((k) => [k.name, k.grade])).toEqual([["first-two", { test: "test", slots: [1, 2], right: 2, padRight: 2, padSlots: 6 }]]);
     expect(kept("Ana").pending).toBeUndefined();
     expect(kept("Bob").skills).toEqual([]);
+  });
+
+  it("holds a verdict until release: the skill is neither listed nor usable, kept or not, and the agent is told nothing", () => {
+    const k = lib();
+    const lay = { action: "place_at", block: "red_wool", slot: 1 } as const;
+    expect(k.save("good", "slot one", 1, [ok(lay)], () => undefined).ok).toBe(true);
+    expect(k.save("bad", "slot one", 1, [ok(lay)], () => undefined).ok).toBe(true);
+    k.resolve("good", true, "the pre-test backs it up", undefined, true);
+    k.resolve("bad", false, "the pre-test does not back it up", undefined, true);
+    expect(k.recall(obs())).toBeUndefined();
+    expect([k.get("good"), k.isHeld("good"), k.isHeld("bad"), k.isPending("good")]).toEqual([undefined, true, true, false]);
+    expect(k.state().held!.map((h) => [h.skill.name, h.kept])).toEqual([["good", true], ["bad", false]]);
+    k.release();
+    expect(k.recall(obs())).toMatch(/^Your skill good is kept: the pre-test backs it up\.\nYour skill bad was not kept: the pre-test does not back it up\.\nSkills you have saved/);
+    expect([k.skills.map((x) => x.name), k.isHeld("good"), k.state().held]).toEqual([["good"], false, undefined]);
+  });
+});
+
+describe("skills in teach-skill: no verdict before the post-test", () => {
+  const place = (block: string, slot: number): Done["action"] => ({ action: "place_at", block, slot });
+  const at = (period: number, ...actions: Done["action"][]): Done[] => actions.map((action) => ({ action, ok: true, message: "done", period }));
+
+  it("holds a pre-test verdict from the agent until its post-test is graded, and tells a post-test verdict at once", () => {
+    const log = new RunLog(mkdtempSync(join(tmpdir(), "skill-grades-teach-")), 0, () => 0);
+    log.event({ type: "world", teach: "setup", pattern: ["red_wool", "blue_wool"] });
+    const verdicts: Verdict[] = [], told: string[] = [];
+    const g = SkillGrades.forRun(log, (v) => verdicts.push(v), (a) => told.push(a))!;
+    log.event({ type: "phase", name: "pre-test", agents: ["Ana"], seconds: 30 });
+    g.submit("Ana", "pre", at(1, place("red_wool", 1)));
+    log.event({ type: "world", teach: "test", test: "pre", agent: "Ana", pad: ["red_wool", "empty"] });
+    expect(verdicts).toMatchObject([{ name: "pre", kept: true, held: true }]);
+    log.event({ type: "phase", name: "lesson", agents: ["Ana"], seconds: 30 });
+    log.event({ type: "phase", name: "post-test", agents: ["Ana"], seconds: 30 });
+    g.submit("Ana", "post", at(3, place("blue_wool", 2)));
+    expect(told).toEqual([]);
+    log.event({ type: "world", teach: "test", test: "post", agent: "Ana", pad: ["red_wool", "blue_wool"] });
+    expect(verdicts.at(-1)).toMatchObject({ name: "post", kept: true, held: true });
+    expect(told).toEqual(["Ana"]);
+    log.event({ type: "phase", name: "after", agents: ["Ana"], seconds: 30 });
+    g.submit("Ana", "late", at(4, place("red_wool", 1)));
+    g.end();
+    expect(verdicts.at(-1)).toMatchObject({ name: "late", kept: false });
+    expect(verdicts.at(-1)!.held).toBeUndefined();
+    expect(told).toEqual(["Ana"]);
+  });
+
+  it("in a run: a skill saved in the pre-test is graded at once in the log, but the agent hears of it only after the post-test", async () => {
+    const scenario = Scenario.parse({
+      id: "teach-held-verdicts", description: "One student saves a skill in the pre-test.", world: "A village of patterns.",
+      agents: [{ name: "Ana", description: "" }],
+      teach: { version: 2, level: 3, seed: 0, slots: 9, practiceSlots: 6, kinds: 4, condition: "no-teacher", students: ["Ana"], testSeconds: 30, teachSeconds: 5 },
+      budget: { seconds: 80, stepsPerAgent: 100 }, mind: { memorySteps: 4, temperature: 0, skills: {} }, lives: { id: "t" },
+    });
+    const { pattern } = skillFor(scenario.teach!);
+    const prompts: { post: boolean; text: string }[] = [];
+    const n = { pre: 0, post: 0 };
+    const plan = {
+      pre: [place(pattern[0], 1), { action: "save_skill", name: "first", description: "slot one", steps: 1 }],
+      post: [{ action: "use_skill", name: "first" }],
+    };
+    const backend = new ScriptedBackend("teach-held", (req: CompletionRequest) => {
+      if (!req.system.includes("TEST, ALONE")) return '{"action":"wait","seconds":2}';
+      const post = req.system.includes("Nobody can help you now");
+      prompts.push({ post, text: [req.system, ...req.messages.map((m) => String(m.content))].join("\n") });
+      const which = post ? "post" : "pre";
+      return JSON.stringify(plan[which][n[which]++] ?? { action: "wait", seconds: 5 });
+    });
+    const d = mkdtempSync(join(tmpdir(), "skills-teach-"));
+    const r = await runInText({ scenario, scenarioSha256: "x", backend, label: "t", seed: 0, runsDir: join(d, "runs") });
+    const ev = events(r.dir);
+    const skill = ev.filter((e) => e.type === "skill").map((e) => [e.kind, e.name, e.held, e.ok, e.message]);
+    expect(skill).toEqual([
+      ["save", "first", undefined, undefined, undefined],
+      ["verified", "first", true, undefined, undefined],
+      ["use", "first", undefined, false, "your skill first has been tested; you hear whether it is kept after your last test, and until then it cannot be used"],
+      ["told", undefined, undefined, undefined, undefined],
+    ]);
+    expect(prompts.some((p) => p.post)).toBe(true);
+    expect(prompts.filter((p) => /Your skill first (is kept|was not kept)|first: slot one/.test(p.text))).toEqual([]);
+    const life = JSON.parse(readFileSync(join(d, "lives", "t", "Ana", "life.json"), "utf8")) as LifeFile;
+    const state = (JSON.parse(readFileSync(join(d, "lives", "t", "Ana", "states", `${life.head}.json`), "utf8")) as LifeState).mind!.skills as SkillsState;
+    expect([state.skills.map((k) => k.name), state.held, state.pending]).toEqual([["first"], undefined, undefined]);
   });
 });

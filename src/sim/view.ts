@@ -169,7 +169,9 @@ function mindsReader(manifest: { lives?: { agents?: Record<string, { life: strin
       } else if (e.kind === "verified" || e.kind === "refused") {
         const grade = e.grade as SkillGrade | undefined;
         if (k) Object.assign(k, { status: e.kind === "verified" ? "kept" : "refused", why: String(e.why), ...(grade ? { grade } : {}) });
-        say(`skill ${name} ${e.kind === "verified" ? "kept" : "refused"}: ${e.why}${grade ? ` (${gradeText(grade)})` : ""}`, e.kind === "verified");
+        say(`skill ${name} ${e.kind === "verified" ? "kept" : "refused"}: ${e.why}${grade ? ` (${gradeText(grade)})` : ""}${e.held ? "; the agent hears it after its post-test" : ""}`, e.kind === "verified");
+      } else if (e.kind === "told") {
+        say("hears the verdicts on its skills");
       } else if (e.kind === "use") {
         if (k && k.status !== "waiting") { k.uses++; if (e.ok) k.successes++; }
         say(`used skill ${name}: ${e.message}`, Boolean(e.ok));
