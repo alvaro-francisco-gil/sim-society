@@ -12,7 +12,7 @@
  *   adventure mode;
  * - their own balance, role and period on the action bar; earnings and payments told in chat;
  * - zones marked by a fence of posts on their edge with coloured wool corners, since a person cannot
- *   see a zone otherwise.
+ *   see a zone otherwise; `!help` names each zone, its colour and the periods it is open in.
  *
  * It reads the world as it happens (chat, positions), so later sources of a person's actions (a
  * long-lived host, a web page, voice) feed the same actions in.
@@ -101,7 +101,8 @@ export class PeopleRules implements PeopleSide {
   private mode = new Map<string, string>();
   /** The commands that put back what the zone fences changed. */
   private unmark: string[] = [];
-  private legend = "";
+  /** The zones fenced, each with its corners' colour. */
+  private marked: { zone: string; colour: string }[] = [];
 
   constructor(private o: PeopleRulesOptions) { this.names = o.names; }
 
@@ -129,17 +130,27 @@ export class PeopleRules implements PeopleSide {
    * and returns the commands that undo them, run at end(); a zone it cannot build is left unmarked.
    */
   markZones(zones: Zone[], build: (boxes: Box[]) => string[], groundY: (x: number, z: number) => number): void {
-    const marked: string[] = [];
     zones.forEach((z, i) => {
       const colour = ZONE_COLOURS[i % ZONE_COLOURS.length];
       try {
         this.unmark.unshift(...build(zoneFence(z, `${colour}_wool`, groundY)));
-        marked.push(`${z.name} (${colour.replace("_", " ")} corners)`);
+        this.marked.push({ zone: z.name, colour: colour.replace("_", " ") });
       } catch (e) {
         this.o.log.event({ type: "setup", command: `fence zone ${z.name}`, output: `not marked: ${(e as Error).message}` });
       }
     });
-    this.legend = marked.join(", ");
+  }
+
+  /** The fenced zones, their colours and, when the timetable closes zones, the periods each is open in. */
+  private legend(): string {
+    const tt = this.inst?.inst.timetable ?? [];
+    const closes = tt.some((p) => p.open);
+    return this.marked.map(({ zone, colour }) => {
+      if (!closes) return `${zone} (${colour} corners)`;
+      const open = [...new Set(tt.filter((p) => !p.open || p.open.includes(zone)).map((p) => p.name))];
+      const when = open.length === new Set(tt.map((p) => p.name)).size ? "always open" : open.length ? `open in ${listed(open)}` : "never open";
+      return `${zone} (${colour} corners, ${when})`;
+    }).join(", ");
   }
 
   /** The commands that put back what the zone fences changed, last fence first. */
@@ -148,7 +159,7 @@ export class PeopleRules implements PeopleSide {
   ready(): void {
     for (const p of this.names) {
       this.tell(p, "You play by the same rules as the agents. Type !help for what you can do.", [button("help", "!help")]);
-      if (this.legend) this.tell(p, `Places: ${this.legend}.`);
+      if (this.marked.length) this.tell(p, `Places: ${this.legend()}.`);
       if (this.inst) this.tell(p, this.inst.briefFor(p));
       this.applyMode(p);
     }
@@ -192,7 +203,7 @@ export class PeopleRules implements PeopleSide {
   private help(name: string): void {
     const parts = [button("my money", "!money"), button("shop", "!shop"), button("pay someone", "!pay "), button("my role", "!role")];
     this.tell(name, "Talk in chat as usual, whisper with /msg <name> <text>. Commands:", parts);
-    if (this.legend) this.tell(name, `Places: ${this.legend}.`);
+    if (this.marked.length) this.tell(name, `Places: ${this.legend()}.`);
   }
 
   private role(name: string, choice?: string): void {
@@ -292,4 +303,9 @@ export class PeopleRules implements PeopleSide {
     for (const cmd of this.unmark) this.o.rcon(cmd);
     this.unmark = [];
   }
+}
+
+/** "a", "a and b", "a, b and c". */
+function listed(xs: string[]): string {
+  return xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`;
 }

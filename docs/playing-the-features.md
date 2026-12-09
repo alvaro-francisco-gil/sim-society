@@ -47,7 +47,9 @@ Agents never hear a line that starts with `!`.
   people still see it in their chat: vanilla Minecraft cannot hold a message back.
 - **Zones.** Each zone's edge is fenced while you play: an oak fence post on every other block, so
   you and the agents walk through the gaps, and a wool post two blocks high at each corner in the
-  zone's colour (hall red, yard lime; the order is the scenario's; `!help` repeats it). A zone with a
+  zone's colour (hall red, yard lime; the order is the scenario's). `!help` repeats it with the periods
+  each zone is open in, so you know when its fence means closed: `hall (red corners, open in lecture),
+  yard (lime corners, open in market)` (Álvaro, 2026-12-09). A zone with a
   building has no fence: its walls are its edge. Walk into a closed zone and you are moved back to
   where you stood a second before. If you were inside when it closed, you may stay, as an agent may.
   The fences come down when the run ends; they are put up and taken down with the buildings' code
