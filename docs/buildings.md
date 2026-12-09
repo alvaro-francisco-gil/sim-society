@@ -136,8 +136,9 @@ on the centre). Same Place line, same log.
 buildings. `place-none.json` is the field with `describe` off, D-place's no-description control: no Place
 line at all. All four are D-place experiment 1's society: 10 coins each and the `pay` action at any distance
 (no radius, so a big room does not make paying harder), no earning rules, no timetable (free time), 600 s, with
-steps enough (1,000 per agent) that the clock ends the run, not the step count: at 60 steps, Qwen3-4B runs ended
-after 47 to 327 s, so runs differed in length. `tests/buildings.test.ts` holds them identical but for zones and buildings. Plumbing checks,
+steps enough (1,400 per agent) that the clock ends the run, not the step count. In the text twin every step costs at
+least the model call's 450 ms, so 1,400 steps outlast 600 s whatever the agents do; at 1,000, two Qwen3-4B runs
+whose agents only talked ran out of steps at 470 and 490 s (at 60, runs ended after 47 to 327 s). `tests/buildings.test.ts` holds them identical but for zones and buildings. Plumbing checks,
 not experiments.
 
     pnpm sim run scenarios/place-hall.json --setting text --backend scripted
