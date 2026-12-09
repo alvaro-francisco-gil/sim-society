@@ -17,6 +17,7 @@ from pathlib import Path
 import peft
 import torch
 import transformers
+from huggingface_hub import try_to_load_from_cache
 from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
 from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
@@ -32,6 +33,12 @@ def encode(tok, example, max_len):
     if len(p) + len(c) > max_len:
         return None
     return torch.tensor([p + c]), len(c)
+
+
+def base_revision(base):
+    """The Hub commit of the base's weights in the local cache (transformers 5 no longer sets config._commit_hash)."""
+    cached = try_to_load_from_cache(base, "config.json")
+    return Path(cached).parent.name if isinstance(cached, str) else None
 
 
 def reply_loss(model, ids, k):
@@ -71,6 +78,9 @@ def main():
         ),
         dtype=torch.bfloat16,
         device_map={"": 0},
+        # transformers 5 otherwise fetches compiled kernels from the Hub at load time: a network
+        # dependency, code that is not in uv.lock, and a failure offline.
+        use_kernels=False,
     )
     model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
     model = get_peft_model(
@@ -128,7 +138,7 @@ def main():
         "peakGpuMemoryGiB": round(torch.cuda.max_memory_allocated() / 2**30, 2),
         "trainSeconds": round(time.time() - t1, 1),
         "totalSeconds": round(time.time() - t0, 1),
-        "baseRevision": getattr(model.config, "_commit_hash", None),
+        "baseRevision": base_revision(a.base),
         "versions": {"torch": torch.__version__, "transformers": transformers.__version__, "peft": peft.__version__},
     }
     (out / "train.json").write_text(json.dumps(metrics, indent=2) + "\n")
