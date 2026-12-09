@@ -409,6 +409,9 @@ export class MinecraftBody {
       case "pay":
       case "buy": // the runner's economy handles these (src/sim/economy.ts); a body has no money
         return { ok: false, message: "there is no money here" };
+      case "save_skill":
+      case "use_skill":
+        throw new Error("skills are kept by the runner, not the body");
       case "eat": {
         const item = this.mc.itemsByName[a.item];
         if (!item || this.count(a.item) < 1) throw new Error(`you have no ${a.item}`);

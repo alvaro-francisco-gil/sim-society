@@ -13,6 +13,7 @@ import { drawPopulation, Population, populationProblems } from "./population.js"
 import { Institution, institutionProblems } from "./institution.js";
 import { Lives, livesProblems } from "./lives.js";
 import { StreamConfig } from "../agent/memory-stream.js";
+import { SkillsConfig } from "../agent/skills.js";
 
 /** A scenario: who lives in the world, what they are told, how the world is set up, the budget. */
 export const Scenario = z.object({
@@ -67,6 +68,8 @@ export const Scenario = z.object({
     temperature: z.number().min(0).max(2).default(0.7),
     /** A memory stream with retrieval and reflection (src/agent/memory-stream.ts, docs/memory.md). */
     stream: StreamConfig.optional(),
+    /** A skill library: procedures that worked, saved and reused (src/agent/skills.ts, docs/memory.md). */
+    skills: SkillsConfig.optional(),
   }).default({ memorySteps: 8, temperature: 0.7 }),
   actionTimeoutSeconds: z.number().min(5).default(60),
   /** The actions agents are offered; all when absent. A scenario with no chest leaves out the

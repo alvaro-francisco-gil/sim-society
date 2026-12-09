@@ -20,10 +20,13 @@ export function helloPolicy(): ScriptedBackend {
     '{"action":"collect","block":"oak_log","count":2}',
     '{"action":"wait","seconds":3}',
   ];
-  const steps = new Map<string, number>(); // the system prompt names the agent
+  // Per agent, by the name its system prompt opens with: the rest of the prompt changes from step to step
+  // when the mind recalls memories (docs/memory.md).
+  const steps = new Map<string, number>();
   return new ScriptedBackend("hello-collect-wait", (req) => {
-    const n = steps.get(req.system) ?? 0;
-    steps.set(req.system, n + 1);
+    const me = /^You are (\w+),/.exec(req.system)?.[1] ?? req.system;
+    const n = steps.get(me) ?? 0;
+    steps.set(me, n + 1);
     return policy[n % policy.length];
   });
 }

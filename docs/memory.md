@@ -94,3 +94,67 @@ Off by default. With it, the mind keeps a stream of memories and recalls some of
   one off topic, and since recalled memories count as fresh again, the fresh ones keep winning (a test shows it).
 - **Recency by steps, not game time.** Steps are the same in the text twin and Minecraft, and go on across a
   life's runs.
+
+## The skill library (after Voyager)
+
+    "mind": { "skills": {} }
+
+Off by default. With it, every agent is offered two more actions, in every phase and role (as an economy's `pay`
+and `buy` are). Code: `src/agent/skills.ts`, the runner's `saveSkill` and `useSkill` in `src/sim/run.ts`; tests:
+`tests/skills.test.ts`. Paper: `docs/knowledge/papers/wang-2023-voyager.md`.
+
+- **`save_skill`** `{"name": "lay-the-row", "description": "...", "steps": 3}` keeps the agent's last 3 actions in
+  this run as a skill. **The world verifies it, not the model**: it is saved only if every one of those actions got a
+  successful result from the world, at least one of them changed the world (`CHANGES_WORLD` in
+  `src/agent/actions.ts`: collect, give, craft, place, eat, store, take, place_at, place_pattern, pay, buy), and all
+  are actions a body runs (no notes, money or skills inside a skill). Otherwise it is refused with the reason. The
+  world's answers are kept with the skill as its `evidence`. Saving takes the time a note does. A name saved again
+  replaces the skill.
+- **`use_skill`** `{"name": "lay-the-row"}` runs the skill's actions in order, each checked by the institution,
+  executed by the body and logged as the agent's own `action` and `result` (with `skill` and `skillStep`), so the
+  judge counts what was really done; it stops at the first that fails. The use itself is an `action` and its outcome
+  a `skill` event (`kind: "use"`); a save is a `skill` event (`kind: "save"`) with the skill. Each skill counts its
+  `uses` and `successes`.
+- **Bounded prompt.** The skills most relevant to the moment (BM25 on name, description and steps; then the most
+  successful) are listed in the system prompt with their steps, within `promptTokens` (150), and the rest counted.
+  At most `maxSkills` (30): past that the least successful, oldest first, is dropped. At most `maxSteps` (12)
+  actions in one skill.
+- **With a life**, skills are kept with it and offered from the first step of the next run.
+
+### In a task that grades its goal: the test backs it up
+
+In the teaching and diffusion tasks (teach-skill, a diffusion, a chain: anything whose setup event carries the
+`pattern` a test pad is graded against), "the world accepted every action" is not enough: a pattern laid wrong is
+laid successfully. There **a skill counts as working only if the test backs it up** (Álvaro, 2026-12-09). Code:
+`src/sim/skill-grades.ts`; everywhere else the rule above holds unchanged.
+
+- **What is graded.** The slots the skill's actions lay (`place_at`'s slot, `place_pattern`'s non-`empty` blocks;
+  the last laid wins). The verdict comes from the world's own events in the log, as the economy's payouts do: the
+  `test` event for that agent, in the phase the skill's pad actions were done in, and the judge's `scoreTest`.
+- **Backed up means exact on its own slots.** Every slot the skill laid must read, on the graded pad, as the skill
+  laid it, and be the pattern's block there. Why not the whole pad above chance: a pad 3 slots of 9 right passes
+  chance with 4 kinds while 6 slots are wrong, which is the very case to stop; and why not the whole pad exact: a
+  skill that lays slots 1 to 3 right is right even if the agent then gets slot 7 wrong. A skill is a fixed sequence,
+  so a wrong slot would be laid wrong at every use: one is enough to refuse it. A slot overwritten after the skill
+  laid it refuses it too: the graded pad no longer shows what the skill did.
+- **Pending until the grade arrives.** A test's pad is read when its phase ends, after the agent's last action, so
+  a skill saved during a test cannot be graded yet: it waits, pending, not listed in the prompt and not usable
+  (`use_skill` says it waits), and is kept or dropped when the test event comes. Refusing every save before the
+  grade instead would refuse the moment a skill is made. A skill whose phase ends with no test for its agent (a
+  teacher's demonstration on the practice pad, an agent a branch removed) is dropped; so is one still waiting when
+  the run ends. A pending skill is never kept with a life.
+- **Refused at once**: a skill none of whose actions lays on a pad ("here a skill counts only if a test backs it
+  up"), and one whose pad actions span two phases (one test grades one pad).
+- **Logged**: the save is a `skill` event with `pending: true` and the steps; the verdict a `skill` event with
+  `kind: "verified"` or `"refused"`, `why`, and `grade` (`test`, the skill's `slots` from 1, how many of them are
+  `right`, and the whole pad's `padRight` of `padSlots`). A kept skill carries its `grade`. The agent is told the
+  verdict at its next step, in the skills section of its prompt.
+- **What it reveals.** Being told a skill was kept, or not, tells the agent whether those slots were right: in a
+  teach-skill run that is feedback on the pre-test. A run with a skill library in a graded task is a different
+  condition from one without.
+
+### What a skill is not
+
+A program with parameters, as Voyager's are. **Skills stay fixed sequences of actions for now, with no parameters**
+(Álvaro, 2026-12-09): one that walks to coordinates or places in slot 3 does exactly that again. Outside a graded
+task, "worked" means the world accepted every action, not that a goal was met.

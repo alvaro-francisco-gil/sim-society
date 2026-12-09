@@ -120,7 +120,8 @@ export class TextWorld {
       t: this.now(),
       bodies: this.bodies.map((b) => b.state()),
       pads: pads.map((p) => ({ name: p.name, slots: p.read() })),
-      grove: this.grove?.slots.map((s) => ({ ...s })),
+      // A claim's end in run time, as t is: the clock's own time starts at the wall clock, so differs between a run and its branch.
+      grove: this.grove?.slots.map((s) => ({ ...s, ...(s.claimedUntil !== undefined ? { claimedUntil: s.claimedUntil - this.t0 } : {}) })),
       places: this.places.map((p) => ({ ...p })),
       hearing: this.hearing,
     };
