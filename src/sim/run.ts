@@ -121,7 +121,10 @@ export interface RunControl {
 
 export interface AgentSummary {
   name: string; steps: number; actions: Record<string, number>; failedActions: number;
-  noDecision: number; llmCalls: number; llmMs: number; inputTokens: number; outputTokens: number;
+  noDecision: number;
+  /** Steps whose model call was refused or failed (a prompt past the served context, a server gone): no action. */
+  llmErrors: number;
+  llmCalls: number; llmMs: number; inputTokens: number; outputTokens: number;
   finalInventory: Record<string, number>;
 }
 
@@ -234,9 +237,9 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const skills = s.mind.skills ? new SkillLibrary(s.mind.skills, kept.skills as SkillsState | undefined) : undefined;
     const parts: MindPart[] = [...(s.mind.stream ? [new MemoryStream(s.mind.stream, kept.stream as StreamState | undefined)] : []), ...(skills ? [skills] : [])];
     const mind = new LlmMind(o.wrapBackend ? o.wrapBackend(body.name, own) : own, {
-      persona, world: s.world, memorySteps: s.mind.memorySteps, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: withActions(s.actions, alwaysOffered), notebook, parts,
+      persona, world: s.world, memorySteps: s.mind.memorySteps, heardChars: s.mind.heardChars, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: withActions(s.actions, alwaysOffered), notebook, parts,
     });
-    const sum: AgentSummary = { name: body.name, steps: 0, actions: {}, failedActions: 0, noDecision: 0, llmCalls: 0, llmMs: 0, inputTokens: 0, outputTokens: 0, finalInventory: {} };
+    const sum: AgentSummary = { name: body.name, steps: 0, actions: {}, failedActions: 0, noDecision: 0, llmErrors: 0, llmCalls: 0, llmMs: 0, inputTokens: 0, outputTokens: 0, finalInventory: {} };
     // Probes at set times fall due here, and are asked at the agent's next step.
     const due = probes.filter((p) => !p.agents || p.agents.includes(body.name))
       .flatMap((p) => probeTimes(p, s.budget.seconds * 1000).map((t) => ({ t, probe: p })))
@@ -366,6 +369,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
         log.event({ type: "observation", agent: body.name, step: sum.steps, observation: obs });
         let decided;
         try { decided = await mind.decide(obs); } catch (e) {
+          sum.llmErrors++;
           log.event({ type: "error", agent: body.name, step: sum.steps, where: "llm", message: (e as Error).message });
           a.last = { ok: false, message: "you hesitated and did nothing" };
           await clock.think([1]); // a failed call still took a call's time

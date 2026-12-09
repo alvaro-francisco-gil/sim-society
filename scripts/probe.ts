@@ -34,6 +34,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { freemem, homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { wholeNumber } from "../src/sim/args.js";
 
 export interface ProbeModel { label: string; backend: string; env?: Record<string, string>; args?: string[] }
 export interface ProbeGrid {
@@ -44,6 +45,8 @@ export interface Cell { key: string; setting: string; model: ProbeModel; set: st
 export interface RunNumbers {
   dir: string; students: number; post?: number; exactPost?: number; shiftedPost?: number; pre?: number;
   probes: Record<string, number>;
+  /** Steps whose model call was refused or failed: an agent that went silent part way. */
+  modelErrors?: number;
   error?: string;
 }
 
@@ -71,11 +74,13 @@ export function runNumbers(dir: string): RunNumbers {
   // A run whose agents never got a model reply still ends and is graded (empty pads, all zeros):
   // that is the model server gone, not a result (2026-12-09: a probe reported 0.00 everywhere).
   const sumPath = join(dir, "summary.json");
+  let modelErrors = 0;
   if (existsSync(sumPath)) {
-    const sum = JSON.parse(readFileSync(sumPath, "utf8")) as { agents?: { llmCalls?: number; steps?: number }[] };
+    const sum = JSON.parse(readFileSync(sumPath, "utf8")) as { agents?: { llmCalls?: number; steps?: number; llmErrors?: number }[] };
     const steps = (sum.agents ?? []).reduce((a, x) => a + (x.steps ?? 0), 0);
     const calls = (sum.agents ?? []).reduce((a, x) => a + (x.llmCalls ?? 0), 0);
     if (steps > 0 && calls === 0) return { dir, students: 0, probes: {}, error: "no model call succeeded: is the model server up?" };
+    modelErrors = (sum.agents ?? []).reduce((a, x) => a + (x.llmErrors ?? 0), 0);
   }
   const t = judge.teaching?.mean;
   const probes: Record<string, number[]> = {};
@@ -91,7 +96,7 @@ export function runNumbers(dir: string): RunNumbers {
     }
   }
   return {
-    dir, students: t?.n ?? 0, post: t?.post, exactPost: t?.exactPost, shiftedPost: t?.shiftedPost, pre: t?.pre,
+    dir, students: t?.n ?? 0, ...(modelErrors ? { modelErrors } : {}), post: t?.post, exactPost: t?.exactPost, shiftedPost: t?.shiftedPost, pre: t?.pre,
     probes: Object.fromEntries(Object.entries(probes).map(([k, xs]) => [k, xs.reduce((a, b) => a + b, 0) / xs.length])),
   };
 }
@@ -180,8 +185,7 @@ async function main(): Promise<void> {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { parallel: { type: "string" } } });
   const path = positionals[0];
   if (!path) { console.log("usage: pnpm probe <grid.json> [--parallel N]   (the format is at the top of scripts/probe.ts)"); process.exit(2); }
-  const parallel = values.parallel === undefined ? defaultParallel() : Number(values.parallel);
-  if (!Number.isInteger(parallel) || parallel < 1) throw new Error(`--parallel is a whole number from 1, not ${values.parallel}`);
+  const parallel = values.parallel === undefined ? defaultParallel() : wholeNumber("--parallel", values.parallel, 1);
   const g = JSON.parse(readFileSync(path, "utf8")) as ProbeGrid;
   const home = (process.env.SIM_HOME ?? "~/.cache/sim-society").replace(/^~(?=\/|$)/, homedir());
   const lock = join(home, "server.lock");
@@ -196,7 +200,7 @@ async function main(): Promise<void> {
   }
   console.log(`${all.length} cells × ${seeds.length} seeds = ${jobs.length} runs; text runs ${parallel} at a time`);
   const print = inOrder<RunNumbers>((i, r) => console.log(`  ${jobs[i].cell.key} seed ${jobs[i].seed}: ${r.error
-    ? `failed: ${r.error}` : `post ${f2(r.post ?? NaN)}, exact ${f2(r.exactPost ?? NaN)} (${r.dir})`}`));
+    ? `failed: ${r.error}` : `post ${f2(r.post ?? NaN)}, exact ${f2(r.exactPost ?? NaN)}${r.modelErrors ? `, ${r.modelErrors} steps without a model reply` : ""} (${r.dir})`}`));
   const task = (i: number) => async (): Promise<RunNumbers> => {
     const { cell, seed } = jobs[i];
     // One Node process per run (no pnpm or tsx wrapper processes): RAM is what limits --parallel.

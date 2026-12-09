@@ -400,6 +400,11 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
   replay's timeline has insights, skills and lives; a section shows what each agent keeps: its life and age, its
   skills with their verdicts and grades (those its life brought included), its insights. For that the log now
   carries a reflection's insights (`stored`) and each life's start (`life`, `kind: "start"`, what it brings).
+- **Heard lines bounded, model errors counted** (2026-12-10; Álvaro: "go"). A listener's prompt outgrew the
+  served context and 992 later calls were refused while the summary said "0 without a decision". Now
+  `mind.heardChars` (1,500) bounds what one observation shows of what was heard, older lines counted; runs
+  recorded before it replay uncapped; `llmErrors` counts refused calls per agent (`docs/text-twin.md`, Scale).
+  `pnpm sim run` refuses a seed, `--repeat` or `LLM_CONCURRENCY` that is not a whole number (`src/sim/args.ts`).
 
 ## Decisions
 

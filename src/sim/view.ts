@@ -48,6 +48,8 @@ export interface ViewData {
   /** Probe answers (src/sim/probes.ts), and how often each agent pressed its name tag's button. */
   selfReports: { probe: string; trigger: string; agent: string; answer: string; why: string }[];
   presses: Record<string, number>;
+  /** Steps whose model call was refused or failed, per agent, from the log: an agent silenced by them shows. */
+  modelErrors: Record<string, number>;
   judge: unknown;
   /** analysis.json: attention, rhythm, the spread of a skill (src/analysis/), when present. */
   analysis?: unknown;
@@ -194,6 +196,7 @@ export function viewData(runDir: string): ViewData {
   const pending = new Map<string, Record<string, unknown>>();
   const selfReports: ViewData["selfReports"] = [];
   const presses: Record<string, number> = {};
+  const modelErrors: Record<string, number> = {};
   const keeps = mindsReader(manifest, lines);
   for (const e of events) {
     if (e.type === "life" || e.type === "memory" || e.type === "skill") keeps.read(e);
@@ -233,7 +236,10 @@ export function viewData(runDir: string): ViewData {
       if (e.kind === "roles") lines.push({ t: e.t, kind: "world", text: `roles: ${Object.entries(e.roles as Record<string, string>).map(([a, r]) => `${a} ${r}`).join(", ")}` });
       else if (e.kind === "period") lines.push({ t: e.t, kind: "phase", text: `period: ${e.name}${e.open ? `, open: ${(e.open as string[]).join(", ") || "none"}` : ""}` });
       // A refusal shows as its action's failed result, with the rule's message.
-    } else if (e.type === "error") lines.push({ t: e.t, agent: e.agent, kind: "error", text: String(e.message) });
+    } else if (e.type === "error") {
+      lines.push({ t: e.t, agent: e.agent, kind: "error", text: String(e.message) });
+      if (e.where === "llm" && e.agent) modelErrors[e.agent] = (modelErrors[e.agent] ?? 0) + 1;
+    }
   }
   const pairs = new Map<string, number>(), scanTimes = new Set<string>();
   for (const r of csvRows(join(runDir, "beacons.csv"))) {
@@ -253,7 +259,7 @@ export function viewData(runDir: string): ViewData {
   const endT = events.reduce((m, e) => Math.max(m, e.t), 0); // no spread: a long run of 100 agents has more events than a call takes arguments
   return {
     runId: manifest.runId ?? runDir.split("/").pop(), scenario: manifest.scenarioId ?? "", description: manifest.scenario?.description ?? "",
-    backend: manifest.backend ?? "", endT, agents, tracks, cameras: cameras(tracks, endT, [...zones, ...areas]), lines, zones, areas, scans: scanTimes.size, selfReports, presses,
+    backend: manifest.backend ?? "", endT, agents, tracks, cameras: cameras(tracks, endT, [...zones, ...areas]), lines, zones, areas, scans: scanTimes.size, selfReports, presses, modelErrors,
     contacts: [...pairs].map(([k, n]) => { const [a, b] = k.split("|"); return { a, b, n }; }),
     judge, dev, groups, minds: keeps.minds,
     ...(manifest.lives ? { lives: { id: manifest.lives.id, start: manifest.lives.start, saves: manifest.lives.saves } } : {}),
@@ -399,8 +405,8 @@ $("netnote").textContent=D.scans?D.contacts.length+" pairs met, from "+D.scans+"
 // Judge: per-agent table of the plain numbers, then the rest as text.
 (function(){const j=D.judge;const box=$("judge");if(!j){box.textContent="No judge.json in this run.";return}
  const ag=j.agents||{};const names=Object.keys(ag);if(names.length){const cols=["steps","failedActions","noDecision","given","received","finalItems"];
-  const tb=document.createElement("table");tb.innerHTML="<tr><th>agent</th>"+cols.map(c=>"<th>"+c+"</th>").join("")+"<th>messages</th></tr>";
-  for(const n of names){const r=ag[n];const tr=document.createElement("tr");tr.innerHTML="<td></td>"+cols.map(c=>"<td>"+(r[c]??"")+"</td>").join("")+"<td>"+(r.messages?r.messages.public+" public, "+r.messages.private+" private":"")+"</td>";tr.firstChild.textContent=n;tb.append(tr)}box.append(tb)}
+  const tb=document.createElement("table");tb.innerHTML="<tr><th>agent</th>"+cols.map(c=>"<th>"+c+"</th>").join("")+"<th>messages</th><th>model errors (log)</th></tr>";
+  for(const n of names){const r=ag[n];const tr=document.createElement("tr");tr.innerHTML="<td></td>"+cols.map(c=>"<td>"+(r[c]??"")+"</td>").join("")+"<td>"+(r.messages?r.messages.public+" public, "+r.messages.private+" private":"")+"</td><td>"+(D.modelErrors[n]||0)+"</td>";tr.firstChild.textContent=n;tb.append(tr)}box.append(tb)}
  const rest={...j};delete rest.agents;const pre=document.createElement("pre");pre.textContent=JSON.stringify(rest,null,1);box.append(pre)})();
 // Self-report: one row per probe and moment, one column per agent; the reason on hover.
 (function(){const box=$("self");const rs=D.selfReports;const np=Object.values(D.presses).reduce((a,b)=>a+b,0);

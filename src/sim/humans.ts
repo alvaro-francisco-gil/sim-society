@@ -76,7 +76,7 @@ export class HumanRecorder {
 
   constructor(private o: HumanRecorderOptions) {
     for (const h of o.humans) {
-      this.sums.set(h, { name: h, steps: 0, actions: {}, failedActions: 0, noDecision: 0, llmCalls: 0, llmMs: 0, inputTokens: 0, outputTokens: 0, finalInventory: {} });
+      this.sums.set(h, { name: h, steps: 0, actions: {}, failedActions: 0, noDecision: 0, llmErrors: 0, llmCalls: 0, llmMs: 0, inputTokens: 0, outputTokens: 0, finalInventory: {} });
       this.status.set(h, { health: 20, food: 20, inventory: {} });
     }
   }

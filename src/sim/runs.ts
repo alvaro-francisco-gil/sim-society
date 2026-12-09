@@ -26,6 +26,8 @@ export interface RunRow {
   seed?: number;
   steps?: number;
   failedShare?: number;
+  /** Steps whose model call was refused or failed (summary.json; runs before 2026-12-10 do not count them). */
+  modelErrors?: number;
   messages?: number;
   gifts?: number;
   inequality?: number;
@@ -90,7 +92,11 @@ export function runRow(dir: string, id = dir.split("/").filter(Boolean).at(-1)!)
       row.seed = manifest.seed;
       row.dirty = manifest.code?.dirty;
     }
-    if (summary) row.seconds = round(summary.seconds, 1);
+    if (summary) {
+      row.seconds = round(summary.seconds, 1);
+      const errs = (summary.agents ?? []).filter((a: any) => a.llmErrors !== undefined);
+      if (errs.length) row.modelErrors = errs.reduce((n: number, a: any) => n + a.llmErrors, 0);
+    }
     if (judge?.agents) {
       const as = Object.values(judge.agents) as any[];
       row.steps = as.reduce((n, a) => n + (a.steps ?? 0), 0);
@@ -185,9 +191,9 @@ __CHART_JS__
 const ROWS = __DATA__;
 const COLS = [
  ["pick","✓"],["id","run"],["date","date"],["scenario","scenario"],["setting","setting"],["models","models"],["agents","agents"],
- ["seconds","s"],["steps","steps"],["failedShare","failed"],["messages","msgs"],["gifts","gifts"],["inequality","gini"],
+ ["seconds","s"],["steps","steps"],["failedShare","failed"],["modelErrors","model errs"],["messages","msgs"],["gifts","gifts"],["inequality","gini"],
  ["commonsFinal","grove"],["tPre","pre"],["tPost","post"],["tGain","gain"],["tExact","exact"],["money","money"],["probes","probes"],["refused","refused"]];
-const NUM = new Set(["agents","seconds","steps","failedShare","messages","gifts","inequality","commonsFinal","tPre","tPost","tGain","tExact","probes","refused"]);
+const NUM = new Set(["agents","seconds","steps","failedShare","modelErrors","messages","gifts","inequality","commonsFinal","tPre","tPost","tGain","tExact","probes","refused"]);
 for (const r of ROWS) { if (r.teaching) { r.tPre=r.teaching.pre; r.tPost=r.teaching.post; r.tGain=r.teaching.gain; r.tExact=r.teaching.exactPost; } }
 const lifeIds = (r) => [...new Set((r.lives || []).map(l => l.split("/")[0]))];
 let sortKey = "date", dir = -1;
@@ -204,6 +210,7 @@ function cell(r, k) {
   if (k === "pick") return r.trend ? '<input type="checkbox" data-id="' + esc(r.id) + '"' + (picked.has(r.id) ? " checked" : "") + '>' : "";
   if (k === "id") return r.view ? '<a href="' + esc(r.view) + '">' + esc(v) + '</a>' : esc(v);
   if (k === "models") return esc((v || []).map(m => m.replace(/^openai:/, "")).join(", ")) + (r.humans && r.humans.length ? ' <span class="warn">+ human ' + esc(r.humans.join(", ")) + '</span>' : "");
+  if (k === "modelErrors" && v) return '<span class="warn">' + esc(v) + '</span>';
   if (k === "commonsFinal" && v !== undefined) return esc(v) + (r.collapsed ? ' <span class="warn">collapsed</span>' : "");
   if (k === "money" && v) return esc(v.total + " " + v.currency) + ' <small>(earned ' + esc(v.earned) + ', paid ' + esc(v.paid) + ', bought ' + esc(v.bought) + ', gini ' + esc(v.gini) + ')</small>';
   if (k === "probes" && v) return esc(v) + ' <small>' + esc(Object.entries(r.probeMeans).map(([p, m]) => p + " " + m).join(", ")) + '</small>';
