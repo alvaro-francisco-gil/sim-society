@@ -54,7 +54,7 @@ const DOCS: [ActionName, string][] = [
   ["pay", '{"action":"pay","player":"<name>","amount":3}         give some of your money to a player'],
   ["buy", '{"action":"buy","item":"<item>"}                    buy something the World sells, with your money'],
   ["press",'{"action":"press"}                                 press the button on your name tag when something moves you'],
-  ["save_skill", '{"action":"save_skill","name":"lay-the-row","description":"...","steps":3}   save your last 3 actions as a skill to run again later; kept only if they all worked and changed the world'],
+  ["save_skill", '{"action":"save_skill","name":"lay-the-row","description":"...","steps":3}   save your last 3 actions as a skill to run again later; kept only if they all worked and changed the world (on a tested pad: only if the test shows them right)'],
   ["use_skill", '{"action":"use_skill","name":"lay-the-row"}          run a skill you saved: its actions in order, stopping at the first that fails'],
 ];
 

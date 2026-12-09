@@ -14,6 +14,7 @@ import { RunLog } from "./log.js";
 import { SelfReport, probeTimes, writeSelfReports } from "./probes.js";
 import { Demeanours, MOOD_PROBE_ID, moodProbe } from "./mood.js";
 import { Scenario } from "./scenario.js";
+import { SkillGrades } from "./skill-grades.js";
 import { InstitutionRules, timetablePhases } from "./institution.js";
 import { LifeState, RunLives } from "./lives.js";
 import type { Zone } from "../world/beacons.js";
@@ -192,6 +193,13 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   // Survey probes, and mood reports as one more (src/sim/mood.ts); with visible mood, others see each agent's last report.
   const probes = [...s.probes, ...(s.mood ? [moodProbe(s.mood)] : [])];
   const looks = new Demeanours();
+  // In a task that grades its goal, a skill waits for the test that backs it up (src/sim/skill-grades.ts).
+  const grades = s.mind.skills ? SkillGrades.forRun(log, (v) => {
+    const a = agents.find((x) => x.body.name === v.agent);
+    a?.skills?.resolve(v.name, v.kept, v.why, v.grade);
+    log.event({ type: "skill", agent: v.agent, step: a?.sum.steps, kind: v.kept ? "verified" : "refused", name: v.name, why: v.why, ...(v.grade ? { grade: v.grade } : {}) });
+  }) : undefined;
+  const did = (action: Action, r: ActionResult): Done => ({ action, ok: r.ok, message: r.message, ...(grades ? { period: grades.period } : {}) });
   // Every agent's mind, notebook and tally live for the whole run, across phases.
   const agents = o.bodies.map((body, idx) => {
     const persona = s.agents.find((a) => a.name === body.name)!;
@@ -261,13 +269,18 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   const saveSkill = async (a: Agent, action: Extract<Action, { action: "save_skill" }>, until: number): Promise<ActionResult> => {
     if (!a.skills) return { ok: false, message: "you keep no skills here" };
     await clock.sleep(Math.max(0, Math.min(NOTE_MS, until - clock.now())));
-    const r = a.skills.save(action.name, action.description, action.steps, a.done);
-    if (r.ok) log.event({ type: "skill", agent: a.body.name, step: a.sum.steps, kind: "save", skill: a.skills.get(action.name) });
+    const r = a.skills.save(action.name, action.description, action.steps, a.done, grades && ((last) => grades.check(last)));
+    if (!r.ok) return r;
+    if (grades) {
+      log.event({ type: "skill", agent: a.body.name, step: a.sum.steps, kind: "save", pending: true, name: action.name, steps: a.done.slice(-action.steps).map((d) => d.action) });
+      grades.submit(a.body.name, action.name, a.done.slice(-action.steps));
+    } else log.event({ type: "skill", agent: a.body.name, step: a.sum.steps, kind: "save", skill: a.skills.get(action.name) });
     return r;
   };
   /** use_skill: the skill's actions in order, each checked, run and logged as the agent's own, until one fails. */
   const useSkill = async (a: Agent, name: string, until: number): Promise<ActionResult> => {
     const k = a.skills?.get(name);
+    if (!k && a.skills?.isPending(name)) return { ok: false, message: `your skill ${name} still waits for your test; it can be used once the test backs it up` };
     if (!k) return { ok: false, message: `you have no skill called ${name}${a.skills?.skills.length ? `; yours: ${a.skills.skills.map((x) => x.name).join(", ")}` : ""}` };
     let last: ActionResult = { ok: true, message: "" }, i = 0;
     for (const step of k.steps) {
@@ -279,7 +292,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
       if (refusal) inst!.refused(a.body.name, step, refusal);
       last = refusal ? { ok: false, message: refusal.message } : await a.body.execute(step, timeout(until));
       log.event({ type: "result", agent: a.body.name, step: a.sum.steps, skill: name, skillStep: i, ...last });
-      a.done.push({ action: step, ok: last.ok, message: last.message });
+      a.done.push(did(step, last));
       if (!last.ok) break;
     }
     a.skills!.used(name, last.ok);
@@ -361,7 +374,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
         // A skill's steps were logged as actions with their results; its own outcome is a skill event.
         if (action.action === "use_skill") log.event({ type: "skill", agent: body.name, step: sum.steps, kind: "use", name: action.name, ...a.last });
         else log.event({ type: "result", agent: body.name, step: sum.steps, ...a.last });
-        if (action.action !== "save_skill" && action.action !== "use_skill") a.done.push({ action, ok: a.last.ok, message: a.last.message });
+        if (action.action !== "save_skill" && action.action !== "use_skill") a.done.push(did(action, a.last));
         if (a.done.length > 32) a.done.shift();
         if (action.action === "press" && a.last.ok) reports.push({ t: clock.now() - o.t0, agent: body.name, kind: "press" });
       }
@@ -423,6 +436,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   }
   if (probes.length || reports.length) writeSelfReports(log.dir, reports);
   bank?.end();
+  grades?.end();
   inst?.write(log.dir);
   for (const a of agents) {
     a.sum.finalInventory = a.body.observe(a.last).inventory;

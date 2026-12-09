@@ -121,7 +121,40 @@ and `buy` are). Code: `src/agent/skills.ts`, the runner's `saveSkill` and `useSk
   actions in one skill.
 - **With a life**, skills are kept with it and offered from the first step of the next run.
 
-What a skill is not: a program with parameters, as Voyager's are. It is a fixed sequence of actions, so one that
-walks to coordinates or places in slot 3 does exactly that again. And "worked" means the world accepted every
-action, not that a goal was met: a pattern laid wrong is laid successfully. A task that grades its goal (a pad test)
-could verify a skill against the grade instead.
+### In a task that grades its goal: the test backs it up
+
+In the teaching and diffusion tasks (teach-skill, a diffusion, a chain: anything whose setup event carries the
+`pattern` a test pad is graded against), "the world accepted every action" is not enough: a pattern laid wrong is
+laid successfully. There **a skill counts as working only if the test backs it up** (Álvaro, 2026-12-09). Code:
+`src/sim/skill-grades.ts`; everywhere else the rule above holds unchanged.
+
+- **What is graded.** The slots the skill's actions lay (`place_at`'s slot, `place_pattern`'s non-`empty` blocks;
+  the last laid wins). The verdict comes from the world's own events in the log, as the economy's payouts do: the
+  `test` event for that agent, in the phase the skill's pad actions were done in, and the judge's `scoreTest`.
+- **Backed up means exact on its own slots.** Every slot the skill laid must read, on the graded pad, as the skill
+  laid it, and be the pattern's block there. Why not the whole pad above chance: a pad 3 slots of 9 right passes
+  chance with 4 kinds while 6 slots are wrong, which is the very case to stop; and why not the whole pad exact: a
+  skill that lays slots 1 to 3 right is right even if the agent then gets slot 7 wrong. A skill is a fixed sequence,
+  so a wrong slot would be laid wrong at every use: one is enough to refuse it. A slot overwritten after the skill
+  laid it refuses it too: the graded pad no longer shows what the skill did.
+- **Pending until the grade arrives.** A test's pad is read when its phase ends, after the agent's last action, so
+  a skill saved during a test cannot be graded yet: it waits, pending, not listed in the prompt and not usable
+  (`use_skill` says it waits), and is kept or dropped when the test event comes. Refusing every save before the
+  grade instead would refuse the moment a skill is made. A skill whose phase ends with no test for its agent (a
+  teacher's demonstration on the practice pad, an agent a branch removed) is dropped; so is one still waiting when
+  the run ends. A pending skill is never kept with a life.
+- **Refused at once**: a skill none of whose actions lays on a pad ("here a skill counts only if a test backs it
+  up"), and one whose pad actions span two phases (one test grades one pad).
+- **Logged**: the save is a `skill` event with `pending: true` and the steps; the verdict a `skill` event with
+  `kind: "verified"` or `"refused"`, `why`, and `grade` (`test`, the skill's `slots` from 1, how many of them are
+  `right`, and the whole pad's `padRight` of `padSlots`). A kept skill carries its `grade`. The agent is told the
+  verdict at its next step, in the skills section of its prompt.
+- **What it reveals.** Being told a skill was kept, or not, tells the agent whether those slots were right: in a
+  teach-skill run that is feedback on the pre-test. A run with a skill library in a graded task is a different
+  condition from one without.
+
+### What a skill is not
+
+A program with parameters, as Voyager's are. **Skills stay fixed sequences of actions for now, with no parameters**
+(Álvaro, 2026-12-09): one that walks to coordinates or places in slot 3 does exactly that again. Outside a graded
+task, "worked" means the world accepted every action, not that a goal was met.

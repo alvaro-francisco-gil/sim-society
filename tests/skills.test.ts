@@ -8,9 +8,11 @@ import { Done, SkillLibrary, SkillsConfig, SkillsState } from "../src/agent/skil
 import type { CompletionRequest } from "../src/llm/backend.js";
 import { ScriptedBackend } from "../src/llm/scripted.js";
 import { runBranches } from "../src/sim/branch-run.js";
+import { diffusionSkill } from "../src/sim/diffusion.js";
 import type { LifeFile, LifeState } from "../src/sim/lives.js";
-import type { RunEvent } from "../src/sim/log.js";
+import { RunEvent, RunLog } from "../src/sim/log.js";
 import { Scenario } from "../src/sim/scenario.js";
+import { SkillGrades, Verdict } from "../src/sim/skill-grades.js";
 import { runInText } from "../src/sim/text-run.js";
 
 const obs = (over: Partial<Observation> = {}): Observation => ({
@@ -125,5 +127,111 @@ describe("a run with a skill library", () => {
     const [b] = await runBranches({ parentDir: parent.dir, atSeconds: 30, change: { remove: [], say: [], set: [] }, backend: villager(), runsDir });
     expect(b.divergences).toEqual([]);
     expect(b.checkpointSha256).toBe(parent.checkpointSha256);
+  });
+});
+
+describe("skills in a task that grades its goal", () => {
+  const place = (block: string, slot: number): Done["action"] => ({ action: "place_at", block, slot });
+  const pattern = ["red_wool", "blue_wool", "red_wool"];
+  /** A log with a diffusion's setup in it, and the grader listening to what follows. */
+  const graded = () => {
+    const log = new RunLog(mkdtempSync(join(tmpdir(), "skill-grades-")), 0, () => 0);
+    log.event({ type: "world", diffusion: "setup", pattern, kinds: 4 });
+    const verdicts: Verdict[] = [];
+    return { log, verdicts, g: SkillGrades.forRun(log, (v) => verdicts.push(v))! };
+  };
+  const at = (period: number, ...actions: Done["action"][]): Done[] => actions.map((action) => ({ action, ok: true, message: "done", period }));
+
+  it("keeps a skill only when every slot it laid reads right on the pad the test graded", () => {
+    const { log, verdicts, g } = graded();
+    log.event({ type: "phase", name: "test", agents: ["Ana", "Bob"], seconds: 30 });
+    g.submit("Ana", "good", at(1, place("red_wool", 1), place("blue_wool", 2)));
+    g.submit("Ana", "wrong", at(1, place("blue_wool", 3)));
+    g.submit("Bob", "overwritten", at(1, place("red_wool", 1)));
+    expect(verdicts).toEqual([]);
+    log.event({ type: "world", diffusion: "test", agent: "Ana", pad: ["red_wool", "blue_wool", "blue_wool"] });
+    log.event({ type: "world", diffusion: "test", agent: "Bob", pad: ["white_wool", "empty", "empty"] });
+    expect(verdicts).toEqual([
+      { agent: "Ana", name: "good", kept: true, why: "the test backs it up: the 2 slots it laid are right", grade: { test: "test", slots: [1, 2], right: 2, padRight: 2, padSlots: 3 } },
+      { agent: "Ana", name: "wrong", kept: false, why: "the test does not back it up: 0 of the 1 slots it laid are right", grade: { test: "test", slots: [3], right: 0, padRight: 2, padSlots: 3 } },
+      { agent: "Bob", name: "overwritten", kept: false, why: "when the test graded your pad, slot 1 no longer showed what the skill laid there" },
+    ]);
+  });
+
+  it("drops a skill whose phase ends with no test for its agent, and grades a late save by its own phase's test", () => {
+    const { log, verdicts, g } = graded();
+    log.event({ type: "phase", name: "lesson", agents: ["Tea"], seconds: 30 });
+    g.submit("Tea", "demo", at(1, place("red_wool", 1)));
+    log.event({ type: "phase", name: "test", agents: ["Ana"], seconds: 30 });
+    expect(verdicts.map((v) => [v.name, v.kept, v.why])).toEqual([["demo", false, "no test graded the pad it laid on"]]);
+    log.event({ type: "world", diffusion: "test", agent: "Ana", pad: pattern });
+    log.event({ type: "phase", name: "after", agents: ["Ana"], seconds: 30 });
+    g.submit("Ana", "late", at(2, place("red_wool", 1), place("blue_wool", 2), place("red_wool", 3)));
+    expect(verdicts.at(-1)).toMatchObject({ name: "late", kept: true });
+    g.submit("Ana", "unfinished", at(3, place("red_wool", 1)));
+    g.end();
+    expect(verdicts.at(-1)).toMatchObject({ name: "unfinished", kept: false, why: "no test graded the pad it laid on" });
+  });
+
+  it("refuses at once what no test can grade", () => {
+    const { log, g } = graded();
+    log.event({ type: "phase", name: "test", agents: ["Ana"], seconds: 30 });
+    expect(g.check(at(1, { action: "collect", block: "oak_log", count: 1 }))).toMatch(/none of those actions laid anything on a pad/);
+    expect(g.check([...at(0, place("red_wool", 1)), ...at(1, place("red_wool", 2))])).toMatch(/different phases/);
+    expect(g.check(at(1, { action: "place_pattern", blocks: ["empty", "blue_wool"] }))).toBeUndefined();
+  });
+
+  const names = ["Ana", "Bob"];
+  const s = (over: Record<string, unknown> = {}) => Scenario.parse({
+    id: "graded-skills", description: "Two villagers lay their pads and save what they laid.", world: "A village.",
+    agents: names.map((name) => ({ name, description: "" })),
+    diffusion: { holder: "Ana", seed: 3, level: 1, slots: 6, kinds: 4, mingleSeconds: 10, testSeconds: 60 },
+    budget: { seconds: 70, stepsPerAgent: 40 }, mind: { memorySteps: 4, temperature: 0, skills: {} }, ...over,
+  });
+  const { skill } = diffusionSkill(s().diffusion!, names);
+  const wrong = (slot: number) => (skill.pattern[slot - 1] === "red_wool" ? "blue_wool" : "red_wool");
+  const plans: Record<string, Record<string, unknown>[]> = {
+    Ana: [place(skill.pattern[0], 1), place(skill.pattern[1], 2), { action: "save_skill", name: "first-two", description: "the first two slots", steps: 2 },
+      { action: "use_skill", name: "first-two" }, place(wrong(3), 3), { action: "save_skill", name: "third", description: "slot three", steps: 1 }],
+    Bob: [place(skill.pattern[0], 1), { action: "save_skill", name: "one", description: "slot one", steps: 1 }, place(wrong(1), 1)],
+  };
+  /** Waits until its test, then follows its plan. */
+  const tested = () => {
+    const n: Record<string, number> = { Ana: 0, Bob: 0 };
+    return new ScriptedBackend("graded", (req: CompletionRequest) => {
+      const me = /You are (\w+),/.exec(req.system)![1];
+      if (!req.system.includes("TEST, ALONE")) return '{"action":"wait","seconds":3}';
+      return JSON.stringify(plans[me][n[me]++] ?? { action: "wait", seconds: 5 });
+    });
+  };
+
+  it("a branch replays a graded run with skills exactly", async () => {
+    const runsDir = join(mkdtempSync(join(tmpdir(), "skills-graded-branch-")), "runs");
+    const parent = await runInText({ scenario: s(), scenarioSha256: "x", backend: tested(), label: "t", seed: 0, runsDir, checkpointAtMs: 30_000 });
+    const [b] = await runBranches({ parentDir: parent.dir, atSeconds: 30, change: { remove: [], say: [], set: [] }, backend: tested(), runsDir });
+    expect(b.divergences).toEqual([]);
+    expect(b.checkpointSha256).toBe(parent.checkpointSha256);
+  });
+
+  it("in a run: a pad laid right is kept, laid wrong is refused, a pending skill cannot be used, and only kept skills go to the life", async () => {
+    const d = mkdtempSync(join(tmpdir(), "skills-graded-"));
+    const r = await runInText({ scenario: s({ lives: { id: "g" } }), scenarioSha256: "x", backend: tested(), label: "t", seed: 0, runsDir: join(d, "runs") });
+    const ev = events(r.dir);
+    const said = (who: string) => ev.filter((e) => e.type === "result" && e.agent === who && !e.skill).map((e) => e.message as string);
+    expect(said("Ana")).toContainEqual(expect.stringMatching(/^the skill first-two \(2 actions: place_at, place_at\) waits for your test/));
+    expect(ev.find((e) => e.type === "skill" && e.kind === "use")).toMatchObject({ name: "first-two", ok: false, message: "your skill first-two still waits for your test; it can be used once the test backs it up" });
+    const verdicts = ev.filter((e) => e.type === "skill" && (e.kind === "verified" || e.kind === "refused")).map((e) => [e.agent, e.name, e.kind, e.why]);
+    expect(verdicts).toEqual([
+      ["Ana", "first-two", "verified", "the test backs it up: the 2 slots it laid are right"],
+      ["Ana", "third", "refused", "the test does not back it up: 0 of the 1 slots it laid are right"],
+      ["Bob", "one", "refused", "when the test graded your pad, slot 1 no longer showed what the skill laid there"],
+    ]);
+    const kept = (who: string) => {
+      const life = JSON.parse(readFileSync(join(d, "lives", "g", who, "life.json"), "utf8")) as LifeFile;
+      return (JSON.parse(readFileSync(join(d, "lives", "g", who, "states", `${life.head}.json`), "utf8")) as LifeState).mind!.skills as SkillsState;
+    };
+    expect(kept("Ana").skills.map((k) => [k.name, k.grade])).toEqual([["first-two", { test: "test", slots: [1, 2], right: 2, padRight: 2, padSlots: 6 }]]);
+    expect(kept("Ana").pending).toBeUndefined();
+    expect(kept("Bob").skills).toEqual([]);
   });
 });
