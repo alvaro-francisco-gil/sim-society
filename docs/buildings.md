@@ -80,8 +80,8 @@ text); sand or gravel that the world generated over water or air, which falls on
 beside a pond at the plains spawn lost a few such sand blocks, 2026-12-09); leaves of a tree the footprint cut, which may decay
 during the run. Runs that must start identical use a saved world (below), as the e2e test does.
 
-Cost, measured on the 40 by 30 hall: 52 fill commands to build (2 s), about 1,000 to put back (40 s: each
-command is one `docker exec`).
+Cost, measured on the 40 by 30 hall over the one RCON connection: 52 fill commands to build (under 1 s), about
+1,000 to put back (about 1 s).
 
 ## A saved starting world
 
