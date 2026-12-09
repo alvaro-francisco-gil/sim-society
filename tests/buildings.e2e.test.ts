@@ -22,7 +22,7 @@ const scenario = Scenario.parse({
   zones: [{ name: "hall", x1: -6, z1: -5, x2: 5, z2: 4 }],
   buildings: { list: [{ zone: "hall", height: 6, floor: "stone", walls: "quartz_block", windows: 3, columns: { every: 4, block: "stone_bricks" }, door: { side: "south", width: 1 } }] },
   actions: ["wait"],
-  budget: { seconds: 40, stepsPerAgent: 5 },
+  budget: { seconds: 12, stepsPerAgent: 5 },
 });
 
 describe("a building in Minecraft", () => {
