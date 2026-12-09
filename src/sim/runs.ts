@@ -26,7 +26,7 @@ export interface RunRow {
   inequality?: number;
   commonsFinal?: number;
   collapsed?: boolean;
-  teaching?: { condition: string; pre: number; post: number; gain: number; exactPost: number; chance: number; n: number };
+  teaching?: { condition: string; pre: number; post: number; gain: number; exactPost: number; chance: number; n: number; shiftedPost?: number; shiftedChance?: number };
   /** The economy's end (economy.json): money held in all, its inequality, paid between agents. */
   money?: { currency: string; total: number; gini: number; earned: number; paid: number; bought: number };
   probes: number;
@@ -85,7 +85,7 @@ export function runRow(dir: string, id = dir.split("/").filter(Boolean).at(-1)!)
       row.inequality = judge.inequality;
       if (judge.grove?.final !== undefined) { row.commonsFinal = judge.grove.final; row.collapsed = judge.grove.collapsed; }
       const t = judge.teaching;
-      if (t?.mean) row.teaching = { condition: t.condition, pre: t.mean.pre, post: t.mean.post, gain: t.mean.gain, exactPost: t.mean.exactPost, chance: t.chance, n: t.mean.n };
+      if (t?.mean) row.teaching = { condition: t.condition, pre: t.mean.pre, post: t.mean.post, gain: t.mean.gain, exactPost: t.mean.exactPost, chance: t.chance, n: t.mean.n, ...(t.mean.shiftedPost !== undefined ? { shiftedPost: t.mean.shiftedPost, shiftedChance: t.shiftedChance } : {}) };
     }
     const econ = readJson(join(dir, "economy.json"));
     if (econ) row.money = { currency: econ.currency, total: econ.total, gini: econ.gini, earned: econ.earned ?? 0, paid: econ.paid ?? 0, bought: econ.bought ?? 0 };
@@ -171,6 +171,7 @@ function cell(r, k) {
   if (k === "commonsFinal" && v !== undefined) return esc(v) + (r.collapsed ? ' <span class="warn">collapsed</span>' : "");
   if (k === "money" && v) return esc(v.total + " " + v.currency) + ' <small>(earned ' + esc(v.earned) + ', paid ' + esc(v.paid) + ', bought ' + esc(v.bought) + ', gini ' + esc(v.gini) + ')</small>';
   if (k === "probes" && v) return esc(v) + ' <small>' + esc(Object.entries(r.probeMeans).map(([p, m]) => p + " " + m).join(", ")) + '</small>';
+  if (k === "tPost" && r.teaching && r.teaching.shiftedPost !== undefined) return esc(v) + ' <small>(shifted ' + esc(r.teaching.shiftedPost) + ', chance ' + esc(r.teaching.shiftedChance) + ')</small>';
   if (k === "tPre" && r.teaching) return esc(v) + ' <small>(' + esc(r.teaching.condition) + ', chance ' + esc(r.teaching.chance) + ')</small>';
   return v === undefined || v === null ? '<span class="muted">–</span>' : esc(v);
 }

@@ -113,7 +113,7 @@ describe("the economy in a run (text twin)", () => {
     });
     const pattern = skillFor(s.teach!).pattern;
     const backend = new ScriptedBackend("told", (req) => {
-      const pad = /your pad: (.*)/.exec(String(req.messages.at(-1)?.content ?? ""))?.[1];
+      const pad = /your pad: (?:.*?\. )?(slot 1 .*)/.exec(String(req.messages.at(-1)?.content ?? ""))?.[1];
       if (!pad || !req.system.includes("You are told the village's rule")) return '{"action":"wait","seconds":2}';
       const i = pad.split(", ").map((x) => x.split(" ")[2]).findIndex((b, k) => b !== pattern[k]);
       return i < 0 ? '{"action":"wait","seconds":3}' : JSON.stringify({ action: "place_at", block: pattern[i], slot: i + 1 });

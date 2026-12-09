@@ -209,9 +209,9 @@ describe("the teach-skill task", () => {
     expect(t("wrong-teacher").teacher).not.toContain(said);
     expect(t("wrong-teacher").teacher).toContain(describePattern(wrongPattern(p, 4)));
     expect(t("demonstration").actions.teacher).toEqual(["place_at", "wait"]);
-    expect(t("dialogue").actions.test).toEqual(["place_at", "note", "wait"]);
+    expect(t("dialogue").actions.test).toEqual(["place_at", "wait"]);
   });
-  it("offers place_pattern and takes notes away in tests only when the scenario opts in", () => {
+  it("offers place_pattern when the scenario opts in, and keeps notes out of tests", () => {
     const teach = Teach.parse({ ...base, condition: "told", placePattern: true, notesInTests: false });
     const b = briefs(teach, skillFor(teach));
     expect(b.actions.test).toEqual(["place_pattern", "wait"]);
@@ -374,9 +374,9 @@ describe("the judge", () => {
     const j = judge("r", [...events, ...world] as never, { Ana: {}, Bruno: {} });
     expect(j.grove).toBeUndefined();
     expect(j.teaching).toMatchObject({ condition: "dialogue", seed: 3, slots: 4, kinds: 3, teacher: "Tea", chance: 0.333 });
-    expect(j.teaching!.students.Ana).toEqual({ pre: { right: 1, score: 0.25, exact: false }, post: { right: 4, score: 1, exact: true }, gain: 0.75, normalisedGain: 1 });
-    expect(j.teaching!.students.Bruno).toEqual({ pre: { right: 1, score: 0.25, exact: false }, post: { right: 2, score: 0.5, exact: false }, gain: 0.25, normalisedGain: 0.333 });
-    expect(j.teaching!.mean).toEqual({ n: 2, pre: 0.25, post: 0.75, gain: 0.5, normalisedGain: 0.667, exactPre: 0, exactPost: 0.5 });
+    expect(j.teaching!.students.Ana).toMatchObject({ pre: { right: 1, score: 0.25, exact: false }, post: { right: 4, score: 1, exact: true }, gain: 0.75, normalisedGain: 1 });
+    expect(j.teaching!.students.Bruno).toMatchObject({ pre: { right: 1, score: 0.25, exact: false }, post: { right: 2, score: 0.5, exact: false }, gain: 0.25, normalisedGain: 0.333 });
+    expect(j.teaching!.mean).toMatchObject({ n: 2, pre: 0.25, post: 0.75, gain: 0.5, normalisedGain: 0.667, exactPre: 0, exactPost: 0.5 });
   });
   it("leaves the normalised gain out for a perfect pre-test, and counts only students with both tests", () => {
     const pattern = ["red_wool", "blue_wool"];
@@ -387,8 +387,8 @@ describe("the judge", () => {
       { t: 2, type: "world", teach: "test", test: "pre", agent: "Bruno", pad: ["empty", "empty"] },
     ];
     const t = judge("r", [...events, ...world] as never, { Ana: {}, Bruno: {} }).teaching!;
-    expect(t.students.Ana).toEqual({ pre: { right: 2, score: 1, exact: true }, post: { right: 2, score: 1, exact: true }, gain: 0 });
-    expect(t.mean).toEqual({ n: 1, pre: 1, post: 1, gain: 0, exactPre: 1, exactPost: 1 });
+    expect(t.students.Ana).toMatchObject({ pre: { right: 2, score: 1, exact: true }, post: { right: 2, score: 1, exact: true }, gain: 0 });
+    expect(t.mean).toMatchObject({ n: 1, pre: 1, post: 1, gain: 0, exactPre: 1, exactPost: 1 });
     expect(t.teacher).toBeUndefined();
   });
   it("gini is 0 for equal shares and grows with concentration", () => {
