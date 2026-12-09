@@ -61,14 +61,25 @@ function lineChart(box,opt){
  hit.addEventListener("mouseleave",()=>{tip.style.display="none";cross.setAttribute("stroke-opacity",0)});
 }
 function legend(box,items){box.className="legend";box.innerHTML=items.map(it=>"<span><i style='background:"+it.color+"'></i>"+esc(it.name)+"</span>").join("")}
-/** Nodes on a circle, an edge's width and opacity by its count; names shown up to 16 nodes, else on hover. */
-function networkChart(svg,nodes,edges,colorOf,unit){
- svg.innerHTML="";const W=400,H=320,cx=200,cy=160,rad=nodes.length>16?135:115;svg.setAttribute("viewBox","0 0 "+W+" "+H);
- const at={};nodes.forEach((a,i)=>{const g=2*Math.PI*i/nodes.length-Math.PI/2;at[a]={x:cx+rad*Math.cos(g),y:cy+rad*Math.sin(g)}});
+/** Nodes on a circle, an edge's width and opacity by its count. Names show up to 16 nodes; past that only the
+ *  focused node's, and any node's on hover, which also lights its edges, dims the rest and lists its strongest links. */
+function networkChart(svg,nodes,edges,colorOf,unit,focus){
+ svg.innerHTML="";const W=400,H=320,cx=200,cy=160,many=nodes.length>16,rad=many?135:115;svg.setAttribute("viewBox","0 0 "+W+" "+H);
+ const at={},links={};nodes.forEach((a,i)=>{const g=2*Math.PI*i/nodes.length-Math.PI/2;at[a]={x:cx+rad*Math.cos(g),y:cy+rad*Math.sin(g)};links[a]=[]});
  let max=1;for(const e of edges)if(e[2]>max)max=e[2];
- for(const [a,b,n] of edges){if(!at[a]||!at[b])continue;const l=mk("line",{x1:at[a].x,y1:at[a].y,x2:at[b].x,y2:at[b].y,stroke:INK,"stroke-opacity":.12+.55*n/max,"stroke-width":.8+5*n/max},svg);mk("title",{},l).textContent=a+" – "+b+": "+n+" "+unit}
- const r=nodes.length>40?3:nodes.length>16?4.5:8;
- for(const a of nodes){const c=mk("circle",{cx:at[a].x,cy:at[a].y,r,fill:colorOf(a),stroke:DARK?"#232326":"#fff","stroke-width":1.5},svg);mk("title",{},c).textContent=a;
-  if(nodes.length<=16){const t=mk("text",{x:at[a].x,y:at[a].y-12,"text-anchor":"middle","font-size":11,fill:INK},svg);t.textContent=a}}
+ const lines=[];
+ for(const [a,b,n] of edges){if(!at[a]||!at[b])continue;const o=.12+.55*n/max,l=mk("line",{x1:at[a].x,y1:at[a].y,x2:at[b].x,y2:at[b].y,stroke:INK,"stroke-opacity":o,"stroke-width":.8+5*n/max},svg);
+  mk("title",{},l).textContent=a+" – "+b+": "+n+" "+unit;l.o=o;lines.push(l);links[a].push([l,b,n]);links[b].push([l,a,n])}
+ const r=nodes.length>40?3:many?4.5:8,bg=DARK?"#232326":"#fff";
+ const label=(a,bold)=>{const t=mk("text",{x:at[a].x,y:at[a].y-(r+5),"text-anchor":"middle","font-size":11,"font-weight":bold?600:400,fill:INK,stroke:bg,"stroke-width":3,"paint-order":"stroke","pointer-events":"none"},svg);t.textContent=a;return t};
+ for(const a of nodes)mk("circle",{cx:at[a].x,cy:at[a].y,r:a===focus?r+2:r,fill:colorOf(a),stroke:a===focus?INK:bg,"stroke-width":1.5},svg);
+ for(const a of nodes)if(!many||a===focus)label(a,a===focus);
+ let shown=null;
+ for(const a of nodes){const h=mk("circle",{cx:at[a].x,cy:at[a].y,r:Math.max(r,7),fill:"transparent"},svg);
+  h.addEventListener("mouseenter",()=>{for(const l of lines)l.setAttribute("stroke-opacity",.04);for(const [l] of links[a])l.setAttribute("stroke-opacity",.9);if(many&&a!==focus)shown=label(a,true);
+   const top=[...links[a]].sort((p,q)=>q[2]-p[2]).slice(0,8);
+   tip.innerHTML="<b>"+esc(a)+"</b>: "+links[a].length+" linked"+top.map(([,b,n])=>"<br>"+esc(b)+": "+num(n)+" "+esc(unit)).join("")+(links[a].length>8?"<br><span style='opacity:.7'>"+(links[a].length-8)+" more</span>":"");tip.style.display="block"});
+  h.addEventListener("mousemove",(ev)=>{tip.style.left=Math.min(ev.clientX+14,innerWidth-330)+"px";tip.style.top=(ev.clientY+12)+"px"});
+  h.addEventListener("mouseleave",()=>{for(const l of lines)l.setAttribute("stroke-opacity",l.o);if(shown){shown.remove();shown=null}tip.style.display="none"})}
 }
 `;

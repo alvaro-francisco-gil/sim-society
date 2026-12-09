@@ -7,11 +7,17 @@ Every `pnpm sim run` ends by writing `view.html` into the run's folder and print
 needed. It shows:
 
 - a top-down map of the agents over time, with a slider and a play button (1×, 4×, 10×), what each
-  one just said beside it, and the grove or zones as dashed boxes;
+  one just said beside it, and the grove or zones as dashed boxes. The map frames where the agents
+  are: the run is cut into frames by where they stood (a village, then a far line of test pads, are
+  two frames, eased between; *frame: the whole run* shows everything at once), with the outer 5% of
+  a crowd left at the frame's edge. *Follow* picks one agent (or click its dot, or a line in the log).
+  Past 16 agents the map shows agents on one spot as one dot with their count, an orange ring where
+  someone just spoke, and names, trails and talk for the followed agent only; hover a dot for names;
 - what happened, in order: talk, whispers, notes, actions with their results (failures in red),
   thoughts, world events; tick the kinds to show, click a line to jump the map there;
 - who was near whom: the beacons' contact network (line width = contact records), or the judge's
-  co-presence for a run without beacons;
+  co-presence for a run without beacons; past 16 agents names show on hover (which also lights that
+  agent's links) and for the followed agent;
 - the judge's numbers;
 - how the population developed (below).
 
