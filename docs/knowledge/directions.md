@@ -94,6 +94,9 @@ Done and dropped directions keep their row here; their entries move verbatim to
 - **Approved:** - (asked for by Álvaro, 2026-12-09: "where we are located also influences the people that we are
   ... I think we need to take into account buildings. I want you to open a interesting question or path, research
   path over this line"; runs wait for his decision on the research, 2026-12-05)
+- **Decided (Álvaro, 2026-12-09, "go" on these picks):** ranked second; the budget stays 6 until experiment 1 shows an
+  effect; the public repo names no institution behind it for now; experiment 1 may run first as a GPU test in the
+  text twin (no record, no finding), after the model probe, until he decides the research.
 - **Budget:** 6 experiments on the local GPU, the text twin first; each at most an hour of runs
 - **Why:** Collins: a place sets co-presence and the barrier, two ingredients of an interaction ritual, whose outcome
   is emotional energy, Álvaro's "social energy" ([digest](papers/collins-2004-interaction-ritual-chains.md)). Rosa:
