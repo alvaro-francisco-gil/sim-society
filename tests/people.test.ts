@@ -130,6 +130,18 @@ describe("a person under the run's bank and rules", () => {
     expect(s.sent.slice(-2)).toEqual(["undo lime_wool", "undo red_wool"]);
   });
 
+  it("says in !help, next to each zone's colour, the periods it is open in", () => {
+    const yard = { name: "yard", x1: 30, z1: 0, x2: 34, z2: 4 }, pond = { name: "pond", x1: 50, z1: 0, x2: 54, z2: 4 };
+    const s = setup({ timetable: [{ name: "class", seconds: 60, open: ["hall"] }, { name: "lunch", seconds: 60, open: ["hall", "yard"] }, { name: "play", seconds: 60 }] });
+    s.people.markZones([hall, yard, pond], () => [], () => 63);
+    s.people.command("Me", "!help");
+    expect(s.told().at(-1)).toBe("[World] Places: hall (red corners, always open), yard (lime corners, open in lunch and play), pond (light blue corners, open in play).");
+    const t = setup({ timetable: [{ name: "class", seconds: 60, open: ["hall"] }, { name: "break", seconds: 60, open: [] }] });
+    t.people.markZones([hall, yard], () => [], () => 63);
+    t.people.command("Me", "!help");
+    expect(t.told().at(-1)).toBe("[World] Places: hall (red corners, open in class), yard (lime corners, never open).");
+  });
+
   it("leaves a zone it cannot fence unmarked and out of the places it tells", () => {
     const s = setup();
     s.people.markZones([hall], () => { throw new Error("the block at 0 64 0 is not loaded"); }, () => 63);
