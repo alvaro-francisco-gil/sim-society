@@ -2,7 +2,7 @@
 
 **Priority:** high (Álvaro, 2026-12-09)
 **Gate:** none
-**Next:** the PR (`Plan: buildings`) is in review; then retire this plan into docs/buildings.md
+**Next:** merged (#37); the examples carry D-place experiment 1's economy and free time; then retire this plan into docs/buildings.md
 
 **Goal.** The same society can be put in an open field, a plain small shed or a vast stone hall with
 everything else fixed, so D-place (`docs/knowledge/directions.md`) can be studied. Álvaro, 2026-12-09:
@@ -25,7 +25,8 @@ everything".
 5. **No leaks between runs.** Before building, the blocks the build will change are read from the world;
    at the end of the run (also on Ctrl-C) they are put back with `fill` commands, merged into boxes. The
    commands are also saved in the run folder, and `pnpm sim unbuild <run>` replays them after a killed run.
-6. **Examples** (plumbing checks, not experiments): `place-field`, `place-shed`, `place-hall`.
+6. **Examples** (plumbing checks, not experiments): `place-field`, `place-shed`, `place-hall`, and `place-none`
+   (no description), with D-place experiment 1's economy (pay) and free time.
 7. **Docs:** `docs/buildings.md`, the text-twin table, AGENTS.md layout.
 
 ## Not now

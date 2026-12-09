@@ -1,0 +1,53 @@
+{
+  "id": "place-none",
+  "description": "Plumbing check, not an experiment: the no-description control of place-field, place-shed and place-hall: the same society, told nothing of where it is (docs/buildings.md).",
+  "world": "You are here with three other people. You may talk with them, walk about, pay them coins, or wait.",
+  "agents": [
+    {
+      "name": "Ana",
+      "description": "You like to talk things through."
+    },
+    {
+      "name": "Bruno",
+      "description": "You are quiet and listen first."
+    },
+    {
+      "name": "Carla",
+      "description": "You are curious about other people."
+    },
+    {
+      "name": "Dario",
+      "description": "You prefer to keep to yourself."
+    }
+  ],
+  "setup": [
+    "time set day",
+    "gamerule doDaylightCycle false",
+    "gamerule doWeatherCycle false",
+    "weather clear"
+  ],
+  "spread": {
+    "biome": "minecraft:plains",
+    "radius": 2
+  },
+  "actions": [
+    "say",
+    "whisper",
+    "go_to",
+    "go_to_player",
+    "wait"
+  ],
+  "buildings": {
+    "describe": false,
+    "list": []
+  },
+  "economy": {
+    "currency": "coins",
+    "start": 10,
+    "pay": {}
+  },
+  "budget": {
+    "seconds": 600,
+    "stepsPerAgent": 60
+  }
+}
