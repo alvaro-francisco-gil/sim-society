@@ -4,7 +4,8 @@ import { LlmBackend } from "../llm/backend.js";
 import { ClaudeCliBackend } from "../llm/claude-cli.js";
 import { OpenAiCompatibleBackend } from "../llm/openai-compatible.js";
 import { helloPolicy } from "../llm/scripted.js";
-import { runInMinecraft, stage } from "./minecraft-run.js";
+import { UNDO_FILE, runInMinecraft, stage } from "./minecraft-run.js";
+import { rcon } from "../world/minecraft/server.js";
 import { runInText } from "./text-run.js";
 import { loadScenario } from "./scenario.js";
 import { compareRuns, pairs, readTraces } from "./compare.js";
@@ -29,6 +30,7 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
                                         every run on one page, sortable, linking each replay (index.html in the runs
                                         folder); names given open its series panel on those runs
        pnpm sim analyze <run-id|last>   attention, rhythm and the spread of a skill (analysis.json; not the judge)
+       pnpm sim unbuild <run-id|last>   put back the blocks a killed run's buildings changed (docs/buildings.md)
        pnpm sim branch <run-id|last> --at <seconds|first-message:Name> [--remove Name]... [--say text]...
                     [--set path=value]... [--repeat N] [--no-control] [--backend ...] [--agent-model ...]
                                         a text run continued from a virtual time with one change (docs/branches.md)
@@ -99,6 +101,12 @@ async function main(): Promise<void> {
     const dir = runDir(positionals[1]), a = analyzeRun(dir);
     writeFileSync(join(dir, "analysis.json"), JSON.stringify(a, null, 2) + "\n");
     console.log(JSON.stringify(a, null, 2));
+    return;
+  }
+  if (positionals[0] === "unbuild" && positionals[1]) {
+    const undo = readFileSync(join(runDir(positionals[1]), UNDO_FILE), "utf8").trim().split("\n");
+    for (const cmd of undo) rcon(cmd);
+    console.log(`put back the blocks under the run's buildings (${undo.length} commands)`);
     return;
   }
   if (positionals[0] === "compare" && positionals[2]) {

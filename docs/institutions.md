@@ -52,7 +52,8 @@ The action does not happen; the agent is told why ("only the teacher speaks to e
 heard you. You may whisper to the teacher"), and being told no costs a second (`REFUSED_MS`), so a
 refused agent does not retry at once. A closed zone refuses `go_to` with a destination inside it, and
 `go_to_player` or `give` toward someone inside it. An agent already inside when a zone closes is not
-moved out, and a path that crosses a closed zone on the way elsewhere is not refused.
+moved out, and a path that crosses a closed zone on the way elsewhere is not refused. A zone can hold a
+building (`docs/buildings.md`); closing it closes the building by rule, and its door stays open.
 
 People in the run (`humans`) may be `assigned` a role and are held to the same rules: docs/playing-the-features.md.
 

@@ -13,6 +13,7 @@
     "mc:status": "tsx src/world/minecraft/server-cli.ts status",
     "mc:snapshot": "tsx src/world/minecraft/server-cli.ts snapshot",
     "mc:restore": "tsx src/world/minecraft/server-cli.ts restore",
+    "mc:drop": "tsx src/world/minecraft/server-cli.ts drop",
     "mc:snapshots": "tsx src/world/minecraft/server-cli.ts snapshots",
     "play:up": "tsx src/world/minecraft/play-cli.ts up",
     "play:down": "tsx src/world/minecraft/play-cli.ts down",
