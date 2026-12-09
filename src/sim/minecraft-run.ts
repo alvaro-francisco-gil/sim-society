@@ -42,7 +42,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   const { scenario } = o;
   if (o.snapshot && o.freshWorld) throw new Error("choose a snapshot or a fresh world, not both");
   const staged = o.snapshot ? stagedFor(o.snapshot) : undefined;
-  if (staged && staged !== scenario.id) throw new Error(`snapshot ${o.snapshot} was staged for ${staged}, not ${scenario.id}`);
+  if (staged && staged.scenario !== scenario.id) throw new Error(`snapshot ${o.snapshot} was staged for ${staged.scenario}, not ${scenario.id}`);
   const snapshotHash = o.snapshot ? await restore(o.snapshot) : undefined;
   if (scenario.chain) throw new Error("a transmission chain runs in the text twin only for now (docs/chains.md): --setting text");
   if (o.freshWorld) await reset();
@@ -77,7 +77,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       if (missing.length) throw new Error(`${missing.join(", ")} did not join within ${scenario.humanJoinSeconds} s`);
     }
     if (staged) log.event({ type: "setup", command: `staged snapshot ${o.snapshot}: agents rejoin where it left them` });
-    const center = staged ? undefined : await place(scenario, log);
+    const center = staged ? staged.center : await place(scenario, log);
     const zones = worldZones(scenario, center);
     if (people) people.markZones(zones);
     buildings = scenario.buildings ? await raise(scenario, center, bodies, log) : undefined;
@@ -113,7 +113,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   }
 }
 
-/** The scenario's zones in world coordinates, around where the agents were placed (none when staged). */
+/** The scenario's zones in world coordinates, around where the agents were placed (none without a centre). */
 function worldZones(scenario: Scenario, center: { x: number; z: number } | undefined): Zone[] {
   return center ? scenario.zones.map((z) => ({ name: z.name, x1: center.x + z.x1, z1: center.z + z.z1, x2: center.x + z.x2, z2: center.z + z.z2 })) : [];
 }
@@ -129,7 +129,7 @@ export const UNDO_FILE = "buildings-undo.txt";
  */
 async function raise(scenario: Scenario, center: { x: number; z: number } | undefined, bodies: MinecraftBody[], log: RunLog) {
   const b = scenario.buildings!;
-  if (!center) throw new Error("buildings need a placement centre; staged snapshots do not carry one yet");
+  if (!center) throw new Error("buildings need a placement centre: the scenario's spread");
   const eye = bodies[0].bot;
   const placed = placeAll(b, worldZones(scenario, center), (x, z) => groundY(eye, x, z));
   const records = placed.map((p) => buildingRecord(p, b.build));
@@ -175,7 +175,7 @@ const announce = (text: string): void => { rcon(`tellraw @a {"text":"[World] ${t
 /** Builds the grove and runs its seasons: regrowth and an announcement at each boundary. */
 async function startSeasons(scenario: Scenario, center: { x: number; z: number } | undefined, bodies: MinecraftBody[], log: RunLog) {
   const c = scenario.commons!;
-  if (!center) throw new Error("a commons needs a placement centre; staged snapshots do not carry one yet");
+  if (!center) throw new Error("a commons needs a placement centre: the scenario's spread");
   // The grove sits beside where the agents were placed, so no agent stands where a tree grows.
   const groveCenter = { x: center.x + Math.ceil(((c.side - 1) * c.spacing) / 2) + 8, z: center.z };
   const grove = new Grove(c, groveCenter, rcon);
@@ -251,7 +251,7 @@ function startBeacons(scenario: Scenario, center: { x: number; z: number } | und
  */
 async function teachPhases(scenario: Scenario, center: { x: number; z: number } | undefined, bodies: MinecraftBody[], log: RunLog): Promise<Phase[]> {
   const t = scenario.teach!;
-  if (!center) throw new Error("a teach-skill task needs a placement centre; staged snapshots do not carry one yet");
+  if (!center) throw new Error("a teach-skill task needs a placement centre: the scenario's spread");
   const skill = skillFor(t);
   const { pattern } = skill;
   const b = briefs(t, skill);
@@ -326,7 +326,7 @@ async function teachPhases(scenario: Scenario, center: { x: number; z: number } 
 /** The spread of a skill (src/sim/diffusion.ts): everyone where they were placed, then everyone tested alone at a pad. */
 async function diffusionPhases(scenario: Scenario, center: { x: number; z: number } | undefined, bodies: MinecraftBody[], log: RunLog): Promise<Phase[]> {
   const d = scenario.diffusion!;
-  if (!center) throw new Error("a diffusion needs a placement centre; staged snapshots do not carry one yet");
+  if (!center) throw new Error("a diffusion needs a placement centre: the scenario's spread");
   const names = scenario.agents.map((a) => a.name);
   const b = diffusionBriefs(d, names);
   const eye = bodies[0].bot;
@@ -422,15 +422,16 @@ export async function stage(scenario: Scenario, name: string, from?: string): Pr
   const log = new RunLog(join(simHome(), "stagings", name), t0);
   const version = env("MINECRAFT_VERSION", "1.21.1");
   const bodies: MinecraftBody[] = [];
+  let center: { x: number; z: number } | undefined;
   try {
     for (const a of scenario.agents) {
       bodies.push(await MinecraftBody.connect({ username: a.name, host: "127.0.0.1", port: Number(env("MINECRAFT_PORT", "25565")), version, t0 }));
       await new Promise((r) => setTimeout(r, 500));
     }
-    await place(scenario, log);
+    center = await place(scenario, log);
   } finally {
     for (const b of bodies) b.quit();
   }
   await new Promise((r) => setTimeout(r, 2000)); // the server writes each player's state as they leave
-  return snapshot(name, scenario.id);
+  return snapshot(name, { scenario: scenario.id, center });
 }

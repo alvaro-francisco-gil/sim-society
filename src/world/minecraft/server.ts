@@ -72,27 +72,34 @@ export function rcon(command: string): string {
   return execFileSync("docker", ["exec", CONTAINER, "rcon-cli", command], { encoding: "utf8" }).trim();
 }
 
+/** What a staged snapshot was staged for: the scenario, and the centre its agents were placed around. */
+export interface Staging { scenario: string; center?: { x: number; z: number } }
+
 /**
  * Saves the current world as a named snapshot. A plain snapshot drops every player's state;
  * a *staged* one keeps it (where each agent stands, with what), so agents rejoin exactly
- * there: `stagedFor` names the scenario it was staged for.
+ * there, and records the staging (`stagedFor`).
  */
-export async function snapshot(name: string, stagedFor?: string): Promise<string> {
+export async function snapshot(name: string, staged?: Staging): Promise<string> {
   const dest = snapshotDir(name);
-  if (existsSync(dest)) throw new Error(`snapshot ${name} exists; delete ${dest} first`);
+  if (existsSync(dest)) throw new Error(`snapshot ${name} exists; drop it first (pnpm mc:drop ${name})`);
   const wasUp = health() === "healthy";
   if (wasUp) rcon("save-all flush");
   down();
-  const drop = stagedFor ? "" : PLAYER_STATE.join(" ");
-  const mark = stagedFor ? ` && printf %s "$2" > STAGED` : "";
-  inContainer(`cp -a /data/world "/snapshots/$1" && cd "/snapshots/$1" && rm -rf session.lock ${drop}${mark}`, name, stagedFor ?? "");
+  const drop = staged ? "" : PLAYER_STATE.join(" ");
+  const mark = staged ? ` && printf %s "$2" > STAGED${staged.center ? ` && printf %s "$3" > CENTER` : ""}` : "";
+  inContainer(`cp -a /data/world "/snapshots/$1" && cd "/snapshots/$1" && rm -rf session.lock ${drop}${mark}`,
+    name, staged?.scenario ?? "", staged?.center ? `${staged.center.x} ${staged.center.z}` : "");
   if (wasUp) await up();
   return snapshotHash(name);
 }
 
-/** The scenario a snapshot was staged for, or undefined for a plain snapshot. */
-export function stagedFor(name: string): string | undefined {
-  return inContainer('cat "/snapshots/$1/STAGED" 2>/dev/null || true', name) || undefined;
+/** What a snapshot was staged for, or undefined for a plain snapshot. */
+export function stagedFor(name: string): Staging | undefined {
+  const [scenario, center] = inContainer('cat "/snapshots/$1/STAGED" 2>/dev/null; echo; cat "/snapshots/$1/CENTER" 2>/dev/null || true', name).split("\n");
+  if (!scenario) return undefined;
+  const [x, z] = (center ?? "").split(" ").map(Number);
+  return { scenario, ...(center ? { center: { x, z } } : {}) };
 }
 
 /** Replaces the world with a snapshot and starts the server: every run from it begins identical. */
@@ -103,6 +110,12 @@ export async function restore(name: string): Promise<string> {
   inContainer('rm -rf /data/world && cp -a "/snapshots/$1" /data/world', name);
   await up();
   return snapshotHash(name);
+}
+
+/** Deletes a snapshot (its files belong to the container's user, so from inside a container). */
+export function dropSnapshot(name: string): void {
+  snapshotDir(name);
+  inContainer('rm -rf "/snapshots/$1"', name);
 }
 
 export function listSnapshots(): string[] {

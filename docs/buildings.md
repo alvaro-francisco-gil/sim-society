@@ -22,7 +22,9 @@ open field, a plain small shed or a vast stone hall with everything else fixed (
 
 - **Footprint: the zone.** The walls stand on the zone's edge (so the 40 by 30 zone above is a 40 by 30
   building with a 38 by 28 room); at least 3 by 3, at most 64 a side. A building is its zone, so an
-  institution's timetable opens and closes it like any zone (`docs/institutions.md`).
+  institution's timetable opens and closes it like any zone (`docs/institutions.md`). Closing it is a
+  rule, not a wall: walking in is refused, and the door stays open, so an agent inside when it closes
+  can always walk out (Álvaro, 2026-12-09).
 - **`height`**: blocks of air from the floor to the ceiling (2 to 64).
 - **`floor`, `walls`, `roof`**: Minecraft block ids; the roof is the walls' block unless named.
 - **`windows`**: a window of `windowBlock`, two blocks tall at eye level, every that many blocks along
@@ -43,7 +45,16 @@ One line in every observation, `Place:`, computed by the runner from the spec an
 so Minecraft and the text twin say the same words:
 
     Place: You are inside the building: 40 by 30 blocks, the ceiling 24 blocks above the floor; stone floor, quartz block walls, glass windows, stone bricks columns; the door is on the south side, at -1 65 14. 3 others are inside.
-    Place: You are outdoors, under the open sky; 1 other is within 16 blocks of you. The building (40 by 30 blocks, the ceiling 24 blocks above its floor) is 25 blocks to the north; the door is on the south side, at -1 65 14; 3 people are inside.
+    Place: You are inside the building: 7 by 7 blocks, the ceiling 3 blocks above the floor; oak planks floor, oak planks walls, no windows, no columns; the door is on the south side, at 0 65 3. 3 others are inside.
+    Place: You are outdoors: no building within 64 blocks of you, the open sky above you; grass block ground, no walls, no windows, no columns; you stand at 0 65 0. 3 others are within 16 blocks of you.
+    Place: You are outdoors: the open sky above you; grass block ground, no walls, no windows, no columns; you stand at 0 65 40. Nobody else is within 16 blocks of you. The building (40 by 30 blocks, the ceiling 24 blocks above its floor) is 25 blocks to the north; the door is on the south side, at -1 65 14; 3 people are inside.
+
+The first three are what the hall, the shed and the field tell their agents at the start: 219, 204 and 191
+characters. The research asks for descriptions of equal length per condition (D-place), so the outdoors line
+carries the same slots as the inside one (the space around, what is above, the ground and what stands on it,
+where you are, who is near) and `tests/buildings.test.ts` holds the three example scenarios' lines within
+10% of their mean length. The ground is the block under the agent's feet (the text twin's plane is grass);
+"no building within 64 blocks" counts the scenario's buildings, not structures the world generated.
 
 Physical facts only: sizes, heights, materials, the door, who is inside. Never an evaluative word
 (grand, impressive, important, humble): models have read the sociology, and a result carried by such words
@@ -56,7 +67,8 @@ After the agents are placed, each building is built with `fill` commands (split 
 32,768-block limit), its floor at the ground's height under the zone's middle on a 3-block foundation;
 whatever stood in the footprint is cleared. Agents standing on a footprint are moved onto its floor, to
 the nearest cell clear of columns. Walls are real: walking goes through the door, and `hearing.wallsBlock`
-and beacons feel them. A building needs a placement centre (`spread`), so not a staged snapshot yet.
+and beacons feel them. A building needs a placement centre (`spread`); a staged snapshot keeps the centre its
+agents were placed around, so staged runs build too.
 
 **No leaks into later runs.** Before building, every block the build will change is read from the world;
 when the run ends (also on Ctrl-C) those blocks are put back with `fill` commands merged into boxes. The
@@ -66,10 +78,33 @@ back from the bottom up (grass put back under a block of the building turns to d
 its ground falls off). What is not put back exactly: a block entity's contents (a chest's items, a sign's
 text); sand or gravel that the world generated over water or air, which falls once touched (the 40 by 30 hall
 beside a pond at the plains spawn lost a few such sand blocks, 2026-12-09); leaves of a tree the footprint cut, which may decay
-during the run. Runs that must start identical still use a snapshot (`--world`), as the e2e test does.
+during the run. Runs that must start identical use a saved world (below), as the e2e test does.
 
 Cost, measured on the 40 by 30 hall: 52 fill commands to build (2 s), about 1,000 to put back (40 s: each
 command is one `docker exec`).
+
+## A saved starting world
+
+Without one, each run builds on whatever earlier runs left (the sand, the cut trees), so field, shed and hall
+runs would not start alike. Save the untouched world once, then start every place run from it:
+
+    pnpm mc:reset                         # a fresh world from the seed
+    pnpm mc:snapshot place                # the untouched world, no players
+    pnpm sim run scenarios/place-field.json --backend openai --world place
+    pnpm sim run scenarios/place-shed.json  --backend openai --world place
+    pnpm sim run scenarios/place-hall.json  --backend openai --world place
+
+Every run restores `place` first, so all three conditions start on the same blocks, the hall and the shed on
+the same footprint centre (`locate biome` finds the same plains). What still varies is where `spreadplayers`
+drops each agent within 2 blocks of the centre; inside a building each is then moved to the nearest free
+floor cell. For repeat runs of one condition with the agents on the very same spots, stage it once from
+`place` and run from the staged snapshot (it is tied to its scenario, so one per condition):
+
+    pnpm sim stage scenarios/place-hall.json place-hall --world place
+    pnpm sim run scenarios/place-hall.json --backend openai --world place-hall
+
+The building is raised at run time, not staged: the snapshot keeps the world before it, and the run puts the
+blocks back when it ends. A snapshot name is taken until it is dropped: `pnpm mc:drop <name>`.
 
 ## In the text twin
 
