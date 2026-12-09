@@ -11,6 +11,8 @@ export interface MindConfig {
   /** The situation all agents share, from the scenario. */
   world: string;
   memorySteps: number;
+  /** How much of what was heard one observation shows (renderObservation); no cap when absent. */
+  heardChars?: number | null;
   temperature: number;
   seed?: number;
   /** The actions on offer; all when absent. */
@@ -175,7 +177,7 @@ export class LlmMind {
 
   async decide(o: Observation): Promise<MindStep> {
     this.recalled = (this.c.parts ?? []).flatMap((p) => p.recall?.(o) ?? []);
-    const user: ChatMessage = { role: "user", content: renderObservation(o) };
+    const user: ChatMessage = { role: "user", content: renderObservation(o, this.c.heardChars) };
     const messages = [...this.history, user];
     const step: MindStep = { attempts: [] };
     for (let attempt = 0; attempt < 2 && !step.decision; attempt++) {

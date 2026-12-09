@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { LlmBackend } from "../llm/backend.js";
 import { Change, NO_CHANGE, changeLabel, checkSet, isNoChange, readReplies } from "./branch.js";
-import { Scenario } from "./scenario.js";
+import { Scenario, recordedScenario } from "./scenario.js";
 import { TextRunResult, runInText } from "./text-run.js";
 
 export interface BranchOptions {
@@ -35,7 +35,7 @@ interface ParentManifest {
 export async function runBranches(o: BranchOptions): Promise<BranchResult[]> {
   const m = JSON.parse(readFileSync(join(o.parentDir, "manifest.json"), "utf8")) as ParentManifest;
   if (m.world?.kind !== "text") throw new Error(`${m.runId} is not a text-twin run: Minecraft runs cannot be branched yet (docs/branches.md)`);
-  const scenario = Scenario.parse(m.scenario);
+  const scenario = recordedScenario(m.scenario);
   const atMs = Math.round(o.atSeconds * 1000);
   if (atMs <= 0 || atMs >= scenario.budget.seconds * 1000) throw new Error(`--at must fall inside the run (0 to ${scenario.budget.seconds} s)`);
   const names = scenario.agents.map((a) => a.name);
@@ -64,6 +64,6 @@ export async function runBranches(o: BranchOptions): Promise<BranchResult[]> {
 
 /** The parent's scenario; with lives, each starts from the state it had when the parent started, and is not saved. */
 function parentScenario(m: ParentManifest): Scenario {
-  const s = Scenario.parse(m.scenario);
+  const s = recordedScenario(m.scenario);
   return s.lives ? { ...s, lives: { ...s.lives, start: m.runId } } : s;
 }

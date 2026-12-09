@@ -16,6 +16,15 @@ import { StreamConfig } from "../agent/memory-stream.js";
 import { SkillsConfig } from "../agent/skills.js";
 import { Buildings, buildingsProblems } from "../world/buildings.js";
 
+/**
+ * What one observation shows of what was heard, in characters (src/agent/observation.ts). Unbounded,
+ * a waiting agent's prompt outgrew the 6,144 tokens vLLM serves (infra/models/serve-vllm.sh) and every
+ * later call was refused (place-hall, 2026-12-09). 1,500 characters are about 400 tokens: with the
+ * default 8 remembered steps the heard lines of one prompt stay under about 3,600 tokens, beside a
+ * system prompt of about 300 and the rest of nine observations, about 1,000.
+ */
+export const HEARD_CHARS = 1500;
+
 /** A scenario: who lives in the world, what they are told, how the world is set up, the budget. */
 export const Scenario = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
@@ -68,11 +77,13 @@ export const Scenario = z.object({
   mind: z.object({
     memorySteps: z.number().int().min(0).default(8),
     temperature: z.number().min(0).max(2).default(0.7),
+    /** How many characters of what was heard one observation shows, the most recent first; null: all. */
+    heardChars: z.number().int().min(1).nullable().default(HEARD_CHARS),
     /** A memory stream with retrieval and reflection (src/agent/memory-stream.ts, docs/memory.md). */
     stream: StreamConfig.optional(),
     /** A skill library: procedures that worked, saved and reused (src/agent/skills.ts, docs/memory.md). */
     skills: SkillsConfig.optional(),
-  }).default({ memorySteps: 8, temperature: 0.7 }),
+  }).default({ memorySteps: 8, temperature: 0.7, heardChars: HEARD_CHARS }),
   actionTimeoutSeconds: z.number().min(5).default(60),
   /** The actions agents are offered; all when absent. A scenario with no chest leaves out the
    *  chest actions, or agents spend their turns looking for one. */
@@ -153,6 +164,13 @@ export type Scenario = z.infer<typeof Scenario>;
  * "teach.seed=3"; the value is read as JSON, else as text), so one file serves an experiment's
  * conditions. With overrides the hash is of the scenario as run, and the manifest holds it whole.
  */
+/** A run's scenario as its manifest recorded it: a run recorded before mind.heardChars showed all it
+ *  heard, so its prompts, and a branch's or a dataset's replay of them, stay as they were. */
+export function recordedScenario(raw: unknown): Scenario {
+  const r = raw as Record<string, unknown> & { mind?: Record<string, unknown> };
+  return Scenario.parse({ ...r, mind: { heardChars: null, ...r.mind } });
+}
+
 export function loadScenario(path: string, overrides: string[] = []): { scenario: Scenario; sha256: string } {
   const raw = readFileSync(path, "utf8");
   if (!overrides.length) return { scenario: Scenario.parse(JSON.parse(raw)), sha256: createHash("sha256").update(raw).digest("hex") };

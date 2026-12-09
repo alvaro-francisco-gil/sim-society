@@ -11,7 +11,7 @@ import { z } from "zod";
 import type { ChatMessage, Completion, CompletionRequest, LlmBackend } from "../llm/backend.js";
 import { RecordedReply, promptHash, readReplies } from "../sim/branch.js";
 import type { RunEvent } from "../sim/log.js";
-import { Scenario } from "../sim/scenario.js";
+import { recordedScenario } from "../sim/scenario.js";
 import { runInText } from "../sim/text-run.js";
 import type { TextTiming } from "../world/text/timing.js";
 
@@ -87,7 +87,7 @@ export async function replayRun(runDir: string, scratch: string): Promise<{ mani
   if (backends.some((b) => b.startsWith("claude-cli:"))) throw new Error(`${m.runId} thought with the Claude subscription (${backends.join(", ")}): never training data`);
   const replies = readReplies(runDir);
   const calls: ReplayedCall[] = [];
-  const scenario = Scenario.parse(m.scenario);
+  const scenario = recordedScenario(m.scenario);
   const agentBackends = Object.fromEntries(scenario.agents.map((a) => [a.name, new ReplayBackend(a.name, replies[a.name] ?? [], calls)]));
   const unknown: LlmBackend = { id: "replay", complete: async () => { throw new Error("an agent the run did not have"); } };
   const runsDir = mkdtempSync(join(scratch, "replay-"));
@@ -155,7 +155,7 @@ export async function buildDataset(cfg: GenerationConfig, runDirOf: (id: string)
     const runDir = runDirOf(id);
     const { manifest, calls } = await replayRun(runDir, dir);
     const events = readEvents(runDir);
-    const agents = chooseAgents(cfg.agents, runDir, Scenario.parse(manifest.scenario).agents.map((a) => a.name), events);
+    const agents = chooseAgents(cfg.agents, runDir, recordedScenario(manifest.scenario).agents.map((a) => a.name), events);
     const picked = selectExamples(manifest.runId, calls, events, agents, cfg.steps);
     const recorded = Object.values(readReplies(runDir)).reduce((n, r) => n + r.length, 0);
     runs.push({ run: manifest.runId, agents, calls: recorded, replayed: calls.length, mismatched: calls.filter((c) => !c.matched).length, selected: picked.length });

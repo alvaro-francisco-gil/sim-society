@@ -98,7 +98,14 @@ What it shows:
   cache holds 32,768 tokens, about sixteen agents' prompts, so an agent's last prompt is gone by its
   next turn (a layout for the cache was tried and dropped, 2026-12-07).
 - **Prompts stay bounded.** The prompt names the 12 nearest players and counts the rest ("and 87 more
-  further away"); the log keeps them all, because the judge's co-presence reads every pair.
+  further away"); the log keeps them all, because the judge's co-presence reads every pair. What an
+  agent heard since its last step is shown up to `mind.heardChars` characters (1,500 by default), the
+  most recent lines, the rest counted ("(41 earlier messages not shown)"); the log keeps every line.
+  Without it a listener in a busy hall heard about 40 lines a step, its prompt passed the 6,144 tokens
+  vLLM serves at step 9 and every later call was refused (place-hall seed 1, 2026-12-09); with it that
+  prompt stays about 4,500 tokens. Runs recorded before the cap have none (`null`), so their branches
+  and replays rebuild the same prompts. A refused or failed call is counted per agent as `llmErrors` in
+  `summary.json`, in the terminal's line per agent, in the replay's table and on the runs page.
 - **Logs grow with agents squared**: every observation lists every player within 64 blocks. A
   scripted 270 s run of 100 agents wrote 56 MB (75,000 events); judge, analysis and replay read it in
   about 3 s together. The terminal prints the judge's pair tables whole up to 20 pairs and as their

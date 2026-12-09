@@ -20,6 +20,7 @@ import { runBranches } from "./branch-run.js";
 import { firstMessageAt } from "./branch.js";
 import type { RunEvent } from "./log.js";
 import { adapterRecord } from "../generations/lineage.js";
+import { wholeNumber } from "./args.js";
 
 loadEnv();
 
@@ -56,7 +57,7 @@ function openAi(model: string, baseUrl: string, adapter?: string): LlmBackend {
   return new OpenAiCompatibleBackend({
     baseUrl, model, apiKey: env("LLM_API_KEY", "local"), adapter: adapter ? adapterRecord(adapter) : undefined,
     // How many model calls are in flight at once; a shared server may want fewer.
-    concurrency: Number(env("LLM_CONCURRENCY", "8")),
+    concurrency: wholeNumber("LLM_CONCURRENCY", env("LLM_CONCURRENCY", "8"), 1),
     // Qwen3 thinks before answering unless told not to; one action does not need it.
     extraBody: /qwen3/i.test(model) ? { chat_template_kwargs: { enable_thinking: false } } : undefined,
   });
@@ -93,6 +94,7 @@ async function main(): Promise<void> {
       set: { type: "string", multiple: true, default: [] }, at: { type: "string" }, remove: { type: "string", multiple: true, default: [] },
       say: { type: "string", multiple: true, default: [] }, adapter: { type: "string" }, "agent-adapter": { type: "string", multiple: true, default: [] }, repeat: { type: "string", default: "1" }, "no-control": { type: "boolean", default: false }, setting: { type: "string", default: "minecraft" }, "agent-model": { type: "string", multiple: true, default: [] } },
   });
+  const seed = wholeNumber("--seed", values.seed!), repeat = wholeNumber("--repeat", values.repeat!, 1);
   // A run against a model server that is down still ends and is graded, all zeros (2026-12-09):
   // check that every server a run will call answers before it starts.
   if (positionals[0] === "run" || positionals[0] === "branch") {
@@ -164,7 +166,7 @@ async function main(): Promise<void> {
     const change = { remove: values.remove!, say: values.say!, set: values.set! };
     console.log(`branching ${parentDir} at ${atSeconds} s: ${JSON.stringify(change)}, ${values.repeat} per arm`);
     const results = await runBranches({
-      parentDir, atSeconds, change, repeat: Number(values.repeat), control: !values["no-control"],
+      parentDir, atSeconds, change, repeat, control: !values["no-control"],
       backend: backendFor(values.backend!), agentBackends: Object.keys(agentBackends).length ? agentBackends : undefined,
     });
     const parent = readTraces(parentDir);
@@ -201,12 +203,12 @@ async function main(): Promise<void> {
   if (values.setting === "text" && scenario.humans.length) throw new Error("people join with a Minecraft client: humans need --setting minecraft");
   if (values.world && scenario.humans.length) throw new Error("a staged snapshot places only agents; run people without --world");
   if (values.setting === "text" && (values.world || values.reset)) throw new Error("--world and --reset are Minecraft's; the text twin has no world to restore");
-  const common = { scenario, scenarioSha256: sha256, backend, agentBackends: Object.keys(agentBackends).length ? agentBackends : undefined, label: values.backend!, seed: Number(values.seed) };
+  const common = { scenario, scenarioSha256: sha256, backend, agentBackends: Object.keys(agentBackends).length ? agentBackends : undefined, label: values.backend!, seed };
   const { dir, summaries } = values.setting === "text"
     ? await runInText(common)
     : await runInMinecraft({ ...common, freshWorld: values.reset!, snapshot: values.world });
   for (const s of summaries)
-    console.log(`  ${s.name}: ${s.steps} steps, actions ${JSON.stringify(s.actions)}, ${s.failedActions} failed, ${s.noDecision} without a decision, inventory ${JSON.stringify(s.finalInventory)}`);
+    console.log(`  ${s.name}: ${s.steps} steps, actions ${JSON.stringify(s.actions)}, ${s.failedActions} failed, ${s.noDecision} without a decision, ${s.llmErrors} model errors, inventory ${JSON.stringify(s.finalInventory)}`);
   const j = judgeRun(dir);
   console.log(`  judge v${j.judgeVersion}: gifts ${pairs(j.gifts)}, conversation ${pairs(j.conversation)}, together ${pairs(j.copresence)}, commons ${JSON.stringify(j.commons)}, inequality ${j.inequality}`);
   if (j.teaching) console.log(`  teaching (${j.teaching.condition}, seed ${j.teaching.seed}): ${JSON.stringify(j.teaching.mean)}, chance ${j.teaching.chance}, shifted chance ${j.teaching.shiftedChance}`);
