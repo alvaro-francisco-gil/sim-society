@@ -97,3 +97,7 @@ parents. `pnpm gen lineage` walks that chain back.
   call whose hash no longer matches left out; a Claude run refused; agents ranked by an outcome, people
   never taken; an adapter named by its weights and a changed one refused; the server asked for the adapter
   by name; each agent's adapter in the manifest.
+- Not yet run: the plumbing test on the GPU (a 10-step adapter, `steps: 10, gradAccum: 2`, on the two best
+  students of `20261208-091405-teach-skill-v2-paid-text-openai-s0-a1d5`, 71 examples, then a short text run
+  with `--adapter`). The data step ran (402 of 402 calls replayed, none mismatched); the training waited for
+  the GPU lock behind another session's vLLM and was stopped when the machine ran short of RAM (2026-12-09).
