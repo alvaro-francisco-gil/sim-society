@@ -10,7 +10,9 @@ must be able to come from different families, on one 12 GB GPU that also drives 
 on port 8001 beside Qwen3-4B AWQ on port 8000 (`infra/models/serve-vllm.sh`). Measured 2026-12-05: Llama at
 `VLLM_GPU_UTIL=0.34` gets 11,264 tokens of KV cache; Qwen started after it at 0.44 gets 6,656; together 10.3 of
 12.3 GB. Enough for one teacher of one family and three students of the other; requests queue when full.
-An agent is given the other model with `--agent-model Name=model@http://127.0.0.1:8001/v1`.
+An agent is given the other model with `--agent-model Name=model@http://127.0.0.1:8001/v1`. The second server
+starts with `SIM_GPU_LOCK_HELD=1`, serving under the first's `gpu.lock` (since 2026-12-09 `serve-vllm.sh` takes
+the lock itself).
 
 **Why this one.** A different maker, data and tokenizer from Qwen; small enough to share the card; follows the
 one-JSON-action format without help (checked by hand). Gemma 3 4B and Phi-4-mini were the alternatives: Gemma's

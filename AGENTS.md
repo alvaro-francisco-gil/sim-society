@@ -53,8 +53,10 @@ every agent takes them, and `pnpm gpu:status` shows who holds or waits for each,
 models vLLM serves and the RAM free.
 
 - **`gpu.lock`**: anything that loads a model on the GPU (vLLM, a training or fine-tuning job). Hold it for the
-  whole job, model server included: `flock ~/.cache/sim-society/gpu.lock <command>`. Runs that only call a
-  server already up do not take it.
+  whole job: `flock ~/.cache/sim-society/gpu.lock <command>`. `pnpm model:serve` takes it itself and holds it
+  while it serves, even detached, so call it bare; under a flock of yours it serves under yours, and a second
+  model family beside the first is `SIM_GPU_LOCK_HELD=1 ... pnpm model:serve` (`infra/models/serve-vllm.sh`,
+  Álvaro 2026-12-09). Runs that only call a server already up do not take it.
 - **`server.lock`**: the Minecraft research server (runs, staging, resets, snapshots, `pnpm test:e2e`), one
   user at a time: `flock ~/.cache/sim-society/server.lock <command>`. `pnpm probe` takes it for Minecraft cells.
 - RAM is often short (other projects can leave under 6 GB free): each text-twin run is a Node process of about
@@ -130,7 +132,7 @@ The world and the model, when you want a live run:
 
     pnpm mc:up                    # vanilla server in Docker on 127.0.0.1:25565; first start downloads it
     uv tool install --python 3.12 vllm    # once per machine (homelab records it)
-    pnpm model:serve              # in its own terminal: Qwen3-4B AWQ on the GPU, port 8000
+    pnpm model:serve              # in its own terminal: Qwen3-4B AWQ on the GPU, port 8000; takes gpu.lock itself
     pnpm sim run scenarios/hello-world.json --backend openai
     pnpm sim run scenarios/hello-world.json --backend claude     # plumbing via the subscription
     pnpm sim run scenarios/hello-world.json --backend scripted   # no model at all
