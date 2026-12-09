@@ -192,30 +192,39 @@ const people = (n: number, inside: string, start = false) => n === 0 ? `${start 
 
 /** Within this many blocks outdoors counts as "near you", as the Seen line's range. */
 export const NEAR_BLOCKS = 16;
+/** Outdoors with no building closer than this, the line says so instead of naming the buildings. */
+export const OPEN_BLOCKS = 64;
+
+/** Where the agent stands: its position and, when the world knows it, the block under its feet. */
+export interface Standing { x: number; y?: number; z: number; ground?: string }
 
 /**
  * Where an agent is, in physical words: the building it is inside (size, ceiling, materials, door,
- * others inside), or outdoors with each building's size, direction, distance and door.
+ * others inside), or outdoors (ground, sky, the buildings around or that there are none near, others
+ * near). The two lines carry matching facts and are about the same length, so a condition is not
+ * told apart by how much it is told (D-place).
  */
-export function describePlace(buildings: readonly PlacedBuilding[], me: { x: number; z: number }, others: readonly { x: number; z: number }[]): string {
+export function describePlace(buildings: readonly PlacedBuilding[], me: Standing, others: readonly { x: number; z: number }[]): string {
   const within = buildings.find((b) => inside(b, me));
   const size = (b: PlacedBuilding) => `${b.x2 - b.x1 + 1} by ${b.z2 - b.z1 + 1} blocks`;
   const door = (b: PlacedBuilding) => `the door is on the ${b.door.side} side, at ${b.door.x} ${b.door.y} ${b.door.z}`;
   if (within) {
     const s = within.spec;
     const parts = [`${words(s.floor)} floor`, `${words(s.walls)} walls`, s.windows > 0 && s.height >= 3 ? `${words(s.windowBlock)} windows` : "no windows",
-      ...(s.columns ? [`${words(s.columns.block)} columns`] : [])];
+      s.columns ? `${words(s.columns.block)} columns` : "no columns"];
     const n = others.filter((o) => inside(within, o)).length;
     return `You are inside the ${within.name}: ${size(within)}, the ceiling ${s.height} blocks above the floor; ${parts.join(", ")}; ${door(within)}. ${people(n, "inside", true)}.`;
   }
+  const dist = (b: PlacedBuilding) => Math.round(Math.hypot(Math.max(b.x1 - me.x, 0, me.x - (b.x2 + 1)), Math.max(b.z1 - me.z, 0, me.z - (b.z2 + 1))));
   const near = others.filter((o) => Math.hypot(o.x - me.x, o.z - me.z) <= NEAR_BLOCKS).length;
-  const head = `You are outdoors, under the open sky; ${people(near, `within ${NEAR_BLOCKS} blocks of you`)}.`;
-  if (!buildings.length) return head;
+  const open = buildings.some((b) => dist(b) <= OPEN_BLOCKS) ? "" : `no building within ${OPEN_BLOCKS} blocks of you, `;
+  const ground = me.ground ? `${words(me.ground)} ground` : "the ground";
+  const at = me.y === undefined ? "" : `; you stand at ${Math.floor(me.x)} ${Math.floor(me.y)} ${Math.floor(me.z)}`;
+  const head = `You are outdoors: ${open}the open sky above you; ${ground}, no walls, no windows, no columns${at}. ${people(near, `within ${NEAR_BLOCKS} blocks of you`, true)}.`;
+  if (open) return head;
   const far = buildings.map((b) => {
-    const dx = Math.max(b.x1 - me.x, 0, me.x - (b.x2 + 1)), dz = Math.max(b.z1 - me.z, 0, me.z - (b.z2 + 1));
-    const dist = Math.round(Math.hypot(dx, dz));
     const n = others.filter((o) => inside(b, o)).length;
-    return { dist, text: `The ${b.name} (${size(b)}, the ceiling ${b.spec.height} blocks above its floor) is ${dist} blocks to the ${direction((b.x1 + b.x2 + 1) / 2 - me.x, (b.z1 + b.z2 + 1) / 2 - me.z)}; ${door(b)}; ${n === 1 ? "1 person is" : `${n} people are`} inside.` };
+    return { dist: dist(b), text: `The ${b.name} (${size(b)}, the ceiling ${b.spec.height} blocks above its floor) is ${dist(b)} blocks to the ${direction((b.x1 + b.x2 + 1) / 2 - me.x, (b.z1 + b.z2 + 1) / 2 - me.z)}; ${door(b)}; ${n === 1 ? "1 person is" : `${n} people are`} inside.` };
   }).sort((a, b) => a.dist - b.dist);
   return [head, ...far.map((f) => f.text)].join(" ");
 }

@@ -9,12 +9,16 @@ import { runInText } from "../src/sim/text-run.js";
 import { analyzeBuildings } from "../src/analysis/buildings.js";
 import { renderObservation } from "../src/agent/observation.js";
 import {
-  Building, Cell, FILL_LIMIT, describePlace, fillCommands, mergeCells, placeBuilding, planBoxes, plannedCells,
+  Building, Cell, FILL_LIMIT, describePlace, fillCommands, mergeCells, placeAll, placeBuilding, planBoxes, plannedCells,
 } from "../src/world/buildings.js";
 
 const hall = placeBuilding(Building.parse({ zone: "hall", height: 24, floor: "stone", walls: "quartz_block", windows: 4, columns: { every: 8 }, door: { side: "south", width: 3 } }),
   { name: "hall", x1: -20, z1: -15, x2: 19, z2: 14 }, 64);
 const shed = placeBuilding(Building.parse({ zone: "shed", height: 3, floor: "oak_planks", walls: "oak_planks" }), { name: "shed", x1: 30, z1: -3, x2: 36, z2: 3 }, 64);
+/** Words that judge a place rather than measure it (A-place-description-neutral). */
+const EVALUATIVE = ["grand", "impressive", "important", "prestig", "majestic", "humble", "awe", "beautiful", "ugly", "small", "large", "vast", "big", "tiny", "huge", "modest", "simple", "plain"];
+/** The most a condition's Place line may differ from the three conditions' mean length. */
+const PLACE_LENGTH_TOLERANCE = 0.1;
 const at = (b: typeof hall, x: number, y: number, z: number) => plannedCells(planBoxes(b)).get(`${x},${y},${z}`)?.block;
 
 describe("a parametric building", () => {
@@ -71,23 +75,38 @@ describe("the Place line", () => {
   it("inside: sizes, ceiling, materials, door and who else is inside, in physical words", () => {
     const line = describePlace([hall, shed], { x: 0.5, z: 0.5 }, [{ x: 3, z: 3 }, { x: 5, z: -5 }, { x: 33, z: 0 }]);
     expect(line).toBe("You are inside the hall: 40 by 30 blocks, the ceiling 24 blocks above the floor; stone floor, quartz block walls, glass windows, stone bricks columns; the door is on the south side, at -1 65 14. 2 others are inside.");
-    expect(describePlace([shed], { x: 33.5, z: 0.5 }, [])).toBe("You are inside the shed: 7 by 7 blocks, the ceiling 3 blocks above the floor; oak planks floor, oak planks walls, no windows; the door is on the south side, at 33 65 3. Nobody else is inside.");
+    expect(describePlace([shed], { x: 33.5, z: 0.5 }, [])).toBe("You are inside the shed: 7 by 7 blocks, the ceiling 3 blocks above the floor; oak planks floor, oak planks walls, no windows, no columns; the door is on the south side, at 33 65 3. Nobody else is inside.");
   });
 
   it("outdoors: each building's size, direction, distance and door, nearest first", () => {
-    const line = describePlace([hall, shed], { x: 45, z: 0 }, [{ x: 33, z: 0 }, { x: 70, z: 0 }]);
-    expect(line).toBe("You are outdoors, under the open sky; 1 other is within 16 blocks of you. The shed (7 by 7 blocks, the ceiling 3 blocks above its floor) is 8 blocks to the west; the door is on the south side, at 33 65 3; 1 person is inside. The hall (40 by 30 blocks, the ceiling 24 blocks above its floor) is 25 blocks to the west; the door is on the south side, at -1 65 14; 0 people are inside.");
-    expect(describePlace([], { x: 0, z: 0 }, [])).toBe("You are outdoors, under the open sky; nobody else is within 16 blocks of you.");
+    const line = describePlace([hall, shed], { x: 45, y: 65, z: 0, ground: "grass_block" }, [{ x: 33, z: 0 }, { x: 70, z: 0 }]);
+    expect(line).toBe("You are outdoors: the open sky above you; grass block ground, no walls, no windows, no columns; you stand at 45 65 0. 1 other is within 16 blocks of you. The shed (7 by 7 blocks, the ceiling 3 blocks above its floor) is 8 blocks to the west; the door is on the south side, at 33 65 3; 1 person is inside. The hall (40 by 30 blocks, the ceiling 24 blocks above its floor) is 25 blocks to the west; the door is on the south side, at -1 65 14; 0 people are inside.");
+    expect(describePlace([], { x: 0, z: 0 }, [])).toBe("You are outdoors: no building within 64 blocks of you, the open sky above you; the ground, no walls, no windows, no columns. Nobody else is within 16 blocks of you.");
   });
 
   it("is the prompt's line after the position", () => {
-    const text = renderObservation({ t: 0, position: { x: 0, y: 65, z: 0 }, place: "You are outdoors, under the open sky; nobody else is within 16 blocks of you.", health: 20, food: 20, timeOfDay: 6000, inventory: {}, nearbyBlocks: {}, nearbyPlayers: [], chat: [] });
-    expect(text.split("\n")[1]).toBe("Place: You are outdoors, under the open sky; nobody else is within 16 blocks of you.");
+    const text = renderObservation({ t: 0, position: { x: 0, y: 65, z: 0 }, place: "You are outdoors.", health: 20, food: 20, timeOfDay: 6000, inventory: {}, nearbyBlocks: {}, nearbyPlayers: [], chat: [] });
+    expect(text.split("\n")[1]).toBe("Place: You are outdoors.");
   });
 
   it("never uses evaluative words", () => {
     const lines = [describePlace([hall], { x: 0, z: 0 }, []), describePlace([hall], { x: 60, z: 0 }, [])].join(" ").toLowerCase();
-    for (const w of ["grand", "impressive", "important", "prestig", "majestic", "humble", "awe", "beautiful", "ugly", "small", "large", "vast", "big"]) expect(lines).not.toContain(w);
+    for (const w of EVALUATIVE) expect(lines).not.toContain(w);
+  });
+
+  it("is about the same length in the field, the shed and the hall, and as plain in each", () => {
+    // Where each example scenario puts its agents: four near the centre, on grass when outdoors.
+    const me = { x: 0.5, y: 65, z: 0.5, ground: "grass_block" }, others = [{ x: 1.5, z: 1.5 }, { x: -0.5, z: 1.5 }, { x: 1.5, z: -0.5 }];
+    const lines = ["field", "shed", "hall"].map((id) => {
+      const { scenario } = loadScenario(`scenarios/place-${id}.json`);
+      return describePlace(placeAll(scenario.buildings, scenario.zones, () => 64), me, others);
+    });
+    expect(lines[0]).toMatch(/^You are outdoors/);
+    expect(lines[1]).toMatch(/^You are inside the building: 7 by 7/);
+    expect(lines[2]).toMatch(/^You are inside the building: 40 by 30/);
+    const mean = lines.reduce((n, l) => n + l.length, 0) / lines.length;
+    for (const l of lines) expect(Math.abs(l.length - mean) / mean, l).toBeLessThanOrEqual(PLACE_LENGTH_TOLERANCE);
+    for (const w of EVALUATIVE) expect(lines.join(" ").toLowerCase()).not.toContain(w);
   });
 });
 

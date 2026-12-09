@@ -17,6 +17,8 @@ import { slotAlreadyHolds } from "../pad-rules.js";
 
 /** The plane's ground level: agents' feet are one above it, as on flat Minecraft ground. */
 export const GROUND_Y = 64;
+/** The plane is grass, as the plains the Minecraft scenarios spread on. */
+export const GROUND_BLOCK = "grass_block";
 /** Players within this many blocks are seen (Minecraft's player tracking range, roughly). */
 export const SIGHT_BLOCKS = 64;
 /** What others do is seen within this many blocks, as the Minecraft body's Seen line. */
@@ -161,6 +163,7 @@ export class TextBody implements Body {
   noteSeen(what: string): void { if (this.seen.length < 12) this.seen.push(what); }
   forget(): void { this.inbox = []; this.seen = []; }
   where(): { x: number; z: number } { return { x: this.pos.x, z: this.pos.z }; }
+  ground(): string { return GROUND_BLOCK; }
   quit(): void {}
 
   give(item: string, n: number): void { this.inventory[item] = (this.inventory[item] ?? 0) + n; if (this.inventory[item] <= 0) delete this.inventory[item]; }

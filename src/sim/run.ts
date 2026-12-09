@@ -37,6 +37,8 @@ export interface Body {
   forget?(): void;
   /** Where the body stands now, without observing (an institution's closed zones). */
   where?(): { x: number; z: number };
+  /** The block under its feet (a Place line's ground). */
+  ground?(): string;
 }
 
 /**
@@ -336,7 +338,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
         await tend(a);
         sum.steps++;
         const obs = body.observe(a.last);
-        if (o.buildings) obs.place = describePlace(o.buildings, body.where?.() ?? obs.position, agents.filter((x) => x !== a && !removed.has(x.body.name)).flatMap((x) => x.body.where?.() ?? []));
+        if (o.buildings) obs.place = describePlace(o.buildings, { ...obs.position, ...body.where?.(), ground: body.ground?.() }, agents.filter((x) => x !== a && !removed.has(x.body.name)).flatMap((x) => x.body.where?.() ?? []));
         if (bank) obs.purse = bank.view(body.name);
         if (s.mood?.visible) for (const p of obs.nearbyPlayers) { const look = looks.look(p.name, clock.now()); if (look) p.look = look; }
         log.event({ type: "observation", agent: body.name, step: sum.steps, observation: obs });
