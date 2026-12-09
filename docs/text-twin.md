@@ -103,8 +103,13 @@ What it shows:
   most recent lines, the rest counted ("(41 earlier messages not shown)"); the log keeps every line.
   Without it a listener in a busy hall heard about 40 lines a step, its prompt passed the 6,144 tokens
   vLLM serves at step 9 and every later call was refused (place-hall seed 1, 2026-12-09); with it that
-  prompt stays about 4,500 tokens. Runs recorded before the cap have none (`null`), so their branches
-  and replays rebuild the same prompts. A refused or failed call is counted per agent as `llmErrors` in
+  prompt stays about 4,500 tokens. What others were seen doing is shown the same way, up to
+  `mind.seenChars` characters (300 by default, about the 12 sightings shown before), the most recent
+  ones, the rest counted ("(65 earlier sightings not shown)"); before it each body kept the first 12 and
+  dropped the rest unsaid, and the log only had those. Runs recorded before either cap have it `null`:
+  all heard lines, the first 12 sightings, so their branches and replays rebuild the same prompts. The
+  caps bound each part, not the whole: a prompt whose eight remembered steps were each full of talk,
+  sightings and named players still reaches about 7,700 tokens (`src/sim/scenario.ts`). A refused or failed call is counted per agent as `llmErrors` in
   `summary.json`, in the terminal's line per agent, in the replay's table and on the runs page.
 - **Logs grow with agents squared**: every observation lists every player within 64 blocks. A
   scripted 270 s run of 100 agents wrote 56 MB (75,000 events); judge, analysis and replay read it in

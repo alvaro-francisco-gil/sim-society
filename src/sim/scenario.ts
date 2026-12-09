@@ -25,6 +25,16 @@ import { Buildings, buildingsProblems } from "../world/buildings.js";
  */
 export const HEARD_CHARS = 1500;
 
+/**
+ * What one observation shows of what others were seen doing, in characters: the same rule as heard
+ * lines. ARITHMETIC_PLACEHOLDER
+ */
+export const SEEN_CHARS = 400;
+
+/** Before SEEN_CHARS (2026-12-10) each body kept the first 12 sightings between two steps and dropped
+ *  the rest unsaid; a run recorded then replays that way (src/sim/run.ts). */
+export const SEEN_BEFORE_CAP = 12;
+
 /** A scenario: who lives in the world, what they are told, how the world is set up, the budget. */
 export const Scenario = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
@@ -79,11 +89,14 @@ export const Scenario = z.object({
     temperature: z.number().min(0).max(2).default(0.7),
     /** How many characters of what was heard one observation shows, the most recent first; null: all. */
     heardChars: z.number().int().min(1).nullable().default(HEARD_CHARS),
+    /** How many characters of what others were seen doing one observation shows, the most recent first;
+     *  null: the first SEEN_BEFORE_CAP sightings, the rule before it. */
+    seenChars: z.number().int().min(1).nullable().default(SEEN_CHARS),
     /** A memory stream with retrieval and reflection (src/agent/memory-stream.ts, docs/memory.md). */
     stream: StreamConfig.optional(),
     /** A skill library: procedures that worked, saved and reused (src/agent/skills.ts, docs/memory.md). */
     skills: SkillsConfig.optional(),
-  }).default({ memorySteps: 8, temperature: 0.7, heardChars: HEARD_CHARS }),
+  }).default({ memorySteps: 8, temperature: 0.7, heardChars: HEARD_CHARS, seenChars: SEEN_CHARS }),
   actionTimeoutSeconds: z.number().min(5).default(60),
   /** The actions agents are offered; all when absent. A scenario with no chest leaves out the
    *  chest actions, or agents spend their turns looking for one. */
@@ -159,18 +172,19 @@ export const Scenario = z.object({
 });
 export type Scenario = z.infer<typeof Scenario>;
 
+/** A run's scenario as its manifest recorded it: a run recorded before mind.heardChars showed all it
+ *  heard, one recorded before mind.seenChars the first SEEN_BEFORE_CAP sightings, so its prompts, and a
+ *  branch's or a dataset's replay of them, stay as they were. */
+export function recordedScenario(raw: unknown): Scenario {
+  const r = raw as Record<string, unknown> & { mind?: Record<string, unknown> };
+  return Scenario.parse({ ...r, mind: { heardChars: null, seenChars: null, ...r.mind } });
+}
+
 /**
  * Reads a scenario file, with overrides "path=value" (e.g. "teach.condition=manual",
  * "teach.seed=3"; the value is read as JSON, else as text), so one file serves an experiment's
  * conditions. With overrides the hash is of the scenario as run, and the manifest holds it whole.
  */
-/** A run's scenario as its manifest recorded it: a run recorded before mind.heardChars showed all it
- *  heard, so its prompts, and a branch's or a dataset's replay of them, stay as they were. */
-export function recordedScenario(raw: unknown): Scenario {
-  const r = raw as Record<string, unknown> & { mind?: Record<string, unknown> };
-  return Scenario.parse({ ...r, mind: { heardChars: null, ...r.mind } });
-}
-
 export function loadScenario(path: string, overrides: string[] = []): { scenario: Scenario; sha256: string } {
   const raw = readFileSync(path, "utf8");
   if (!overrides.length) return { scenario: Scenario.parse(JSON.parse(raw)), sha256: createHash("sha256").update(raw).digest("hex") };

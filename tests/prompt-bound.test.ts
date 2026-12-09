@@ -3,14 +3,14 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ChatLine, heardLines, renderObservation } from "../src/agent/observation.js";
+import { ChatLine, heardLines, renderObservation, seenLines } from "../src/agent/observation.js";
 import type { CompletionRequest } from "../src/llm/backend.js";
 import { ScriptedBackend } from "../src/llm/scripted.js";
 import { wholeNumber } from "../src/sim/args.js";
 import { runBranches } from "../src/sim/branch-run.js";
 import type { RunEvent } from "../src/sim/log.js";
 import { runRow } from "../src/sim/runs.js";
-import { HEARD_CHARS, Scenario, recordedScenario } from "../src/sim/scenario.js";
+import { HEARD_CHARS, SEEN_BEFORE_CAP, SEEN_CHARS, Scenario, recordedScenario } from "../src/sim/scenario.js";
 import { runInText } from "../src/sim/text-run.js";
 import { viewData } from "../src/sim/view.js";
 
@@ -24,16 +24,16 @@ describe("what one prompt shows of what was heard", () => {
     expect(shown.join("\n").length).toBeLessThanOrEqual(600);
     expect(dropped + shown.length).toBe(50);
     expect(shown.at(-1)).toContain("message 49 ");
-    const text = renderObservation(obs(chat), 600);
+    const text = renderObservation(obs(chat), { heardChars: 600 });
     expect(text).toContain(`(${dropped} earlier messages not shown)`);
     expect(text).not.toContain("message 0 ");
   });
 
   it("always shows the last line, says one message in the singular, and shows everything without a cap", () => {
     expect(heardLines([line(0), line(1)], 5)).toEqual({ shown: [`  Ana: ${line(1).text}`], dropped: 1 });
-    expect(renderObservation(obs([line(0), line(1)]), 5)).toContain("(1 earlier message not shown)");
+    expect(renderObservation(obs([line(0), line(1)]), { heardChars: 5 })).toContain("(1 earlier message not shown)");
     expect(heardLines(Array.from({ length: 50 }, (_, i) => line(i)), null).dropped).toBe(0);
-    expect(renderObservation(obs([]), 5)).toContain("(silence)");
+    expect(renderObservation(obs([]), { heardChars: 5 })).toContain("(silence)");
   });
 
   it("is a scenario default, and a run recorded before it replays with no cap", () => {
@@ -122,5 +122,87 @@ describe("whole numbers on the command line", () => {
         { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, SIM_HOME: mkdtempSync(join(tmpdir(), "sim-bound-")) } });
     } catch (e) { err = String((e as { stderr: string }).stderr); }
     expect(err).toContain('--seed is a whole number from 0, not "field"');
+  });
+});
+
+describe("what one prompt shows of what others were seen doing", () => {
+  const sights = (n: number) => Array.from({ length: n }, (_, i) => `Bruno picked up ${i} oak_log`);
+
+  it("keeps the most recent sightings that fit and says how many earlier ones it leaves out", () => {
+    const { shown, dropped } = seenLines(sights(50), 300);
+    expect(shown.join("\n").length).toBeLessThanOrEqual(300);
+    expect(dropped + shown.length).toBe(50);
+    expect(shown.at(-1)).toBe("  Bruno picked up 49 oak_log");
+    const text = renderObservation({ ...obs([]), seen: sights(50) }, { seenChars: 300 });
+    expect(text).toContain(`Seen:\n  (${dropped} earlier sightings not shown)\n  Bruno picked up ${50 - shown.length} oak_log`);
+    expect(renderObservation({ ...obs([]), seen: sights(2) }, { seenChars: 5 })).toContain("(1 earlier sighting not shown)");
+    expect(renderObservation({ ...obs([]), seen: sights(50) })).toContain("Bruno picked up 0 oak_log");
+    expect(renderObservation(obs([]), { seenChars: 5 })).not.toContain("Seen:");
+  });
+
+  it("is a scenario default, and a run recorded before it replays with the old rule", () => {
+    const base = { id: "x", description: "", world: "w", agents: [{ name: "Ana", description: "" }], budget: { seconds: 10, stepsPerAgent: 1 } };
+    expect(Scenario.parse(base).mind.seenChars).toBe(SEEN_CHARS);
+    expect(Scenario.parse({ ...base, mind: { memorySteps: 2 } }).mind.seenChars).toBe(SEEN_CHARS);
+    expect(recordedScenario({ ...base, mind: { memorySteps: 8, temperature: 0.7, heardChars: 1500 } }).mind.seenChars).toBeNull();
+    expect(recordedScenario({ ...base, mind: { memorySteps: 8, temperature: 0.7, heardChars: 1500, seenChars: 200 } }).mind.seenChars).toBe(200);
+  });
+});
+
+/** Eight villagers fetch logs and throw one to the next, over and over; Dario only waits, so he sees a
+ *  great deal between his steps. The backend refuses a prompt past its context, as vLLM does. */
+const givers = ["Ana", "Bruno", "Carla", "Eva", "Fabio", "Gema", "Hugo", "Ines"];
+function crowd(seenChars: number | null, seconds = 120) {
+  return Scenario.parse({
+    id: "crowd", description: "A crowd at work and one onlooker.", world: "A grove.",
+    agents: [...givers, "Dario"].map((name) => ({ name, description: "" })),
+    spread: { biome: "minecraft:plains", radius: 6 },
+    commons: { kind: "grove", side: 4, spacing: 5, initial: 16, growth: 2, seasons: 1, seasonSeconds: seconds },
+    actions: ["collect", "give", "wait"], mind: { memorySteps: 4, temperature: 0, seenChars },
+    budget: { seconds, stepsPerAgent: 400 },
+  });
+}
+function busy(limit: number) {
+  return new ScriptedBackend("vllm-like", (req: CompletionRequest) => {
+    const chars = req.system.length + req.messages.reduce((n, m) => n + String(m.content).length, 0);
+    if (chars > limit) throw new Error(`HTTP 400 the prompt is ${chars} characters, past ${limit}`);
+    const me = /^You are (\w+),/.exec(req.system)![1];
+    if (me === "Dario") return '{"action":"wait","seconds":15}';
+    const now = String(req.messages.at(-1)!.content);
+    const next = givers[(givers.indexOf(me) + 1) % givers.length];
+    return /oak_log x\d/.test(now.split("\n").find((l) => l.startsWith("Inventory:")) ?? "")
+      ? JSON.stringify({ action: "give", player: next, item: "oak_log", count: 1 })
+      : '{"action":"collect","block":"oak_log","count":4}';
+  });
+}
+const SEEN_LIMIT = 6_000;
+const sightings = (dir: string) => events(dir).filter((e) => e.type === "observation" && e.agent === "Dario").map((e) => (e.observation as { seen?: string[] }).seen ?? []);
+
+describe("a busy crowd and a small context", () => {
+  it("without a cap, the onlooker's prompts outgrow the context", async () => {
+    const r = await runInText({ scenario: crowd(1e9), scenarioSha256: "test", backend: busy(SEEN_LIMIT), label: "nocap", seed: 0, runsDir: mkdtempSync(join(tmpdir(), "sim-bound-")) });
+    expect(dario(r.dir).llmErrors).toBeGreaterThan(0);
+  });
+
+  it("with the default cap, every prompt fits, and the log keeps every sighting", async () => {
+    const r = await runInText({ scenario: crowd(SEEN_CHARS), scenarioSha256: "test", backend: busy(SEEN_LIMIT), label: "cap", seed: 0, runsDir: mkdtempSync(join(tmpdir(), "sim-bound-")) });
+    expect(summary(r.dir).agents.every((a) => a.llmErrors === 0)).toBe(true);
+    expect(Math.max(...sightings(r.dir).map((s) => s.length))).toBeGreaterThan(SEEN_BEFORE_CAP);
+    expect(JSON.parse(readFileSync(join(r.dir, "manifest.json"), "utf8")).scenario.mind.seenChars).toBe(SEEN_CHARS);
+  });
+
+  it("a run recorded before the cap still sees the first 12 sightings, and branches without diverging", async () => {
+    const runsDir = mkdtempSync(join(tmpdir(), "sim-bound-"));
+    const p = await runInText({ scenario: crowd(null, 60), scenarioSha256: "test", backend: busy(1e9), label: "old", seed: 0, runsDir });
+    const seen = sightings(p.dir);
+    expect(Math.max(...seen.map((s) => s.length))).toBe(SEEN_BEFORE_CAP);
+    // Under the new rule Dario would have seen more before T, so a replay under it would diverge.
+    const now = await runInText({ scenario: crowd(SEEN_CHARS, 60), scenarioSha256: "test", backend: busy(1e9), label: "new", seed: 0, runsDir });
+    expect(Math.max(...sightings(now.dir).filter((_, i) => i < seen.length).map((s) => s.length))).toBeGreaterThan(SEEN_BEFORE_CAP);
+    const mPath = join(p.dir, "manifest.json"), m = JSON.parse(readFileSync(mPath, "utf8"));
+    delete m.scenario.mind.seenChars;
+    writeFileSync(mPath, JSON.stringify(m));
+    const [b] = await runBranches({ parentDir: p.dir, atSeconds: 50, change: { remove: [], say: [], set: [] }, backend: busy(1e9), runsDir });
+    expect(b.divergences ?? []).toEqual([]);
   });
 });

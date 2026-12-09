@@ -405,6 +405,9 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
   `mind.heardChars` (1,500) bounds what one observation shows of what was heard, older lines counted; runs
   recorded before it replay uncapped; `llmErrors` counts refused calls per agent (`docs/text-twin.md`, Scale).
   `pnpm sim run` refuses a seed, `--repeat` or `LLM_CONCURRENCY` that is not a whole number (`src/sim/args.ts`).
+- **Seen lines bounded the same way** (2026-12-10; Álvaro: "go"). `mind.seenChars` (300) shows the most recent
+  sightings and counts the rest, where each body kept the first 12 and dropped the rest unsaid; the log keeps
+  them all. Runs recorded before it replay the old rule (`docs/text-twin.md`, Scale).
 
 ## Decisions
 
