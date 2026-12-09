@@ -1,6 +1,7 @@
 #!/bin/sh
 # Serves the open model the agents think with, on an OpenAI-compatible API at
 # http://127.0.0.1:8000/v1 (LLM_BASE_URL). Runs in the foreground; stop with Ctrl+C.
+# Shared GPU: run it under the lock, flock ~/.cache/sim-society/gpu.lock pnpm model:serve (AGENTS.md).
 #
 # Sized for one RTX 4070 SUPER (12 GB) that also drives the desktop (~2.5 GB):
 # a 4-bit 4B model (~3 GB) leaves ~5 GB of KV cache, about ten agents thinking at once.

@@ -2,9 +2,15 @@
  * `pnpm probe <grid.json>`: a grid of test runs in one command, and one table. A test, never an
  * experiment: it writes no record and draws no finding (AGENTS.md). Each cell of the grid is one
  * combination of scenario overrides, setting and model; each cell runs once per seed through
- * `pnpm sim run`, Minecraft runs one at a time under the shared server lock. The table gives, per
- * cell: runs, students, mean post-test and exact pads (teach-skill), mean answer per probe, and the
- * run folders; the whole result is saved to SIM_HOME/probes/<time>.json.
+ * `sim run`. The table gives, per cell: runs, students, mean post-test and exact pads (teach-skill),
+ * mean answer per probe, and the run folders; the whole result is saved to SIM_HOME/probes/<time>.json.
+ *
+ * `pnpm probe grid.json [--parallel N]`: text-twin runs go N at a time against the same model
+ * server (a text run keeps about one model call in flight, so N runs keep about N in flight).
+ * Minecraft runs share one server: one at a time under the server lock, beside the text runs. Each
+ * run is one Node process of about 150 MB, so the default is 6, fewer when less RAM is free
+ * (`defaultParallel`). Lines, table and saved file come out in grid order, whatever order runs
+ * finish in, so a parallel probe prints what a sequential one (`--parallel 1`) would.
  *
  * grid.json:
  *   {
@@ -20,10 +26,11 @@
  *     "grid": { "teach.level": [1, 3], "teach.countedPad": [false, true] }   one cell per combination
  *   }
  */
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { freemem, homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
 
 export interface ProbeModel { label: string; backend: string; env?: Record<string, string>; args?: string[] }
 export interface ProbeGrid {
@@ -107,38 +114,88 @@ export function table(results: { cell: Cell; runs: RunNumbers[] }[]): string {
   return [head, ...rows].map((r) => r.map((c, i) => (i === 0 ? c.padEnd(widths[i]) : c.padStart(widths[i]))).join("  ")).join("\n");
 }
 
-function main(): void {
-  const path = process.argv[2];
-  if (!path) { console.log("usage: pnpm probe <grid.json>   (the format is at the top of scripts/probe.ts)"); process.exit(2); }
+const RUN_MB = 250;
+
+/** Runs at once by default: 6, or as many as fit in the free RAM after 1 GB for everything else. */
+export function defaultParallel(freeBytes = freemem()): number {
+  return Math.max(1, Math.min(6, Math.floor((freeBytes / 2 ** 20 - 1024) / RUN_MB)));
+}
+
+/** Runs `tasks` at most `n` at a time, starting them in order; the results keep the tasks' order. */
+export async function pool<T>(n: number, tasks: (() => Promise<T>)[]): Promise<T[]> {
+  const out: T[] = new Array(tasks.length);
+  let next = 0;
+  const lane = async () => { while (next < tasks.length) { const i = next++; out[i] = await tasks[i](); } };
+  await Promise.all(Array.from({ length: Math.min(n, tasks.length) }, lane));
+  return out;
+}
+
+/** Hands `emit` the values in index order, holding back any that arrive before an earlier one. */
+export function inOrder<T>(emit: (i: number, v: T) => void): (i: number, v: T) => void {
+  const held = new Map<number, T>();
+  let next = 0;
+  return (i, v) => {
+    held.set(i, v);
+    while (held.has(next)) { emit(next, held.get(next)!); held.delete(next++); }
+  };
+}
+
+function exec(cmd: string, args: string[], env?: Record<string, string>): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  return new Promise((done) => {
+    const p = spawn(cmd, args, { cwd: resolve(import.meta.dirname, ".."), env: { ...process.env, ...env } });
+    let stdout = "", stderr = "";
+    p.stdout.on("data", (d) => (stdout += d));
+    p.stderr.on("data", (d) => (stderr += d));
+    p.on("error", (e) => done({ status: null, stdout, stderr: stderr + e.message }));
+    p.on("close", (status) => done({ status, stdout, stderr }));
+  });
+}
+
+async function main(): Promise<void> {
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { parallel: { type: "string" } } });
+  const path = positionals[0];
+  if (!path) { console.log("usage: pnpm probe <grid.json> [--parallel N]   (the format is at the top of scripts/probe.ts)"); process.exit(2); }
+  const parallel = values.parallel === undefined ? defaultParallel() : Number(values.parallel);
+  if (!Number.isInteger(parallel) || parallel < 1) throw new Error(`--parallel is a whole number from 1, not ${values.parallel}`);
   const g = JSON.parse(readFileSync(path, "utf8")) as ProbeGrid;
   const home = (process.env.SIM_HOME ?? "~/.cache/sim-society").replace(/^~(?=\/|$)/, homedir());
   const lock = join(home, "server.lock");
   mkdirSync(home, { recursive: true });
-  const results: { cell: Cell; runs: RunNumbers[] }[] = [];
   const all = cells(g), seeds = g.seeds ?? [0];
-  console.log(`${all.length} cells × ${seeds.length} seeds = ${all.length * seeds.length} runs`);
-  for (const cell of all) {
-    const runs: RunNumbers[] = [];
-    for (const seed of seeds) {
-      const sim = ["-s", "sim", "run", resolve(g.scenario), "--setting", cell.setting, "--backend", cell.model.backend, "--seed", String(seed),
-        ...cell.set.flatMap((s) => ["--set", s]), ...(cell.model.args ?? [])];
-      // Minecraft runs share one server: one at a time, under the lock every agent uses.
-      const [cmd, args] = cell.setting === "minecraft" ? ["flock", [lock, "pnpm", ...sim]] : ["pnpm", sim];
-      const r = spawnSync(cmd, args, { cwd: resolve(import.meta.dirname, ".."), encoding: "utf8", env: { ...process.env, ...cell.model.env }, maxBuffer: 64 * 1024 * 1024 });
-      const dir = /^log: (.+)$/m.exec(r.stdout ?? "")?.[1];
-      if (r.status !== 0 || !dir) runs.push({ dir: dir ?? "", students: 0, probes: {}, error: (r.stderr || r.stdout || "").trim().split("\n").at(-1) });
-      else runs.push(runNumbers(dir));
-      const last = runs.at(-1)!;
-      console.log(`  ${cell.key} seed ${seed}: ${last.error ? `failed: ${last.error}` : `post ${f2(last.post ?? NaN)}, exact ${f2(last.exactPost ?? NaN)} (${last.dir})`}`);
-    }
-    results.push({ cell, runs });
-  }
+  const jobs = all.flatMap((cell) => seeds.map((seed) => ({ cell, seed })));
+  console.log(`${all.length} cells × ${seeds.length} seeds = ${jobs.length} runs; text runs ${parallel} at a time`);
+  const print = inOrder<RunNumbers>((i, r) => console.log(`  ${jobs[i].cell.key} seed ${jobs[i].seed}: ${r.error
+    ? `failed: ${r.error}` : `post ${f2(r.post ?? NaN)}, exact ${f2(r.exactPost ?? NaN)} (${r.dir})`}`));
+  const task = (i: number) => async (): Promise<RunNumbers> => {
+    const { cell, seed } = jobs[i];
+    // One Node process per run (no pnpm or tsx wrapper processes): RAM is what limits --parallel.
+    const sim = ["--import", "tsx", "src/sim/cli.ts", "run", resolve(g.scenario), "--setting", cell.setting, "--backend", cell.model.backend,
+      "--seed", String(seed), ...cell.set.flatMap((s) => ["--set", s]), ...(cell.model.args ?? [])];
+    // Minecraft runs share one server: one at a time, under the lock every agent uses.
+    const p = cell.setting === "minecraft"
+      ? await exec("flock", [lock, process.execPath, ...sim], cell.model.env)
+      : await exec(process.execPath, sim, cell.model.env);
+    const dir = /^log: (.+)$/m.exec(p.stdout)?.[1];
+    const r: RunNumbers = p.status !== 0 || !dir
+      ? { dir: dir ?? "", students: 0, probes: {}, error: (p.stderr || p.stdout).trim().split("\n").at(-1) }
+      : runNumbers(dir);
+    print(i, r);
+    return r;
+  };
+  const minecraft = jobs.flatMap((j, i) => (j.cell.setting === "minecraft" ? [i] : []));
+  const text = jobs.flatMap((j, i) => (j.cell.setting === "minecraft" ? [] : [i]));
+  const [mcRuns, textRuns] = await Promise.all([pool(1, minecraft.map(task)), pool(parallel, text.map(task))]);
+  const byJob: RunNumbers[] = [];
+  minecraft.forEach((i, k) => (byJob[i] = mcRuns[k]));
+  text.forEach((i, k) => (byJob[i] = textRuns[k]));
+  const results = all.map((cell, c) => ({ cell, runs: byJob.slice(c * seeds.length, (c + 1) * seeds.length) }));
   console.log("\n" + table(results));
   const outDir = join(home, "probes");
   mkdirSync(outDir, { recursive: true });
   const out = join(outDir, `${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
-  writeFileSync(out, JSON.stringify({ grid: g, results }, null, 2) + "\n");
+  writeFileSync(out, JSON.stringify({ grid: g, parallel, results }, null, 2) + "\n");
   console.log(`\nsaved: ${out}`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) main();
+if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename))
+  main().catch((e) => { console.error((e as Error).message); process.exit(1); });
