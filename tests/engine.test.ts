@@ -179,8 +179,9 @@ describe("the notebook", () => {
     const body: Body = { name: "Ana", quit() {}, observe: (last) => obs({ lastResult: last }), execute: async () => ({ ok: true, message: "done" }) };
     const systems: string[] = [];
     const backend = new ScriptedBackend("n", (req, i) => { systems.push(req.system); return i === 0 ? '{"action":"note","text":"remember red"}' : '{"action":"wait","seconds":1}'; });
-    const log = new RunLog(mkdtempSync(join(tmpdir(), "sim-run-")), Date.now());
-    await runScenario({ scenario, scenarioSha256: "x", backend, bodies: [body], log, runId: "r", seed: 1, t0: Date.now(), world: {} });
+    const t0 = 1_000_000, clock = new VirtualClock(t0, 0);
+    const log = new RunLog(mkdtempSync(join(tmpdir(), "sim-run-")), t0, () => clock.now());
+    await runScenario({ scenario, scenarioSha256: "x", backend, bodies: [body], log, runId: "r", seed: 1, t0, world: {}, clock });
     expect(systems[1]).toContain("- remember red");
   });
 });
@@ -279,7 +280,10 @@ describe("the teach-skill task", () => {
   });
   it("runs phases in order, each with its agents, instructions and actions; the notebook carries over", async () => {
     const s = Scenario.parse({ id: "t", description: "", world: "w", agents: [{ name: "Tea", description: "" }, { name: "Ana", description: "" }], budget: { seconds: 60, stepsPerAgent: 1000 } });
-    const fake = (name: string): Body => ({ name, quit() {}, observe: (last) => obs({ lastResult: last }), execute: async () => { await new Promise((r) => setTimeout(r, 100)); return { ok: true, message: "done" }; } });
+    // A virtual clock: on the wall clock the three phases took 4.5 of the 5 s a test is given, and a busy
+    // machine failed it now and then.
+    const t0 = 1_000_000, clock = new VirtualClock(t0, 0);
+    const fake = (name: string): Body => ({ name, quit() {}, observe: (last) => obs({ lastResult: last }), execute: async () => { await clock.sleep(100); return { ok: true, message: "done" }; } });
     const calls: { agent: string; system: string }[] = [];
     const backend = new ScriptedBackend("ph", (req) => {
       const agent = req.system.includes("You are Tea") ? "Tea" : "Ana";
@@ -291,8 +295,8 @@ describe("the teach-skill task", () => {
       name, seconds: 1.5, agents, brief: () => brief, actions: () => ["note", "wait"],
       before: async () => { order.push(`before ${name}`); }, after: async () => { order.push(`after ${name}`); },
     });
-    const log = new RunLog(mkdtempSync(join(tmpdir(), "sim-run-")), Date.now());
-    await runScenario({ scenario: s, scenarioSha256: "x", backend, bodies: [fake("Tea"), fake("Ana")], log, runId: "r", seed: 1, t0: Date.now(), world: {},
+    const log = new RunLog(mkdtempSync(join(tmpdir(), "sim-run-")), t0, () => clock.now());
+    await runScenario({ scenario: s, scenarioSha256: "x", backend, bodies: [fake("Tea"), fake("Ana")], log, runId: "r", seed: 1, t0, world: {}, clock,
       phases: [phase("pre", ["Ana"], "TEST one"), phase("lesson", ["Tea", "Ana"], "LESSON"), phase("post", ["Ana"], "TEST two")] });
     expect(order).toEqual(["before pre", "after pre", "before lesson", "after lesson", "before post", "after post"]);
     expect(calls.filter((c) => c.agent === "Tea").every((c) => c.system.includes("LESSON"))).toBe(true);
