@@ -52,6 +52,19 @@ export const PROMPT_CHARS = 15_000;
  *  the rest unsaid; a run recorded then replays that way (src/sim/run.ts). */
 export const SEEN_BEFORE_CAP = 12;
 
+/**
+ * Speaking takes time: a say or whisper holds its speaker for its length over this many characters a
+ * second, at least SPEECH_MIN_MS, in both settings (src/sim/run.ts). About 150 words a minute, a
+ * conversational pace. Without it a say cost only the model call, and four Qwen3-4B agents in a text-twin
+ * place test said about 1,325 things each in 600 s (2026-12-10); the place runs' messages average 68
+ * characters, about 4.5 s at this rate.
+ */
+export const SPEECH_CHARS_PER_SECOND = 15;
+/** The shortest speech: a "yes" still takes a moment to say. */
+export const SPEECH_MIN_MS = 1000;
+/** How long a message takes to say at charsPerSecond. */
+export const speakingMs = (text: string, charsPerSecond: number): number => Math.max(SPEECH_MIN_MS, Math.round((text.length / charsPerSecond) * 1000));
+
 /** A scenario: who lives in the world, what they are told, how the world is set up, the budget. */
 export const Scenario = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
@@ -117,6 +130,9 @@ export const Scenario = z.object({
     skills: SkillsConfig.optional(),
   }).default({ memorySteps: 8, temperature: 0.7, heardChars: HEARD_CHARS, seenChars: SEEN_CHARS, promptChars: PROMPT_CHARS }),
   actionTimeoutSeconds: z.number().min(5).default(60),
+  /** How fast agents speak: a say or whisper holds its speaker its length over this many characters a
+   *  second (at least SPEECH_MIN_MS); talk is never refused, only paced. null: speech takes no time. */
+  speechCharsPerSecond: z.number().positive().nullable().default(SPEECH_CHARS_PER_SECOND),
   /** The actions agents are offered; all when absent. A scenario with no chest leaves out the
    *  chest actions, or agents spend their turns looking for one. */
   actions: z.array(z.enum(ACTION_NAMES as [ActionName, ...ActionName[]])).min(1).optional(),
@@ -193,11 +209,11 @@ export type Scenario = z.infer<typeof Scenario>;
 
 /** A run's scenario as its manifest recorded it: a run recorded before mind.heardChars showed all it
  *  heard, one recorded before mind.seenChars the first SEEN_BEFORE_CAP sightings, one recorded before
- *  mind.promptChars every remembered step, so its prompts, and a branch's or a dataset's replay of them,
- *  stay as they were. */
+ *  mind.promptChars every remembered step, one recorded before speechCharsPerSecond spoke in no time, so
+ *  its prompts and its clock, and a branch's or a dataset's replay of them, stay as they were. */
 export function recordedScenario(raw: unknown): Scenario {
   const r = raw as Record<string, unknown> & { mind?: Record<string, unknown> };
-  return Scenario.parse({ ...r, mind: { heardChars: null, seenChars: null, promptChars: null, ...r.mind } });
+  return Scenario.parse({ speechCharsPerSecond: null, ...r, mind: { heardChars: null, seenChars: null, promptChars: null, ...r.mind } });
 }
 
 /**

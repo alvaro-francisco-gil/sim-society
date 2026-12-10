@@ -20,7 +20,16 @@ phases, notebook, log, judge and replay (`view.html`). It exists for D-embodimen
   passes; an action that would outlast its time left does not happen (in Minecraft it is stopped part way).
   Costs are in `src/world/text/timing.ts`, measured from 121 Minecraft runs on 2026-12-05: each model call 450 ms
   (about its latency, Qwen3-4B on vLLM; a scripted policy's calls cost nothing, as in Minecraft), a log 4 s plus walking, `place_at` 450 ms, walking at
-  4.3 blocks/s, `say` and `whisper` nothing, `wait` what it asks, `note` the runner's 2 s.
+  4.3 blocks/s, `wait` what it asks, `note` the runner's 2 s.
+- **Speaking takes time, in both settings.** A `say` or `whisper` lands at once and then holds its speaker
+  for its length over `speechCharsPerSecond` (15 by default, about 150 words a minute), at least 1 s: a
+  150-character line 10 s, "hi" 1 s. The runner adds it after the body acts (`src/sim/run.ts`), so in
+  Minecraft the agent waits that long after chatting and the two settings pace talk alike; near the end the
+  wait is cut at the budget. Talk is never refused or limited, only paced. Without it a say cost only the
+  model call, and four Qwen3-4B agents in a 600 s place test said about 1,325 things each (2026-12-10); the
+  place runs' messages average 68 characters, about 4.5 s each now, so a talker makes about 120 steps in
+  600 s. `"speechCharsPerSecond": null` turns it off; runs recorded before it have it `null`, so their
+  branches and replays keep their clocks (`recordedScenario`, `src/sim/scenario.ts`).
 - **A virtual clock.** Time jumps ahead whenever every agent is waiting, so a 270 s scenario takes as long as
   its model calls. One agent acts at a time: a model call holds the clock. With a scripted policy a run is
   the same every time (in Minecraft it is not: agents race in real time). A scenario's
