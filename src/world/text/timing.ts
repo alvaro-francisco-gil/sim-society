@@ -12,6 +12,9 @@
  * | go_to_player                                           | 238 ms   | 908 ms   |
  * | go_to                                                  | 51 ms    | 745 ms   |
  * | say, whisper, press                                    | 0 ms     | 0 ms     |
+ *
+ * (Speaking time is added after a say or whisper by the runner, in both settings: speechCharsPerSecond,
+ * src/sim/scenario.ts.)
  * | wait                                                   | as asked |          |
  * | note (the runner's own cost, NOTE_MS)                  | 2,000 ms |          |
  *

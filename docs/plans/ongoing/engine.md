@@ -412,6 +412,10 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
   5,000 tokens) leaves out the oldest remembered steps past it and says how many; the current observation and the
   system prompt always stay. `pnpm sim run` checks it against the context the server reports (`max_model_len`).
   Runs recorded before it send every remembered step (`docs/text-twin.md`, Scale).
+- **Speaking takes time** (2026-12-10; Álvaro: "go"). A `say` or `whisper` holds its speaker for its length at
+  `speechCharsPerSecond` (15, at least 1 s), in both settings, so talk is paced, never refused: a place test's
+  talkers had said about 1,325 things each in 600 s. Runs recorded before it speak in no time
+  (`docs/text-twin.md`, How it works).
 
 ## Decisions
 

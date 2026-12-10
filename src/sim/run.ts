@@ -13,7 +13,7 @@ import { Bank, economyActions } from "./economy.js";
 import { RunLog } from "./log.js";
 import { SelfReport, probeTimes, writeSelfReports } from "./probes.js";
 import { Demeanours, MOOD_PROBE_ID, moodProbe } from "./mood.js";
-import { SEEN_BEFORE_CAP, Scenario } from "./scenario.js";
+import { SEEN_BEFORE_CAP, Scenario, speakingMs } from "./scenario.js";
 import { SkillGrades } from "./skill-grades.js";
 import { InstitutionRules, timetablePhases } from "./institution.js";
 import { LifeState, RunLives } from "./lives.js";
@@ -294,6 +294,15 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     }));
   };
   const timeout = (until: number) => Math.min(s.actionTimeoutSeconds * 1000, Math.max(1000, until - clock.now()));
+  /** The body acts; a say or whisper that was spoken then holds its speaker for its speaking time, in
+   *  both settings: the message lands at once, as chat does, and the speaker is busy saying it. */
+  const act = async (body: Body, action: Action, until: number): Promise<ActionResult> => {
+    const r = await body.execute(action, timeout(until));
+    const rate = s.speechCharsPerSecond;
+    if (rate !== null && r.ok && (action.action === "say" || action.action === "whisper"))
+      await clock.sleep(Math.max(0, Math.min(speakingMs(action.text, rate), until - clock.now())));
+    return r;
+  };
   /** save_skill: the agent's last actions, kept if the world says they worked. Writing it down takes a moment. */
   const saveSkill = async (a: Agent, action: Extract<Action, { action: "save_skill" }>, until: number): Promise<ActionResult> => {
     if (!a.skills) return { ok: false, message: "you keep no skills here" };
@@ -320,7 +329,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
       log.event({ type: "action", agent: a.body.name, step: a.sum.steps, action: step, skill: name, skillStep: i });
       const refusal = inst?.check(a.body.name, step, (n) => agents.find((x) => x.body.name === n)?.body.where?.());
       if (refusal) inst!.refused(a.body.name, step, refusal);
-      last = refusal ? { ok: false, message: refusal.message } : await a.body.execute(step, timeout(until));
+      last = refusal ? { ok: false, message: refusal.message } : await act(a.body, step, until);
       log.event({ type: "result", agent: a.body.name, step: a.sum.steps, skill: name, skillStep: i, ...last });
       a.done.push(did(step, last));
       if (!last.ok) break;
@@ -402,7 +411,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
             ? await trade(a, action, obs, until)
             : action.action === "save_skill" ? await saveSkill(a, action, until)
               : action.action === "use_skill" ? await useSkill(a, action.name, until)
-                : await body.execute(action, timeout(until));
+                : await act(body, action, until);
         if (!a.last.ok) sum.failedActions++;
         // A skill's steps were logged as actions with their results; its own outcome is a skill event.
         if (action.action === "use_skill") log.event({ type: "skill", agent: body.name, step: sum.steps, kind: "use", name: action.name, ...a.last });

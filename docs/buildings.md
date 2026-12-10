@@ -138,7 +138,10 @@ line at all. All four are D-place experiment 1's society: 10 coins each and the 
 (no radius, so a big room does not make paying harder), no earning rules, no timetable (free time), 600 s, with
 steps enough (1,400 per agent) that the clock ends the run, not the step count. In the text twin every step costs at
 least the model call's 450 ms, so 1,400 steps outlast 600 s whatever the agents do; at 1,000, two Qwen3-4B runs
-whose agents only talked ran out of steps at 470 and 490 s (at 60, runs ended after 47 to 327 s). `tests/buildings.test.ts` holds them identical but for zones and buildings. Plumbing checks,
+whose agents only talked ran out of steps at 470 and 490 s (at 60, runs ended after 47 to 327 s). Those runs
+spoke in no time; now speaking takes time (`docs/text-twin.md`), so a talker makes about 120 steps in 600 s,
+but 1,400 stays: an agent whose replies are refused or fail, or who walks to where it stands, still steps
+every 450 to 650 ms, and the bound is there for the worst agent, not the usual one. `tests/buildings.test.ts` holds them identical but for zones and buildings. Plumbing checks,
 not experiments.
 
     pnpm sim run scenarios/place-hall.json --setting text --backend scripted

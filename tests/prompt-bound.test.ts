@@ -59,7 +59,8 @@ function flood(heardChars: number | null) {
     id: "long-chat", description: "A hall full of talk and one listener.", world: "A hall.",
     agents: [...talkers, "Dario"].map((name) => ({ name, description: "" })),
     actions: ["say", "wait"], mind: { memorySteps: 4, temperature: 0, heardChars },
-    budget: { seconds: 120, stepsPerAgent: 200 },
+    // A flood: talk at no speaking time, so the listener hears more than any context holds.
+    speechCharsPerSecond: null, budget: { seconds: 120, stepsPerAgent: 200 },
   });
 }
 function vllmLike(limit = LIMIT_CHARS) {
