@@ -8,6 +8,8 @@ export interface Persona { name: string; description: string }
 
 /** heardChars, seenChars: how much of what was heard and seen one observation shows (renderObservation). */
 export interface MindConfig extends PromptCaps {
+  /** The whole prompt's budget in characters (fitPrompt); no budget when absent. */
+  promptChars?: number | null;
   persona: Persona;
   /** The situation all agents share, from the scenario. */
   world: string;
@@ -51,6 +53,23 @@ export interface Reflection extends OffTurn { before: string[]; after: string[] 
 const YesNo = z.object({ answer: z.enum(["yes", "no"]), why: z.string().max(400).default("") });
 const Scale = z.object({ answer: z.coerce.number().int().min(1).max(5), why: z.string().max(400).default("") });
 const Rewrite = z.object({ notebook: z.array(z.string()).max(40) });
+
+/**
+ * The messages one call sends: `tail` (the current step, and a retry's exchange) whole, and as many of
+ * the most recent remembered steps as fit in `promptChars` beside the system prompt. How many earlier
+ * steps are left out is said at the start. Without a budget (runs recorded before it) all are sent.
+ */
+export function fitPrompt(system: string, history: readonly ChatMessage[], tail: readonly ChatMessage[], promptChars?: number | null): ChatMessage[] {
+  if (promptChars == null) return [...history, ...tail];
+  const chars = (ms: readonly ChatMessage[]) => ms.reduce((n, m) => n + m.content.length, 0);
+  const note = (steps: number) => `(${steps} earlier step${steps === 1 ? "" : "s"} not shown)\n`;
+  const room = promptChars - system.length - chars(tail);
+  let i = 0; // remembered steps are user-assistant pairs: drop the oldest pair until the rest fit
+  while (i < history.length && chars(history.slice(i)) + note(history.length / 2).length > room) i += 2;
+  const kept = [...history.slice(i), ...tail];
+  if (i) kept[0] = { ...kept[0], content: note(i / 2) + kept[0].content };
+  return kept;
+}
 
 export interface MindStep {
   decision?: Decision;
@@ -117,11 +136,12 @@ export class LlmMind {
    *  checked against a schema, one retry. Nothing is added to the agent's memory. */
   private async offTurn<S extends z.ZodType>(question: string, schema: S): Promise<{ value?: z.output<S> } & OffTurn> {
     type T = z.output<S>;
-    const messages: ChatMessage[] = [...this.history, { role: "user", content: question }];
+    const tail: ChatMessage[] = [{ role: "user", content: question }];
     const out: { value?: T } & OffTurn = { latencyMs: 0, inputTokens: 0, outputTokens: 0, replies: [] };
     for (let attempt = 0; attempt < 2 && out.value === undefined; attempt++) {
+      const system = this.systemPrompt();
       const res = await this.llm.complete({
-        system: this.systemPrompt(), messages, temperature: this.c.temperature,
+        system, messages: fitPrompt(system, this.history, tail, this.c.promptChars), temperature: this.c.temperature,
         seed: this.c.seed === undefined ? undefined : this.c.seed + 50 + attempt,
       });
       out.latencyMs += res.latencyMs; out.inputTokens += res.inputTokens ?? 0; out.outputTokens += res.outputTokens ?? 0;
@@ -133,7 +153,7 @@ export class LlmMind {
         out.error = undefined;
       } catch (e) {
         out.error = (e as Error).message;
-        messages.push({ role: "assistant", content: res.text }, { role: "user", content: `That reply was not usable (${out.error}). Answer again with the JSON object only.` });
+        tail.push({ role: "assistant", content: res.text }, { role: "user", content: `That reply was not usable (${out.error}). Answer again with the JSON object only.` });
       }
     }
     return out;
@@ -177,11 +197,12 @@ export class LlmMind {
   async decide(o: Observation): Promise<MindStep> {
     this.recalled = (this.c.parts ?? []).flatMap((p) => p.recall?.(o) ?? []);
     const user: ChatMessage = { role: "user", content: renderObservation(o, this.c) };
-    const messages = [...this.history, user];
+    const tail = [user];
     const step: MindStep = { attempts: [] };
     for (let attempt = 0; attempt < 2 && !step.decision; attempt++) {
+      const system = this.systemPrompt();
       const res = await this.llm.complete({
-        system: this.systemPrompt(), messages, temperature: this.c.temperature,
+        system, messages: fitPrompt(system, this.history, tail, this.c.promptChars), temperature: this.c.temperature,
         seed: this.c.seed === undefined ? undefined : this.c.seed + attempt,
       });
       try {
@@ -192,7 +213,7 @@ export class LlmMind {
       } catch (e) {
         const error = (e as Error).message;
         step.attempts.push({ reply: res.text, error, latencyMs: res.latencyMs });
-        messages.push({ role: "assistant", content: res.text }, { role: "user", content: `That reply was not usable (${error}). Answer again with one valid JSON action only.` });
+        tail.push({ role: "assistant", content: res.text }, { role: "user", content: `That reply was not usable (${error}). Answer again with one valid JSON action only.` });
       }
     }
     this.history = this.c.memorySteps > 0 ? this.history.slice(-2 * this.c.memorySteps) : []; // slice(-0) keeps everything

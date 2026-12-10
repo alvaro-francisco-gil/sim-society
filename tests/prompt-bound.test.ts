@@ -1,16 +1,20 @@
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import { createServer } from "node:http";
+import { promisify } from "node:util";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ChatLine, heardLines, renderObservation, seenLines } from "../src/agent/observation.js";
-import type { CompletionRequest } from "../src/llm/backend.js";
+import { LlmMind, fitPrompt } from "../src/agent/mind.js";
+import { ChatLine, Observation, heardLines, renderObservation, seenLines } from "../src/agent/observation.js";
+import type { ChatMessage, CompletionRequest } from "../src/llm/backend.js";
+import { REPLY_TOKENS } from "../src/llm/openai-compatible.js";
 import { ScriptedBackend } from "../src/llm/scripted.js";
 import { wholeNumber } from "../src/sim/args.js";
 import { runBranches } from "../src/sim/branch-run.js";
 import type { RunEvent } from "../src/sim/log.js";
 import { runRow } from "../src/sim/runs.js";
-import { HEARD_CHARS, SEEN_BEFORE_CAP, SEEN_CHARS, Scenario, recordedScenario } from "../src/sim/scenario.js";
+import { CHARS_PER_TOKEN, HEARD_CHARS, PROMPT_CHARS, SEEN_BEFORE_CAP, SEEN_CHARS, Scenario, recordedScenario } from "../src/sim/scenario.js";
 import { runInText } from "../src/sim/text-run.js";
 import { viewData } from "../src/sim/view.js";
 
@@ -203,6 +207,101 @@ describe("a busy crowd and a small context", () => {
     delete m.scenario.mind.seenChars;
     writeFileSync(mPath, JSON.stringify(m));
     const [b] = await runBranches({ parentDir: p.dir, atSeconds: 50, change: { remove: [], say: [], set: [] }, backend: busy(1e9), runsDir });
+    expect(b.divergences ?? []).toEqual([]);
+  });
+});
+
+/** The worst prompt the parts' caps allow: every one of nine observations full of talk and sightings,
+ *  with 12 named players and more. Without the whole-prompt budget it measured 25,400 characters, 7,920
+ *  tokens on Qwen3's tokenizer (2026-12-10), past the 6,144 vLLM serves; under it 15,000 and 4,650, with
+ *  4 of the 8 remembered steps. */
+const names = ["Ana", "Bruno", "Carla", "Dario", "Eva", "Fabio", "Gema", "Hugo", "Ines", "Juan", "Lola", "Marta", "Nico", "Olga"];
+const talk = "the hall is busy today and we should talk about the trees we cut near the river".split(" ");
+const crowded = (t: number): Observation => ({
+  t, position: { x: 120, y: 64, z: -340 }, place: "inside the hall", health: 20, food: 18, timeOfDay: 3000,
+  inventory: { oak_log: 12, stone_pickaxe: 1, bread: 3 }, nearbyBlocks: { oak_log: 14, grass_block: 120, chest: 1 },
+  world: ["The grove has 14 trees; it regrows 2 a season"], purse: "You hold 12 coins.", lastResult: { ok: true, message: "said it" },
+  nearbyPlayers: names.map((name, i) => ({ name, distance: 3 + i, look: "looks content" })),
+  chat: Array.from({ length: 40 }, (_, i) => ({ from: names[i % names.length], text: `${t} ${talk.slice(i % 5).join(" ")}`, t })),
+  seen: Array.from({ length: 30 }, (_, i) => `${names[i % names.length]} picked up ${i} oak_log`),
+});
+async function worstPrompt(promptChars: number | null): Promise<CompletionRequest> {
+  let last: CompletionRequest | undefined;
+  const mind = new LlmMind(new ScriptedBackend("capture", (req) => { last = req; return '{"action":"wait","seconds":5}'; }), {
+    persona: { name: "Dario", description: "A carpenter who likes to listen." }, world: "A village with a hall and a grove.",
+    memorySteps: 8, temperature: 0, heardChars: HEARD_CHARS, seenChars: SEEN_CHARS, promptChars,
+  });
+  for (let i = 0; i < 9; i++) await mind.decide(crowded(i * 1000));
+  return last!;
+}
+const promptChars = (r: CompletionRequest) => r.system.length + r.messages.reduce((n, m) => n + m.content.length, 0);
+
+describe("the whole prompt's budget", () => {
+  const step = (i: number, size = 100): ChatMessage[] => [{ role: "user", content: `${i}`.padEnd(size, ".") }, { role: "assistant", content: `{"n":${i}}` }];
+  const history = [1, 2, 3, 4].flatMap((i) => step(i));
+  const now: ChatMessage[] = [{ role: "user", content: "now" }];
+
+  it("leaves out the oldest remembered steps, says how many, and never the current observation", () => {
+    const fit = fitPrompt("system", history, now, 6 + 3 + 2 * 108 + 30);
+    expect(fit.map((m) => m.content.slice(0, 1))).toEqual(["(", "{", "4", "{", "n"]);
+    expect(fit[0].content).toMatch(/^\(2 earlier steps not shown\)\n3\.+$/);
+    expect(fitPrompt("system", history, now, 10)).toEqual([{ role: "user", content: "(4 earlier steps not shown)\nnow" }]);
+    expect(fitPrompt("system", step(1), now, 10)[0].content).toBe("(1 earlier step not shown)\nnow");
+    expect(fitPrompt("system", history, now, 1e6)).toEqual([...history, ...now]);
+    expect(fitPrompt("system", history, now, null)).toEqual([...history, ...now]);
+  });
+
+  it("holds the worst case a prompt can reach under the context vLLM serves, with the current observation whole", async () => {
+    const all = await worstPrompt(null);
+    expect(Math.ceil(promptChars(all) / CHARS_PER_TOKEN) + REPLY_TOKENS).toBeGreaterThan(6144);
+    const fit = await worstPrompt(PROMPT_CHARS);
+    expect(promptChars(fit)).toBeLessThanOrEqual(PROMPT_CHARS);
+    expect(Math.ceil(promptChars(fit) / CHARS_PER_TOKEN) + 200 + REPLY_TOKENS).toBeLessThanOrEqual(6144);
+    expect(fit.messages.at(-1)).toEqual(all.messages.at(-1));
+    expect(fit.messages.at(-1)!.content).toBe(renderObservation(crowded(8000), { heardChars: HEARD_CHARS, seenChars: SEEN_CHARS }));
+    expect(fit.system).toBe(all.system);
+    const left = (all.messages.length - fit.messages.length) / 2;
+    expect(left).toBeGreaterThan(0);
+    expect(fit.messages[0].content.startsWith(`(${left} earlier steps not shown)\n`)).toBe(true);
+  });
+
+  it("is a scenario default, and a run recorded before it replays with every remembered step", () => {
+    const base = { id: "x", description: "", world: "w", agents: [{ name: "Ana", description: "" }], budget: { seconds: 10, stepsPerAgent: 1 } };
+    expect(Scenario.parse(base).mind.promptChars).toBe(PROMPT_CHARS);
+    expect(Scenario.parse({ ...base, mind: { memorySteps: 2 } }).mind.promptChars).toBe(PROMPT_CHARS);
+    expect(recordedScenario({ ...base, mind: { memorySteps: 8, temperature: 0.7, heardChars: 1500, seenChars: 300 } }).mind.promptChars).toBeNull();
+    expect(recordedScenario({ ...base, mind: { memorySteps: 8, temperature: 0.7, promptChars: 9000 } }).mind.promptChars).toBe(9000);
+  });
+
+  it("pnpm sim run refuses a budget the model server's context cannot hold, before anything starts", async () => {
+    const server = createServer((_, res) => res.end(JSON.stringify({ data: [{ id: "m", max_model_len: 4096 }] })));
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/v1`;
+    try {
+      const err = await promisify(execFile)(process.execPath, ["--import", "tsx", "src/sim/cli.ts", "run", "scenarios/hello-world.json", "--setting", "text"],
+        { encoding: "utf8", env: { ...process.env, LLM_BASE_URL: url, LLM_MODEL: "m", SIM_HOME: mkdtempSync(join(tmpdir(), "sim-bound-")) } }).then(() => "", (e: { stderr: string }) => e.stderr);
+      expect(err).toContain(`serves 4096 tokens of context; a prompt of mind.promptChars ${PROMPT_CHARS} characters`);
+      expect(err).toContain("--set mind.promptChars=10488"); // (4096 - 200 template - 400 reply) × 3
+    } finally { server.close(); }
+  });
+
+  it("a run recorded before the budget, whose prompts passed it, still branches without diverging", async () => {
+    const runsDir = mkdtempSync(join(tmpdir(), "sim-bound-"));
+    let longest = 0;
+    const measuring = new ScriptedBackend("vllm-like", (req: CompletionRequest) => {
+      longest = Math.max(longest, promptChars(req));
+      const me = /^You are (\w+),/.exec(req.system)![1];
+      return me === "Dario" ? '{"action":"wait","seconds":15}' : JSON.stringify({ action: "say", text: `${me} here, talking about the hall at some length, ${"la ".repeat(60)}` });
+    });
+    const s = Scenario.parse({ ...flood(null), mind: { memorySteps: 8, temperature: 0, heardChars: null, promptChars: null }, budget: { seconds: 60, stepsPerAgent: 200 } });
+    const p = await runInText({ scenario: s, scenarioSha256: "test", backend: measuring, label: "old", seed: 0, runsDir });
+    expect(longest).toBeGreaterThan(PROMPT_CHARS); // under the default budget these prompts would differ
+    const mPath = join(p.dir, "manifest.json"), m = JSON.parse(readFileSync(mPath, "utf8"));
+    expect(m.scenario.mind.promptChars).toBeNull();
+    delete m.scenario.mind.heardChars;
+    delete m.scenario.mind.promptChars;
+    writeFileSync(mPath, JSON.stringify(m));
+    const [b] = await runBranches({ parentDir: p.dir, atSeconds: 50, change: { remove: [], say: [], set: [] }, backend: vllmLike(1e9), runsDir });
     expect(b.divergences ?? []).toEqual([]);
   });
 });

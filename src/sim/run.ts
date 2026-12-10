@@ -237,7 +237,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const skills = s.mind.skills ? new SkillLibrary(s.mind.skills, kept.skills as SkillsState | undefined) : undefined;
     const parts: MindPart[] = [...(s.mind.stream ? [new MemoryStream(s.mind.stream, kept.stream as StreamState | undefined)] : []), ...(skills ? [skills] : [])];
     const mind = new LlmMind(o.wrapBackend ? o.wrapBackend(body.name, own) : own, {
-      persona, world: s.world, memorySteps: s.mind.memorySteps, heardChars: s.mind.heardChars, seenChars: s.mind.seenChars, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: withActions(s.actions, alwaysOffered), notebook, parts,
+      persona, world: s.world, memorySteps: s.mind.memorySteps, heardChars: s.mind.heardChars, seenChars: s.mind.seenChars, promptChars: s.mind.promptChars, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: withActions(s.actions, alwaysOffered), notebook, parts,
     });
     const sum: AgentSummary = { name: body.name, steps: 0, actions: {}, failedActions: 0, noDecision: 0, llmErrors: 0, llmCalls: 0, llmMs: 0, inputTokens: 0, outputTokens: 0, finalInventory: {} };
     // Probes at set times fall due here, and are asked at the agent's next step.

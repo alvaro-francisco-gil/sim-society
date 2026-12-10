@@ -107,9 +107,13 @@ What it shows:
   `mind.seenChars` characters (300 by default, about the 12 sightings shown before), the most recent
   ones, the rest counted ("(65 earlier sightings not shown)"); before it each body kept the first 12 and
   dropped the rest unsaid, and the log only had those. Runs recorded before either cap have it `null`:
-  all heard lines, the first 12 sightings, so their branches and replays rebuild the same prompts. The
-  caps bound each part, not the whole: a prompt whose eight remembered steps were each full of talk,
-  sightings and named players still reaches about 7,700 tokens (`src/sim/scenario.ts`). A refused or failed call is counted per agent as `llmErrors` in
+  all heard lines, the first 12 sightings, so their branches and replays rebuild the same prompts. Those
+  caps bound each part; `mind.promptChars` bounds the whole (15,000 characters by default, at most
+  about 5,000 tokens): past it the oldest remembered steps are left out and counted ("(3 earlier steps
+  not shown)"), never the current observation or the system prompt. A prompt whose eight remembered
+  steps were each full of talk, sightings and named players measured 7,920 tokens without it and 4,650
+  with it, keeping 4 of the 8 (`src/sim/scenario.ts`). `pnpm sim run` reads the context the model
+  server serves and refuses a budget that does not fit it. Runs recorded before it have it `null`. A refused or failed call is counted per agent as `llmErrors` in
   `summary.json`, in the terminal's line per agent, in the replay's table and on the runs page.
 - **Logs grow with agents squared**: every observation lists every player within 64 blocks. A
   scripted 270 s run of 100 agents wrote 56 MB (75,000 events); judge, analysis and replay read it in

@@ -27,9 +27,26 @@ export const HEARD_CHARS = 1500;
 
 /**
  * What one observation shows of what others were seen doing, in characters: the same rule as heard
- * lines. ARITHMETIC_PLACEHOLDER
+ * lines. A sighting is about 25 characters ("Bruno picked up 3 oak_log"), so 300 are about the 12 shown
+ * before the cap, about 100 Qwen3 tokens (3.0 characters a token on Seen lines).
  */
-export const SEEN_CHARS = 400;
+export const SEEN_CHARS = 300;
+
+/** The fewest characters one prompt token stands for, rounded down: Qwen3's tokenizer measured 3.2 on the
+ *  worst-case prompt below, 4.4 on English talk, 3.4 on Spanish talk, 3.0 on Seen lines (2026-12-10). */
+export const CHARS_PER_TOKEN = 3;
+
+/**
+ * The whole prompt, system and every message, in characters (fitPrompt, src/agent/mind.ts): past it the
+ * oldest remembered steps are left out and counted, never the current observation or the system prompt.
+ * Heard and Seen bound each observation, not the nine a prompt holds: one whose eight remembered steps
+ * were each full of talk, sightings and named players measured 25,400 characters, 7,920 tokens, past the
+ * context vLLM serves (tests/prompt-bound.test.ts); under this budget it is 4,650 tokens. 15,000
+ * characters are at most 5,000 tokens at CHARS_PER_TOKEN; with about 200 tokens of chat template and the
+ * 400-token reply (REPLY_TOKENS) that stays under the 6,144 served (VLLM_MAX_LEN, infra/models/serve-vllm.sh),
+ * which `pnpm sim run` reads from the server and checks against this (src/sim/cli.ts).
+ */
+export const PROMPT_CHARS = 15_000;
 
 /** Before SEEN_CHARS (2026-12-10) each body kept the first 12 sightings between two steps and dropped
  *  the rest unsaid; a run recorded then replays that way (src/sim/run.ts). */
@@ -92,11 +109,13 @@ export const Scenario = z.object({
     /** How many characters of what others were seen doing one observation shows, the most recent first;
      *  null: the first SEEN_BEFORE_CAP sightings, the rule before it. */
     seenChars: z.number().int().min(1).nullable().default(SEEN_CHARS),
+    /** How many characters the whole prompt holds; the oldest remembered steps are left out past it. null: no budget. */
+    promptChars: z.number().int().min(1).nullable().default(PROMPT_CHARS),
     /** A memory stream with retrieval and reflection (src/agent/memory-stream.ts, docs/memory.md). */
     stream: StreamConfig.optional(),
     /** A skill library: procedures that worked, saved and reused (src/agent/skills.ts, docs/memory.md). */
     skills: SkillsConfig.optional(),
-  }).default({ memorySteps: 8, temperature: 0.7, heardChars: HEARD_CHARS, seenChars: SEEN_CHARS }),
+  }).default({ memorySteps: 8, temperature: 0.7, heardChars: HEARD_CHARS, seenChars: SEEN_CHARS, promptChars: PROMPT_CHARS }),
   actionTimeoutSeconds: z.number().min(5).default(60),
   /** The actions agents are offered; all when absent. A scenario with no chest leaves out the
    *  chest actions, or agents spend their turns looking for one. */
@@ -173,11 +192,12 @@ export const Scenario = z.object({
 export type Scenario = z.infer<typeof Scenario>;
 
 /** A run's scenario as its manifest recorded it: a run recorded before mind.heardChars showed all it
- *  heard, one recorded before mind.seenChars the first SEEN_BEFORE_CAP sightings, so its prompts, and a
- *  branch's or a dataset's replay of them, stay as they were. */
+ *  heard, one recorded before mind.seenChars the first SEEN_BEFORE_CAP sightings, one recorded before
+ *  mind.promptChars every remembered step, so its prompts, and a branch's or a dataset's replay of them,
+ *  stay as they were. */
 export function recordedScenario(raw: unknown): Scenario {
   const r = raw as Record<string, unknown> & { mind?: Record<string, unknown> };
-  return Scenario.parse({ ...r, mind: { heardChars: null, seenChars: null, ...r.mind } });
+  return Scenario.parse({ ...r, mind: { heardChars: null, seenChars: null, promptChars: null, ...r.mind } });
 }
 
 /**

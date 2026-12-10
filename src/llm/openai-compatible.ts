@@ -13,11 +13,15 @@ export interface OpenAiCompatibleOptions {
   adapter?: AdapterRecord;
 }
 
+/** The most tokens a reply may take, unless a request says otherwise. */
+export const REPLY_TOKENS = 400;
+
 /** vLLM, llama.cpp server, Ollama or any server speaking /v1/chat/completions. */
 export class OpenAiCompatibleBackend implements LlmBackend {
   readonly id: string;
   readonly adapter?: AdapterRecord;
   private sem: Semaphore;
+  get baseUrl(): string { return this.o.baseUrl; }
   constructor(private o: OpenAiCompatibleOptions) {
     this.id = `openai:${o.adapter?.name ?? o.model}`;
     this.adapter = o.adapter;
@@ -36,7 +40,7 @@ export class OpenAiCompatibleBackend implements LlmBackend {
           messages: [{ role: "system", content: req.system }, ...req.messages],
           temperature: req.temperature ?? 0.7,
           seed: req.seed,
-          max_tokens: req.maxTokens ?? 400,
+          max_tokens: req.maxTokens ?? REPLY_TOKENS,
           ...this.o.extraBody,
         }),
       });

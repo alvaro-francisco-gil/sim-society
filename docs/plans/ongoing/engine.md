@@ -408,6 +408,10 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
 - **Seen lines bounded the same way** (2026-12-10; Álvaro: "go"). `mind.seenChars` (300) shows the most recent
   sightings and counts the rest, where each body kept the first 12 and dropped the rest unsaid; the log keeps
   them all. Runs recorded before it replay the old rule (`docs/text-twin.md`, Scale).
+- **The whole prompt bounded** (2026-12-10; Álvaro: "go"). `mind.promptChars` (15,000 characters, at most about
+  5,000 tokens) leaves out the oldest remembered steps past it and says how many; the current observation and the
+  system prompt always stay. `pnpm sim run` checks it against the context the server reports (`max_model_len`).
+  Runs recorded before it send every remembered step (`docs/text-twin.md`, Scale).
 
 ## Decisions
 

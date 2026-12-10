@@ -2,12 +2,12 @@ import { parseArgs } from "node:util";
 import { env, loadEnv, simHome } from "../env.js";
 import { LlmBackend } from "../llm/backend.js";
 import { ClaudeCliBackend } from "../llm/claude-cli.js";
-import { OpenAiCompatibleBackend } from "../llm/openai-compatible.js";
+import { OpenAiCompatibleBackend, REPLY_TOKENS } from "../llm/openai-compatible.js";
 import { helloPolicy } from "../llm/scripted.js";
 import { UNDO_FILE, runInMinecraft, stage } from "./minecraft-run.js";
 import { rcon } from "../world/minecraft/server.js";
 import { runInText } from "./text-run.js";
-import { loadScenario } from "./scenario.js";
+import { CHARS_PER_TOKEN, loadScenario } from "./scenario.js";
 import { compareRuns, pairs, readTraces } from "./compare.js";
 import { judgeRun } from "../judge/metrics.js";
 import { writeView } from "./view.js";
@@ -85,6 +85,18 @@ async function checkServed(backends: LlmBackend[]): Promise<void> {
   const served = ((await res.json()) as { data: { id: string }[] }).data.map((m) => m.id);
   const missing = want.filter((a) => !served.includes(a));
   if (missing.length) throw new Error(`${base} does not serve ${missing.join(", ")} (it serves ${served.join(", ")}): start it with VLLM_LORA (docs/generations.md)`);
+}
+
+/** Fails before the run when a prompt of mind.promptChars and its reply do not fit the context a server
+ *  serves (vLLM reports max_model_len; a server that does not is not checked). */
+async function checkContext(baseUrl: string, promptChars: number | null): Promise<void> {
+  if (promptChars === null) return;
+  const base = baseUrl.replace(/\/$/, "");
+  const body = (await (await fetch(`${base}/models`)).json()) as { data: { max_model_len?: number | null }[] };
+  const served = body.data.map((m) => m.max_model_len).find((n) => typeof n === "number");
+  const template = 200; // the chat template's markup, about 6 tokens a message, measured on Qwen3
+  const need = Math.ceil(promptChars / CHARS_PER_TOKEN) + template + REPLY_TOKENS;
+  if (served !== undefined && need > served) throw new Error(`${base} serves ${served} tokens of context; a prompt of mind.promptChars ${promptChars} characters with its reply may need ${need}: lower it (--set mind.promptChars=${(served - template - REPLY_TOKENS) * CHARS_PER_TOKEN}) or serve more (VLLM_MAX_LEN)`);
 }
 
 async function main(): Promise<void> {
@@ -198,6 +210,7 @@ async function main(): Promise<void> {
     agentBackends[m[1]] = openAi(env("LLM_MODEL"), env("LLM_BASE_URL"), m[2]);
   }
   await checkServed([backend, ...Object.values(agentBackends)]);
+  for (const b of [backend, ...Object.values(agentBackends)]) if (b instanceof OpenAiCompatibleBackend) await checkContext(b.baseUrl, scenario.mind.promptChars);
   console.log(`${scenario.id} (${values.setting}): ${scenario.agents.length} agents, ${backend.id}${Object.keys(agentBackends).length ? ` (${Object.entries(agentBackends).map(([n, b]) => `${n}: ${b.id}`).join(", ")})` : ""}, up to ${scenario.budget.seconds} s`);
   if (values.setting !== "minecraft" && values.setting !== "text") throw new Error(`--setting is minecraft or text, not ${values.setting}`);
   if (values.setting === "text" && scenario.humans.length) throw new Error("people join with a Minecraft client: humans need --setting minecraft");
