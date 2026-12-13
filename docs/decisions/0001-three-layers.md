@@ -1,5 +1,6 @@
 # 0001 — Three layers: method, engine, research
 
+**Summary:** Three layers: agent-research is the installed method plugin; engine and research share this repo until a second project needs the engine.
 **Date:** 2026-12-02 · **Decided by:** Álvaro
 
 **Context.** The goal is autoresearch (Karpathy, March 2026) applied to sociology: agents

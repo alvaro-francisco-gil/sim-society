@@ -1,5 +1,7 @@
 # 0003 — The second model family: Llama 3.2 3B Instruct (AWQ)
 
+**Summary:** The second model family is Llama 3.2 3B Instruct AWQ, served by vLLM on port 8001 beside Qwen3-4B AWQ on 8000.
+**Binds:** infra/models/serve-vllm.sh
 **Date:** 2026-12-05 · **Decided by:** an agent, under Álvaro's go on D-teach-skill ("ok, go ahead", 2026-12-05)
 
 **Context.** EducationQ's best result is a model teaching a copy of itself; with a student of another family
