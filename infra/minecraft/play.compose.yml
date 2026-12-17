@@ -2,6 +2,13 @@
 # checks real Minecraft accounts (online mode) and lets in only the names in PLAY_PLAYERS, so
 # it is the one server that may face a network. No agents join it (they need offline mode).
 # Started by `pnpm play:up`, which sets PLAY_DATA. How to play: docs/playing.md.
+#
+# Bedrock players (a Switch, a phone) join through Geyser and Floodgate, with ViaVersion
+# bridging Geyser's newer Java protocol to this 1.21.1 server, and MCXboxBroadcast (put in by
+# play-cli) showing it in a console's Friends tab. The server shares the host's network so that
+# NetherNet, Bedrock's WebRTC transport, offers players this PC's real addresses, not the
+# container's. Java and RCON still listen on 127.0.0.1 only (server-ip); only Geyser's port
+# 19132 faces the network, and the firewall opens it to the home network alone.
 name: sim-society-play
 services:
   play:
@@ -9,8 +16,16 @@ services:
     container_name: sim-society-play
     environment:
       EULA: ${MINECRAFT_EULA:?read https://www.minecraft.net/eula and set MINECRAFT_EULA=TRUE in .env if you accept it}
-      TYPE: VANILLA
+      TYPE: PAPER
       VERSION: ${MINECRAFT_VERSION:-1.21.1}
+      # Geyser and Floodgate always at their latest build: the Switch updates Bedrock on its own.
+      PLUGINS: |
+        https://download.geysermc.org/v2/projects/geyser/versions/latest/builds/latest/downloads/spigot
+        https://download.geysermc.org/v2/projects/floodgate/versions/latest/builds/latest/downloads/spigot
+      MODRINTH_PROJECTS: viaversion
+      SERVER_PORT: ${PLAY_PORT:-25566}
+      RCON_PORT: ${PLAY_RCON_PORT:-25576}
+      CUSTOM_SERVER_PROPERTIES: server-ip=127.0.0.1
       SEED: ${PLAY_SEED:-sim-society-0}
       ONLINE_MODE: "TRUE"
       ENFORCE_WHITELIST: "TRUE"
@@ -25,8 +40,7 @@ services:
       MOTD: sim-society play world
       ENABLE_RCON: "TRUE"
       MEMORY: 4G
-    ports:
-      - "127.0.0.1:${PLAY_PORT:-25566}:25565"
+    network_mode: host
     volumes:
       - ${PLAY_DATA:?run through pnpm play:up}:/data
     restart: "no"
