@@ -68,9 +68,10 @@ Minecraft → Play → Friends → Add Friend, add the world's gamertag (or acce
 Then each time: Play → Friends → the world, under Joinable Friends. Bedrock players appear in
 the game with a `.` before their name.
 
-On the same Wi-Fi as this PC this needs no Nintendo Switch Online. From outside the house it
-depends on the Switch reaching this PC through its router (NetherNet tries this on its own) and
-on Nintendo Switch Online: not yet tried.
+Joining a friend's world likely needs Nintendo Switch Online on the Switch, even on the same
+Wi-Fi, because the join goes through Xbox's online services; LAN Games, which would not, does
+not work yet. From outside the house it also depends on the Switch reaching this PC through
+its router (NetherNet tries this on its own). Neither tried yet.
 
 ## Adding or removing a player
 
