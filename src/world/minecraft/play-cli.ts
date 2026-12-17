@@ -4,7 +4,7 @@
  * Guide: docs/playing.md.
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { env, loadEnv } from "../../env.js";
@@ -26,20 +26,22 @@ const BROADCASTER = "https://github.com/MCXboxBroadcast/Broadcaster/releases/lat
  * Floodgate (it writes the rest of its config itself), and MCXboxBroadcast shows the world in a
  * console's Friends tab, the only way a Switch can reach it. Both follow Bedrock, which a Switch
  * updates on its own, so the broadcaster is fetched again each start; a failed fetch keeps the old one.
+ * Written from a container as the server's own user: Docker's user remapping leaves the world's
+ * folder unwritable from this machine's user.
  */
-async function prepareBedrock(data: string): Promise<void> {
-  const geyser = join(data, "plugins", "Geyser-Spigot");
-  mkdirSync(join(geyser, "extensions"), { recursive: true });
-  if (!existsSync(join(geyser, "config.yml"))) writeFileSync(join(geyser, "config.yml"), "java:\n  auth-type: floodgate\n");
-  const jar = join(geyser, "extensions", "MCXboxBroadcastExtension.jar");
-  try {
-    const r = await fetch(BROADCASTER);
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    writeFileSync(jar, Buffer.from(await r.arrayBuffer()));
-  } catch (e) {
-    if (!existsSync(jar)) throw new Error(`could not fetch MCXboxBroadcast (${(e as Error).message}): ${BROADCASTER}`);
-    console.warn(`MCXboxBroadcast not updated (${(e as Error).message}); keeping the one in ${jar}.`);
-  }
+function prepareBedrock(data: string): void {
+  const script = [
+    "set -e",
+    "mkdir -p /data/plugins/Geyser-Spigot/extensions",
+    "cd /data/plugins/Geyser-Spigot",
+    "[ -f config.yml ] || printf 'java:\\n  auth-type: floodgate\\n' > config.yml",
+    `if wget -q -O extensions/broadcaster.tmp ${BROADCASTER}; then mv extensions/broadcaster.tmp extensions/MCXboxBroadcastExtension.jar;`,
+    "elif [ -f extensions/MCXboxBroadcastExtension.jar ]; then echo 'MCXboxBroadcast not updated: keeping the one there.' >&2;",
+    "else echo 'could not fetch MCXboxBroadcast' >&2; exit 1; fi",
+    "rm -f extensions/broadcaster.tmp",
+  ].join("\n");
+  const r = spawnSync("docker", ["run", "--rm", "--user", "1000:1000", "-v", `${data}:/data`, "alpine:3", "sh", "-c", script], { stdio: ["ignore", "ignore", "inherit"] });
+  if (r.status !== 0) throw new Error(`preparing Geyser failed (${BROADCASTER})`);
 }
 
 /** The broadcaster's sign-in request, if it is waiting for one: a Microsoft account must sign in once. */
@@ -75,7 +77,7 @@ async function up(timeoutMs = 300_000): Promise<void> {
   if (env("MINECRAFT_EULA", "").toUpperCase() !== "TRUE")
     throw new Error("MINECRAFT_EULA is not TRUE in .env: read https://www.minecraft.net/eula and set it if you accept it");
   if (env("PLAY_PLAYERS", "") === "") throw new Error("PLAY_PLAYERS is not set in .env: the Minecraft names allowed in, comma-separated");
-  await prepareBedrock(dataDir());
+  prepareBedrock(dataDir());
   compose("up", "-d");
   const t0 = Date.now();
   while (health() !== "healthy") {
