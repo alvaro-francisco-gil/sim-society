@@ -2,7 +2,8 @@
 
 A lasting Minecraft world on this PC for Álvaro and his friends, apart from the research server:
 it checks real Minecraft accounts, lets in only the names on its allow-list, and is reached from
-anywhere through a playit.gg address. No agents live in it yet. Playing the research's features with agents works on the research server
+anywhere through a playit.gg address. Java players join from a computer; Bedrock players (a
+Nintendo Switch, a phone) join the same world through Geyser. No agents live in it yet. Playing the research's features with agents works on the research server
 (docs/playing-the-features.md); bringing it here is step 2 of `docs/plans/ongoing/people-play-the-features.md`.
 
 | | Research server (`pnpm mc:up`) | Play world (`pnpm play:up`) |
@@ -11,7 +12,8 @@ anywhere through a playit.gg address. No agents live in it yet. Playing the rese
 | Accounts | Not checked (offline mode) | Checked: each player owns Minecraft Java |
 | Reachable from | This PC only | Anywhere, through playit.gg |
 | World | Reset and restored per run, in `SIM_HOME` (a cache) | Kept, in `PLAY_HOME` |
-| Port on this PC | 25565 | 25566 |
+| Port on this PC | 25565 | 25566 (Java), 19132 UDP (Bedrock, open to the home network) |
+| Server | Vanilla | Paper, with Geyser, Floodgate, ViaVersion and MCXboxBroadcast |
 
 ## Once, on this PC
 
@@ -42,9 +44,37 @@ The world is there only while this PC is on and `play:up` has run.
 
 Nothing else to install. A name not on the list sees "You are not whitelisted on this server".
 
+## From a Nintendo Switch (or any Bedrock device)
+
+A console has no "Add Server" button, and a Switch on Bedrock 26.60 or later no longer finds
+Geyser servers under LAN Games (GeyserMC/Geyser#6853). So the world shows up as a friend
+instead: MCXboxBroadcast signs in to a Microsoft account of its own and appears in the Switch's
+Friends tab, joinable.
+
+Once, on this PC:
+
+1. A spare Microsoft account for the world (a new free one at outlook.com is best: it will show
+   as "online, playing Minecraft" to its friends).
+2. In `.env`, set `PLAY_BEDROCK_PLAYERS` to the Switch players' Xbox gamertags, comma-separated.
+   `play:up` adds them to Floodgate's allow-list on every start.
+3. Let the home network reach Geyser's port. homelab's `workstation.yml` holds the rule
+   (`minecraft-bedrock`); until it is applied:
+   `sudo ufw allow proto udp from 192.168.1.0/24 to any port 19132 comment minecraft-bedrock`.
+4. `pnpm play:up`. The first time, it prints a sign-in code: open microsoft.com/link, enter it
+   and sign in with the spare account. The sign-in is kept in the world's folder.
+
+Once, on the Switch: the player must be signed in to a Microsoft account in Minecraft. From
+Minecraft → Play → Friends → Add Friend, add the world's gamertag (or accept its invite).
+Then each time: Play → Friends → the world, under Joinable Friends. Bedrock players appear in
+the game with a `.` before their name.
+
+On the same Wi-Fi as this PC this needs no Nintendo Switch Online. From outside the house it
+depends on the Switch reaching this PC through its router (NetherNet tries this on its own) and
+on Nintendo Switch Online: not yet tried.
+
 ## Adding or removing a player
 
-Edit `PLAY_PLAYERS` in `.env` and run `pnpm play:down && pnpm play:up`: the allow-list follows
+Edit `PLAY_PLAYERS` (or `PLAY_BEDROCK_PLAYERS`) in `.env` and run `pnpm play:down && pnpm play:up`: the allow-list follows
 `.env` on every start. The same goes for `PLAY_OPS`.
 
 ## Playing yourself on this PC

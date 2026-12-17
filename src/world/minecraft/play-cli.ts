@@ -4,7 +4,7 @@
  * Guide: docs/playing.md.
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { env, loadEnv } from "../../env.js";
@@ -17,6 +17,38 @@ function dataDir(): string {
   const data = join(home, "minecraft");
   mkdirSync(data, { recursive: true });
   return data;
+}
+
+const BROADCASTER = "https://github.com/MCXboxBroadcast/Broadcaster/releases/latest/download/MCXboxBroadcastExtension.jar";
+
+/**
+ * Bedrock's side, set before each start. Geyser takes Bedrock players' Xbox sign-in through
+ * Floodgate (it writes the rest of its config itself), and MCXboxBroadcast shows the world in a
+ * console's Friends tab, the only way a Switch can reach it. Both follow Bedrock, which a Switch
+ * updates on its own, so the broadcaster is fetched again each start; a failed fetch keeps the old one.
+ */
+async function prepareBedrock(data: string): Promise<void> {
+  const geyser = join(data, "plugins", "Geyser-Spigot");
+  mkdirSync(join(geyser, "extensions"), { recursive: true });
+  if (!existsSync(join(geyser, "config.yml"))) writeFileSync(join(geyser, "config.yml"), "java:\n  auth-type: floodgate\n");
+  const jar = join(geyser, "extensions", "MCXboxBroadcastExtension.jar");
+  try {
+    const r = await fetch(BROADCASTER);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    writeFileSync(jar, Buffer.from(await r.arrayBuffer()));
+  } catch (e) {
+    if (!existsSync(jar)) throw new Error(`could not fetch MCXboxBroadcast (${(e as Error).message}): ${BROADCASTER}`);
+    console.warn(`MCXboxBroadcast not updated (${(e as Error).message}); keeping the one in ${jar}.`);
+  }
+}
+
+/** The broadcaster's sign-in request, if it is waiting for one: a Microsoft account must sign in once. */
+function xboxSignIn(): string | undefined {
+  const r = spawnSync("docker", ["logs", "--since", "10m", CONTAINER], { encoding: "utf8" });
+  const lines = `${r.stdout}${r.stderr}`.split("\n");
+  const ask = lines.findLastIndex((l) => l.includes("microsoft.com/link"));
+  const done = lines.findLastIndex((l) => /mcxboxbroadcast.*(Creation of Xbox LIVE session was successful|Successfully)/i.test(l));
+  return ask > done ? lines[ask].replace(/^.*?To sign in/, "To sign in") : undefined;
 }
 
 const tunnel = () => env("PLAYIT_SECRET_KEY", "") !== "";
@@ -34,12 +66,16 @@ function health(): string {
   return r.status === 0 ? r.stdout.trim() : "absent";
 }
 
+/** Bedrock gamertags allowed in: Floodgate keeps its own entries, and the start re-syncs the allow-list from PLAY_PLAYERS, so they are added on every start. */
+const bedrockPlayers = () => env("PLAY_BEDROCK_PLAYERS", "").split(",").map((s) => s.trim()).filter(Boolean);
+
 const rcon = (command: string) => execFileSync("docker", ["exec", CONTAINER, "rcon-cli", command], { encoding: "utf8" }).trim();
 
 async function up(timeoutMs = 300_000): Promise<void> {
   if (env("MINECRAFT_EULA", "").toUpperCase() !== "TRUE")
     throw new Error("MINECRAFT_EULA is not TRUE in .env: read https://www.minecraft.net/eula and set it if you accept it");
   if (env("PLAY_PLAYERS", "") === "") throw new Error("PLAY_PLAYERS is not set in .env: the Minecraft names allowed in, comma-separated");
+  await prepareBedrock(dataDir());
   compose("up", "-d");
   const t0 = Date.now();
   while (health() !== "healthy") {
@@ -55,12 +91,19 @@ try {
   if (cmd === "up") {
     await up();
     console.log(`The play world is up on localhost:${port}, world in ${dataDir()}.`);
+    for (const name of bedrockPlayers()) console.log(`Bedrock ${name}: ${rcon(`fwhitelist add ${name}`) || "added"}`);
     console.log(rcon("whitelist list"));
+    const signIn = xboxSignIn();
+    console.log(signIn
+      ? `The Switch's way in needs one Microsoft sign-in (the world's Xbox friend, not your own account):\n  ${signIn}\nThen run pnpm play:status to see it go through.`
+      : "A Switch finds it under Play -> Friends, once its account is friends with the world's Xbox account.");
     console.log(tunnel() ? "playit.gg tunnel started: friends use your playit.gg address." : "No PLAYIT_SECRET_KEY in .env: only this machine can join (docs/playing.md).");
   } else if (cmd === "down") {
     if (health() !== "absent") compose("down");
     console.log("The play world is stopped (the world is kept).");
   } else if (cmd === "status") {
     console.log(`health: ${health()}${health() === "healthy" ? `\n${rcon("list")}` : ""}`);
+    const signIn = xboxSignIn();
+    if (signIn) console.log(`Xbox broadcaster waiting for its sign-in: ${signIn}`);
   } else { console.error("usage: play-cli up | down | status"); process.exit(2); }
 } catch (e) { console.error((e as Error).message); process.exit(1); }
