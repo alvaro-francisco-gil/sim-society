@@ -13,7 +13,7 @@ Nintendo Switch, a phone) join the same world through Geyser. No agents live in 
 | Reachable from | This PC only | Anywhere, through playit.gg |
 | World | Reset and restored per run, in `SIM_HOME` (a cache) | Kept, in `PLAY_HOME` |
 | Port on this PC | 25565 | 25566 (Java), 19132 UDP (Bedrock, open to the home network) |
-| Server | Vanilla | Paper, with Geyser, Floodgate, ViaVersion and MCXboxBroadcast |
+| Server | Vanilla | Paper, with Geyser, Floodgate, ViaVersion and MCXboxBroadcast; showcases add ViaBackwards and WorldEdit |
 
 ## Once, on this PC
 
@@ -73,7 +73,23 @@ Wi-Fi, because the join goes through Xbox's online services; LAN Games, which wo
 not work yet. From outside the house it also depends on the Switch reaching this PC through
 its router (NetherNet tries this on its own). Neither tried yet.
 
-## Adding or removing a player
+## Showcases: walking through downloaded builds
+
+`pnpm play:up <name>` opens a showcase instead of the survival world: creative, peaceful, in its
+own folder, at 1.21.4 (ViaBackwards lets 1.21.1 clients in), with WorldEdit. `pnpm play:up` with
+no name goes back to the survival world, which never runs at 1.21.4 (a world cannot go back).
+
+- A downloaded world save: put its folder in `PLAY_HOME/worlds/<name>/` (the folder holding
+  `level.dat`); the first `play:up <name>` copies it in.
+- No save: a flat world, to paste schematics into. Schematics go in `PLAY_HOME/schematics/`; from
+  the server console (`docker exec sim-society-play rcon-cli "<command>"`):
+  `/world <name>`, `/schem load <file name> <format>` (`sponge` for `.schem`, `mcedit` for an old
+  `.schematic`), `/paste -o`. `-o` pastes where the file says, so set that first (its `Offset`, or
+  `WEOrigin` in an old file).
+
+Downloads keep their creators' copyright: they stay in `PLAY_HOME`, never in this repo.
+
+
 
 Edit `PLAY_PLAYERS` (or `PLAY_BEDROCK_PLAYERS`) in `.env` and run `pnpm play:down && pnpm play:up`: the allow-list follows
 `.env` on every start. The same goes for `PLAY_OPS`.
