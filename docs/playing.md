@@ -55,8 +55,11 @@ Once, on this PC:
 
 1. A spare Microsoft account for the world (a new free one at outlook.com is best: it will show
    as "online, playing Minecraft" to its friends).
-2. In `.env`, set `PLAY_BEDROCK_PLAYERS` to the Switch players' Xbox gamertags, comma-separated.
-   `play:up` adds them to Floodgate's allow-list on every start.
+2. In `.env`, set `PLAY_BEDROCK_PLAYERS` to the Bedrock players' Floodgate ids, comma-separated;
+   `play:up` adds them to the allow-list on every start. A gamertag works only once Geyser's
+   global cache knows it (a first join on any Geyser server), so use the id: `00000000-0000-0000-`
+   then the Xbox account's XUID in hex, split 4 + 12 digits (the XUID shows in this server's log
+   when the player is turned away, and in MCXboxBroadcast's sign-in line for its own account).
 3. Let the home network reach Geyser's port. homelab's `workstation.yml` holds the rule
    (`minecraft-bedrock`); until it is applied:
    `sudo ufw allow proto udp from 192.168.1.0/24 to any port 19132 comment minecraft-bedrock`.
