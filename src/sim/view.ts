@@ -232,6 +232,8 @@ export function viewData(runDir: string): ViewData {
       const before = (e.before as string[] | undefined)?.length ?? 0, after = (e.after as string[] | undefined)?.length ?? 0;
       lines.push({ t: e.t, agent: e.agent, kind: "reflection", ok: !e.error, text: e.wiped ? `night ${e.day}: notebook wiped`
         : e.error ? `night ${e.day}: kept the notebook as it was (${e.error})` : `night ${e.day}: rewrote the notebook, ${before} → ${after} notes: ${((e.after as string[]) ?? []).join(" | ")}` });
+    } else if (e.type === "home" && e.agent) {
+      lines.push({ t: e.t, agent: e.agent, kind: "world", text: `moved home to ${e.room} (${e.when})` });
     } else if (e.type === "institution") {
       if (e.kind === "roles") lines.push({ t: e.t, kind: "world", text: `roles: ${Object.entries(e.roles as Record<string, string>).map(([a, r]) => `${a} ${r}`).join(", ")}` });
       else if (e.kind === "period") lines.push({ t: e.t, kind: "phase", text: `period: ${e.name}${e.open ? `, open: ${(e.open as string[]).join(", ") || "none"}` : ""}` });

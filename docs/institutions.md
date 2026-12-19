@@ -43,8 +43,36 @@ same in the text twin and in Minecraft. The judge does not read it.
 - **Timetable.** Named periods in order become the run's phases. At each the World announces the
   period ("Now: lecture, for 60 seconds. Open: hall; every other place is closed. Only the teacher
   speaks to everyone."), or the period's own `announce`. `open` lists the zones open in it; a zone
-  not listed is closed (absent `open`: all open). `repeat` runs the timetable again until the budget
-  ends. A timetable is not combined with teach-skill, diffusion or days, which have phases of their own.
+  not listed is closed (absent `open`: all open). Zones can overlap: a point is closed if any closed zone
+  holds it, so a period that opens rooms of a building must open the building's own zone too (`"open":
+  ["campus", "teaching"]`). `repeat` runs the timetable again until the budget ends. A timetable is not
+  combined with teach-skill, diffusion or a chain, which have phases of their own.
+
+## A timetable within days
+
+With `days` (src/sim/days.ts) a day is the timetable once, then night falls (reflection, forgetting) and
+the next day starts the timetable from the top:
+
+```json
+"days": { "count": 3, "dayMinutes": 4.5, "homes": { "Ana": "dorm-1", "POWERVARO": "dorm-9" } },
+"institution": { "timetable": [{ "name": "class", "seconds": 90 }, { "name": "lunch", "seconds": 60 }, { "name": "free", "seconds": 120 }] }
+```
+
+- **The day is the timetable**: its periods' seconds together must equal `dayMinutes` × 60 (the scenario
+  does not load otherwise, and the message gives the right `dayMinutes`), and `repeat` is not allowed. One
+  rule, no remainder: a day never ends part way through a period, and never has a stretch no period rules.
+- **Phases** are named `<period>-<day>` (`class-1`, `lunch-1`, `night-1`, `class-2`), as `repeat` names
+  rounds, so an economy's wage or a probe names one day's period. The first period of each day opens
+  with `Day 2 of 3 begins.` before its own announcement. Within a day recent steps are kept; across a night
+  only the notebook carries over, unless `days.keepMemory`.
+- **Homes** (`days.homes`): each agent's or person's home, a named room of the scenario's schematic
+  buildings (docs/buildings.md, "Rooms as places"). Everyone with a home starts the run in it and is moved
+  into it as each night falls: in Minecraft a `tp` to the room's entry cell, in the text twin the position
+  becomes that cell. A `home` event logs each move (`agent`, `room`, `when`: `start` or `night-1`...), the
+  replay shows it, and the agent's Rooms line ends with `your home: dorm-1`. A person moved home is told so
+  and may stay there when the dorms close, as anyone inside a zone as it closes may. A name that is no one
+  in the run, or a room the buildings do not name, stops the scenario from loading; a home the world cannot
+  find (rooms not described: `buildings.describe: false`) stops the run before anyone acts.
 
 ## What a refusal does
 

@@ -61,14 +61,14 @@ describe("a Sponge schematic", () => {
     const cells = plannedCells(planBoxes(p));
     expect(cells.get("10,64,20")?.block).toBe("grass_block[snowy=false]");
     expect(cells.get("10,63,20")?.block).toBe("stone");
-    expect(cells.get("13,65,21")?.block).toBe("oak_door[facing=north,half=lower,hinge=left,open=false,powered=false]");
+    expect(cells.get("13,65,21")?.block).toBe("air"); // doors are left out: a doorway is an opening
     expect(cells.get("12,66,22")?.block).toBe("wall_torch[facing=south]");
     expect(cells.has("16,65,24")).toBe(false); // a structure void leaves the world as it is
     expect(cells.size).toBe(7 * 6 * 5 - 4);
     // What hangs on a neighbour goes up after everything that stands on its own.
     const order = planBoxes(p).map((b) => b.block);
-    const lastSteady = Math.max(...order.map((b, i) => (/door|torch/.test(b) ? -1 : i)));
-    expect(order.findIndex((b) => /door|torch/.test(b))).toBeGreaterThan(lastSteady);
+    const lastSteady = Math.max(...order.map((b, i) => (/torch/.test(b) ? -1 : i)));
+    expect(order.findIndex((b) => /torch/.test(b))).toBeGreaterThan(lastSteady);
     expect(groundLevel(p.schematic)).toBe(1);
   });
 

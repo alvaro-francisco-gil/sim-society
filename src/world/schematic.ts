@@ -108,3 +108,11 @@ export function isPassable(name: string): boolean {
 }
 
 export const isDoor = (name: string): boolean => (name.endsWith("_door") && !name.includes("trapdoor")) || name.endsWith("fence_gate");
+
+/**
+ * A block as a schematic building places it: doors and fence gates left out, so a doorway is an opening.
+ * Walks neither open doors nor pass open ones: Mineflayer's movement stalls in the doorway of an open door,
+ * a hand's breadth from its panel, and a door closes again when someone steps off a pressure plate beside
+ * it or when it was saved powered with no redstone left to power it (the campus, 2026-12-19).
+ */
+export const forWalking = (state: string): string => isDoor(blockName(state)) ? "air" : state;

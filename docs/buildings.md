@@ -175,7 +175,11 @@ A `list` entry may name a downloaded build instead of parameters (plan `campus-l
   up after everything else, from the bottom up, so none falls off for want of its support. A block id the
   server's version does not know becomes air, and a state it does not know is dropped from its block; both
   are counted in a `setup` event (`grass`, renamed `short_grass` in 1.20.3, is 220 cells of the campus).
-  **Block entities' contents are not placed**: chests are empty, signs blank, banners plain.
+  **Block entities' contents are not placed**: chests are empty, signs blank, banners plain. **Doors and
+  fence gates are left out** (`forWalking`, src/world/schematic.ts): a doorway is an opening. Mineflayer's
+  movement stalls in the doorway of an open door, a hand's breadth from its panel, and a placed door closes
+  again when someone steps off a pressure plate beside it (each campus dorm has one) or when it was saved
+  powered with no redstone left to power it. Rooms are still split where the file's doors stand.
 - **Agents** standing on the footprint are moved to the nearest cell they can stand in, on the lowest floor
   at or above the ground.
 - **Undo** as for any building: every changed block read first, put back at the end, `buildings-undo.txt`,
@@ -271,7 +275,15 @@ action worked if the body's feet end in the room: `you are in the library`, or `
 library: ...` with where the walk ended. A name is matched lowercased, spaces as `-`. An institution
 refuses it as a `go_to` to the entry cell: by role where `go_to` is refused, by zone where the room is in
 a closed zone. In Minecraft a `go_to` keeps the height it is given when a body can stand there (a floor
-under a roof), instead of walking to the top of the column, so a room upstairs is reachable.
+under a roof), instead of walking to the top of the column, so a room upstairs is reachable. A walk into a
+room may take up to 90 s (`ROOM_WALK_SECONDS`, src/sim/run.ts) whatever the scenario's `actionTimeoutSeconds`,
+since crossing the campus and its stairs takes longer than 20 s; the period's end still stops it.
+
+**Walks change nothing** (`walkingOnly`, src/world/minecraft/body.ts): the pathfinder neither digs (walks
+dug through the campus's walls and doors before, 2026-12-19) nor builds up or across with what a body
+carries, nor jumps gaps. Glass panes and iron bars are walls, never floors: the pathfinder planned walks
+along the top of a gallery's pane railing, where a body falls off. A door, open or closed, is a wall to it
+(a schematic's are left out, above); one a person places stays in the way.
 
 **Zones of rooms.** A zone may be named rooms, `*` matching any run of characters, so the timetable opens
 and closes them (docs/institutions.md):

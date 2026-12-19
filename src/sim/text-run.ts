@@ -137,6 +137,7 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
     world: { kind: "text", timing, windowMs, places: world.places, ...(scenario.buildings ? { buildings: buildings.map((b) => buildingRecord(b, false)) } : {}) }, phases, clock, announce: (text) => world.announce(text),
     control, wrapBackend,
     zones, buildings: scenario.buildings?.describe ? buildings : undefined,
+    moveTo: (name, p) => { const b = bodies.find((x) => x.name === name); if (b) b.pos = { x: p.x + 0.5, y: p.y, z: p.z + 0.5 }; },
     manifestExtra: br ? { branch: { parent: br.parent, atSeconds: br.atMs / 1000, change: br.change, salt: br.salt } } : undefined,
   });
   seasons?.end();

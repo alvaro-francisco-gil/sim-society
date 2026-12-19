@@ -106,6 +106,20 @@ describe("a person under the run's bank and rules", () => {
     s.people.end(); t.people.end();
   });
 
+  it("moved home by the run, stays home in a closed zone, and is told so", () => {
+    vi.useFakeTimers();
+    const s = setup({ timetable: [{ name: "night", seconds: 60, open: [] }] });
+    s.rules.startPeriod(s.rules.inst.timetable[0]);
+    s.people.ready();
+    vi.advanceTimersByTime(1000); // outside: noted
+    s.move({ x: 5.5, y: 64, z: 5.5 });
+    s.log.event({ type: "home", agent: "Me", room: "dorm-5", when: "night-1", at: { x: 5, y: 64, z: 5 } });
+    vi.advanceTimersByTime(2000);
+    expect(s.sent.some((c) => c.startsWith("tp "))).toBe(false);
+    expect(s.told()).toContain("[World] You are home, in dorm-5.");
+    s.people.end();
+  });
+
   it("plays in adventure mode while the role may neither mine nor place", () => {
     const s = setup({ timetable: [{ name: "lecture", seconds: 60, actions: { "*": ["say", "wait"] } }, { name: "work", seconds: 60 }] });
     s.people.ready();

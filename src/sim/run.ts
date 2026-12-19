@@ -98,6 +98,8 @@ export interface RunOptions {
   people?: PeopleSide;
   /** Buildings at their world places: each agent's observation says where it is (src/world/buildings.ts). */
   buildings?: PlacedBuilding[];
+  /** Moves an agent or a person to a spot at once (its feet there): home as a night falls (src/sim/days.ts). */
+  moveTo?: (name: string, p: { x: number; y: number; z: number }) => void | Promise<void>;
 }
 
 /** What the runner needs from the people in a run: who they are, and where to hand its bank and rules. */
@@ -144,6 +146,9 @@ export const REPEATS_BEFORE_AWAY = 2;
 export const NOTES_AWAY_MS = 30_000;
 /** Paying or buying takes a moment, as handing over money does. */
 export const TRADE_MS = 1000;
+/** The longest a walk into a room by name may take, whatever the scenario's action timeout: crossing a
+ *  campus and its stairs took longer than 20 s (the walk back down to dorm-1, 2026-12-19). A period's end still stops it. */
+export const ROOM_WALK_SECONDS = 90;
 
 /** Per agent: refused repeats in a row, and until when its notebook is put away. */
 export interface NoteState { repeats: number; awayUntil: number }
@@ -200,7 +205,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
 
   const people = o.people?.names ?? [];
   const inst = s.institution ? new InstitutionRules(s.institution, o.zones ?? [], (e) => log.event(e), () => clock.now() - o.t0) : undefined;
-  const phases = (inst && timetablePhases(inst, [...o.bodies.map((b) => b.name), ...people], s.budget.seconds, s.actions)) ?? withDays(s.days, o.phases, o.bodies.map((b) => b.name));
+  const phases = (inst && timetablePhases(inst, [...o.bodies.map((b) => b.name), ...people], s.budget.seconds, s.actions, s.days)) ?? withDays(s.days, o.phases, o.bodies.map((b) => b.name));
   const announce = o.announce ?? (() => {});
   // The economy, when the scenario has one: balances, earning rules, pay and buy (src/sim/economy.ts).
   const bank = s.economy ? new Bank(s.economy, [...o.bodies.map((b) => b.name), ...people], log) : undefined;
@@ -211,6 +216,20 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   const rooms = namedRoomsOf(o.buildings ?? []), roomList = rooms.size ? roomsLine(rooms.keys()) : undefined;
   const findRoom = (name: string) => rooms.get(name.trim().toLowerCase().replace(/\s+/g, "-"));
   if (inst && rooms.size) inst.roomEntry = (name) => findRoom(name)?.room.entry;
+  // Homes: each moved into its room as the run starts and as each night falls. A home the world cannot find stops the run.
+  const homes = Object.entries(s.days?.homes ?? {}).map(([who, room]) => {
+    const found = findRoom(room);
+    if (!found) throw new Error(`${who}'s home ${room} is not a room of this world (named rooms come with a described schematic building)`);
+    if (!o.moveTo) throw new Error("this world cannot move anyone home");
+    return { who, room, entry: found.room.entry };
+  });
+  const goHome = async (when: string): Promise<void> => {
+    for (const h of homes) if (!removed.has(h.who)) {
+      await o.moveTo!(h.who, h.entry);
+      log.event({ type: "home", agent: h.who, room: h.room, when, at: h.entry });
+    }
+  };
+  const homeOf = new Map(homes.map((h) => [h.who, h.room]));
   const offer = (list: readonly ActionName[] | undefined) => {
     const l = withActions(list, alwaysOffered);
     return rooms.size ? withRooms(l) : l;
@@ -317,7 +336,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const found = findRoom(name);
     if (!found) return { ok: false, message: `there is no room called ${name}${roomList ? `; the rooms: ${roomList}` : ""}` };
     const { building, room } = found, e = room.entry;
-    const r = await body.execute({ action: "go_to", x: e.x + 0.5, y: e.y, z: e.z + 0.5 }, timeout(until));
+    const r = await body.execute({ action: "go_to", x: e.x + 0.5, y: e.y, z: e.z + 0.5 }, Math.min(Math.max(s.actionTimeoutSeconds, ROOM_WALK_SECONDS) * 1000, Math.max(1000, until - clock.now())));
     const now = body.where?.();
     return now && roomAt(building, now) === room ? { ok: true, message: `you are in ${roomWords(room)}` }
       : { ok: false, message: `you did not get into ${roomWords(room)}: ${r.message}` };
@@ -367,7 +386,8 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   };
   /** Night: the world says so, each agent may rewrite its notebook, and notebooks are wiped for a control. */
   const night = async (n: { day: number; of: number }): Promise<void> => {
-    announce(`Night falls: day ${n.day} of ${n.of} is over.`);
+    announce(`Night falls: day ${n.day} of ${n.of} is over.${homes.length ? " Everyone goes home to sleep." : ""}`);
+    await goHome(`night-${n.day}`);
     await Promise.all(agents.map(async (a) => {
       if (s.days?.reflection && a.notebook) {
         const r = await a.mind.reflect(n.day, n.of, s.days.reflectionChars);
@@ -393,7 +413,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
         const obs = body.observe(a.last);
         if (s.mind.seenChars === null && obs.seen) obs.seen = obs.seen.slice(0, SEEN_BEFORE_CAP);
         if (o.buildings) obs.place = describePlace(o.buildings, { ...obs.position, ...body.where?.(), ground: body.ground?.() }, agents.filter((x) => x !== a && !removed.has(x.body.name)).flatMap((x) => x.body.where?.() ?? []));
-        if (roomList) obs.rooms = roomList;
+        if (roomList) obs.rooms = homeOf.has(body.name) ? `${roomList}; your home: ${homeOf.get(body.name)}` : roomList;
         if (bank) obs.purse = bank.view(body.name);
         if (s.mood?.visible) for (const p of obs.nearbyPlayers) { const look = looks.look(p.name, clock.now()); if (look) p.look = look; }
         log.event({ type: "observation", agent: body.name, step: sum.steps, observation: obs });
@@ -471,6 +491,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
       a.mind.setPhase({ brief: inst.briefFor(a.body.name), actions: inst.actionsFor(a.body.name) && offer(inst.actionsFor(a.body.name)), keepMemory: true });
   }
   o.people?.ready();
+  await goHome("start");
 
   if (!phases) await Promise.all(agents.map((a) => loop(a, deadline)));
   else for (const ph of phases) {

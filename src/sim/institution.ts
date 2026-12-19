@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { ACTION_NAMES, Action, ActionName, OPT_IN } from "../agent/actions.js";
 import { type Zone, zoneContains } from "../world/beacons.js";
+import { type Days, night } from "./days.js";
 import type { Phase } from "./run.js";
 
 const RoleName = z.string().regex(/^[a-z0-9_-]+$/);
@@ -65,7 +66,7 @@ export const Institution = z.object({
   speech: Speech.default("flat"),
   /** The actions on offer by role, outside any period that sets its own. */
   actions: ByRole(ActionList).optional(),
-  /** Named periods, in order; the run's phases. None: the rules hold the whole run. */
+  /** Named periods, in order; the run's phases (with days, each day's). None: the rules hold the whole run. */
   timetable: z.array(Period).default([]),
   /** Run the timetable again from the top until the budget is spent. */
   repeat: z.boolean().default(false),
@@ -73,14 +74,15 @@ export const Institution = z.object({
 export type Institution = z.infer<typeof Institution>;
 
 /** What an institution needs from the rest of its scenario. */
-export function institutionProblems(i: Institution, o: { agents: string[]; humans?: string[]; zones: string[]; phased: boolean; budgetSeconds: number }): string[] {
+export function institutionProblems(i: Institution, o: { agents: string[]; humans?: string[]; zones: string[]; phased: boolean; days?: boolean; budgetSeconds: number }): string[] {
   const out: string[] = [];
   for (const n of Object.keys(i.roles.assigned)) if (!o.agents.includes(n) && !o.humans?.includes(n)) out.push(`role assigned to ${n}, who is neither an agent nor a person in the run`);
   for (const p of i.timetable) for (const z of p.open ?? []) if (!o.zones.includes(z)) out.push(`period ${p.name} opens ${z}, which is not a zone`);
-  if (i.timetable.length && o.phased) out.push("a timetable is the run's phases: it is not combined with teach-skill, diffusion, a chain or days");
+  if (i.timetable.length && o.phased) out.push("a timetable is the run's phases: it is not combined with teach-skill, diffusion or a chain");
   if (new Set(i.timetable.map((p) => p.name)).size !== i.timetable.length) out.push("two periods share a name");
   const total = i.timetable.reduce((n, p) => n + p.seconds, 0);
-  if (!i.repeat && total > o.budgetSeconds) out.push(`the timetable lasts ${total} s, more than the budget's ${o.budgetSeconds} s`);
+  // With days the timetable is one day, and daysProblems checks the days against the budget.
+  if (!i.repeat && !o.days && total > o.budgetSeconds) out.push(`the timetable lasts ${total} s, more than the budget's ${o.budgetSeconds} s`);
   return out;
 }
 
@@ -217,24 +219,36 @@ export class InstitutionRules {
   }
 }
 
-/** The timetable as the run's phases: each period sets the rules, then the World announces it. */
-export function timetablePhases(rules: InstitutionRules, agents: string[], budgetSeconds: number, scenarioActions?: readonly ActionName[]): Phase[] | undefined {
+/**
+ * The timetable as the run's phases: each period sets the rules, then the World announces it. With
+ * days, each day runs the timetable once (its periods named `<period>-<day>`, the first opening with
+ * the day) and a night falls between days, as withDays puts it (src/sim/days.ts).
+ */
+export function timetablePhases(rules: InstitutionRules, agents: string[], budgetSeconds: number, scenarioActions?: readonly ActionName[], days?: Days): Phase[] | undefined {
   const tt = rules.inst.timetable;
   if (!tt.length) return undefined;
+  const period = (p: Period, name: string, o: { keepMemory: boolean; opening?: string }): Phase => ({
+    name, seconds: p.seconds, agents, keepMemory: o.keepMemory,
+    before: async () => rules.startPeriod(p),
+    opening: [o.opening, rules.announcement(p)].filter(Boolean).join(" "),
+    brief: (a) => rules.briefFor(a),
+    // A period without its own actions goes back to the scenario's (setPhase keeps the last otherwise).
+    actions: (a) => rules.actionsFor(a) ?? scenarioActions ?? ACTION_NAMES.filter((n) => !OPT_IN.includes(n)),
+  });
   const out: Phase[] = [];
+  if (days) {
+    for (let day = 1; day <= days.count; day++) {
+      tt.forEach((p, i) => out.push(period(p, `${p.name}-${day}`, i ? { keepMemory: true }
+        : { keepMemory: day > 1 ? days.keepMemory : true, opening: `Day ${day} of ${days.count} begins.` })));
+      if (day < days.count) out.push(night(day, days.count));
+    }
+    return out;
+  }
   let total = 0;
   for (let round = 1; total < budgetSeconds && (round === 1 || rules.inst.repeat); round++) {
     for (const p of tt) {
       if (total >= budgetSeconds) break;
-      const name = rules.inst.repeat ? `${p.name}-${round}` : p.name;
-      out.push({
-        name, seconds: p.seconds, agents, keepMemory: true,
-        before: async () => rules.startPeriod(p),
-        opening: rules.announcement(p),
-        brief: (a) => rules.briefFor(a),
-        // A period without its own actions goes back to the scenario's (setPhase keeps the last otherwise).
-        actions: (a) => rules.actionsFor(a) ?? scenarioActions ?? ACTION_NAMES.filter((n) => !OPT_IN.includes(n)),
-      });
+      out.push(period(p, rules.inst.repeat ? `${p.name}-${round}` : p.name, { keepMemory: true }));
       total += p.seconds;
     }
   }
