@@ -36,7 +36,7 @@ describe("days in Minecraft", () => {
       const me = /You are (\w+)/.exec(req.system)![1];
       const q = String(req.messages.at(-1)?.content ?? "");
       systems.push(req.system);
-      if (q.includes("Night falls")) return `{"notebook":["${me} rewrote this at night"]}`;
+      if (q.startsWith("Night falls")) return `{"notebook":["${me} rewrote this at night"]}`;
       if (q.startsWith("A short question")) return '{"answer":3,"why":"it is early days"}';
       if (!wrote.has(me)) { wrote.add(me); return `{"action":"note","text":"${me} wrote this on day 1"}`; }
       return '{"action":"wait","seconds":3}';

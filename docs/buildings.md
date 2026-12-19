@@ -245,10 +245,10 @@ bookshelves), `canteen` (4-13, 6 furnaces, 8 tables), `classroom-1` to `-4` (8 t
 
 **The Place line** in a schematic building, the same slots as a parametric building's:
 
-    Place: You are in classroom 3, on floor 2: 8 by 11 blocks, the ceiling 3 blocks above the floor; 2 doors; 1 other is here.
-    Place: You are in the hall, on floor 2: 21 by 18 blocks, the ceiling 11 blocks above the floor; 7 doors; nobody else is here.
-    Place: You are in a corridor, on floor 1: 1 by 11 blocks, the ceiling 3 blocks above the floor; no doors; nobody else is here.
-    Place: You are in an unnamed space, below the ground: 8 by 6 blocks, the ceiling 2 blocks above the floor; no doors; nobody else is here.
+    Place: You are in classroom 3, on floor 2: 8 by 11 blocks, the ceiling 3 blocks above the floor; 2 doorways; 1 other is here.
+    Place: You are in the hall, on floor 2: 21 by 18 blocks, the ceiling 11 blocks above the floor; 4 doorways; nobody else is here.
+    Place: You are in a corridor, on floor 1: 1 by 11 blocks, the ceiling 3 blocks above the floor; no doorways; nobody else is here.
+    Place: You are in an unnamed space, below the ground: 8 by 6 blocks, the ceiling 2 blocks above the floor; no doorways; nobody else is here.
     Place: You are outdoors within the campus (97 by 99 blocks): the open sky above you; grass block ground; you stand at -48 65 -49. Nobody else is within 16 blocks of you.
     Place: You are within the campus, between rooms: 97 by 99 blocks, built 65 blocks above the ground. 3 others are within it.
 

@@ -12,7 +12,7 @@ import { Institution, InstitutionRules, timetablePhases } from "../src/sim/insti
 import type { RunEvent } from "../src/sim/log.js";
 import { Scenario } from "../src/sim/scenario.js";
 import { runInText } from "../src/sim/text-run.js";
-import { placeSchematic, planBoxes } from "../src/world/buildings.js";
+import { doorways, placeSchematic, planBoxes } from "../src/world/buildings.js";
 import { walkingOnly } from "../src/world/minecraft/body.js";
 import { forWalking } from "../src/world/schematic.js";
 import { restoreSimHome, TWO_ZONE, writeTwoStorey } from "./schem-fixture.js";
@@ -69,13 +69,16 @@ describe("homes", () => {
     const events: RunEvent[] = readFileSync(join(r.dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
     expect(events.filter((e) => e.type === "home").map((e) => [e.agent, e.room, e.when])).toEqual([["Ana", "dorm-1", "start"], ["Bob", "hall", "start"], ["Ana", "dorm-1", "night-1"], ["Bob", "hall", "night-1"]]);
     expect(events.filter((e) => e.type === "phase").map((e) => e.name)).toEqual(["class-1", "free-1", "night-1", "class-2", "free-2"]);
-    const anaSaw = events.filter((e) => e.type === "observation" && e.agent === "Ana").map((e) => ({ t: e.t as number, place: (e.observation as { place: string }).place }));
+    const anaSaw = events.filter((e) => e.type === "observation" && e.agent === "Ana").map((e) => ({ t: e.t as number, ...(e.observation as { place: string; chat: { text: string }[] }) }));
     expect(anaSaw[0].place).toMatch(/^You are in dorm 1, on floor 1/);
     const results = events.filter((e) => e.type === "result" && e.agent === "Ana").map((e) => e.message);
     expect(results.slice(0, 2)).toEqual(["upstairs is closed now (class); you cannot go in", "you are in classroom 1"]);
     // The first look after the night: back in the dorm.
     const night = events.find((e) => e.type === "phase" && e.name === "night-1")!.t as number;
-    expect(anaSaw.find((o) => o.t > night)!.place).toMatch(/^You are in dorm 1, on floor 1/);
+    const morning = anaSaw.find((o) => o.t >= night)!;
+    expect(morning.place).toMatch(/^You are in dorm 1, on floor 1/);
+    // ... and told why: the night's announcement outlasts the new day's clearing of what was heard.
+    expect(morning.chat.map((c) => c.text)).toEqual(["Night falls: day 1 of 2 is over. Everyone goes home to sleep.", expect.stringMatching(/^Day 2 of 2 begins/)]);
     expect(prompts[0]).toContain("Rooms: classroom-1, dorm-1, hall; your home: dorm-1");
   });
 
@@ -96,7 +99,8 @@ describe("homes", () => {
     const b = placeSchematic({ zone: "campus", schematic: "two.schem", names }, TWO_ZONE, 64);
     expect(planBoxes(b).filter((x) => x.block.includes("_door"))).toEqual([]);
     // The rooms are still split where the doors stand in the file.
-    expect(b.rooms.find((r) => r.name === "dorm-1")!.doors).toBe(2);
+    expect(b.rooms.find((r) => r.name === "dorm-1")!.doorways).toBe(2);
+    expect(doorways([{ x: 0, y: 1, z: 0 }, { x: 1, y: 1, z: 0 }, { x: 5, y: 1, z: 0 }, { x: 5, y: 1, z: 1 }, { x: 9, y: 1, z: 9 }])).toBe(3);
   });
 });
 

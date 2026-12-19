@@ -15,8 +15,8 @@ const present = existsSync(join(simHome(), "schematics", "campus.schem"));
 
 /**
  * Two days on the campus, one period each. Ana wakes in dorm-1, walks to classroom-1, up to the hall and
- * back down to her dorm; she is moved home at night, and on day 2 walks up to the library (floor 4) and
- * down to the canteen. Bob waits in dorm-2. Walks change nothing in the world (src/world/minecraft/body.ts,
+ * back down to her dorm; she is moved home at night, and on day 2 walks up to the hall, from there to the
+ * library (floor 4) straight over it, and down to the canteen. Bob waits in dorm-2. Walks change nothing in the world (src/world/minecraft/body.ts,
  * walkingOnly), and doors stay open (src/world/schematic.ts, forWalking).
  */
 const scenario = () => Scenario.parse({
@@ -37,7 +37,7 @@ const scenario = () => Scenario.parse({
 
 describe.skipIf(!present)("the campus in Minecraft", () => {
   let events: RunEvent[], dir: string;
-  const plan: Record<number, string[]> = { 1: ["classroom-1", "hall", "dorm-1"], 2: ["library", "canteen"] };
+  const plan: Record<number, string[]> = { 1: ["classroom-1", "hall", "dorm-1"], 2: ["hall", "library", "canteen"] };
 
   beforeAll(async () => {
     let day = 1;
@@ -51,9 +51,9 @@ describe.skipIf(!present)("the campus in Minecraft", () => {
     events = readFileSync(join(run.dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
   }, 900_000);
 
-  it("walks from a dorm to a classroom, up to the hall and the library and back down", () => {
+  it("walks from a dorm to a classroom, up to the hall, from the hall up to the library over it, and back down", () => {
     const results = events.filter((e) => e.type === "result" && e.agent === "Ana" && /^you (are in|did not get into)/.test(String(e.message))).map((e) => e.message);
-    expect(results).toEqual(["you are in classroom 1", "you are in the hall", "you are in dorm 1", "you are in the library", "you are in the canteen"]);
+    expect(results).toEqual(["you are in classroom 1", "you are in the hall", "you are in dorm 1", "you are in the hall", "you are in the library", "you are in the canteen"]);
   });
 
   it("starts everyone at home and moves them home as night falls", () => {

@@ -45,7 +45,7 @@ whether to ask the authors (it is a message to a person: his).
    `scenarios/rooms/` (step 3). A Python prototype of the reader (2026-12-19) found the counts above; it is
    ported to TypeScript beside `src/world/buildings.ts`.
 3. **Rooms as places.** The Place line for a schematic building names the room: `Place: You are in
-   classroom 3, on floor 2: 12 by 8 blocks, the ceiling 4 above the floor; 2 doors; 3 others are here.`
+   classroom 3, on floor 2: 12 by 8 blocks, the ceiling 4 above the floor; 2 doorways; 3 others are here.`
    Same slots as today's line, physical facts plus the room's given name (in a campus the name is the
    setting, not the variable, so D-place's neutral naming does not apply; an experiment that varies it
    says so). Rooms can be grouped into zones (`"zone": "dorms", "rooms": ["dorm-*"]`) so the timetable

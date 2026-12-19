@@ -494,20 +494,23 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   await goHome("start");
 
   if (!phases) await Promise.all(agents.map((a) => loop(a, deadline)));
-  else for (const ph of phases) {
+  else for (const [i, ph] of phases.entries()) {
     if (clock.now() >= deadline) break;
     if (ph.night) {
       log.event({ type: "phase", name: ph.name, agents: [], seconds: 0, night: true });
+      for (const a of agents) a.body.forget?.();
       await night(ph.night);
       await askAfter(ph.name);
       continue;
     }
+    // The morning after a night keeps what was heard since the night fell, its announcement first.
+    const morning = phases[i - 1]?.night !== undefined;
     await ph.before?.();
     const on = agents.filter((a) => ph.agents.includes(a.body.name) && !removed.has(a.body.name));
     for (const a of on) {
       const phaseActions = ph.actions?.(a.body.name);
       a.mind.setPhase({ brief: ph.brief?.(a.body.name), actions: phaseActions && offer(phaseActions), keepMemory: ph.keepMemory });
-      a.body.forget?.();
+      if (!morning) a.body.forget?.();
       a.last = undefined;
     }
     log.event({ type: "phase", name: ph.name, agents: ph.agents, seconds: ph.seconds });

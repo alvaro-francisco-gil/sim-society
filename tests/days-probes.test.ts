@@ -34,7 +34,7 @@ function villager(systems: string[], opts: { reflect?: string; probeReply?: stri
     const me = /You are (\w+)/.exec(req.system)![1];
     systems.push(req.system);
     const q = last(req);
-    if (q.includes("Night falls")) return opts.reflect ?? `{"notebook":["${me} learned that the red stone marks the well"]}`;
+    if (q.startsWith("Night falls")) return opts.reflect ?? `{"notebook":["${me} learned that the red stone marks the well"]}`;
     if (q.startsWith("A short question")) return opts.probeReply ?? (q.includes("yes\" or \"no") ? '{"answer":"yes","why":"the others are kind"}' : '{"answer":4,"why":"I like it here"}');
     if (!wrote.has(me)) { wrote.add(me); return `{"action":"note","text":"${me}: the well is by the red stone"}`; }
     if (!pressed.has(me)) { pressed.add(me); return '{"action":"press"}'; }
