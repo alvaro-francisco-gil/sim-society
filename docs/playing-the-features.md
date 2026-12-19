@@ -42,9 +42,12 @@ Step by step, from a terminal (each command is one line; press Enter after it):
    room, greet and wait.
 4. Back in the first terminal, start the run with you in it:
 
-   `pnpm sim run scenarios/campus-life.json --world base --backend openai --set 'humans=["POWERVARO"]' --set days.homes.POWERVARO=dorm-5`
+   `pnpm mc:restore base` first, for the saved untouched world (a campus run leaves some water and sand
+   behind), then:
 
-   `--world base` starts from the saved untouched world (a campus run leaves some water and sand behind).
+   `pnpm sim run scenarios/campus-life.json --backend openai --set 'humans=["POWERVARO"]' --set days.homes.POWERVARO=dorm-5`
+
+   No `--world` here: a run with people refuses one ("a staged snapshot places only agents", 2026-12-19).
    The two `--set` add you to this run only; the file stays without you, so it also runs with no one
    joining. It prints `waiting for POWERVARO to join localhost:25565` and waits 5 minutes.
 5. Prism Launcher → your 1.21.1 instance → Launch → Multiplayer → Direct Connection → `localhost` → Join
