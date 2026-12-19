@@ -56,6 +56,6 @@ describe.skipIf(!campus)("scenarios/campus-life.json", () => {
     expect(s.humans).toEqual(["POWERVARO"]);
     expect(s.days!.homes.POWERVARO).toBe("dorm-5");
     expect(readFileSync(join(import.meta.dirname, "../docs/playing-the-features.md"), "utf8"))
-      .toContain(`pnpm sim run scenarios/campus-life.json --world base --backend openai --set 'humans=["POWERVARO"]' --set days.homes.POWERVARO=dorm-5`);
+      .toContain(`pnpm sim run scenarios/campus-life.json --backend openai --set 'humans=["POWERVARO"]' --set days.homes.POWERVARO=dorm-5`);
   });
 });

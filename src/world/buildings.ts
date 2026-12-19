@@ -183,7 +183,9 @@ export interface PlacedRoom {
   storey: number | null;
   /** The y a body's feet are at. */
   y: number;
-  width: number; length: number; ceiling: number; doors: number;
+  width: number; length: number; ceiling: number;
+  /** Its openings where the file has doors (placed without them, src/world/schematic.ts forWalking), a double door as one. */
+  doorways: number;
   /** `[x1, y1, z1, x2, y2, z2]`, exactly its cells, from the feet to under the ceiling. */
   boxes: [number, number, number, number, number, number][];
   /** Where a walk into it ends: its cell nearest the middle of its bounds that is clear to stand in (no stair, no water). */
@@ -215,9 +217,27 @@ export function placeSchematic(spec: SchematicBuilding, zone: Zone, floorY: numb
       if (d < best) { best = d; entry = { x, z }; }
     }
     return { id: r.id, name: r.name, kind: r.kind, storey: r.storey, y: r.level + dy, width: r.bounds.x2 - r.bounds.x1 + 1, length: r.bounds.z2 - r.bounds.z1 + 1,
-      ceiling: r.ceiling, doors: r.doors.length, boxes, entry: { x: entry.x + x1, y: r.level + dy, z: entry.z + z1 } };
+      ceiling: r.ceiling, doorways: doorways(r.doors), boxes, entry: { x: entry.x + x1, y: r.level + dy, z: entry.z + z1 } };
   });
   return { kind: "schematic", name: zone.name, spec, x1, z1, x2, z2, floorY, sha256: schematic.sha256, schematic: schematic.schematic, ground, rooms, ...(namesSha256 ? { namesSha256 } : {}) };
+}
+
+/** Door cells side by side are one doorway. */
+export function doorways(doors: readonly { x: number; y: number; z: number }[]): number {
+  const left = new Set(doors.map((d) => `${d.x},${d.y},${d.z}`));
+  let n = 0;
+  for (const d of doors) {
+    if (!left.delete(`${d.x},${d.y},${d.z}`)) continue;
+    n++;
+    for (const q = [d]; q.length;) {
+      const c = q.pop()!;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const k = `${c.x + dx},${c.y},${c.z + dz}`;
+        if (left.delete(k)) q.push({ x: c.x + dx, y: c.y, z: c.z + dz });
+      }
+    }
+  }
+  return n;
 }
 
 /** A schematic's own ground: the most common height of its columns' top surface (water counts), so the terrain it carries meets the world's. */
@@ -472,7 +492,7 @@ const plural = (n: number, one: string) => `${n === 0 ? "no" : n} ${one}${n === 
 /**
  * Where an agent is, in physical words: the building it is inside (size, ceiling, materials, door,
  * others inside), the room of a schematic building it is in (its given name, floor, size, ceiling,
- * doors, others in it), or outdoors (ground, sky, the buildings around or that there are none near,
+ * doorways, others in it), or outdoors (ground, sky, the buildings around or that there are none near,
  * others near). The parametric and outdoor lines carry matching facts and are about the same length, so
  * a condition is not told apart by how much it is told (D-place).
  */
@@ -489,7 +509,7 @@ export function describePlace(buildings: readonly PlacedBuilding[], me: Standing
     if (room) {
       const n = others.filter((o) => roomAt(within, o) === room).length;
       const floor = room.storey === null ? "below the ground" : `on floor ${room.storey}`;
-      return `You are in ${roomWords(room)}, ${floor}: ${room.width} by ${room.length} blocks, the ceiling ${room.ceiling} blocks above the floor; ${plural(room.doors, "door")}; ${people(n, "here")}.`;
+      return `You are in ${roomWords(room)}, ${floor}: ${room.width} by ${room.length} blocks, the ceiling ${room.ceiling} blocks above the floor; ${plural(room.doorways, "doorway")}; ${people(n, "here")}.`;
     }
     if (me.y !== undefined && !roofed(within, { ...me, y: me.y }))
       return `You are outdoors within the ${within.name} (${size(within)}): the open sky above you; ${ground}${at}. ${people(near, `within ${NEAR_BLOCKS} blocks of you`, true)}.`;

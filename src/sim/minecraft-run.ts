@@ -174,7 +174,10 @@ async function raise(scenario: Scenario, center: { x: number; z: number } | unde
     log.event({ type: "setup", command: `tp ${body.name}`, output: rcon(`tp ${body.name} ${to.x + 0.5} ${to.y} ${to.z + 0.5}`) });
   }
   await sleep(1500); // the clients receive the building
-  for (const body of bodies) body.forget(); // its blocks going up are nothing anyone did
+  // Its blocks going up are nothing anyone did: neither the chat they caused nor what they knocked loose
+  // (seeds from the grass a campus was raised over, picked up by the first walk across it, 2026-12-19).
+  for (const body of bodies) body.forget();
+  for (const p of placed) rcon(`kill @e[type=item,x=${p.x1 - 8},y=-64,z=${p.z1 - 8},dx=${p.x2 - p.x1 + 16},dy=384,dz=${p.z2 - p.z1 + 16}]`);
   return { placed, records, remove };
 }
 

@@ -101,7 +101,7 @@ describe("rooms as places", () => {
   it("places the rooms in world coordinates: the schematic's plus the zone's corner and floorY - ground", () => {
     const b = placeSchematic(spec(), zone, 64);
     const hall = b.rooms.find((r) => r.name === "hall")!;
-    expect(hall).toMatchObject({ storey: 2, y: 69, width: 12, length: 5, ceiling: 3, doors: 0 });
+    expect(hall).toMatchObject({ storey: 2, y: 69, width: 12, length: 5, ceiling: 3, doorways: 0 });
     expect(hall.boxes).toEqual([[-7, 69, -2, 4, 71, 2]]);
     expect(roomAt(b, { x: hall.entry.x + 0.5, y: hall.entry.y, z: hall.entry.z + 0.5 })).toBe(hall);
     expect(roomAt(b, { x: 0.5, y: 65, z: 0.5 })?.name).toBe("classroom-1");
@@ -116,9 +116,9 @@ describe("rooms as places", () => {
   it("the Place line names the room, its floor, size, ceiling and doors, and counts only who is in it", () => {
     const b = placeSchematic(spec(), zone, 64), above = { x: 0.5, y: 69, z: 0.5 };
     expect(describePlace([b], { x: 0.5, y: 65, z: 0.5 }, [above, { x: 2.5, y: 65, z: 1.5 }]))
-      .toBe("You are in classroom 1, on floor 1: 6 by 5 blocks, the ceiling 3 blocks above the floor; 1 door; 1 other is here.");
-    expect(describePlace([b], { x: -5.5, y: 65, z: -0.5 }, [above])).toBe("You are in dorm 1, on floor 1: 5 by 5 blocks, the ceiling 3 blocks above the floor; 2 doors; nobody else is here.");
-    expect(describePlace([b], above, [{ x: -6.5, y: 69, z: 1.5 }])).toBe("You are in the hall, on floor 2: 12 by 5 blocks, the ceiling 3 blocks above the floor; no doors; 1 other is here.");
+      .toBe("You are in classroom 1, on floor 1: 6 by 5 blocks, the ceiling 3 blocks above the floor; 1 doorway; 1 other is here.");
+    expect(describePlace([b], { x: -5.5, y: 65, z: -0.5 }, [above])).toBe("You are in dorm 1, on floor 1: 5 by 5 blocks, the ceiling 3 blocks above the floor; 2 doorways; nobody else is here.");
+    expect(describePlace([b], above, [{ x: -6.5, y: 69, z: 1.5 }])).toBe("You are in the hall, on floor 2: 12 by 5 blocks, the ceiling 3 blocks above the floor; no doorways; 1 other is here.");
     // On the lawn, under the sky; in a doorway, under the roof but in no room.
     expect(describePlace([b], { x: -9.5, y: 65, z: 4.5, ground: "grass_block" }, [])).toBe("You are outdoors within the campus (20 by 11 blocks): the open sky above you; grass block ground; you stand at -10 65 4. Nobody else is within 16 blocks of you.");
     expect(describePlace([b], { x: -1.5, y: 65, z: 0.5 }, [above])).toBe("You are within the campus, between rooms: 20 by 11 blocks, built 9 blocks above the ground. 1 other is within it.");
@@ -185,11 +185,11 @@ describe("rooms as places", () => {
     const places = events.filter((e) => e.type === "observation" && e.agent === "Ana").map((e) => (e.observation as { place: string }).place);
     const results = events.filter((e) => e.type === "result" && e.agent === "Ana").map((e) => e.message);
     // Each starts on the floor nearest to where the twin puts it, by the dividing wall: Ana in the dorm, Bob in the classroom.
-    expect(places[0]).toBe("You are in dorm 1, on floor 1: 5 by 5 blocks, the ceiling 3 blocks above the floor; 2 doors; nobody else is here.");
-    expect(places[1]).toBe("You are in classroom 1, on floor 1: 6 by 5 blocks, the ceiling 3 blocks above the floor; 1 door; 1 other is here.");
+    expect(places[0]).toBe("You are in dorm 1, on floor 1: 5 by 5 blocks, the ceiling 3 blocks above the floor; 2 doorways; nobody else is here.");
+    expect(places[1]).toBe("You are in classroom 1, on floor 1: 6 by 5 blocks, the ceiling 3 blocks above the floor; 1 doorway; 1 other is here.");
     expect(results.slice(0, 3)).toEqual(["you are in classroom 1", "upstairs is closed now (class); you cannot go in", "there is no room called Attic; the rooms: classroom-1, dorm-1, hall"]);
     expect(results[5]).toBe("you are in the hall");
-    expect(places[6]).toMatch(/^You are in the hall, on floor 2: 12 by 5 blocks, the ceiling 3 blocks above the floor; no doors; nobody else is here\.$/);
+    expect(places[6]).toMatch(/^You are in the hall, on floor 2: 12 by 5 blocks, the ceiling 3 blocks above the floor; no doorways; nobody else is here\.$/);
     expect((events.filter((e) => e.type === "observation" && e.agent === "Ana").at(6)!.observation as { position: { y: number } }).position.y).toBe(69);
     expect(prompts[0]).toContain("Rooms: classroom-1, dorm-1, hall");
     expect(system).toContain('{"action":"go_to_room","room":"<name>"}');

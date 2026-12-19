@@ -245,15 +245,39 @@ export class MinecraftBody {
     return at(-1)?.boundingBox === "block" && (feet?.boundingBox === "empty" || !!feet?.name.endsWith("carpet")) && at(1)?.boundingBox === "empty";
   }
 
-  /** Goes toward a goal for at most ms; stops where it got to. Never throws. */
-  private async walk(goal: InstanceType<typeof goals.GoalNear>, ms: number): Promise<void> {
+  /**
+   * Goes toward a goal for at most ms; stops where it got to and says whether it got there. Never throws.
+   * Not mineflayer-pathfinder's goto(): it settles at the first search slice that returns an empty partial
+   * path, and a goal straight above or below gives empty ones until the search finds the way round (from
+   * the hall, the library over it took 33 slices, so 62 of 68 walks into it ended where they began,
+   * 2026-12-19). This waits for the search's verdict.
+   */
+  private walk(goal: InstanceType<typeof goals.GoalNear>, ms: number): Promise<boolean> {
     const b = this.bot;
-    let timer: NodeJS.Timeout | undefined;
-    await Promise.race([
-      b.pathfinder.goto(goal).catch(() => undefined),
-      new Promise<void>((r) => { timer = setTimeout(() => { b.pathfinder.stop(); r(); }, ms); }),
-    ]);
-    clearTimeout(timer);
+    return new Promise((resolve) => {
+      let settled = false;
+      const there = () => goal.isEnd(b.entity.position.floored() as never); // the pathfinder asks it of a position too
+      const done = (reached: boolean) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        b.off("goal_reached", reached_);
+        b.off("path_update", update);
+        b.off("path_stop", stopped);
+        b.off("goal_updated", replaced);
+        resolve(reached);
+      };
+      const reached_ = () => done(true);
+      const update = (r: { status: string }) => { if (r.status === "noPath" || r.status === "timeout") { done(there()); b.pathfinder.stop(); } };
+      const stopped = () => done(there());
+      const replaced = (g: unknown) => { if (g !== goal) done(there()); };
+      const timer = setTimeout(() => { done(there()); b.pathfinder.stop(); }, ms);
+      b.pathfinder.setGoal(goal);
+      b.on("goal_reached", reached_);
+      b.on("path_update", update);
+      b.on("path_stop", stopped);
+      b.on("goal_updated", replaced);
+    });
   }
 
   private cancel(): void {
@@ -337,7 +361,8 @@ export class MinecraftBody {
       }
       case "go_to_player": {
         const p = this.player(a.player).position;
-        await b.pathfinder.goto(new goals.GoalNear(p.x, p.y, p.z, 2));
+        if (!(await this.walk(new goals.GoalNear(p.x, p.y, p.z, 2), this.walkMs)))
+          return { ok: false, message: `you could not reach ${a.player}; you stopped ${Math.round(b.entity.position.distanceTo(this.player(a.player).position))} blocks away` };
         await this.face(a.player);
         return { ok: true, message: `you are next to ${a.player}` };
       }
@@ -388,7 +413,7 @@ export class MinecraftBody {
         const have = this.count(a.item);
         if (have < a.count) throw new Error(`you have only ${have} ${a.item}`);
         const p = this.player(a.player).position;
-        await b.pathfinder.goto(new goals.GoalNear(p.x, p.y, p.z, 2));
+        if (!(await this.walk(new goals.GoalNear(p.x, p.y, p.z, 2), this.walkMs))) throw new Error(`you could not get within reach of ${a.player}`);
         await b.lookAt(this.player(a.player).position.offset(0, 1.6, 0));
         await b.toss(item.id, null, a.count);
         return { ok: true, message: `you threw ${a.count} ${a.item} to ${a.player}` };
@@ -460,7 +485,7 @@ export class MinecraftBody {
         const chestAt = this.scan((n) => n === "chest", 16, 6)[0];
         const chest = chestAt ? b.blockAt(chestAt) : null;
         if (!chest) throw new Error("there is no chest within 16 blocks");
-        await b.pathfinder.goto(new goals.GoalNear(chest.position.x, chest.position.y, chest.position.z, 2));
+        if (!(await this.walk(new goals.GoalNear(chest.position.x, chest.position.y, chest.position.z, 2), this.walkMs))) throw new Error("you could not get within reach of the chest");
         const box = await b.openContainer(chest);
         await new Promise((r) => setTimeout(r, 400)); // the chest's contents arrive just after it opens
         try {
