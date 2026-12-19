@@ -183,6 +183,37 @@ A `list` entry may name a downloaded build instead of parameters (plan `campus-l
   built 65 blocks above the ground. 3 others are within it.` (rooms come in step 3 of `campus-life`).
 - **Text twin**: described only, as every building.
 
+## The rooms map
+
+    pnpm sim rooms campus.schem        # a name in SIM_HOME/schematics, or a path
+
+writes `campus.rooms.json` beside the file (never in the repo: it derives from the build) and prints a
+summary. Code: `src/world/rooms.ts`. From the blocks alone:
+
+- **Walkable**: a body fits (passable at the cell and the one above, or a door above), it stands on
+  something solid, and something solid is overhead within 15 blocks (roofed, so indoors). Passable is
+  air, plants, torches, carpets, signs and the like; stairs count as passable too, since indoors they
+  are mostly seats and a row of them must not split a classroom.
+- **Floor levels**: heights with at least 25 walkable cells and at least as many as the heights beside them.
+- **Spaces**: on each level, the walkable cells joined side to side (4-connected), so walls and doors split
+  them; at least 6 cells (smaller pockets under stairs or in niches are dropped).
+- **Each space**: `id` (`<floor>-<n>`, stable for the same file), `name` (null until given), `floor`,
+  `level` (the y a body's feet are at), `cells`, `ceiling` (clear blocks above the feet, the most common),
+  `bounds`, `boxes` (`[x1, y1, z1, x2, y2, z2]` covering exactly its cells, from the feet to under the
+  ceiling), `doors` (door lower halves and fence gates beside it), `furniture` (furniture blocks within one
+  cell of it, at its level or the one above; a space with 3 or more is furnished) and `tally` (beds,
+  lecterns, bookshelves, cooking, tables, seats, in blocks: a bed is 2).
+- **`kind`**, a suggestion: the strongest of beds (dorm), lecterns (classroom), bookshelves (library),
+  cooking blocks with at least 2 tables (canteen); with none of them, `corridor` if at most 3 wide and at
+  least 8 long, else `room`.
+
+Coordinates are the schematic's own, from its corner; in the world add the zone's corner and
+`floorY - ground` (`ground` is in the run's `world` event). Names are given by hand in the file, one space
+per line, and kept when the map is made again from the same file; a map holding names for another version
+of the file (another sha256) is not overwritten. The campus, 2026-12-19: 12 levels, 221 spaces, 110
+furnished (a Python prototype found 12, 221 and 107, counting a furniture block for one space where this
+counts it for each it touches), in 0.5 s.
+
 Measured with the campus (97 by 71 by 99, 681,813 cells, 164,592 not air) on the research server,
 2026-12-19: reading the file 9 ms, planning 0.4 s (53,437 boxes), reading the world and building 8 to 11 s
 (53,443 fill commands), putting it back 3.5 to 4.5 s (20,392 commands); a 40 s scripted run took 68 s in

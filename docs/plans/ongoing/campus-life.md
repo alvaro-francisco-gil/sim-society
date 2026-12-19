@@ -2,7 +2,8 @@
 
 **Priority:** high (Álvaro, 2026-12-19)
 **Gate:** none for building; recorded experiments in it wait as AGENTS.md says
-**Next:** step 2. Step 1 is built (`docs/buildings.md`, "Schematic buildings"); the legacy `.schematic` of
+**Next:** step 3, after the campus's spaces are named in `SIM_HOME/schematics/campus.rooms.json`. Steps 1
+and 2 are built (`docs/buildings.md`, "Schematic buildings", "The rooms map"); the legacy `.schematic` of
 UNIHelios is not converted, so the hall waits
 
 **Goal.** Agents live on a downloaded university campus as their home: named rooms (classrooms, dorms, a

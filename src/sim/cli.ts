@@ -6,6 +6,7 @@ import { OpenAiCompatibleBackend, REPLY_TOKENS } from "../llm/openai-compatible.
 import { helloPolicy } from "../llm/scripted.js";
 import { UNDO_FILE, runInMinecraft, stage } from "./minecraft-run.js";
 import { putBack } from "../world/minecraft/buildings.js";
+import { FURNISHED, writeRoomsMap } from "../world/rooms.js";
 import { rcon } from "../world/minecraft/server.js";
 import { runInText } from "./text-run.js";
 import { CHARS_PER_TOKEN, loadScenario } from "./scenario.js";
@@ -34,6 +35,7 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
                                         folder); names given open its series panel on those runs
        pnpm sim analyze <run-id|last>   attention, rhythm and the spread of a skill (analysis.json; not the judge)
        pnpm sim unbuild <run-id|last>   put back the blocks a killed run's buildings and zone fences changed (docs/buildings.md)
+       pnpm sim rooms <file.schem>      the rooms map of a schematic, <file>.rooms.json beside it (docs/buildings.md)
        pnpm sim branch <run-id|last> --at <seconds|first-message:Name> [--remove Name]... [--say text]...
                     [--set path=value]... [--repeat N] [--no-control] [--backend ...] [--agent-model ...]
                                         a text run continued from a virtual time with one change (docs/branches.md)
@@ -151,6 +153,14 @@ async function main(): Promise<void> {
     const undo = readFileSync(join(runDir(positionals[1]), UNDO_FILE), "utf8").trim().split("\n");
     putBack(undo, rcon);
     console.log(`put back the blocks under the run's buildings (${undo.length} commands)`);
+    return;
+  }
+  if (positionals[0] === "rooms" && positionals[1]) {
+    const { path, map } = writeRoomsMap(positionals[1]);
+    const kinds: Record<string, number> = {};
+    for (const r of map.spaces) kinds[r.kind] = (kinds[r.kind] ?? 0) + 1;
+    console.log(`${map.levels.length} floor levels, ${map.spaces.length} indoor spaces, ${map.spaces.filter((r) => r.furniture >= FURNISHED).length} furnished; suggested ${JSON.stringify(kinds)}; ${map.spaces.filter((r) => r.name).length} named`);
+    console.log(`wrote ${path}: give each space its "name" there`);
     return;
   }
   if (positionals[0] === "compare" && positionals[2]) {

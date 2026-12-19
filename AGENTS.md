@@ -29,7 +29,7 @@ Each decision opens with a `**Summary:**` / `**Binds:**` / `**Recheck:**` block;
 | `src/world/minecraft/` | The body (Mineflayer: perceive, act) and the server control (Docker, RCON) |
 | `src/world/text/` | The text twin: the same scenarios with no body, on a virtual clock (`pnpm sim run <scenario> --setting text`; `docs/text-twin.md`) |
 | `src/world/beacons.ts` | Digital beacons: simulated proximity name tags and room tags, with the ground truth they stand for (`beacons*.csv`, `beacons.log` per run) |
-| `src/world/buildings.ts` | Parametric buildings on zones (the variable of D-place), schematic buildings (a downloaded `.schem` from `SIM_HOME/schematics`, read by `src/world/schematic.ts`) and the `Place:` line telling an agent where it is; built and undone in Minecraft by `src/world/minecraft/buildings.ts` (`docs/buildings.md`) |
+| `src/world/buildings.ts` | Parametric buildings on zones (the variable of D-place), schematic buildings (a downloaded `.schem` from `SIM_HOME/schematics`, read by `src/world/schematic.ts`; its rooms found by `src/world/rooms.ts`, `pnpm sim rooms`) and the `Place:` line telling an agent where it is; built and undone in Minecraft by `src/world/minecraft/buildings.ts` (`docs/buildings.md`) |
 | `src/judge/` | **The frozen judge**: every reported number, computed from a run's log alone (`judge.json` per run, `pnpm sim judge <run>`) |
 | `src/generations/` | Learning in the weights: a generation's runs → a training set (replayed prompts, a selection rule) → a LoRA adapter the next generation thinks with; lineage in every manifest (`pnpm gen`, `docs/generations.md`) |
 | `train/` | The LoRA trainer (Python, uv): QLoRA on the base model, under the GPU lock (`pnpm gen train`) |
