@@ -2,9 +2,9 @@
 
 **Priority:** high (Álvaro, 2026-12-19)
 **Gate:** none for building; recorded experiments in it wait as AGENTS.md says
-**Next:** step 4, a timetable within days. Steps 1 to 3 are built (`docs/buildings.md`, "Schematic
-buildings", "The rooms map", "Rooms as places"); the legacy `.schematic` of UNIHelios is not converted, so
-the hall in the plan is the campus's own `hall` (space 6-8) for now
+**Next:** step 5, the scenario. Steps 1 to 4 are built (`docs/buildings.md`, "Schematic buildings", "The
+rooms map", "Rooms as places"; `docs/institutions.md`, "A timetable within days"); the legacy `.schematic` of
+UNIHelios is not converted, so the hall in the plan is the campus's own `hall` (space 6-8) for now
 
 **Goal.** Agents live on a downloaded university campus as their home: named rooms (classrooms, dorms, a
 library, a hall), a day with a rhythm (class, meals, study, free time, sleep), and the interactions the engine

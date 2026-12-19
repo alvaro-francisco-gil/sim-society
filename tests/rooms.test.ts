@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -13,7 +13,7 @@ import { describePlace, namedRoomsOf, placeSchematic, roomAt, roomsLine, worldZo
 import { RoomNames, SCENARIOS_DIR, findRooms, nameSpaces, suggestKind, writeRoomsMap } from "../src/world/rooms.js";
 import { parseSchematic } from "../src/world/schematic.js";
 import { EVALUATIVE } from "./evaluative.js";
-import { makeSchem } from "./schem-fixture.js";
+import { TWO, TWO_ZONE, makeSchem, twoStorey, writeTwoStorey } from "./schem-fixture.js";
 
 /**
  * A stone house 14 by 7, one storey 3 high under a stone roof: a wall at x 6 with a door splits it into
@@ -72,45 +72,12 @@ describe("the rooms map", () => {
   });
 });
 
-/**
- * A two-storey stone house on a lawn, 20 by 11 with its ground at layer 1: downstairs a dorm (x 3-7, a
- * bed) and a classroom (x 9-14, two lecterns) split by a wall with a door at x 8, a front door at x 5 on
- * the north wall, a row of stair seats in the classroom's middle; upstairs one hall over both (x 3-14), its
- * floor at layer 5.
- */
-const TWO = { width: 20, height: 11, length: 11 };
-function twoStorey(x: number, y: number, z: number): string {
-  const inHouse = x >= 2 && x <= 15 && z >= 2 && z <= 8, edge = x === 2 || x === 15 || z === 2 || z === 8;
-  if (y === 0) return "stone";
-  if (y === 1) return inHouse ? "stone" : "grass_block[snowy=false]";
-  if (!inHouse) return "air";
-  if (y === 5 || y === 9) return "stone";
-  if (y === 10) return "air";
-  if (x === 5 && z === 2 && (y === 2 || y === 3)) return `oak_door[facing=north,half=${y === 2 ? "lower" : "upper"},hinge=left,open=false,powered=false]`;
-  if (edge) return "stone";
-  if (y <= 4 && x === 8) return z === 5 && y <= 3 ? `oak_door[facing=east,half=${y === 2 ? "lower" : "upper"},hinge=left,open=false,powered=false]` : "stone";
-  if (y === 2 && x === 3 && (z === 3 || z === 4)) return `red_bed[facing=south,occupied=false,part=${z === 3 ? "head" : "foot"}]`;
-  if (y === 2 && (x === 11 || x === 12) && z === 4) return "lectern[facing=south,has_book=false,powered=false]";
-  if (y === 2 && (x === 11 || x === 12) && z === 5) return "oak_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]";
-  return "air";
-}
-
 describe("rooms as places", () => {
   const prev = process.env.SIM_HOME;
   let names: string, sha256: string, cells: Record<string, number>;
-  const zone = { name: "campus", x1: -10, z1: -5, x2: 9, z2: 5 };
+  const zone = TWO_ZONE;
   const spec = () => ({ zone: "campus", schematic: "two.schem", names });
-  beforeAll(() => {
-    const home = mkdtempSync(join(tmpdir(), "sim-rooms-places-"));
-    process.env.SIM_HOME = home;
-    mkdirSync(join(home, "schematics"));
-    const raw = makeSchem(3, TWO, twoStorey);
-    writeFileSync(join(home, "schematics", "two.schem"), raw);
-    sha256 = createHash("sha256").update(raw).digest("hex");
-    cells = Object.fromEntries(findRooms(parseSchematic(raw), "two.schem", sha256).spaces.map((r) => [r.id, r.cells]));
-    names = join(home, "two.names.json");
-    writeFileSync(names, JSON.stringify({ schematic: "two.schem", sha256, rooms: { "1-1": { name: "dorm-1", cells: cells["1-1"] }, "1-2": { name: "classroom-1", cells: cells["1-2"] }, "2-1": { name: "hall", cells: cells["2-1"] } } }));
-  });
+  beforeAll(() => { ({ names, sha256, cells } = writeTwoStorey()); });
   afterAll(() => { process.env.SIM_HOME = prev; });
 
   it("names a schematic's spaces from the committed file, with the storey each is on", () => {

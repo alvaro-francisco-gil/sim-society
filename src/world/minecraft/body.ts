@@ -41,6 +41,23 @@ const SPECTATOR = 3;
 /** Eye height above the feet, blocks. */
 const EYE = 1.62;
 
+type Moves = InstanceType<typeof Movements>;
+/**
+ * A walk changes nothing in the world: it neither digs (walks dug through a campus's walls and doors,
+ * 2026-12-19) nor builds up or across with what the body carries. Glass panes and bars are walls, never a
+ * floor: the pathfinder planned walks along the top of a gallery's pane railing, where a body cannot stand.
+ * Doors, open or closed, are walls too (schematic buildings are placed without them, src/world/schematic.ts).
+ * No parkour: fewer falls, more predictable paths.
+ */
+export function walkingOnly(moves: Moves): Moves {
+  moves.canDig = false;
+  moves.allow1by1towers = false;
+  moves.scafoldingBlocks = [];
+  moves.allowParkour = false;
+  for (const b of moves.bot.registry.blocksArray) if (b.name.endsWith("glass_pane") || b.name === "iron_bars") moves.fences.add(b.id);
+  return moves;
+}
+
 /** Block columns (x,z) an agent is felling right now, by its name. */
 const claims = new Map<string, string>();
 
@@ -149,9 +166,7 @@ export class MinecraftBody {
         clearTimeout(timer);
         bot.off("error", joinError);
         bot.loadPlugin(pathfinder);
-        const moves = new Movements(bot);
-        moves.allowParkour = false; // fewer falls, more predictable paths
-        bot.pathfinder.setMovements(moves);
+        bot.pathfinder.setMovements(walkingOnly(new Movements(bot)));
         bot.pathfinder.thinkTimeout = 15_000; // the 5 s default gives up among forest leaves
         resolve(new MinecraftBody(bot, o.t0));
       });

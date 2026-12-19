@@ -8,6 +8,10 @@
  * In a teach-skill scenario the protocol's own phases stay and the night falls after the lesson:
  * day 1 is the pre-test and the lesson, day 2 the post-test, so what was learned must survive a
  * night. That needs `count: 2`, and `dayMinutes` is not used.
+ *
+ * With an institution's timetable a day is the timetable once (src/sim/institution.ts,
+ * timetablePhases), so its periods must fill `dayMinutes` exactly. With `homes`, each agent (or
+ * person) is moved into its home room's entry cell as the run starts and as each night falls.
  */
 import { z } from "zod";
 import type { Phase } from "./run.js";
@@ -22,13 +26,28 @@ export const Days = z.object({
   wipeNotebooks: z.boolean().default(false),
   /** Keep the recent steps across a night; by default only the notebook carries over. */
   keepMemory: z.boolean().default(false),
+  /** Each agent's or person's home: a named room of the scenario's schematic buildings (`"Ana": "dorm-1"`). */
+  homes: z.record(z.string(), z.string()).default({}),
 });
 export type Days = z.infer<typeof Days>;
 
 /** What a scenario's days need from the rest of it. */
-export function daysProblems(d: Days, o: { teach: boolean; commons: boolean; budgetSeconds: number }): string[] {
+export function daysProblems(d: Days, o: {
+  teach: boolean; commons: boolean; budgetSeconds: number;
+  /** The scenario's timetable: the length of its periods together, and whether it repeats. */
+  timetable?: { seconds: number; repeat: boolean };
+  /** Agents and people in the run, and the named rooms of its schematic buildings (read only when there are homes). */
+  names: string[]; rooms: () => string[];
+}): string[] {
   const out: string[] = [];
   if (o.commons) out.push("days and a grove's seasons are not combined yet");
+  if (o.timetable?.repeat) out.push("a timetable with days runs once a day: it does not repeat");
+  if (o.timetable && o.timetable.seconds !== d.dayMinutes * 60)
+    out.push(`a day is the timetable once: its periods last ${o.timetable.seconds} s, so dayMinutes is ${o.timetable.seconds / 60}, not ${d.dayMinutes}`);
+  for (const [who, room] of Object.entries(d.homes)) {
+    if (!o.names.includes(who)) out.push(`home given to ${who}, who is neither an agent nor a person in the run`);
+    if (!o.rooms().includes(room)) out.push(`${who}'s home ${room} is not a named room of the scenario's schematic buildings`);
+  }
   if (o.teach && d.count !== 2) out.push("a teach-skill scenario with days has 2: the pre-test and lesson, a night, the post-test");
   if (!o.teach && d.count * d.dayMinutes * 60 > o.budgetSeconds) out.push(`${d.count} days of ${d.dayMinutes} minutes need a budget of ${d.count * d.dayMinutes * 60} s`);
   return out;

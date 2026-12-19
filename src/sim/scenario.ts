@@ -14,7 +14,7 @@ import { Institution, institutionProblems } from "./institution.js";
 import { Lives, livesProblems } from "./lives.js";
 import { StreamConfig } from "../agent/memory-stream.js";
 import { SkillsConfig } from "../agent/skills.js";
-import { Buildings, ZoneSpec, buildingsProblems, zoneProblems } from "../world/buildings.js";
+import { Buildings, ZoneSpec, buildingsProblems, scenarioRoomNames, zoneProblems } from "../world/buildings.js";
 
 /**
  * What one observation shows of what was heard, in characters (src/agent/observation.ts). Unbounded,
@@ -189,8 +189,9 @@ export const Scenario = z.object({
   return problems.length ? z.NEVER : { ...s, agents: drawPopulation(s.population, s.agents, s.humans) };
 }).superRefine((s, ctx) => {
   if (new Set(s.agents.map((a) => a.name)).size !== s.agents.length) ctx.addIssue({ code: "custom", path: ["agents"], message: "two agents share a name" });
-  if (s.days) for (const message of daysProblems(s.days, { teach: !!s.teach, commons: !!s.commons, budgetSeconds: s.budget.seconds })) ctx.addIssue({ code: "custom", path: ["days"], message });
   const names = s.agents.map((a) => a.name);
+  const tt = s.institution?.timetable.length ? { seconds: s.institution.timetable.reduce((n, p) => n + p.seconds, 0), repeat: s.institution.repeat } : undefined;
+  if (s.days) for (const message of daysProblems(s.days, { teach: !!s.teach, commons: !!s.commons, budgetSeconds: s.budget.seconds, timetable: tt, names: [...names, ...s.humans], rooms: () => scenarioRoomNames(s.buildings) })) ctx.addIssue({ code: "custom", path: ["days"], message });
   for (const h of s.humans) if (names.includes(h)) ctx.addIssue({ code: "custom", path: ["humans"], message: `${h} is both an agent and a person` });
   for (const p of s.probes) for (const n of p.agents ?? []) if (!names.includes(n)) ctx.addIssue({ code: "custom", path: ["probes"], message: `probe ${p.id} asks ${n}, who is not one of the agents` });
   if (new Set(s.probes.map((p) => p.id)).size !== s.probes.length) ctx.addIssue({ code: "custom", path: ["probes"], message: "two probes share an id" });
@@ -201,7 +202,7 @@ export const Scenario = z.object({
   if (s.mood) for (const message of moodProblems(s.mood, s.probes.map((p) => p.id))) ctx.addIssue({ code: "custom", path: ["mood"], message });
   if ([s.teach, s.commons, s.diffusion, s.chain].filter(Boolean).length > 1) ctx.addIssue({ code: "custom", path: ["teach"], message: "a scenario has one of a grove, a teach-skill task, a diffusion or a chain, not several" });
   if (s.lives) for (const message of livesProblems(s.lives, names, s.humans)) ctx.addIssue({ code: "custom", path: ["lives"], message });
-  if (s.institution) for (const message of institutionProblems(s.institution, { agents: names, humans: s.humans, zones: s.zones.map((z) => z.name), phased: !!(s.teach || s.diffusion || s.chain || s.days), budgetSeconds: s.budget.seconds })) ctx.addIssue({ code: "custom", path: ["institution"], message });
+  if (s.institution) for (const message of institutionProblems(s.institution, { agents: names, humans: s.humans, zones: s.zones.map((z) => z.name), phased: !!(s.teach || s.diffusion || s.chain), days: !!s.days, budgetSeconds: s.budget.seconds })) ctx.addIssue({ code: "custom", path: ["institution"], message });
   if (s.buildings) for (const message of buildingsProblems(s.buildings, s.zones)) ctx.addIssue({ code: "custom", path: ["buildings"], message });
   for (const message of zoneProblems(s.zones, s.buildings)) ctx.addIssue({ code: "custom", path: ["zones"], message });
   if (new Set(s.zones.map((z) => z.name)).size !== s.zones.length) ctx.addIssue({ code: "custom", path: ["zones"], message: "two zones share a name" });

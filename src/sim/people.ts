@@ -280,6 +280,13 @@ export class PeopleRules implements PeopleSide {
   }
 
   private onEvent(ev: RunEvent): void {
+    // Moved home by the run: where they now stand is theirs, even in a zone that closes (src/sim/days.ts).
+    if (ev.type === "home" && this.isPerson(String(ev.agent))) {
+      const at = ev.at as { x: number; y: number; z: number }, p = String(ev.agent);
+      this.last.set(p, { x: at.x + 0.5, y: at.y, z: at.z + 0.5 });
+      this.tell(p, `You are home, in ${ev.room}.`);
+      return;
+    }
     if (ev.type === "institution" && ev.kind === "period") {
       for (const p of this.names) { this.tell(p, this.inst!.briefFor(p)); this.applyMode(p); }
       return;

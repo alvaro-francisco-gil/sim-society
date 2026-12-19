@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { Zone } from "./beacons.js";
 import { type Kind, ROOF_BLOCKS, namedRooms } from "./rooms.js";
-import { type Schematic, blockName, isAir, isDoor, isPassable, loadSchematic } from "./schematic.js";
+import { type Schematic, blockName, forWalking, isAir, isDoor, isPassable, loadSchematic } from "./schematic.js";
 
 const BlockId = z.string().regex(/^[a-z_]+$/, "a Minecraft block id without namespace, e.g. stone_bricks");
 const SIDES = ["north", "south", "east", "west"] as const;
@@ -70,14 +70,19 @@ export type BoxZoneSpec = Extract<ZoneSpec, { x1: number }>;
 
 const matches = (pattern: string, name: string) => new RegExp(`^${pattern.replace(/\*/g, ".*")}$`).test(name);
 
+/** The named rooms of a scenario's schematic buildings; none where a file cannot be read (buildingsProblems says why). */
+export function scenarioRoomNames(b: Buildings | undefined): string[] {
+  return (b?.list ?? []).flatMap((s) => {
+    if (!("schematic" in s)) return [];
+    try { return namedRooms(s.schematic, groundLevel(loadSchematic(s.schematic).schematic), s.names).spaces.flatMap((r) => r.name ?? []); } catch { return []; }
+  });
+}
+
 /** What a scenario's zones of rooms need: a schematic building with named rooms that each pattern matches. */
 export function zoneProblems(zones: readonly ZoneSpec[], b: Buildings | undefined): string[] {
   const out: string[] = [];
   let names: string[] | undefined;
-  const roomNames = () => names ??= (b?.list ?? []).flatMap((s) => {
-    if (!("schematic" in s)) return [];
-    try { return namedRooms(s.schematic, groundLevel(loadSchematic(s.schematic).schematic), s.names).spaces.flatMap((r) => r.name ?? []); } catch { return []; }
-  });
+  const roomNames = () => names ??= scenarioRoomNames(b);
   for (const z of zones) {
     if ("rooms" in z) {
       for (const p of z.rooms) if (!roomNames().some((n) => matches(p, n))) out.push(`zone ${z.name}: no named room of the scenario's schematic buildings matches ${p}`);
@@ -228,13 +233,13 @@ export function groundLevel(s: Schematic): number {
 
 /** Blocks that fall off or break without their neighbour: placed after everything else, from the bottom up. */
 const needsSupport = (name: string): boolean =>
-  !isAir(name) && (isPassable(name) || isDoor(name) || /_bed$|lantern|bell$|chain$|sunflower|lilac|peony|dripstone/.test(name));
+  !isAir(name) && (isPassable(name) || /_bed$|lantern|bell$|chain$|sunflower|lilac|peony|dripstone/.test(name));
 
 /** A schematic's every cell but structure voids, as boxes: first what stands on its own, then what hangs on it. */
 function schematicBoxes(b: PlacedSchematic): Box[] {
   const s = b.schematic, base = b.floorY - b.ground, steady: Cell[] = [], fragile: Cell[] = [];
   for (let y = 0; y < s.height; y++) for (let z = 0; z < s.length; z++) for (let x = 0; x < s.width; x++) {
-    const block = s.palette[s.blocks[x + z * s.width + y * s.width * s.length]], name = blockName(block);
+    const block = forWalking(s.palette[s.blocks[x + z * s.width + y * s.width * s.length]]), name = blockName(block);
     if (name === "structure_void") continue;
     (needsSupport(name) ? fragile : steady).push({ x: b.x1 + x, y: base + y, z: b.z1 + z, block });
   }

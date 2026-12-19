@@ -113,7 +113,7 @@ describe("days and nights", () => {
 
   it("puts a teach-skill night between the lesson and the post-test", () => {
     const phase = (name: string) => ({ name, seconds: 10, agents: ["A"] });
-    const out = withDays({ count: 2, dayMinutes: 3, reflection: true, reflectionChars: 800, wipeNotebooks: false, keepMemory: false },
+    const out = withDays({ count: 2, dayMinutes: 3, reflection: true, reflectionChars: 800, wipeNotebooks: false, keepMemory: false, homes: {} },
       [phase("pre-test"), phase("lesson"), phase("post-test")], ["A"])!;
     expect(out.map((p) => p.name)).toEqual(["pre-test", "lesson", "night-1", "post-test"]);
     expect(out[0].opening).toBe("Day 1 of 2 begins.");
