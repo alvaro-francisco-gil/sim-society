@@ -1,12 +1,39 @@
+import minecraftData from "minecraft-data";
 import type { Bot } from "mineflayer";
 import { Vec3 } from "vec3";
 import { Box, Cell, fillCommands, mergeCells, plannedCells } from "../buildings.js";
+import { type Schematic, blockName } from "../schematic.js";
 
-/** A block as fill writes it: its id and its state, e.g. "grass_block[snowy=false]". */
+/**
+ * A schematic as this server version takes it: a block id it does not know becomes air, a state it does
+ * not know is dropped from the block (`grass` was renamed `short_grass` in 1.20.3). `dropped` counts the
+ * cells changed, by the state the file named. Properties are put in alphabetical order, as blockState
+ * reads them, so a block the world already has is not counted as a change.
+ */
+export function forServer(s: Schematic, version: string): { schematic: Schematic; dropped: Record<string, number> } {
+  const known = minecraftData(version).blocksByName;
+  const changed = new Set<number>();
+  const palette = s.palette.map((state, i) => {
+    const def = known[blockName(state)];
+    if (!def) { changed.add(i); return "air"; }
+    const props = /\[(.*)\]$/.exec(state)?.[1].split(",") ?? [];
+    const kept = props.filter((p) => {
+      const [k, v] = p.split("="), st = def.states?.find((q) => q.name === k);
+      return !!st && (st.type === "bool" ? v === "true" || v === "false" : !st.values || st.values.includes(v));
+    }).sort();
+    if (kept.length < props.length) changed.add(i);
+    return kept.length ? `${def.name}[${kept.join(",")}]` : def.name;
+  });
+  const dropped: Record<string, number> = {};
+  if (changed.size) for (const b of s.blocks) if (changed.has(b)) dropped[s.palette[b]] = (dropped[s.palette[b]] ?? 0) + 1;
+  return { schematic: { ...s, palette }, dropped };
+}
+
+/** A block as fill writes it: its id and its state, properties in alphabetical order, e.g. "grass_block[snowy=false]". */
 export function blockState(bot: Bot, x: number, y: number, z: number): string {
   const b = bot.blockAt(new Vec3(x, y, z));
   if (!b) throw new Error(`the block at ${x} ${y} ${z} is not loaded: a building must stay near the agents`);
-  const props = Object.entries(b.getProperties()).map(([k, v]) => `${k}=${String(v)}`);
+  const props = Object.entries(b.getProperties()).map(([k, v]) => `${k}=${String(v)}`).sort();
   return props.length ? `${b.name}[${props.join(",")}]` : b.name;
 }
 
@@ -31,11 +58,39 @@ export function raiseBoxes(boxes: readonly Box[], bot: Bot, rcon: (cmd: string) 
   const built: string[] = [];
   for (const cmd of [...boxes.flatMap(fillCommands), "kill @e[type=item]"]) {
     const out = rcon(cmd);
-    if (/not loaded|Unknown|Incorrect|Too many|Expected/.test(out)) {
+    if (FAILED.test(out)) {
       for (const u of undo) rcon(u);
       throw new Error(`${cmd}: ${out}`);
     }
     built.push(out);
   }
   return { built, undo };
+}
+
+/** What the server answers a fill it did not carry out. */
+const FAILED = /not loaded|Unknown|Incorrect|Too many|Expected/;
+/** How long the chunks under an undo get to load. */
+const LOAD_MS = 30_000;
+
+/**
+ * Runs raiseBoxes' undo with the chunks under it held loaded, so it works with nobody near (after the
+ * agents left, or after a run was killed); fails if any command fails, naming the first.
+ */
+export function putBack(undo: readonly string[], rcon: (cmd: string) => string): void {
+  const fills = undo.flatMap((c) => { const m = /^fill (-?\d+) -?\d+ (-?\d+) (-?\d+) -?\d+ (-?\d+) /.exec(c); return m ? [m.slice(1).map(Number)] : []; });
+  const [x1, z1, x2, z2] = fills.reduce((a, f) => [Math.min(a[0], f[0]), Math.min(a[1], f[1]), Math.max(a[2], f[2]), Math.max(a[3], f[3])], [Infinity, Infinity, -Infinity, -Infinity]);
+  const area = `${x1} ${z1} ${x2} ${z2}`;
+  if (fills.length) rcon(`forceload add ${area}`);
+  try {
+    const t0 = Date.now(), pause = new Int32Array(new SharedArrayBuffer(4));
+    for (let cx = Math.floor(x1 / 16); cx <= Math.floor(x2 / 16); cx++) for (let cz = Math.floor(z1 / 16); cz <= Math.floor(z2 / 16); cz++)
+      while (!/passed/.test(rcon(`execute if loaded ${cx * 16} 0 ${cz * 16}`))) {
+        if (Date.now() - t0 > LOAD_MS) throw new Error(`the chunk at ${cx * 16} ${cz * 16} did not load in ${LOAD_MS / 1000} s`);
+        Atomics.wait(pause, 0, 0, 200);
+      }
+    const failed = undo.filter((c) => FAILED.test(rcon(c)));
+    if (failed.length) throw new Error(`${failed.length} of ${undo.length} commands putting the blocks back failed, the first: ${failed[0]}`);
+  } finally {
+    if (fills.length) rcon(`forceload remove ${area}`);
+  }
 }

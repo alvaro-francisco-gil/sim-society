@@ -8,12 +8,13 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { Zone } from "./beacons.js";
+import { type Schematic, blockName, isAir, isDoor, isPassable, loadSchematic } from "./schematic.js";
 
 const BlockId = z.string().regex(/^[a-z_]+$/, "a Minecraft block id without namespace, e.g. stone_bricks");
 const SIDES = ["north", "south", "east", "west"] as const;
 type Side = (typeof SIDES)[number];
 
-export const Building = z.object({
+export const ParametricBuilding = z.object({
   /** The zone it occupies; agents are told this name, so choose a neutral one unless the name is the variable. */
   zone: z.string(),
   /** Blocks of air between the floor and the ceiling. */
@@ -28,7 +29,17 @@ export const Building = z.object({
   /** Pillars from floor to ceiling on a grid every this many blocks inside. */
   columns: z.object({ every: z.number().int().min(2), block: BlockId.default("stone_bricks") }).optional(),
   door: z.object({ side: z.enum(SIDES).default("south"), width: z.number().int().min(1).default(2) }).default({ side: "south", width: 2 }),
-});
+}).strict();
+export type ParametricBuilding = z.infer<typeof ParametricBuilding>;
+
+/** A downloaded build: a Sponge `.schem` in SIM_HOME/schematics, its footprint the zone's. */
+export const SchematicBuilding = z.object({
+  zone: z.string(),
+  schematic: z.string().regex(/^[\w.-]+\.schem$/, "a .schem file name in SIM_HOME/schematics"),
+}).strict();
+export type SchematicBuilding = z.infer<typeof SchematicBuilding>;
+
+export const Building = z.union([SchematicBuilding, ParametricBuilding]);
 export type Building = z.infer<typeof Building>;
 
 export const Buildings = z.object({
@@ -40,7 +51,7 @@ export const Buildings = z.object({
 });
 export type Buildings = z.infer<typeof Buildings>;
 
-/** Biggest footprint side: the whole building stays in chunks the agents keep loaded. */
+/** Biggest footprint side of a parametric building: the whole building stays in chunks the agents keep loaded. */
 export const MAX_SIDE = 64;
 
 export function buildingsProblems(b: Buildings, zones: readonly Zone[]): string[] {
@@ -53,6 +64,12 @@ export function buildingsProblems(b: Buildings, zones: readonly Zone[]): string[
     seen.add(s.zone);
     const w = z.x2 - z.x1 + 1, d = z.z2 - z.z1 + 1;
     if (z.x2 < z.x1 || z.z2 < z.z1) out.push(`zone ${s.zone} must have x1 <= x2 and z1 <= z2 to hold a building`);
+    if ("schematic" in s) {
+      let found: Schematic;
+      try { found = loadSchematic(s.schematic).schematic; } catch (e) { out.push(`building on ${s.zone}: ${s.schematic}: ${(e as Error).message}`); continue; }
+      if (found.width !== w || found.length !== d) out.push(`building on ${s.zone}: ${s.schematic} is ${found.width} by ${found.length} blocks (x by z), the zone ${w} by ${d}`);
+      continue;
+    }
     if (w < 3 || d < 3) out.push(`building on ${s.zone}: a zone of at least 3 by 3 blocks holds walls and a room`);
     if (w > MAX_SIDE || d > MAX_SIDE) out.push(`building on ${s.zone}: at most ${MAX_SIDE} blocks a side`);
     const wall = s.door.side === "north" || s.door.side === "south" ? w : d;
@@ -63,27 +80,104 @@ export function buildingsProblems(b: Buildings, zones: readonly Zone[]): string[
 
 export interface Box { x1: number; y1: number; z1: number; x2: number; y2: number; z2: number; block: string }
 
-/** A building put at a place: its zone in world coordinates, its floor's y, its door. */
-export interface PlacedBuilding {
+/** A building put at a place: its zone in world coordinates and its floor's y (a schematic's ground). */
+interface Placed {
   name: string;
-  spec: Building;
   x1: number; z1: number; x2: number; z2: number;
   floorY: number;
-  door: { side: Side; x: number; y: number; z: number };
-  /** Of the spec alone: the same building anywhere has the same hash. */
+  /** A parametric building's of the spec alone (the same building anywhere has the same hash); a schematic's of its file. */
   sha256: string;
 }
+export interface PlacedParametric extends Placed {
+  kind: "parametric";
+  spec: ParametricBuilding;
+  door: { side: Side; x: number; y: number; z: number };
+}
+export interface PlacedSchematic extends Placed {
+  kind: "schematic";
+  spec: SchematicBuilding;
+  schematic: Schematic;
+  /** The schematic's layer that lies at floorY: its own ground. */
+  ground: number;
+}
+export type PlacedBuilding = PlacedParametric | PlacedSchematic;
 
-export function placeBuilding(spec: Building, zone: Zone, floorY: number): PlacedBuilding {
+export function placeBuilding(spec: ParametricBuilding, zone: Zone, floorY: number): PlacedParametric {
   const { x1, z1, x2, z2 } = zone;
   const mx = Math.floor((x1 + x2) / 2), mz = Math.floor((z1 + z2) / 2);
   const side = spec.door.side;
   const door = { side, y: floorY + 1, ...{ north: { x: mx, z: z1 }, south: { x: mx, z: z2 }, west: { x: x1, z: mz }, east: { x: x2, z: mz } }[side] };
-  return { name: zone.name, spec, x1, z1, x2, z2, floorY, door, sha256: createHash("sha256").update(JSON.stringify(spec)).digest("hex") };
+  return { kind: "parametric", name: zone.name, spec, x1, z1, x2, z2, floorY, door, sha256: createHash("sha256").update(JSON.stringify(spec)).digest("hex") };
 }
 
-/** The building's blocks, in order: foundation, floor, walls, hollow room, roof, windows, columns, door, a step outside it. */
+/** A schematic's corner at the zone's corner, its own ground (groundLevel) at floorY. */
+export function placeSchematic(spec: SchematicBuilding, zone: Zone, floorY: number, schematic = loadSchematic(spec.schematic)): PlacedSchematic {
+  const { x1, z1, x2, z2 } = zone;
+  return { kind: "schematic", name: zone.name, spec, x1, z1, x2, z2, floorY, sha256: schematic.sha256, schematic: schematic.schematic, ground: groundLevel(schematic.schematic) };
+}
+
+/** A schematic's own ground: the most common height of its columns' top surface (water counts), so the terrain it carries meets the world's. */
+export function groundLevel(s: Schematic): number {
+  const tally = new Map<number, number>();
+  for (let x = 0; x < s.width; x++) for (let z = 0; z < s.length; z++) {
+    let y = s.height - 1;
+    while (y >= 0 && isPassable(blockName(s.palette[s.blocks[x + z * s.width + y * s.width * s.length]]))) y--;
+    if (y >= 0) tally.set(y, (tally.get(y) ?? 0) + 1);
+  }
+  return [...tally].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 0;
+}
+
+/** Blocks that fall off or break without their neighbour: placed after everything else, from the bottom up. */
+const needsSupport = (name: string): boolean =>
+  !isAir(name) && (isPassable(name) || isDoor(name) || /_bed$|lantern|bell$|chain$|sunflower|lilac|peony|dripstone/.test(name));
+
+/** A schematic's every cell but structure voids, as boxes: first what stands on its own, then what hangs on it. */
+function schematicBoxes(b: PlacedSchematic): Box[] {
+  const s = b.schematic, base = b.floorY - b.ground, steady: Cell[] = [], fragile: Cell[] = [];
+  for (let y = 0; y < s.height; y++) for (let z = 0; z < s.length; z++) for (let x = 0; x < s.width; x++) {
+    const block = s.palette[s.blocks[x + z * s.width + y * s.width * s.length]], name = blockName(block);
+    if (name === "structure_void") continue;
+    (needsSupport(name) ? fragile : steady).push({ x: b.x1 + x, y: base + y, z: b.z1 + z, block });
+  }
+  const byY = (p: Box, q: Box) => p.y1 - q.y1;
+  return [...mergeCells(steady).sort(byY), ...mergeCells(fragile).sort(byY)];
+}
+
+/** The building's blocks, in the order they are placed. */
 export function planBoxes(b: PlacedBuilding): Box[] {
+  return b.kind === "schematic" ? schematicBoxes(b) : parametricBoxes(b);
+}
+
+/**
+ * Where an agent standing at `at` on the footprint is put: the nearest cell it can stand in, on the
+ * room's floor clear of columns, or in a schematic on the lowest floor at or above its ground.
+ */
+export function standingSpot(b: PlacedBuilding, at: { x: number; z: number }): { x: number; y: number; z: number } {
+  const free: { x: number; y: number; z: number }[] = [];
+  if (b.kind === "parametric") {
+    const cells = plannedCells(parametricBoxes(b));
+    for (let x = b.x1 + 1; x < b.x2; x++) for (let z = b.z1 + 1; z < b.z2; z++)
+      if (cells.get(`${x},${b.floorY + 1},${z}`)?.block === "air" && cells.get(`${x},${b.floorY + 2},${z}`)?.block === "air") free.push({ x, y: b.floorY + 1, z });
+  } else {
+    const s = b.schematic, name = (x: number, y: number, z: number) => blockName(s.palette[s.blocks[x + z * s.width + y * s.width * s.length]]);
+    const clear = (n: string) => isPassable(n) && n !== "water" && n !== "lava";
+    for (let x = 0; x < s.width; x++) for (let z = 0; z < s.length; z++)
+      for (let y = Math.max(1, b.ground + 1); y < s.height - 1; y++) {
+        const under = name(x, y - 1, z);
+        if (!isPassable(under) && !isDoor(under) && under !== "water" && under !== "lava" && clear(name(x, y, z)) && clear(name(x, y + 1, z))) {
+          free.push({ x: b.x1 + x, y: b.floorY - b.ground + y, z: b.z1 + z });
+          break;
+        }
+      }
+  }
+  const d = (c: { x: number; z: number }) => Math.hypot(c.x + 0.5 - at.x, c.z + 0.5 - at.z);
+  const best = free.sort((p, q) => d(p) - d(q))[0];
+  if (!best) throw new Error(`the ${b.name} has no cell to stand in`);
+  return best;
+}
+
+/** A parametric building's blocks, in order: foundation, floor, walls, hollow room, roof, windows, columns, door, a step outside it. */
+function parametricBoxes(b: PlacedParametric): Box[] {
   const s = b.spec, { x1, z1, x2, z2 } = b, F = b.floorY, H = s.height;
   const box = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, block: string): Box =>
     ({ x1: Math.min(ax, bx), y1: Math.min(ay, by), z1: Math.min(az, bz), x2: Math.max(ax, bx), y2: Math.max(ay, by), z2: Math.max(az, bz), block });
@@ -227,12 +321,14 @@ export interface Standing { x: number; y?: number; z: number; ground?: string }
 export function describePlace(buildings: readonly PlacedBuilding[], me: Standing, others: readonly { x: number; z: number }[]): string {
   const within = buildings.find((b) => inside(b, me));
   const size = (b: PlacedBuilding) => `${b.x2 - b.x1 + 1} by ${b.z2 - b.z1 + 1} blocks`;
-  const door = (b: PlacedBuilding) => `the door is on the ${b.door.side} side, at ${b.door.x} ${b.door.y} ${b.door.z}`;
+  const door = (b: PlacedParametric) => `the door is on the ${b.door.side} side, at ${b.door.x} ${b.door.y} ${b.door.z}`;
+  const high = (b: PlacedSchematic) => `built ${b.schematic.height - b.ground - 1} blocks above the ground`;
   if (within) {
+    const n = others.filter((o) => inside(within, o)).length;
+    if (within.kind === "schematic") return `You are within the ${within.name}: ${size(within)}, ${high(within)}. ${people(n, "within it", true)}.`;
     const s = within.spec;
     const parts = [`${words(s.floor)} floor`, `${words(s.walls)} walls`, s.windows > 0 && s.height >= 3 ? `${words(s.windowBlock)} windows` : "no windows",
       s.columns ? `${words(s.columns.block)} columns` : "no columns"];
-    const n = others.filter((o) => inside(within, o)).length;
     return `You are inside the ${within.name}: ${size(within)}, the ceiling ${s.height} blocks above the floor; ${parts.join(", ")}; ${door(within)}. ${people(n, "inside", true)}.`;
   }
   const dist = (b: PlacedBuilding) => Math.round(Math.hypot(Math.max(b.x1 - me.x, 0, me.x - (b.x2 + 1)), Math.max(b.z1 - me.z, 0, me.z - (b.z2 + 1))));
@@ -243,21 +339,27 @@ export function describePlace(buildings: readonly PlacedBuilding[], me: Standing
   const head = `You are outdoors: ${open}the open sky above you; ${ground}, no walls, no windows, no columns${at}. ${people(near, `within ${NEAR_BLOCKS} blocks of you`, true)}.`;
   if (open) return head;
   const far = buildings.map((b) => {
-    const n = others.filter((o) => inside(b, o)).length;
-    return { dist: dist(b), text: `The ${b.name} (${size(b)}, the ceiling ${b.spec.height} blocks above its floor) is ${dist(b)} blocks to the ${direction((b.x1 + b.x2 + 1) / 2 - me.x, (b.z1 + b.z2 + 1) / 2 - me.z)}; ${door(b)}; ${n === 1 ? "1 person is" : `${n} people are`} inside.` };
+    const n = others.filter((o) => inside(b, o)).length, there = `${n === 1 ? "1 person is" : `${n} people are`} ${b.kind === "schematic" ? "within it" : "inside"}`;
+    const what = b.kind === "schematic" ? `${size(b)}, ${high(b)}` : `${size(b)}, the ceiling ${b.spec.height} blocks above its floor`;
+    const where = `is ${dist(b)} blocks to the ${direction((b.x1 + b.x2 + 1) / 2 - me.x, (b.z1 + b.z2 + 1) / 2 - me.z)}`;
+    return { dist: dist(b), text: `The ${b.name} (${what}) ${where}; ${b.kind === "schematic" ? "" : `${door(b)}; `}${there}.` };
   }).sort((a, b) => a.dist - b.dist);
   return [head, ...far.map((f) => f.text)].join(" ");
 }
 
 /** Every building of a scenario at its place, given its zones in world coordinates and the floor's y under a point. */
 export function placeAll(b: Buildings | undefined, zones: readonly Zone[], floorY: (x: number, z: number) => number): PlacedBuilding[] {
-  return (b?.list ?? []).map((spec) => {
+  return (b?.list ?? []).map((spec): PlacedBuilding => {
     const zone = zones.find((z) => z.name === spec.zone)!;
-    return placeBuilding(spec, zone, floorY(Math.floor((zone.x1 + zone.x2) / 2), Math.floor((zone.z1 + zone.z2) / 2)));
+    const y = floorY(Math.floor((zone.x1 + zone.x2) / 2), Math.floor((zone.z1 + zone.z2) / 2));
+    return "schematic" in spec ? placeSchematic(spec, zone, y) : placeBuilding(spec, zone, y);
   });
 }
 
 /** What the log and the manifest keep of each building. */
 export function buildingRecord(b: PlacedBuilding, built: boolean) {
-  return { name: b.name, sha256: b.sha256, spec: b.spec, bounds: { x1: b.x1, z1: b.z1, x2: b.x2, z2: b.z2 }, floorY: b.floorY, door: b.door, built };
+  const common = { name: b.name, sha256: b.sha256, spec: b.spec, bounds: { x1: b.x1, z1: b.z1, x2: b.x2, z2: b.z2 }, floorY: b.floorY, built };
+  return b.kind === "schematic"
+    ? { ...common, size: { width: b.schematic.width, height: b.schematic.height, length: b.schematic.length }, ground: b.ground }
+    : { ...common, door: b.door };
 }

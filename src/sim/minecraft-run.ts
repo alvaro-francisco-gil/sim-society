@@ -20,8 +20,8 @@ import { HumanRecorder } from "./humans.js";
 import { PeopleRules } from "./people.js";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { diffusionBriefs, diffusionSetup, homes } from "./diffusion.js";
-import { PlacedBuilding, buildingRecord, placeAll, plannedCells, planBoxes } from "../world/buildings.js";
-import { raiseBoxes } from "../world/minecraft/buildings.js";
+import { buildingRecord, placeAll, planBoxes, standingSpot } from "../world/buildings.js";
+import { forServer, putBack, raiseBoxes } from "../world/minecraft/buildings.js";
 
 export interface MinecraftRunOptions {
   scenario: Scenario;
@@ -80,7 +80,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     if (staged) log.event({ type: "setup", command: `staged snapshot ${o.snapshot}: agents rejoin where it left them` });
     const center = staged ? staged.center : await place(scenario, log);
     const zones = worldZones(scenario, center);
-    buildings = scenario.buildings ? await raise(scenario, center, bodies, log) : undefined;
+    buildings = scenario.buildings ? await raise(scenario, center, bodies, log, version) : undefined;
     if (people) markZones(people, zones.filter((z) => !buildings?.placed.some((b) => b.name === z.name)), bodies[0].bot, log);
     const seasons = scenario.commons ? await startSeasons(scenario, center, bodies, log) : undefined;
     const phases = scenario.teach ? await teachPhases(scenario, center, bodies, log) : scenario.diffusion ? await diffusionPhases(scenario, center, bodies, log) : undefined;
@@ -139,11 +139,16 @@ export const UNDO_FILE = "buildings-undo.txt";
  * is read first; remove() puts them back at the end of the run or on Ctrl-C, and UNDO_FILE keeps the
  * commands for a run that was killed.
  */
-async function raise(scenario: Scenario, center: { x: number; z: number } | undefined, bodies: MinecraftBody[], log: RunLog) {
+async function raise(scenario: Scenario, center: { x: number; z: number } | undefined, bodies: MinecraftBody[], log: RunLog, version: string) {
   const b = scenario.buildings!;
   if (!center) throw new Error("buildings need a placement centre: the scenario's spread");
   const eye = bodies[0].bot;
-  const placed = placeAll(b, worldZones(scenario, center), (x, z) => groundY(eye, x, z));
+  const placed = placeAll(b, worldZones(scenario, center), (x, z) => groundY(eye, x, z)).map((p) => {
+    if (p.kind !== "schematic") return p;
+    const { schematic, dropped } = forServer(p.schematic, version);
+    if (Object.keys(dropped).length) log.event({ type: "setup", command: `schematic ${p.spec.schematic} for ${version}`, output: `unknown to this version, placed as air or without the state: ${JSON.stringify(dropped)}` });
+    return { ...p, schematic };
+  });
   const records = placed.map((p) => buildingRecord(p, b.build));
   log.event({ type: "world", buildings: records });
   if (!b.build || !placed.length) return { placed, records, remove: () => {} };
@@ -154,7 +159,7 @@ async function raise(scenario: Scenario, center: { x: number; z: number } | unde
     if (removed) return;
     removed = true;
     process.off("SIGINT", interrupted);
-    for (const cmd of undo) rcon(cmd);
+    putBack(undo, rcon);
     log.event({ type: "world", buildings: "removed", commands: undo.length });
   };
   const interrupted = () => { remove(); process.exit(130); };
@@ -163,22 +168,12 @@ async function raise(scenario: Scenario, center: { x: number; z: number } | unde
   for (const body of bodies) {
     const at = body.where(), p = placed.find((q) => at.x >= q.x1 && at.x < q.x2 + 1 && at.z >= q.z1 && at.z < q.z2 + 1);
     if (!p) continue;
-    const to = floorSpot(p, at);
-    log.event({ type: "setup", command: `tp ${body.name}`, output: rcon(`tp ${body.name} ${to.x + 0.5} ${p.floorY + 1} ${to.z + 0.5}`) });
+    const to = standingSpot(p, at);
+    log.event({ type: "setup", command: `tp ${body.name}`, output: rcon(`tp ${body.name} ${to.x + 0.5} ${to.y} ${to.z + 0.5}`) });
   }
   await sleep(1500); // the clients receive the building
   for (const body of bodies) body.forget(); // its blocks going up are nothing anyone did
   return { placed, records, remove };
-}
-
-/** The room's free cell nearest a point: inside the walls, clear of columns. */
-function floorSpot(p: PlacedBuilding, at: { x: number; z: number }): { x: number; z: number } {
-  const cells = plannedCells(planBoxes(p));
-  const free: { x: number; z: number }[] = [];
-  for (let x = p.x1 + 1; x < p.x2; x++) for (let z = p.z1 + 1; z < p.z2; z++)
-    if (cells.get(`${x},${p.floorY + 1},${z}`)?.block === "air" && cells.get(`${x},${p.floorY + 2},${z}`)?.block === "air") free.push({ x, z });
-  const d = (c: { x: number; z: number }) => Math.hypot(c.x + 0.5 - at.x, c.z + 0.5 - at.z);
-  return free.sort((a, c) => d(a) - d(c))[0];
 }
 
 /** The world says something in chat; agents hear it as from "World". */

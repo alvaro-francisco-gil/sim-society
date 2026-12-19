@@ -5,6 +5,7 @@ import { ClaudeCliBackend } from "../llm/claude-cli.js";
 import { OpenAiCompatibleBackend, REPLY_TOKENS } from "../llm/openai-compatible.js";
 import { helloPolicy } from "../llm/scripted.js";
 import { UNDO_FILE, runInMinecraft, stage } from "./minecraft-run.js";
+import { putBack } from "../world/minecraft/buildings.js";
 import { rcon } from "../world/minecraft/server.js";
 import { runInText } from "./text-run.js";
 import { CHARS_PER_TOKEN, loadScenario } from "./scenario.js";
@@ -123,7 +124,7 @@ async function main(): Promise<void> {
   const runDir = (id: string) => {
     if (id.includes("/")) return id;
     if (id !== "last") return join(simHome(), "runs", id);
-    const runs = readdirSync(join(simHome(), "runs")).sort();
+    const runs = readdirSync(join(simHome(), "runs"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
     if (!runs.length) throw new Error("there are no runs yet");
     return join(simHome(), "runs", runs.at(-1)!);
   };
@@ -148,7 +149,7 @@ async function main(): Promise<void> {
   }
   if (positionals[0] === "unbuild" && positionals[1]) {
     const undo = readFileSync(join(runDir(positionals[1]), UNDO_FILE), "utf8").trim().split("\n");
-    for (const cmd of undo) rcon(cmd);
+    putBack(undo, rcon);
     console.log(`put back the blocks under the run's buildings (${undo.length} commands)`);
     return;
   }
