@@ -170,7 +170,9 @@ export class MinecraftBody {
         bot.off("error", joinError);
         bot.loadPlugin(pathfinder);
         bot.pathfinder.setMovements(walkingOnly(new Movements(bot)));
-        bot.pathfinder.thinkTimeout = 15_000; // the 5 s default gives up among forest leaves
+        // Wall-clock time, so the short tickTimeout below leaves a search far less computing in it: at 15 s,
+        // Qwen's walks across the campus's floors stopped short (2026-12-19).
+        bot.pathfinder.thinkTimeout = 60_000;
         // Every body of a run shares one event loop: at the default 40 ms of path search per 50 ms tick, nine
         // walking at once starved one another's movement (a 28 s walk across the campus took over 60 s, 2026-12-19).
         bot.pathfinder.tickTimeout = PATH_MS_PER_TICK;
