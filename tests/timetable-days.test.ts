@@ -15,7 +15,7 @@ import { runInText } from "../src/sim/text-run.js";
 import { placeSchematic, planBoxes } from "../src/world/buildings.js";
 import { walkingOnly } from "../src/world/minecraft/body.js";
 import { forWalking } from "../src/world/schematic.js";
-import { TWO_ZONE, writeTwoStorey } from "./schem-fixture.js";
+import { restoreSimHome, TWO_ZONE, writeTwoStorey } from "./schem-fixture.js";
 
 const tt = [{ name: "class", seconds: 20, open: ["campus", "teaching"] }, { name: "free", seconds: 10 }];
 
@@ -49,7 +49,7 @@ describe("homes", () => {
   const prev = process.env.SIM_HOME;
   let names: string;
   beforeAll(() => { ({ names } = writeTwoStorey()); });
-  afterAll(() => { process.env.SIM_HOME = prev; });
+  afterAll(() => restoreSimHome(prev));
 
   it("in the text twin: everyone starts at home, walks out by day and is moved home as night falls", async () => {
     const scenario = Scenario.parse({

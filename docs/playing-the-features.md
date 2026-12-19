@@ -24,6 +24,39 @@ is open, anyone speaks, 2 coins of wage each). 15 minutes in all. To play under 
    → Join Server.
 4. The run moves you to the agents. Press `T` to chat.
 
+## Live on the campus
+
+`scenarios/campus-life.json`: Tomas (the teacher) and eight students live three days on the university
+campus (docs/buildings.md, "Rooms as places"; the file `campus.schem` must be in `SIM_HOME/schematics`).
+A day is five minutes: class in classroom 1 (75 s, only the teacher speaks to everyone; 3 coins of wage),
+lunch in the canteen (45 s), the assembly in the hall (60 s, the teacher speaks), study in the library
+above it (60 s, whispers only) and free time (60 s, every room open). Then night falls and everyone is moved into their dorm. You join
+as a student, with dorm 5 as your home. About 17 minutes in all, building included.
+
+Step by step, from a terminal (each command is one line; press Enter after it):
+
+1. Go to the repo: `cd ~/githubs/sim-society`
+2. Start the research server: `pnpm mc:up` (it says when it is up; leave it running).
+3. For agents that think, open a second terminal and run `pnpm model:serve`; wait until it says it is
+   ready. Without it, use `--backend scripted` in the next step: the agents then only walk to each period's
+   room, greet and wait.
+4. Back in the first terminal, start the run with you in it:
+
+   `pnpm sim run scenarios/campus-life.json --world base --backend openai --set 'humans=["POWERVARO"]' --set days.homes.POWERVARO=dorm-5`
+
+   `--world base` starts from the saved untouched world (a campus run leaves some water and sand behind).
+   The two `--set` add you to this run only; the file stays without you, so it also runs with no one
+   joining. It prints `waiting for POWERVARO to join localhost:25565` and waits 5 minutes.
+5. Prism Launcher → your 1.21.1 instance → Launch → Multiplayer → Direct Connection → `localhost` → Join
+   Server.
+6. The campus goes up around you (about 10 seconds) and you are moved into dorm 5. The World tells you each
+   period in chat; type `!help` for what you can do, `!money` for your coins.
+7. When it ends (or press `Ctrl+C` in the terminal to stop it early) the campus is taken down. Then
+   `pnpm mc:down` stops the server. The replay: `pnpm sim view last`.
+
+Closed rooms push you back as they do agents, and your dorm stays yours at night even when the dorms are
+closed. Doors are left out of the build, so every doorway is an opening.
+
 ## What you can do
 
 | Type in chat | What happens |

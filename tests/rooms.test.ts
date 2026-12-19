@@ -13,7 +13,7 @@ import { describePlace, namedRoomsOf, placeSchematic, roomAt, roomsLine, worldZo
 import { RoomNames, SCENARIOS_DIR, findRooms, nameSpaces, suggestKind, writeRoomsMap } from "../src/world/rooms.js";
 import { parseSchematic } from "../src/world/schematic.js";
 import { EVALUATIVE } from "./evaluative.js";
-import { TWO, TWO_ZONE, makeSchem, twoStorey, writeTwoStorey } from "./schem-fixture.js";
+import { makeSchem, restoreSimHome, TWO, TWO_ZONE, twoStorey, writeTwoStorey } from "./schem-fixture.js";
 
 /**
  * A stone house 14 by 7, one storey 3 high under a stone roof: a wall at x 6 with a door splits it into
@@ -78,7 +78,7 @@ describe("rooms as places", () => {
   const zone = TWO_ZONE;
   const spec = () => ({ zone: "campus", schematic: "two.schem", names });
   beforeAll(() => { ({ names, sha256, cells } = writeTwoStorey()); });
-  afterAll(() => { process.env.SIM_HOME = prev; });
+  afterAll(() => restoreSimHome(prev));
 
   it("names a schematic's spaces from the committed file, with the storey each is on", () => {
     const map = findRooms(parseSchematic(makeSchem(3, TWO, twoStorey)), "two.schem", sha256);

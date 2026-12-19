@@ -283,7 +283,10 @@ since crossing the campus and its stairs takes longer than 20 s; the period's en
 dug through the campus's walls and doors before, 2026-12-19) nor builds up or across with what a body
 carries, nor jumps gaps. Glass panes and iron bars are walls, never floors: the pathfinder planned walks
 along the top of a gallery's pane railing, where a body falls off. A door, open or closed, is a wall to it
-(a schematic's are left out, above); one a person places stays in the way.
+(a schematic's are left out, above); one a person places stays in the way. Each body searches paths for
+at most 4 ms a physics tick (`PATH_MS_PER_TICK`): every body of a run shares one event loop, and at the
+pathfinder's default 40 ms nine agents walking at once starved one another's movement (canteen to hall, 28 s
+alone, over 60 s among nine; 32 s among nine at 4 ms).
 
 **Zones of rooms.** A zone may be named rooms, `*` matching any run of characters, so the timetable opens
 and closes them (docs/institutions.md):

@@ -107,6 +107,13 @@ export class InstitutionRules {
 
   roleOf(agent: string): string { return this.roles.get(agent) ?? this.inst.roles.default; }
 
+  /** The lead role with the names of who holds it, as speech rules tell it: "the teacher (Tomas)". Models
+   *  whispered to "teacher", the role, when told only the role (campus-life with Qwen3-4B, 2026-12-19). */
+  private leadWords(): string {
+    const who = [...this.roles].filter(([, r]) => r === this.inst.lead).map(([n]) => n);
+    return `the ${this.inst.lead}${who.length ? ` (${who.join(", ")})` : ""}`;
+  }
+
   /** Roles from the scenario: assigned, else the population trait. Returns who still has none. */
   presetRoles(agents: { name: string; profile?: Record<string, string> }[]): string[] {
     const r = this.inst.roles, left: string[] = [];
@@ -134,7 +141,7 @@ export class InstitutionRules {
     const sp = this.speech();
     if (sp === "hierarchical") lines.push(role === this.inst.lead
       ? `As the ${this.inst.lead}, you may speak to everyone.`
-      : `Only the ${this.inst.lead} speaks to everyone; you may whisper to the ${this.inst.lead} only.`);
+      : `Only the ${this.inst.lead} speaks to everyone; you may whisper to ${this.leadWords()} only.`);
     else if (typeof sp === "object") {
       const may = sp.whitelist[role] ?? [];
       lines.push(may.includes("all") ? "You may speak to everyone." : may.length ? `You may whisper only to: ${may.join(", ")}.` : "You may not speak to anyone now.");
@@ -189,14 +196,14 @@ export class InstitutionRules {
     if (a.action === "say" && sp !== "flat") {
       if (sp === "hierarchical" ? role !== this.inst.lead : !(sp.whitelist[role] ?? []).includes("all"))
         return { rule: "speech", message: sp === "hierarchical"
-          ? `only the ${this.inst.lead} speaks to everyone now; nobody heard you. You may whisper to the ${this.inst.lead}`
+          ? `only the ${this.inst.lead} speaks to everyone now; nobody heard you. You may whisper to ${this.leadWords()}`
           : "you may not speak to everyone now; nobody heard you" };
     }
     if (a.action === "whisper" && sp !== "flat") {
       const to = this.roleOf(a.player);
       const ok = sp === "hierarchical" ? role === this.inst.lead || to === this.inst.lead
         : (sp.whitelist[role] ?? []).some((r) => r === "all" || r === to);
-      if (!ok) return { rule: "speech", message: `a ${role} may not speak to a ${to} now; ${a.player} did not hear you` };
+      if (!ok) return { rule: "speech", message: `a ${role} may not speak to a ${to} now; ${a.player} did not hear you${sp === "hierarchical" ? `. You may whisper to ${this.leadWords()}` : ""}` };
     }
     const dest = a.action === "go_to" ? { x: a.x, y: a.y, z: a.z } : a.action === "go_to_room" ? this.roomEntry?.(a.room)
       : a.action === "go_to_player" || a.action === "give" ? where(a.player) : undefined;

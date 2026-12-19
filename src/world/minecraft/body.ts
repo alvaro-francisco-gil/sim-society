@@ -41,6 +41,9 @@ const SPECTATOR = 3;
 /** Eye height above the feet, blocks. */
 const EYE = 1.62;
 
+/** Path search per body per physics tick (50 ms), in ms. */
+export const PATH_MS_PER_TICK = 4;
+
 type Moves = InstanceType<typeof Movements>;
 /**
  * A walk changes nothing in the world: it neither digs (walks dug through a campus's walls and doors,
@@ -168,6 +171,9 @@ export class MinecraftBody {
         bot.loadPlugin(pathfinder);
         bot.pathfinder.setMovements(walkingOnly(new Movements(bot)));
         bot.pathfinder.thinkTimeout = 15_000; // the 5 s default gives up among forest leaves
+        // Every body of a run shares one event loop: at the default 40 ms of path search per 50 ms tick, nine
+        // walking at once starved one another's movement (a 28 s walk across the campus took over 60 s, 2026-12-19).
+        bot.pathfinder.tickTimeout = PATH_MS_PER_TICK;
         resolve(new MinecraftBody(bot, o.t0));
       });
     });
