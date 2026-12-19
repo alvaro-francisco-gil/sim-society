@@ -13,7 +13,7 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
 - Backends: self-hosted OpenAI-compatible (vLLM), Claude CLI (subscription), scripted.
 - Mind: JSON actions with schema, one retry, bounded memory; seven actions (say, go_to,
   go_to_player, collect, give, craft, wait).
-- Minecraft body on Mineflayer; vanilla 1.21.1 server in Docker, localhost, offline,
+- Minecraft body on Mineflayer; 1.21.1 server in Docker (Paper since 2026-12-19, 0004), localhost, offline,
   peaceful; reset to the same seed.
 - Runner: one loop per agent, time and step budgets, manifest + events.jsonl + summary. The time
   budget counts from `run_start`, once joining, building, staging and placing are done, so setup never

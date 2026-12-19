@@ -35,7 +35,7 @@ Each decision opens with a `**Summary:**` / `**Binds:**` / `**Recheck:**` block;
 | `train/` | The LoRA trainer (Python, uv): QLoRA on the base model, under the GPU lock (`pnpm gen train`) |
 | `src/sim/` | Scenario schema, the runner (one loop per agent, budgets), the Minecraft run and staging, the run log, run comparison, the CLI; people in a run (`humans.ts` records them, `people.ts` holds them to the bank and rules: `docs/playing-the-features.md`) |
 | `scenarios/` | Scenario files. `hello-world.json`, `grove-commons.json` (GovSim's regrowing commons as a grove of trees), `teach-skill.json` (a teacher, three students, a dev skill) and `place-field`/`place-shed`/`place-hall`/`place-none.json` (one society in three buildings, and told nothing) are plumbing checks until an experiment record names them, as is `campus-life.json` (a teacher and eight students living three days on the campus: docs/playing-the-features.md); `rooms/` holds the names of a schematic's rooms (`docs/buildings.md`, "Rooms as places") |
-| `infra/minecraft/compose.yml` | The vanilla server, localhost only |
+| `infra/minecraft/compose.yml` | The research server: Paper 1.21.1, localhost only (`docs/decisions/0004-paper-server.md`) |
 | `infra/minecraft/play.compose.yml` | The play world for Álvaro and friends: online mode, allow-list, playit.gg tunnel (`pnpm play:up`, `docs/playing.md`) |
 | `infra/models/serve-vllm.sh` | The model server; `VLLM_LORA` serves generations' adapters beside the base model |
 | `docs/knowledge/` | What the research believes and why: findings, directions, assumptions, the research map, the bibliography (`papers/`, `sota/`) |
@@ -132,7 +132,7 @@ standard). Stage explicit paths only.
 
 The world and the model, when you want a live run:
 
-    pnpm mc:up                    # vanilla server in Docker on 127.0.0.1:25565; first start downloads it
+    pnpm mc:up                    # Paper server in Docker on 127.0.0.1:25565; first start downloads it
     uv tool install --python 3.12 vllm    # once per machine (homelab records it)
     pnpm model:serve              # in its own terminal: Qwen3-4B AWQ on the GPU, port 8000; takes gpu.lock itself
     pnpm sim run scenarios/hello-world.json --backend openai
