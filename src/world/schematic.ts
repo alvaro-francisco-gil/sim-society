@@ -5,7 +5,7 @@
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { simHome } from "../env.js";
 
@@ -79,9 +79,9 @@ export const schematicsDir = (): string => join(simHome(), "schematics");
 
 const loaded = new Map<string, { schematic: Schematic; sha256: string }>();
 
-/** A schematic from SIM_HOME/schematics, and its file's sha256: a run names the exact build. */
+/** A schematic by its name in SIM_HOME/schematics (or a path), and its file's sha256: a run names the exact build. */
 export function loadSchematic(file: string): { schematic: Schematic; sha256: string } {
-  const path = join(schematicsDir(), file);
+  const path = resolve(schematicsDir(), file);
   const cached = loaded.get(path);
   if (cached) return cached;
   const raw = readFileSync(path);
