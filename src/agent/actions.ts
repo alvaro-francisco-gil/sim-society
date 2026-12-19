@@ -7,6 +7,7 @@ export const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("say"), text: z.string().min(1).max(300) }),
   z.object({ action: z.literal("go_to_player"), player: name }),
   z.object({ action: z.literal("go_to"), x: z.number(), y: z.number(), z: z.number() }),
+  z.object({ action: z.literal("go_to_room"), room: name }),
   z.object({ action: z.literal("collect"), block: name, count: z.number().int().min(1).max(8) }),
   z.object({ action: z.literal("give"), player: name, item: name, count: z.number().int().min(1).max(64) }),
   z.object({ action: z.literal("craft"), item: name, count: z.number().int().min(1).max(16) }),
@@ -39,6 +40,7 @@ const DOCS: [ActionName, string][] = [
   ["whisper", '{"action":"whisper","player":"<name>","text":"..."}  speak privately to one player'],
   ["go_to_player", '{"action":"go_to_player","player":"<name>"}       walk next to a player'],
   ["go_to", '{"action":"go_to","x":0,"y":64,"z":0}              walk to a position'],
+  ["go_to_room", '{"action":"go_to_room","room":"<name>"}          walk into a room by its name (the rooms are listed under Rooms)'],
   ["collect", '{"action":"collect","block":"oak_log","count":3}   mine nearby blocks of a type and pick them up (max 8)'],
   ["give", '{"action":"give","player":"<name>","item":"oak_log","count":1}   walk to a player and hand over items'],
   ["craft", '{"action":"craft","item":"oak_planks","count":4}   craft an item from your inventory (a crafting_table must be near for 3x3 recipes)'],
@@ -59,9 +61,10 @@ const DOCS: [ActionName, string][] = [
 ];
 
 /** Offered only when a scenario names them: a world without name tags has no button to press, one
- *  without an economy (src/sim/economy.ts) has no money to pay or spend, and a mind without a skill
- *  library (src/agent/skills.ts) has no skills to save or use. */
-export const OPT_IN: readonly ActionName[] = ["press", "pay", "buy", "save_skill", "use_skill"];
+ *  without an economy (src/sim/economy.ts) has no money to pay or spend, a mind without a skill
+ *  library (src/agent/skills.ts) has no skills to save or use, and a world without named rooms
+ *  (src/world/rooms.ts) none to walk into (go_to_room comes with go_to there: withRooms). */
+export const OPT_IN: readonly ActionName[] = ["press", "pay", "buy", "save_skill", "use_skill", "go_to_room"];
 export const SKILL_ACTIONS: readonly ActionName[] = ["save_skill", "use_skill"];
 const offered = (allowed?: readonly ActionName[]) => allowed ?? ACTION_NAMES.filter((n) => !OPT_IN.includes(n));
 
@@ -70,6 +73,12 @@ export function withActions(allowed: readonly ActionName[] | undefined, more: re
   if (!more.length) return allowed;
   const base = offered(allowed);
   return [...base, ...more.filter((m) => !base.includes(m))];
+}
+
+/** In a world with named rooms, go_to_room wherever go_to is on offer. */
+export function withRooms(allowed: readonly ActionName[] | undefined): readonly ActionName[] {
+  const base = offered(allowed);
+  return base.includes("go_to") && !base.includes("go_to_room") ? [...base, "go_to_room"] : base;
 }
 
 /** How to answer, listing only the actions a scenario allows (all but the opt-in ones when none are named). */

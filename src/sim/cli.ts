@@ -159,8 +159,8 @@ async function main(): Promise<void> {
     const { path, map } = writeRoomsMap(positionals[1]);
     const kinds: Record<string, number> = {};
     for (const r of map.spaces) kinds[r.kind] = (kinds[r.kind] ?? 0) + 1;
-    console.log(`${map.levels.length} floor levels, ${map.spaces.length} indoor spaces, ${map.spaces.filter((r) => r.furniture >= FURNISHED).length} furnished; suggested ${JSON.stringify(kinds)}; ${map.spaces.filter((r) => r.name).length} named`);
-    console.log(`wrote ${path}: give each space its "name" there`);
+    console.log(`${map.levels.length} floor levels, ${map.spaces.length} indoor spaces, ${map.spaces.filter((r) => r.furniture >= FURNISHED).length} furnished; suggested ${JSON.stringify(kinds)}`);
+    console.log(`wrote ${path}; names go in a file under scenarios/rooms/ (docs/buildings.md, "Room names")`);
     return;
   }
   if (positionals[0] === "compare" && positionals[2]) {

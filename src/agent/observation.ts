@@ -6,6 +6,8 @@ export interface Observation {
   position: { x: number; y: number; z: number };
   /** Where the agent is, in physical words: inside a building or outdoors (src/world/buildings.ts). */
   place?: string;
+  /** The named rooms an agent can walk into by name (go_to_room), in one line (src/world/buildings.ts). */
+  rooms?: string;
   health: number;
   food: number;
   timeOfDay: number;               // 0..24000 game ticks
@@ -64,6 +66,7 @@ export function renderObservation(o: Observation, caps: PromptCaps = {}): string
   const lines = [
     `Position: ${r(o.position.x)} ${r(o.position.y)} ${r(o.position.z)} | health ${r(o.health)}/20 | food ${r(o.food)}/20 | ${o.timeOfDay < 12000 ? "day" : "night"}`,
     ...(o.place ? [`Place: ${o.place}`] : []),
+    ...(o.rooms ? [`Rooms: ${o.rooms}`] : []),
     `Inventory: ${inv}`,
     `Around you: ${blocks}`,
     ...(o.world?.length ? [`World: ${o.world.join("; ")}`] : []),

@@ -50,10 +50,15 @@ same in the text twin and in Minecraft. The judge does not read it.
 
 The action does not happen; the agent is told why ("only the teacher speaks to everyone now; nobody
 heard you. You may whisper to the teacher"), and being told no costs a second (`REFUSED_MS`), so a
-refused agent does not retry at once. A closed zone refuses `go_to` with a destination inside it, and
-`go_to_player` or `give` toward someone inside it. An agent already inside when a zone closes is not
+refused agent does not retry at once. A closed zone refuses `go_to` with a destination inside it, `go_to_room`
+into a room inside it, and `go_to_player` or `give` toward someone inside it. An agent already inside when a zone closes is not
 moved out, and a path that crosses a closed zone on the way elsewhere is not refused. A zone can hold a
 building (`docs/buildings.md`); closing it closes the building by rule, and its door stays open.
+
+Zones are three-dimensional where they need to be: a zone may be named rooms of a schematic building
+(`{ "name": "dorms", "rooms": ["dorm-*"] }`), or a box with a height range (`y1`, `y2` above the ground),
+so closing the dorms upstairs leaves the classrooms below them open (docs/buildings.md, "Rooms as
+places"). A point is in a zone by the block its feet are in.
 
 People in the run (`humans`) may be `assigned` a role and are held to the same rules: docs/playing-the-features.md.
 

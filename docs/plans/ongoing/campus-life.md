@@ -2,9 +2,9 @@
 
 **Priority:** high (Álvaro, 2026-12-19)
 **Gate:** none for building; recorded experiments in it wait as AGENTS.md says
-**Next:** step 3, after the campus's spaces are named in `SIM_HOME/schematics/campus.rooms.json`. Steps 1
-and 2 are built (`docs/buildings.md`, "Schematic buildings", "The rooms map"); the legacy `.schematic` of
-UNIHelios is not converted, so the hall waits
+**Next:** step 4, a timetable within days. Steps 1 to 3 are built (`docs/buildings.md`, "Schematic
+buildings", "The rooms map", "Rooms as places"); the legacy `.schematic` of UNIHelios is not converted, so
+the hall in the plan is the campus's own `hall` (space 6-8) for now
 
 **Goal.** Agents live on a downloaded university campus as their home: named rooms (classrooms, dorms, a
 library, a hall), a day with a rhythm (class, meals, study, free time, sleep), and the interactions the engine
@@ -19,10 +19,13 @@ HeliopolisCity), one large galleried hall, stands beside it as the great hall. C
 floor-plan reader (artifact "Which university for the agents"); the University of Architects tower is 30
 levels of mostly empty offices, the Institute for Advanced Study an exterior.
 
-**Licence.** Neither build has an open licence. The files stay in `SIM_HOME/schematics/`, never in the repo;
-the repo holds only code, the scenario and the room names. Each run's manifest records the schematic's
-sha256, so a run names the exact build. Fine for tests and plumbing; before a recorded experiment uses it,
-Álvaro decides whether to ask the authors (it is a message to a person: his).
+**Licence.** Neither build has an open licence. The files stay in `SIM_HOME/schematics/`, never in the repo,
+and so does everything derived from their blocks (the rooms map, `<file>.rooms.json`). The repo holds only
+code, the scenario and the room names: `scenarios/rooms/campus.names.json`, space id to name and the
+space's cell count, with the schematic's sha256; loading fails if the sha256 or a cell count does not
+match the file. Each run's manifest records the schematic's sha256 and the names file's, so a run names
+the exact build. Fine for tests and plumbing; before a recorded experiment uses it, Álvaro decides
+whether to ask the authors (it is a message to a person: his).
 
 ## Steps
 
@@ -37,8 +40,8 @@ sha256, so a run names the exact build. Fine for tests and plumbing; before a re
    it: every indoor space (walkable, roofed, split at walls and doors) as a 3D box list with its floor
    level, size, doors and the furniture touching it, and a suggested kind from that furniture (beds:
    dorm, lecterns: classroom, bookshelves: library, cauldrons or furnaces with tables: canteen; else
-   corridor or room). Names are then given once by hand (an agent may propose them), and kept in the
-   same file. A Python prototype of the reader (2026-12-19) found the counts above; it is
+   corridor or room). Names are given once (an agent may propose them) in a committed file under
+   `scenarios/rooms/` (step 3). A Python prototype of the reader (2026-12-19) found the counts above; it is
    ported to TypeScript beside `src/world/buildings.ts`.
 3. **Rooms as places.** The Place line for a schematic building names the room: `Place: You are in
    classroom 3, on floor 2: 12 by 8 blocks, the ceiling 4 above the floor; 2 doors; 3 others are here.`

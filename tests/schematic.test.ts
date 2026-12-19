@@ -104,7 +104,8 @@ describe("a schematic building in a scenario", () => {
     const r = await runInText({ scenario, scenarioSha256: "test", backend: new ScriptedBackend("w", () => '{"action":"wait","seconds":5}'), label: "test", seed: 0, runsDir: mkdtempSync(join(tmpdir(), "sim-schem-run-")) });
     const events: RunEvent[] = readFileSync(join(r.dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
     const place = (events.find((e) => e.type === "observation")!.observation as { place: string }).place;
-    expect(place).toBe("You are within the plot: 7 by 5 blocks, built 4 blocks above the ground. 3 others are within it.");
+    // Its house is too small to hold a room (src/world/rooms.ts), and the agents stand on its lawn.
+    expect(place).toBe("You are outdoors within the plot (7 by 5 blocks): the open sky above you; grass block ground; you stand at -3 65 -3. 3 others are within 16 blocks of you.");
     const sha = createHash("sha256").update(readFileSync(join(home, "schematics", "house.schem"))).digest("hex");
     expect((events.find((e) => e.type === "world" && Array.isArray(e.buildings))!.buildings as object[])[0]).toMatchObject({ sha256: sha, built: false, ground: 1, size: { width: 7, height: 6, length: 5 } });
     expect(JSON.parse(readFileSync(join(r.dir, "manifest.json"), "utf8")).world.buildings[0].sha256).toBe(sha);

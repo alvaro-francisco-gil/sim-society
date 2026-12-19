@@ -3,11 +3,14 @@
  * found from the blocks alone. A cell is walkable when a body fits (passable at its level and the one
  * above), it stands on something solid and something solid is overhead within ROOF_BLOCKS. Walls and
  * doors split the walkable cells of a level into spaces (4-connected); each is described by its boxes,
- * size, ceiling, doors and the furniture touching it, and given a suggested kind. Names are a person's to
- * give, kept in the same file across reruns.
+ * size, ceiling, doors and the furniture touching it, and given a suggested kind. The map derives from the
+ * build, so it stays in SIM_HOME; the names given to its spaces are committed in scenarios/rooms/ and hold
+ * only for the file whose sha256 they name.
  */
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
+import { z } from "zod";
 import { type Schematic, blockName, isDoor, isPassable, loadSchematic, schematicsDir } from "./schematic.js";
 
 /** Solid within this many blocks above a body's head counts as a roof. */
@@ -33,8 +36,6 @@ export type Kind = (typeof KINDS)[number];
 export interface Space {
   /** Stable for the same file: `<floor>-<n>`, n in order of each space's first cell (by z, then x). */
   id: string;
-  /** The person-given name; null until given. */
-  name: string | null;
   /** 1 for the lowest floor level found. */
   floor: number;
   /** The schematic's y a body stands at (feet), above the floor's blocks. */
@@ -145,7 +146,7 @@ export function findRooms(s: Schematic, file: string, sha256: string): RoomsMap 
       const xs = cells.map((q) => q % W), zs = cells.map((q) => Math.floor(q / W));
       const bounds = { x1: Math.min(...xs), z1: Math.min(...zs), x2: Math.max(...xs), z2: Math.max(...zs) };
       spaces.push({
-        id: `${li + 1}-${++n}`, name: null, floor: li + 1, level: y, cells: cells.length, ceiling, bounds,
+        id: `${li + 1}-${++n}`, floor: li + 1, level: y, cells: cells.length, ceiling, bounds,
         boxes: rectangles(cells, W, label, g).map(([x1, z1, x2, z2]) => [x1, y, z1, x2, y + ceiling - 1, z2]),
         doors: doors.sort((a, b) => a.z - b.z || a.x - b.x), furniture, tally, kind: suggestKind(tally, bounds),
       });
@@ -174,29 +175,104 @@ function rectangles(cells: number[], W: number, label: Int32Array, g: number): [
 }
 
 /**
- * The map to write, keeping the names a person gave in `before` (same file, same space ids). A map of a
- * different file with names given is not overwritten: the names would land on the wrong spaces.
- */
-export function keepNames(map: RoomsMap, before: RoomsMap | undefined): RoomsMap {
-  if (!before) return map;
-  const named = before.spaces.filter((r) => r.name);
-  if (before.sha256 !== map.sha256 && named.length)
-    throw new Error(`the rooms map holds ${named.length} names given for another version of ${map.schematic} (sha256 ${before.sha256.slice(0, 12)}): move it aside first`);
-  const names = new Map(named.map((r) => [r.id, r.name]));
-  return { ...map, spaces: map.spaces.map((r) => ({ ...r, name: names.get(r.id) ?? null })) };
-}
-
-/**
- * Writes `<name>.rooms.json` beside a schematic (a path, or a name in SIM_HOME/schematics), keeping the
- * names given in it before; one space per line, so a name is easy to give by hand.
+ * Writes `<name>.rooms.json` beside a schematic (a path, or a name in SIM_HOME/schematics), one space per
+ * line, so the spaces are easy to read when naming them.
  */
 export function writeRoomsMap(file: string): { path: string; map: RoomsMap } {
   const schem = existsSync(file) ? resolve(file) : resolve(schematicsDir(), file);
   const { schematic, sha256 } = loadSchematic(schem);
   const path = schem.replace(/\.schem$/, "") + ".rooms.json";
-  const before = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) as RoomsMap : undefined;
-  const map = keepNames(findRooms(schematic, basename(schem), sha256), before);
+  const map = findRooms(schematic, basename(schem), sha256);
   const { spaces, ...head } = map;
   writeFileSync(path, JSON.stringify(head, null, 2).replace(/\n}$/, `,\n  "spaces": [\n${spaces.map((r) => `    ${JSON.stringify(r)}`).join(",\n")}\n  ]\n}\n`));
   return { path, map };
+}
+
+/** Where scenarios name their room names files from. */
+export const SCENARIOS_DIR = resolve(import.meta.dirname, "..", "..", "scenarios");
+
+export const RoomName = z.string().regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/, "lowercase words and numbers joined by -, e.g. classroom-3");
+
+/**
+ * The names given to a schematic's spaces, committed beside the scenarios: space id → name, with the
+ * space's cell count as a check, for the file of the given sha256 only. Space ids are stable for the
+ * same file and the same reader; a name lands on another space only if either changed, and then the
+ * sha256 or a cell count no longer matches and loading fails.
+ */
+export const RoomNames = z.object({
+  schematic: z.string(),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  rooms: z.record(z.string().regex(/^\d+-\d+$/), z.object({ name: RoomName, cells: z.number().int().min(1) }).strict()),
+}).strict();
+export type RoomNames = z.infer<typeof RoomNames>;
+
+/** A space with its given name (null when none) and its storey: 1 for the lowest above the ground at its place, null below the ground. */
+export interface NamedSpace extends Space { name: string | null; storey: number | null }
+
+export interface NamedRooms {
+  map: RoomsMap;
+  spaces: NamedSpace[];
+  /** The names file's own sha256, absent without one. */
+  namesSha256?: string;
+}
+
+/** A lower floor level counts towards a space's storey when it lies under at least this share of its cells. */
+const UNDER_SHARE = 0.1;
+
+/**
+ * Each space's storey: 1 + the floor levels above `ground` (the schematic's ground layer) that lie under
+ * at least UNDER_SHARE of its cells. A campus holds buildings of different storey heights, so a level's
+ * rank over the whole build is not the floor a person would say they are on; and a hall above a few
+ * rooms is on the floor above them, though most of it stands over walls and machinery.
+ */
+export function storeys(spaces: readonly Space[], width: number, ground: number): Map<string, number | null> {
+  const columns = new Map<number, Set<number>>();
+  const cellsOf = (r: Space) => r.boxes.flatMap(([x1, , z1, x2, , z2]) => {
+    const out: number[] = [];
+    for (let x = x1; x <= x2; x++) for (let z = z1; z <= z2; z++) out.push(x + z * width);
+    return out;
+  });
+  for (const r of spaces) if (r.level > ground) for (const c of cellsOf(r)) (columns.get(c) ?? columns.set(c, new Set()).get(c)!).add(r.level);
+  return new Map(spaces.map((r) => {
+    if (r.level <= ground) return [r.id, null];
+    const under = new Map<number, number>();
+    for (const c of cellsOf(r)) for (const l of columns.get(c) ?? []) if (l < r.level) under.set(l, (under.get(l) ?? 0) + 1);
+    return [r.id, 1 + [...under.values()].filter((n) => n >= UNDER_SHARE * r.cells).length];
+  }));
+}
+
+/** The names put on a map's spaces; throws when they were given for another file, name a space it lacks, or a space of another size. */
+export function nameSpaces(map: RoomsMap, names: RoomNames | undefined, ground: number): NamedSpace[] {
+  const floors = storeys(map.spaces, map.size.width, ground);
+  if (names) {
+    if (names.sha256 !== map.sha256) throw new Error(`the room names for ${names.schematic} were given for sha256 ${names.sha256.slice(0, 12)}, and ${map.schematic} is ${map.sha256.slice(0, 12)}`);
+    const seen = new Set<string>();
+    for (const [id, { name, cells }] of Object.entries(names.rooms)) {
+      const r = map.spaces.find((s) => s.id === id);
+      if (!r) throw new Error(`room ${name} names space ${id}, which ${map.schematic} does not have`);
+      if (r.cells !== cells) throw new Error(`room ${name} names space ${id} of ${cells} cells, and that space has ${r.cells}: the map changed, so check the names`);
+      if (seen.has(name)) throw new Error(`two spaces are named ${name}`);
+      seen.add(name);
+    }
+  }
+  return map.spaces.map((r) => ({ ...r, name: names?.rooms[r.id]?.name ?? null, storey: floors.get(r.id) ?? null }));
+}
+
+const named = new Map<string, NamedRooms>();
+
+/**
+ * A schematic's spaces with their names (`names`, a file under scenarios/, or none), found from the
+ * blocks each time (half a second for the campus) rather than read from a rooms map that may be stale.
+ */
+export function namedRooms(file: string, ground: number, names?: string): NamedRooms {
+  const { schematic, sha256 } = loadSchematic(file);
+  const key = `${sha256}:${ground}:${names ?? ""}`;
+  const cached = named.get(key);
+  if (cached) return cached;
+  const raw = names === undefined ? undefined : readFileSync(resolve(SCENARIOS_DIR, names));
+  const given = raw && RoomNames.parse(JSON.parse(raw.toString("utf8")));
+  const map = findRooms(schematic, basename(file), sha256);
+  const out = { map, spaces: nameSpaces(map, given, ground), ...(raw ? { namesSha256: createHash("sha256").update(raw).digest("hex") } : {}) };
+  named.set(key, out);
+  return out;
 }

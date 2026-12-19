@@ -96,7 +96,7 @@ export class MinecraftBody {
 
   /** Drops what was heard and seen but not yet observed: a new phase starts with a clean slate. */
   forget(): void { this.inbox = []; this.seen = []; }
-  where(): { x: number; z: number } { const p = this.bot.entity.position; return { x: p.x, z: p.z }; }
+  where(): { x: number; y: number; z: number } { const p = this.bot.entity.position; return { x: p.x, y: p.y, z: p.z }; }
   ground(): string { return this.bot.blockAt(this.bot.entity.position.offset(0, -0.5, 0))?.name ?? "unknown"; }
 
   /** Whether a public message from this player reaches this body: within the radius and, with
@@ -215,6 +215,13 @@ export class MinecraftBody {
     return { ok: false, message: `${a.action} took too long (over ${Math.round(timeoutMs / 1000)} s) and was stopped` };
   }
 
+  /** Feet fit at (x, y, z): on a solid block, the feet's block clear (or a carpet) and the head's clear. */
+  private standable(x: number, y: number, z: number): boolean {
+    const at = (dy: number) => this.bot.blockAt(new Vec3(Math.floor(x), Math.floor(y) + dy, Math.floor(z)));
+    const feet = at(0);
+    return at(-1)?.boundingBox === "block" && (feet?.boundingBox === "empty" || !!feet?.name.endsWith("carpet")) && at(1)?.boundingBox === "empty";
+  }
+
   /** Goes toward a goal for at most ms; stops where it got to. Never throws. */
   private async walk(goal: InstanceType<typeof goals.GoalNear>, ms: number): Promise<void> {
     const b = this.bot;
@@ -291,13 +298,14 @@ export class MinecraftBody {
         return { ok: true, message: `you waited ${a.seconds} s` };
       case "go_to": {
         // Models invent coordinates, the height most of all: a y in the air or underground sent the
-        // pathfinder searching until the action timed out. Walk to the ground at (x, z) instead, for
-        // a bounded time, and say where the walk ended.
+        // pathfinder searching until the action timed out. Unless a body can stand at (x, y, z) (a floor
+        // of a building, under its roof), walk to the ground at (x, z) instead, for a bounded time, and
+        // say where the walk ended.
         const { x, z } = a;
         let y = a.y, note = "";
         try {
           const ground = groundY(b, Math.floor(x), Math.floor(z)) + 1;
-          if (Math.abs(y - ground) > 2) { note = ` (the ground there is at y ${ground}, not ${a.y})`; y = ground; }
+          if (!this.standable(x, y, z) && Math.abs(y - ground) > 2) { note = ` (the ground there is at y ${ground}, not ${a.y})`; y = ground; }
         } catch { /* not loaded yet: keep the y given */ }
         await this.walk(new goals.GoalNear(x, y, z, 1), this.walkMs);
         const left = b.entity.position.distanceTo(new Vec3(x, y, z));
@@ -413,6 +421,8 @@ export class MinecraftBody {
       case "save_skill":
       case "use_skill":
         throw new Error("skills are kept by the runner, not the body");
+      case "go_to_room":
+        throw new Error("the runner walks a body into a room, as a go_to");
       case "eat": {
         const item = this.mc.itemsByName[a.item];
         if (!item || this.count(a.item) < 1) throw new Error(`you have no ${a.item}`);

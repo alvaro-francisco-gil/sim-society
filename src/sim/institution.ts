@@ -16,7 +16,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { ACTION_NAMES, Action, ActionName, OPT_IN } from "../agent/actions.js";
-import type { Zone } from "../world/beacons.js";
+import { type Zone, zoneContains } from "../world/beacons.js";
 import type { Phase } from "./run.js";
 
 const RoleName = z.string().regex(/^[a-z0-9_-]+$/);
@@ -84,9 +84,6 @@ export function institutionProblems(i: Institution, o: { agents: string[]; human
   return out;
 }
 
-const within = (z: Zone, p: { x: number; z: number }) =>
-  p.x >= Math.min(z.x1, z.x2) && p.x <= Math.max(z.x1, z.x2) && p.z >= Math.min(z.z1, z.z2) && p.z <= Math.max(z.z1, z.z2);
-
 /** A refusal: what the agent is told, and which rule said no. */
 export interface Refusal { rule: "actions" | "speech" | "zone"; message: string }
 
@@ -100,6 +97,8 @@ export class InstitutionRules {
   private periods: { name: string; t: number }[] = [];
   /** Actions the run adds to every list (an economy's pay and buy): never refused by role. */
   alwaysOffered: readonly ActionName[] = [];
+  /** Where a walk into a named room ends (go_to_room), when the world has named rooms. */
+  roomEntry?: (room: string) => { x: number; y: number; z: number } | undefined;
 
   /** zones: the scenario's zones in world coordinates. */
   constructor(readonly inst: Institution, private zones: Zone[], private log: LogFn, private now: () => number = () => 0) {}
@@ -164,23 +163,25 @@ export class InstitutionRules {
     return parts.join(" ");
   }
 
-  private closedAt(p: { x: number; z: number }): Zone | undefined {
+  private closedAt(p: { x: number; y?: number; z: number }): Zone | undefined {
     const open = this.period?.open;
     if (!open) return undefined;
-    return this.zones.find((z) => !open.includes(z.name) && within(z, p));
+    return this.zones.find((z) => !open.includes(z.name) && zoneContains(z, p));
   }
 
   /** Why a place may not be entered now, or undefined when it is open. */
-  zoneRefusal(p: { x: number; z: number }): Refusal | undefined {
+  zoneRefusal(p: { x: number; y?: number; z: number }): Refusal | undefined {
     const closed = this.closedAt(p);
     return closed && { rule: "zone", message: `${closed.name} is closed now${this.period ? ` (${this.period.name})` : ""}; you cannot go in` };
   }
 
   /** Why an action is refused, or undefined when the rules allow it. where: an agent's position. */
-  check(agent: string, a: Action, where: (name: string) => { x: number; z: number } | undefined): Refusal | undefined {
+  check(agent: string, a: Action, where: (name: string) => { x: number; y?: number; z: number } | undefined): Refusal | undefined {
     const role = this.roleOf(agent);
     const allowed = this.actionsFor(agent);
-    if (allowed && !allowed.includes(a.action) && !this.alwaysOffered.includes(a.action))
+    // Walking into a room by its name is a go_to: offered, and refused, as one.
+    const name = a.action === "go_to_room" ? "go_to" : a.action;
+    if (allowed && !allowed.includes(name) && !this.alwaysOffered.includes(name))
       return { rule: "actions", message: `${this.period ? `during ${this.period.name}, ` : ""}a ${role} may not ${a.action}` };
     const sp = this.speech();
     if (a.action === "say" && sp !== "flat") {
@@ -195,7 +196,7 @@ export class InstitutionRules {
         : (sp.whitelist[role] ?? []).some((r) => r === "all" || r === to);
       if (!ok) return { rule: "speech", message: `a ${role} may not speak to a ${to} now; ${a.player} did not hear you` };
     }
-    const dest = a.action === "go_to" ? { x: a.x, z: a.z }
+    const dest = a.action === "go_to" ? { x: a.x, y: a.y, z: a.z } : a.action === "go_to_room" ? this.roomEntry?.(a.room)
       : a.action === "go_to_player" || a.action === "give" ? where(a.player) : undefined;
     return dest && this.zoneRefusal(dest);
   }
