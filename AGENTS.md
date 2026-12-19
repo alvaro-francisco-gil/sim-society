@@ -34,7 +34,7 @@ Each decision opens with a `**Summary:**` / `**Binds:**` / `**Recheck:**` block;
 | `src/generations/` | Learning in the weights: a generation's runs → a training set (replayed prompts, a selection rule) → a LoRA adapter the next generation thinks with; lineage in every manifest (`pnpm gen`, `docs/generations.md`) |
 | `train/` | The LoRA trainer (Python, uv): QLoRA on the base model, under the GPU lock (`pnpm gen train`) |
 | `src/sim/` | Scenario schema, the runner (one loop per agent, budgets), the Minecraft run and staging, the run log, run comparison, the CLI; people in a run (`humans.ts` records them, `people.ts` holds them to the bank and rules: `docs/playing-the-features.md`) |
-| `scenarios/` | Scenario files. `hello-world.json`, `grove-commons.json` (GovSim's regrowing commons as a grove of trees), `teach-skill.json` (a teacher, three students, a dev skill) and `place-field`/`place-shed`/`place-hall`/`place-none.json` (one society in three buildings, and told nothing) are plumbing checks until an experiment record names them; `rooms/` holds the names of a schematic's rooms (`docs/buildings.md`, "Rooms as places") |
+| `scenarios/` | Scenario files. `hello-world.json`, `grove-commons.json` (GovSim's regrowing commons as a grove of trees), `teach-skill.json` (a teacher, three students, a dev skill) and `place-field`/`place-shed`/`place-hall`/`place-none.json` (one society in three buildings, and told nothing) are plumbing checks until an experiment record names them, as is `campus-life.json` (a teacher and eight students living three days on the campus: docs/playing-the-features.md); `rooms/` holds the names of a schematic's rooms (`docs/buildings.md`, "Rooms as places") |
 | `infra/minecraft/compose.yml` | The vanilla server, localhost only |
 | `infra/minecraft/play.compose.yml` | The play world for Álvaro and friends: online mode, allow-list, playit.gg tunnel (`pnpm play:up`, `docs/playing.md`) |
 | `infra/models/serve-vllm.sh` | The model server; `VLLM_LORA` serves generations' adapters beside the base model |
@@ -158,7 +158,8 @@ The world and the model, when you want a live run:
                                   # watching live and recording: docs/watching.md
 
 Playing with friends, apart from the research: `pnpm play:up` / `play:down` / `play:status` (`docs/playing.md`).
-Playing the research's features yourself, among agents: `pnpm sim run scenarios/play-features.json` (`docs/playing-the-features.md`).
+Playing the research's features yourself, among agents: `pnpm sim run scenarios/play-features.json`, or a student's
+three days on the campus (`scenarios/campus-life.json` with `--set`, `docs/playing-the-features.md`).
 
 ## Long-term repo health
 <!-- base:health -->

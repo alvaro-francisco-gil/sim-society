@@ -10,7 +10,7 @@ import { runInText } from "../src/sim/text-run.js";
 import { describePlace, groundLevel, placeSchematic, planBoxes, plannedCells, standingSpot } from "../src/world/buildings.js";
 import { forServer } from "../src/world/minecraft/buildings.js";
 import { parseSchematic } from "../src/world/schematic.js";
-import { makeSchem } from "./schem-fixture.js";
+import { makeSchem, restoreSimHome } from "./schem-fixture.js";
 
 /** A 7 by 5 plot two layers deep, its ground at layer 1, with a 5 by 3 plank house on it: door, torch, roof. */
 const SIZE = { width: 7, height: 6, length: 5 };
@@ -33,7 +33,7 @@ beforeAll(() => {
   mkdirSync(join(home, "schematics"));
   writeFileSync(join(home, "schematics", "house.schem"), makeSchem(3, SIZE, house));
 });
-afterAll(() => { process.env.SIM_HOME = prev; });
+afterAll(() => restoreSimHome(prev));
 
 describe("a Sponge schematic", () => {
   it("reads versions 2 and 3 alike, cells at x + z * width + y * width * length, states kept", () => {

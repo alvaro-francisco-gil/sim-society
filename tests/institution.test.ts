@@ -37,6 +37,10 @@ describe("institution rules", () => {
     expect(r.check("Ana", whisper("Tea"), nowhere)).toBeUndefined();
     expect(r.check("Ana", whisper("Bob"), nowhere)?.message).toMatch(/a student may not speak to a student now/);
     expect(r.briefFor("Ana")).toMatch(/Your role: student\. Only the teacher speaks to everyone/);
+    // Who holds the lead role is named, so a whisper goes to a person, not to the role's name.
+    expect(r.briefFor("Ana")).toContain("you may whisper to the teacher (Tea) only.");
+    expect(r.check("Ana", whisper("teacher"), nowhere)?.message).toBe("a student may not speak to a student now; teacher did not hear you. You may whisper to the teacher (Tea)");
+    expect(r.check("Ana", say, nowhere)?.message).toBe("only the teacher speaks to everyone now; nobody heard you. You may whisper to the teacher (Tea)");
   });
 
   it("a whitelist names whom each role may address", () => {

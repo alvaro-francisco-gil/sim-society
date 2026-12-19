@@ -77,7 +77,8 @@ the next day starts the timetable from the top:
 ## What a refusal does
 
 The action does not happen; the agent is told why ("only the teacher speaks to everyone now; nobody
-heard you. You may whisper to the teacher"), and being told no costs a second (`REFUSED_MS`), so a
+heard you. You may whisper to the teacher (Tomas)": the lead role is named with who holds it, since Qwen3-4B
+students whispered to "teacher" when told only the role), and being told no costs a second (`REFUSED_MS`), so a
 refused agent does not retry at once. A closed zone refuses `go_to` with a destination inside it, `go_to_room`
 into a room inside it, and `go_to_player` or `give` toward someone inside it. An agent already inside when a zone closes is not
 moved out, and a path that crosses a closed zone on the way elsewhere is not refused. A zone can hold a
@@ -106,4 +107,5 @@ its roles.
 ## Example
 
 `scenarios/institution-lecture.json`: a teacher and three students; a lecture in the hall under a
-hierarchy, then free time in the yard with the hall closed.
+hierarchy, then free time in the yard with the hall closed. `scenarios/campus-life.json`: a timetable within
+three days on the campus, with homes in the dorms (docs/playing-the-features.md, "Live on the campus").

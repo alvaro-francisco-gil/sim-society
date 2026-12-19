@@ -1,0 +1,75 @@
+{
+  "id": "campus-life",
+  "description": "A teacher and eight students live three days on a university campus (SIM_HOME/schematics/campus.schem): a class, lunch in the canteen, an assembly in the hall, quiet study in the library above it and free time, then a night in their dorms. A wage for class, a small shop, mood and beacons. A plumbing check for campus life (docs/plans/ongoing/campus-life.md), not an experiment; a person joins as a student with --set (docs/playing-the-features.md).",
+  "world": "You live and study on a university campus. Its rooms have names (the Rooms line lists them) and you can walk into one by name. The campus keeps a timetable each day, announced by the World, and some rooms are closed outside their period. At night everyone sleeps in their dorm. People pay one another in coins, and the World sells a few things.",
+  "agents": [
+    { "name": "Tomas", "description": "You are the campus's teacher. You know how to make a stone pickaxe: 3 cobblestone and 2 sticks at a crafting table, and 2 planks make 4 sticks.", "notes": ["A stone pickaxe: 3 cobblestone in the top row and 2 sticks down the middle of a crafting table.", "Sticks: 2 planks, one above the other, make 4 sticks."] },
+    { "name": "Ana", "description": "You are a first-year student. You like to ask questions." },
+    { "name": "Bruno", "description": "You are a first-year student. You are quiet and take careful notes." },
+    { "name": "Carla", "description": "You are a second-year student. You help others when they are stuck." },
+    { "name": "Diego", "description": "You are a first-year student, new to the campus and short of coins." },
+    { "name": "Elena", "description": "You are a second-year student. You like the library best." },
+    { "name": "Felix", "description": "You are a first-year student. You would rather talk than study." },
+    { "name": "Greta", "description": "You are a second-year student. You keep track of the timetable." },
+    { "name": "Hugo", "description": "You are a first-year student. You came to learn how to make tools." }
+  ],
+  "setup": ["time set day", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "weather clear"],
+  "spread": { "biome": "minecraft:plains", "radius": 6 },
+  "actions": ["say", "whisper", "go_to", "go_to_player", "note", "wait"],
+  "zones": [
+    { "name": "campus", "x1": -48, "z1": -49, "x2": 48, "z2": 49 },
+    { "name": "dorms", "rooms": ["dorm-*"] },
+    { "name": "teaching", "rooms": ["classroom-*", "lecture-hall"] },
+    { "name": "canteen", "rooms": ["canteen"] },
+    { "name": "library", "rooms": ["library"] },
+    { "name": "hall", "rooms": ["hall"] }
+  ],
+  "buildings": { "list": [{ "zone": "campus", "schematic": "campus.schem", "names": "rooms/campus.names.json" }] },
+  "days": {
+    "count": 3,
+    "dayMinutes": 5,
+    "homes": { "Tomas": "dorm-10", "Ana": "dorm-1", "Bruno": "dorm-1", "Carla": "dorm-2", "Diego": "dorm-2", "Elena": "dorm-3", "Felix": "dorm-3", "Greta": "dorm-4", "Hugo": "dorm-4" }
+  },
+  "hearing": { "sayRadius": 16 },
+  "mood": { "every": 60, "visible": true },
+  "beacons": {},
+  "economy": {
+    "currency": "coins",
+    "start": 5,
+    "earn": [{ "kind": "wage", "phases": ["class-1", "class-2", "class-3"], "amount": 3 }],
+    "pay": { "radius": 6 },
+    "shop": [
+      { "item": "snack", "price": 1, "limit": 3, "text": "You ate a snack from the canteen counter." },
+      { "item": "notes", "price": 4, "text": "Last year's class notes: a stone pickaxe takes 3 cobblestone and 2 sticks at a crafting table; 2 planks make 4 sticks." }
+    ]
+  },
+  "institution": {
+    "roles": {
+      "assigned": { "Tomas": "teacher" },
+      "default": "student",
+      "describe": {
+        "teacher": "You teach the students how to make a stone pickaxe, one step at a time, and check what they understood.",
+        "student": "You are here to learn how to make a stone pickaxe from the teacher, and to get along with the other students."
+      }
+    },
+    "lead": "teacher",
+    "speech": "flat",
+    "timetable": [
+      { "name": "class", "seconds": 75, "open": ["campus", "teaching"], "speech": "hierarchical",
+        "actions": { "teacher": ["say", "whisper", "go_to", "go_to_player", "note", "wait"], "student": ["whisper", "go_to", "go_to_player", "note", "wait"] },
+        "brief": { "teacher": "Go to classroom-1 and teach the class: explain one step of making a stone pickaxe.", "student": "Go to classroom-1 and listen to the teacher; whisper a question to the teacher if you have one." } },
+      { "name": "lunch", "seconds": 45, "open": ["campus", "canteen"],
+        "brief": { "*": "Go to the canteen for lunch and talk with whoever is there." } },
+      { "name": "assembly", "seconds": 60, "open": ["campus", "hall"], "speech": "hierarchical",
+        "brief": { "teacher": "Go to the hall and tell everyone, in a few words, what the class learned today.", "student": "Go to the hall for the assembly and listen to the teacher." } },
+      { "name": "study", "seconds": 60, "open": ["campus", "library"],
+        "speech": { "whitelist": { "teacher": ["teacher", "student"], "student": ["teacher", "student"] } },
+        "brief": { "*": "Go to the library and study: write down what you learned. Only whispers here." } },
+      { "name": "free", "seconds": 60,
+        "brief": { "*": "Free time: go where you like and talk to anyone. At night you sleep in your dorm." } }
+    ]
+  },
+  "budget": { "seconds": 900, "stepsPerAgent": 400 },
+  "mind": { "memorySteps": 8, "temperature": 0.7 },
+  "actionTimeoutSeconds": 20
+}

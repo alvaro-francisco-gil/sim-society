@@ -74,7 +74,7 @@ export const TWO_ZONE = { name: "campus", x1: -10, z1: -5, x2: 9, z2: 5 };
 /**
  * SIM_HOME set to a new folder holding schematics/two.schem, and a names file beside it naming its
  * spaces dorm-1 (downstairs, the bed), classroom-1 (downstairs, the lecterns) and hall (upstairs).
- * Callers restore SIM_HOME after.
+ * Callers put SIM_HOME back after with restoreSimHome.
  */
 export function writeTwoStorey(): { home: string; names: string; sha256: string; cells: Record<string, number> } {
   const home = mkdtempSync(join(tmpdir(), "sim-two-storey-"));
@@ -87,4 +87,9 @@ export function writeTwoStorey(): { home: string; names: string; sha256: string;
   const names = join(home, "two.names.json");
   writeFileSync(names, JSON.stringify({ schematic: "two.schem", sha256, rooms: { "1-1": { name: "dorm-1", cells: cells["1-1"] }, "1-2": { name: "classroom-1", cells: cells["1-2"] }, "2-1": { name: "hall", cells: cells["2-1"] } } }));
   return { home, names, sha256, cells };
+}
+
+/** SIM_HOME as it was before a test changed it; unset stays unset (assigning undefined would set "undefined"). */
+export function restoreSimHome(prev: string | undefined): void {
+  if (prev === undefined) delete process.env.SIM_HOME; else process.env.SIM_HOME = prev;
 }
