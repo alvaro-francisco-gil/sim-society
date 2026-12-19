@@ -2,7 +2,8 @@
 
 A scenario's `buildings` block puts parametric buildings on its zones, so the same society can live in an
 open field, a plain small shed or a vast stone hall with everything else fixed (D-place,
-`docs/knowledge/directions.md`). Code: `src/world/buildings.ts` (the spec, the plan, the Place line),
+`docs/knowledge/directions.md`); or a downloaded build, a schematic (below). Code: `src/world/buildings.ts`
+(the spec, the plan, the Place line), `src/world/schematic.ts` (reading a schematic),
 `src/world/minecraft/buildings.ts` (building in the world, and undoing it), `src/analysis/buildings.ts`.
 
 ## The block
@@ -76,7 +77,7 @@ commands are saved as `buildings-undo.txt` in the run folder; after a run that w
 `pnpm sim unbuild <run>` replays them. Every changed cell is first set to air, then what stood there is put
 back from the bottom up (grass put back under a block of the building turns to dirt; a plant put back before
 its ground falls off). What is not put back exactly: a block entity's contents (a chest's items, a sign's
-text); sand or gravel that the world generated over water or air, which falls once touched (the 40 by 30 hall
+text); water that flowed out of the box, and what it carried; sand or gravel that the world generated over water or air, which falls once touched (the 40 by 30 hall
 beside a pond at the plains spawn lost a few such sand blocks, 2026-12-09); leaves of a tree the footprint cut, which may decay
 during the run. Runs that must start identical use a saved world (below), as the e2e test does.
 
@@ -146,10 +147,54 @@ not experiments.
 
     pnpm sim run scenarios/place-hall.json --setting text --backend scripted
 
+## Schematic buildings
+
+A `list` entry may name a downloaded build instead of parameters (plan `campus-life`):
+
+```json
+"zones": [{ "name": "campus", "x1": -48, "z1": -49, "x2": 48, "z2": 49 }],
+"buildings": { "list": [{ "zone": "campus", "schematic": "campus.schem" }] }
+```
+
+- **The file**: a Sponge schematic (`.schem`, version 2 or 3, as WorldEdit saves it) in
+  `SIM_HOME/schematics/`, never in the repo: downloaded builds carry no open licence. The `world` event and
+  the manifest record the file's sha256 as the building's `sha256`, with its `size` and `ground`, so a run
+  names the exact build. A legacy MCEdit `.schematic` is converted to `.schem` first.
+- **The zone is its footprint**: the zone must be exactly the schematic's width (x) by length (z), checked
+  when the scenario loads, so the file must be there. No side limit as for parametric buildings, but every
+  block is read through the first agent before building, so a build beyond its loaded chunks fails (the
+  server's view distance is 6 chunks around each agent).
+- **Where it stands**: its corner at the zone's corner. A schematic often carries its own terrain (the
+  campus has 5 layers of stone, water and dirt under its lawns); its **ground** is the most common height
+  of its columns' top surface, and that layer is laid at the world's ground under the zone's middle, the
+  layers below it underground. Every cell of the box is placed, air included (whatever stood there is
+  cleared), except `structure_void`.
+- **Blocks**: full block states kept, runs of equal blocks merged into `fill` commands under the
+  32,768-block limit. Blocks that hang on a neighbour (torches, doors, beds, carpets, plants, lanterns) go
+  up after everything else, from the bottom up, so none falls off for want of its support. A block id the
+  server's version does not know becomes air, and a state it does not know is dropped from its block; both
+  are counted in a `setup` event (`grass`, renamed `short_grass` in 1.20.3, is 220 cells of the campus).
+  **Block entities' contents are not placed**: chests are empty, signs blank, banners plain.
+- **Agents** standing on the footprint are moved to the nearest cell they can stand in, on the lowest floor
+  at or above the ground.
+- **Undo** as for any building: every changed block read first, put back at the end, `buildings-undo.txt`,
+  `pnpm sim unbuild`.
+- **The Place line** for now says only where the build is: `You are within the campus: 97 by 99 blocks,
+  built 65 blocks above the ground. 3 others are within it.` (rooms come in step 3 of `campus-life`).
+- **Text twin**: described only, as every building.
+
+Measured with the campus (97 by 71 by 99, 681,813 cells, 164,592 not air) on the research server,
+2026-12-19: reading the file 9 ms, planning 0.4 s (53,437 boxes), reading the world and building 8 to 11 s
+(53,443 fill commands), putting it back 3.5 to 4.5 s (20,392 commands); a 40 s scripted run took 68 s in
+all. Read back after building, 99.3% of cells held exactly the planned state; 3,989 the planned block in
+another state (walls, fences, panes and stairs reconnected to their neighbours), 453 another block (water
+flowing out of the river the build carries at its east edge, sand and gravel falling, concrete powder
+hardening in water). After the run 252 cells of the box (of 720,225 read) differed from the snapshot, all
+water and falling blocks, so campus runs start from a saved world (below).
+
 ## Not built
 
 Vanilla generated structures (`place structure minecraft:village_plains`) and `.nbt` templates. A
 village's extent is not known before it is placed, so it cannot be undone exactly, and it brings
-vocabulary ("village") and variation the parameters do not control. Templates are worth it when a
-building cannot be described by parameters; it would live in a data pack under `infra/minecraft/`, our
-own or permissively licensed, with its source and licence recorded.
+vocabulary ("village") and variation the parameters do not control. A build that parameters cannot
+describe comes in as a schematic (above).

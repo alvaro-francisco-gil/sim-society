@@ -9,12 +9,12 @@ import { runInText } from "../src/sim/text-run.js";
 import { analyzeBuildings } from "../src/analysis/buildings.js";
 import { renderObservation } from "../src/agent/observation.js";
 import {
-  Building, Cell, FILL_LIMIT, describePlace, fillCommands, mergeCells, placeAll, placeBuilding, planBoxes, plannedCells, zoneFence,
+  Cell, FILL_LIMIT, ParametricBuilding, describePlace, fillCommands, mergeCells, placeAll, placeBuilding, planBoxes, plannedCells, zoneFence,
 } from "../src/world/buildings.js";
 
-const hall = placeBuilding(Building.parse({ zone: "hall", height: 24, floor: "stone", walls: "quartz_block", windows: 4, columns: { every: 8 }, door: { side: "south", width: 3 } }),
+const hall = placeBuilding(ParametricBuilding.parse({ zone: "hall", height: 24, floor: "stone", walls: "quartz_block", windows: 4, columns: { every: 8 }, door: { side: "south", width: 3 } }),
   { name: "hall", x1: -20, z1: -15, x2: 19, z2: 14 }, 64);
-const shed = placeBuilding(Building.parse({ zone: "shed", height: 3, floor: "oak_planks", walls: "oak_planks" }), { name: "shed", x1: 30, z1: -3, x2: 36, z2: 3 }, 64);
+const shed = placeBuilding(ParametricBuilding.parse({ zone: "shed", height: 3, floor: "oak_planks", walls: "oak_planks" }), { name: "shed", x1: 30, z1: -3, x2: 36, z2: 3 }, 64);
 /** Words that judge a place rather than measure it (A-place-description-neutral). */
 const EVALUATIVE = ["grand", "impressive", "important", "prestig", "majestic", "humble", "awe", "beautiful", "ugly", "small", "large", "vast", "big", "tiny", "huge", "modest", "simple", "plain"];
 /** The most a condition's Place line may differ from the three conditions' mean length. */
