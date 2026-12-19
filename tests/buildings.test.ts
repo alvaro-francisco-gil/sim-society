@@ -8,15 +8,14 @@ import { loadScenario, Scenario } from "../src/sim/scenario.js";
 import { runInText } from "../src/sim/text-run.js";
 import { analyzeBuildings } from "../src/analysis/buildings.js";
 import { renderObservation } from "../src/agent/observation.js";
+import { EVALUATIVE } from "./evaluative.js";
 import {
-  Cell, FILL_LIMIT, ParametricBuilding, describePlace, fillCommands, mergeCells, placeAll, placeBuilding, planBoxes, plannedCells, zoneFence,
+  Cell, FILL_LIMIT, ParametricBuilding, describePlace, fillCommands, mergeCells, placeAll, placeBuilding, planBoxes, planZones, plannedCells, zoneFence,
 } from "../src/world/buildings.js";
 
 const hall = placeBuilding(ParametricBuilding.parse({ zone: "hall", height: 24, floor: "stone", walls: "quartz_block", windows: 4, columns: { every: 8 }, door: { side: "south", width: 3 } }),
   { name: "hall", x1: -20, z1: -15, x2: 19, z2: 14 }, 64);
 const shed = placeBuilding(ParametricBuilding.parse({ zone: "shed", height: 3, floor: "oak_planks", walls: "oak_planks" }), { name: "shed", x1: 30, z1: -3, x2: 36, z2: 3 }, 64);
-/** Words that judge a place rather than measure it (A-place-description-neutral). */
-const EVALUATIVE = ["grand", "impressive", "important", "prestig", "majestic", "humble", "awe", "beautiful", "ugly", "small", "large", "vast", "big", "tiny", "huge", "modest", "simple", "plain"];
 /** The most a condition's Place line may differ from the three conditions' mean length. */
 const PLACE_LENGTH_TOLERANCE = 0.1;
 const at = (b: typeof hall, x: number, y: number, z: number) => plannedCells(planBoxes(b)).get(`${x},${y},${z}`)?.block;
@@ -114,7 +113,7 @@ describe("the Place line", () => {
     const me = { x: 0.5, y: 65, z: 0.5, ground: "grass_block" }, others = [{ x: 1.5, z: 1.5 }, { x: -0.5, z: 1.5 }, { x: 1.5, z: -0.5 }];
     const lines = ["field", "shed", "hall"].map((id) => {
       const { scenario } = loadScenario(`scenarios/place-${id}.json`);
-      return describePlace(placeAll(scenario.buildings, scenario.zones, () => 64), me, others);
+      return describePlace(placeAll(scenario.buildings, planZones(scenario.zones, { x: 0, z: 0 }), () => 64), me, others);
     });
     expect(lines[0]).toMatch(/^You are outdoors/);
     expect(lines[1]).toMatch(/^You are inside the building: 7 by 7/);

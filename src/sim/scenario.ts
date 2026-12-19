@@ -14,7 +14,7 @@ import { Institution, institutionProblems } from "./institution.js";
 import { Lives, livesProblems } from "./lives.js";
 import { StreamConfig } from "../agent/memory-stream.js";
 import { SkillsConfig } from "../agent/skills.js";
-import { Buildings, buildingsProblems } from "../world/buildings.js";
+import { Buildings, ZoneSpec, buildingsProblems, zoneProblems } from "../world/buildings.js";
 
 /**
  * What one observation shows of what was heard, in characters (src/agent/observation.ts). Unbounded,
@@ -157,11 +157,10 @@ export const Scenario = z.object({
   chain: Chain.optional(),
   /** Mood as state (src/sim/mood.ts): agents report their energy out of turn; others near them may see it. */
   mood: Mood.optional(),
-  /** Named areas, in blocks relative to the placement centre (x1..x2, z1..z2). With beacons,
-   *  each carries a room tag at its centre. */
-  zones: z.array(z.object({
-    name: z.string().regex(/^[a-z0-9-]+$/), x1: z.number().int(), z1: z.number().int(), x2: z.number().int(), z2: z.number().int(),
-  })).default([]),
+  /** Named areas: boxes in blocks relative to the placement centre (x1..x2, z1..z2, optionally y1..y2
+   *  above the ground), or named rooms of the schematic buildings (src/world/buildings.ts, ZoneSpec).
+   *  With beacons, each carries a room tag at its centre. */
+  zones: z.array(ZoneSpec).default([]),
   /** Parametric buildings on zones, and the Place line telling agents where they are (docs/buildings.md). */
   buildings: Buildings.optional(),
   /** Digital beacons (src/world/beacons.ts): every agent wears a proximity name tag and every zone
@@ -204,6 +203,8 @@ export const Scenario = z.object({
   if (s.lives) for (const message of livesProblems(s.lives, names, s.humans)) ctx.addIssue({ code: "custom", path: ["lives"], message });
   if (s.institution) for (const message of institutionProblems(s.institution, { agents: names, humans: s.humans, zones: s.zones.map((z) => z.name), phased: !!(s.teach || s.diffusion || s.chain || s.days), budgetSeconds: s.budget.seconds })) ctx.addIssue({ code: "custom", path: ["institution"], message });
   if (s.buildings) for (const message of buildingsProblems(s.buildings, s.zones)) ctx.addIssue({ code: "custom", path: ["buildings"], message });
+  for (const message of zoneProblems(s.zones, s.buildings)) ctx.addIssue({ code: "custom", path: ["zones"], message });
+  if (new Set(s.zones.map((z) => z.name)).size !== s.zones.length) ctx.addIssue({ code: "custom", path: ["zones"], message: "two zones share a name" });
 });
 export type Scenario = z.infer<typeof Scenario>;
 

@@ -8,6 +8,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { Zone } from "./beacons.js";
+import { type Kind, ROOF_BLOCKS, namedRooms } from "./rooms.js";
 import { type Schematic, blockName, isAir, isDoor, isPassable, loadSchematic } from "./schematic.js";
 
 const BlockId = z.string().regex(/^[a-z_]+$/, "a Minecraft block id without namespace, e.g. stone_bricks");
@@ -36,6 +37,8 @@ export type ParametricBuilding = z.infer<typeof ParametricBuilding>;
 export const SchematicBuilding = z.object({
   zone: z.string(),
   schematic: z.string().regex(/^[\w.-]+\.schem$/, "a .schem file name in SIM_HOME/schematics"),
+  /** The names of its rooms, a file under scenarios/ (src/world/rooms.ts, RoomNames). */
+  names: z.string().regex(/\.names\.json$/, "a .names.json file under scenarios/, e.g. rooms/campus.names.json").optional(),
 }).strict();
 export type SchematicBuilding = z.infer<typeof SchematicBuilding>;
 
@@ -51,10 +54,67 @@ export const Buildings = z.object({
 });
 export type Buildings = z.infer<typeof Buildings>;
 
+const ZoneName = z.string().regex(/^[a-z0-9-]+$/);
+/**
+ * A scenario's named area: a box in blocks relative to the placement centre (x1..x2, z1..z2), with an
+ * optional height range in blocks above the ground under its middle (y1..y2, a body's feet: 1 stands on
+ * the ground); or rooms of the scenario's schematic buildings by name, `*` matching any run of
+ * characters (`dorm-*`). An institution opens and closes either (docs/institutions.md).
+ */
+export const ZoneSpec = z.union([
+  z.object({ name: ZoneName, x1: z.number().int(), z1: z.number().int(), x2: z.number().int(), z2: z.number().int(), y1: z.number().int().optional(), y2: z.number().int().optional() }).strict(),
+  z.object({ name: ZoneName, rooms: z.array(z.string().regex(/^[a-z0-9*-]+$/)).min(1) }).strict(),
+]);
+export type ZoneSpec = z.infer<typeof ZoneSpec>;
+export type BoxZoneSpec = Extract<ZoneSpec, { x1: number }>;
+
+const matches = (pattern: string, name: string) => new RegExp(`^${pattern.replace(/\*/g, ".*")}$`).test(name);
+
+/** What a scenario's zones of rooms need: a schematic building with named rooms that each pattern matches. */
+export function zoneProblems(zones: readonly ZoneSpec[], b: Buildings | undefined): string[] {
+  const out: string[] = [];
+  let names: string[] | undefined;
+  const roomNames = () => names ??= (b?.list ?? []).flatMap((s) => {
+    if (!("schematic" in s)) return [];
+    try { return namedRooms(s.schematic, groundLevel(loadSchematic(s.schematic).schematic), s.names).spaces.flatMap((r) => r.name ?? []); } catch { return []; }
+  });
+  for (const z of zones) {
+    if ("rooms" in z) {
+      for (const p of z.rooms) if (!roomNames().some((n) => matches(p, n))) out.push(`zone ${z.name}: no named room of the scenario's schematic buildings matches ${p}`);
+    } else if (z.y1 !== undefined && z.y2 !== undefined && z.y1 > z.y2) out.push(`zone ${z.name} must have y1 <= y2`);
+  }
+  return out;
+}
+
+/** The box zones of a scenario on the ground plan, in world coordinates around `center`: what buildings are placed on. */
+export function planZones(zones: readonly ZoneSpec[], center: { x: number; z: number }): Zone[] {
+  return zones.filter((z): z is BoxZoneSpec => !("rooms" in z)).map((z) => ({ name: z.name, x1: center.x + z.x1, z1: center.z + z.z1, x2: center.x + z.x2, z2: center.z + z.z2 }));
+}
+
+/**
+ * Every zone of a scenario in world coordinates: boxes around `center`, their height range above the
+ * ground under their middle (`groundY`; a building's floor where one stands on the zone), and zones of
+ * rooms as the boxes of the rooms they name in the placed buildings.
+ */
+export function worldZones(zones: readonly ZoneSpec[], center: { x: number; z: number }, groundY: (x: number, z: number) => number, placed: readonly PlacedBuilding[]): Zone[] {
+  const plan = planZones(zones, center), rooms = placed.flatMap((b) => b.kind === "schematic" ? b.rooms : []);
+  return zones.map((z): Zone => {
+    if ("rooms" in z) {
+      const boxes = rooms.filter((r) => r.name && z.rooms.some((p) => matches(p, r.name!))).flatMap((r) => r.boxes);
+      return { name: z.name, x1: Math.min(...boxes.map((b) => b[0])), z1: Math.min(...boxes.map((b) => b[2])), x2: Math.max(...boxes.map((b) => b[3])), z2: Math.max(...boxes.map((b) => b[5])),
+        y1: Math.min(...boxes.map((b) => b[1])), y2: Math.max(...boxes.map((b) => b[4])), boxes };
+    }
+    const p = plan.find((q) => q.name === z.name)!;
+    if (z.y1 === undefined && z.y2 === undefined) return p;
+    const g = placed.find((b) => b.name === z.name)?.floorY ?? groundY(Math.floor((p.x1 + p.x2) / 2), Math.floor((p.z1 + p.z2) / 2));
+    return { ...p, ...(z.y1 !== undefined ? { y1: g + z.y1 } : {}), ...(z.y2 !== undefined ? { y2: g + z.y2 } : {}) };
+  });
+}
+
 /** Biggest footprint side of a parametric building: the whole building stays in chunks the agents keep loaded. */
 export const MAX_SIDE = 64;
 
-export function buildingsProblems(b: Buildings, zones: readonly Zone[]): string[] {
+export function buildingsProblems(b: Buildings, zones: readonly ZoneSpec[]): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
   for (const s of b.list) {
@@ -62,11 +122,15 @@ export function buildingsProblems(b: Buildings, zones: readonly Zone[]): string[
     if (!z) { out.push(`building on ${s.zone}, which is not a zone`); continue; }
     if (seen.has(s.zone)) out.push(`two buildings on zone ${s.zone}`);
     seen.add(s.zone);
+    if ("rooms" in z) { out.push(`building on ${s.zone}, a zone of rooms: a building stands on a zone of x1, z1, x2, z2`); continue; }
     const w = z.x2 - z.x1 + 1, d = z.z2 - z.z1 + 1;
     if (z.x2 < z.x1 || z.z2 < z.z1) out.push(`zone ${s.zone} must have x1 <= x2 and z1 <= z2 to hold a building`);
     if ("schematic" in s) {
       let found: Schematic;
-      try { found = loadSchematic(s.schematic).schematic; } catch (e) { out.push(`building on ${s.zone}: ${s.schematic}: ${(e as Error).message}`); continue; }
+      try {
+        found = loadSchematic(s.schematic).schematic;
+        namedRooms(s.schematic, groundLevel(found), s.names);
+      } catch (e) { out.push(`building on ${s.zone}: ${s.schematic}: ${(e as Error).message}`); continue; }
       if (found.width !== w || found.length !== d) out.push(`building on ${s.zone}: ${s.schematic} is ${found.width} by ${found.length} blocks (x by z), the zone ${w} by ${d}`);
       continue;
     }
@@ -99,6 +163,26 @@ export interface PlacedSchematic extends Placed {
   schematic: Schematic;
   /** The schematic's layer that lies at floorY: its own ground. */
   ground: number;
+  /** Its indoor spaces in world coordinates (src/world/rooms.ts), named or not. */
+  rooms: PlacedRoom[];
+  /** The sha256 of its room names file, when it has one. */
+  namesSha256?: string;
+}
+
+/** An indoor space of a schematic at its place: the schematic's coordinates plus the zone's corner and floorY - ground. */
+export interface PlacedRoom {
+  id: string;
+  name: string | null;
+  kind: Kind;
+  /** 1 for the lowest floor above the ground where it stands; null below the ground. */
+  storey: number | null;
+  /** The y a body's feet are at. */
+  y: number;
+  width: number; length: number; ceiling: number; doors: number;
+  /** `[x1, y1, z1, x2, y2, z2]`, exactly its cells, from the feet to under the ceiling. */
+  boxes: [number, number, number, number, number, number][];
+  /** Where a walk into it ends: its cell nearest the middle of its bounds that is clear to stand in (no stair, no water). */
+  entry: { x: number; y: number; z: number };
 }
 export type PlacedBuilding = PlacedParametric | PlacedSchematic;
 
@@ -110,10 +194,25 @@ export function placeBuilding(spec: ParametricBuilding, zone: Zone, floorY: numb
   return { kind: "parametric", name: zone.name, spec, x1, z1, x2, z2, floorY, door, sha256: createHash("sha256").update(JSON.stringify(spec)).digest("hex") };
 }
 
-/** A schematic's corner at the zone's corner, its own ground (groundLevel) at floorY. */
+/** A schematic's corner at the zone's corner, its own ground (groundLevel) at floorY, its rooms with it. */
 export function placeSchematic(spec: SchematicBuilding, zone: Zone, floorY: number, schematic = loadSchematic(spec.schematic)): PlacedSchematic {
-  const { x1, z1, x2, z2 } = zone;
-  return { kind: "schematic", name: zone.name, spec, x1, z1, x2, z2, floorY, sha256: schematic.sha256, schematic: schematic.schematic, ground: groundLevel(schematic.schematic) };
+  const { x1, z1, x2, z2 } = zone, ground = groundLevel(schematic.schematic), dy = floorY - ground;
+  const { spaces, namesSha256 } = namedRooms(spec.schematic, ground, spec.names);
+  const s = schematic.schematic, name = (x: number, y: number, z: number) => blockName(s.palette[s.blocks[x + z * s.width + y * s.width * s.length]]);
+  // A cell a body stands in, not on: the rooms map counts stairs as floor (they are seats), a walk does not end on one.
+  const clear = (x: number, y: number, z: number) => [name(x, y, z), name(x, y + 1, z)].every((n) => isPassable(n) && n !== "water" && n !== "lava");
+  const rooms = spaces.map((r): PlacedRoom => {
+    const boxes = r.boxes.map(([a, b, c, d, e, f]): PlacedRoom["boxes"][number] => [a + x1, b + dy, c + z1, d + x1, e + dy, f + z1]);
+    const mx = (r.bounds.x1 + r.bounds.x2 + 1) / 2, mz = (r.bounds.z1 + r.bounds.z2 + 1) / 2;
+    let entry = { x: r.boxes[0][0], z: r.boxes[0][2] }, best = Infinity;
+    for (const [bx1, , bz1, bx2, , bz2] of r.boxes) for (let x = bx1; x <= bx2; x++) for (let z = bz1; z <= bz2; z++) {
+      const d = Math.hypot(x + 0.5 - mx, z + 0.5 - mz) + (clear(x, r.level, z) ? 0 : 1000);
+      if (d < best) { best = d; entry = { x, z }; }
+    }
+    return { id: r.id, name: r.name, kind: r.kind, storey: r.storey, y: r.level + dy, width: r.bounds.x2 - r.bounds.x1 + 1, length: r.bounds.z2 - r.bounds.z1 + 1,
+      ceiling: r.ceiling, doors: r.doors.length, boxes, entry: { x: entry.x + x1, y: r.level + dy, z: entry.z + z1 } };
+  });
+  return { kind: "schematic", name: zone.name, spec, x1, z1, x2, z2, floorY, sha256: schematic.sha256, schematic: schematic.schematic, ground, rooms, ...(namesSha256 ? { namesSha256 } : {}) };
 }
 
 /** A schematic's own ground: the most common height of its columns' top surface (water counts), so the terrain it carries meets the world's. */
@@ -312,34 +411,99 @@ export const OPEN_BLOCKS = 64;
 /** Where the agent stands: its position and, when the world knows it, the block under its feet. */
 export interface Standing { x: number; y?: number; z: number; ground?: string }
 
+/** On a building's footprint, walls included (a schematic's whole box is the building). */
+const onFootprint = (b: PlacedBuilding, p: { x: number; z: number }) => p.x >= b.x1 && p.x < b.x2 + 1 && p.z >= b.z1 && p.z < b.z2 + 1;
+
+/** The room of a schematic building a point is in (its feet in one of the room's boxes), if any. */
+export function roomAt(b: PlacedSchematic, p: { x: number; y?: number; z: number }): PlacedRoom | undefined {
+  if (p.y === undefined) return undefined;
+  const x = Math.floor(p.x), y = Math.floor(p.y), z = Math.floor(p.z);
+  return b.rooms.find((r) => r.boxes.some(([x1, y1, z1, x2, y2, z2]) => x >= x1 && x <= x2 && y >= y1 && y <= y2 && z >= z1 && z <= z2));
+}
+
+/** Solid within ROOF_BLOCKS above a body's head at a point of a schematic: under a roof, not under the sky. */
+function roofed(b: PlacedSchematic, p: { x: number; y: number; z: number }): boolean {
+  const s = b.schematic, x = Math.floor(p.x) - b.x1, z = Math.floor(p.z) - b.z1, y0 = Math.floor(p.y) - (b.floorY - b.ground);
+  for (let y = Math.max(0, y0 + 2); y < Math.min(s.height, y0 + 2 + ROOF_BLOCKS); y++) {
+    const n = blockName(s.palette[s.blocks[x + z * s.width + y * s.width * s.length]]);
+    if (!isPassable(n) && !isDoor(n)) return true;
+  }
+  return false;
+}
+
+/** A room as an agent hears it: its given name in words (`classroom 3`, `the library`), a corridor as such, else an unnamed space. */
+export const roomWords = (r: PlacedRoom): string =>
+  r.name ? `${/-\d+$/.test(r.name) ? "" : "the "}${r.name.replace(/-/g, " ")}` : r.kind === "corridor" ? "a corridor" : "an unnamed space";
+
+/** Every named room of the buildings, by name. */
+export function namedRoomsOf(buildings: readonly PlacedBuilding[]): Map<string, { building: PlacedSchematic; room: PlacedRoom }> {
+  return new Map(buildings.flatMap((b) => b.kind === "schematic" ? b.rooms.flatMap((room) => room.name ? [[room.name, { building: b, room }] as const] : []) : []));
+}
+
+/** The named rooms in one short line, runs of a numbered kind as a range: `canteen, classroom-1 to classroom-5, hall`. */
+export function roomsLine(names: Iterable<string>): string {
+  const groups = new Map<string, number[]>(), single: string[] = [];
+  for (const n of names) {
+    const m = /^(.*)-(\d+)$/.exec(n);
+    if (m) (groups.get(m[1]) ?? groups.set(m[1], []).get(m[1])!).push(Number(m[2])); else single.push(n);
+  }
+  const parts = [...single.map((n) => ({ key: n, text: n }))];
+  for (const [kind, ns] of groups) {
+    ns.sort((a, b) => a - b);
+    const runs: string[] = [];
+    for (let i = 0; i < ns.length;) {
+      let j = i;
+      while (j + 1 < ns.length && ns[j + 1] === ns[j] + 1) j++;
+      runs.push(j === i ? `${kind}-${ns[i]}` : j === i + 1 ? `${kind}-${ns[i]}, ${kind}-${ns[j]}` : `${kind}-${ns[i]} to ${kind}-${ns[j]}`);
+      i = j + 1;
+    }
+    parts.push({ key: kind, text: runs.join(", ") });
+  }
+  return parts.sort((a, b) => a.key.localeCompare(b.key)).map((p) => p.text).join(", ");
+}
+
+const plural = (n: number, one: string) => `${n === 0 ? "no" : n} ${one}${n === 1 ? "" : "s"}`;
+
 /**
  * Where an agent is, in physical words: the building it is inside (size, ceiling, materials, door,
- * others inside), or outdoors (ground, sky, the buildings around or that there are none near, others
- * near). The two lines carry matching facts and are about the same length, so a condition is not
- * told apart by how much it is told (D-place).
+ * others inside), the room of a schematic building it is in (its given name, floor, size, ceiling,
+ * doors, others in it), or outdoors (ground, sky, the buildings around or that there are none near,
+ * others near). The parametric and outdoor lines carry matching facts and are about the same length, so
+ * a condition is not told apart by how much it is told (D-place).
  */
-export function describePlace(buildings: readonly PlacedBuilding[], me: Standing, others: readonly { x: number; z: number }[]): string {
-  const within = buildings.find((b) => inside(b, me));
+export function describePlace(buildings: readonly PlacedBuilding[], me: Standing, others: readonly { x: number; y?: number; z: number }[]): string {
+  const within = buildings.find((b) => b.kind === "schematic" ? onFootprint(b, me) : inside(b, me));
   const size = (b: PlacedBuilding) => `${b.x2 - b.x1 + 1} by ${b.z2 - b.z1 + 1} blocks`;
   const door = (b: PlacedParametric) => `the door is on the ${b.door.side} side, at ${b.door.x} ${b.door.y} ${b.door.z}`;
   const high = (b: PlacedSchematic) => `built ${b.schematic.height - b.ground - 1} blocks above the ground`;
+  const ground = me.ground ? `${words(me.ground)} ground` : "the ground";
+  const at = me.y === undefined ? "" : `; you stand at ${Math.floor(me.x)} ${Math.floor(me.y)} ${Math.floor(me.z)}`;
+  const near = others.filter((o) => Math.hypot(o.x - me.x, o.z - me.z) <= NEAR_BLOCKS).length;
+  if (within?.kind === "schematic") {
+    const room = roomAt(within, me);
+    if (room) {
+      const n = others.filter((o) => roomAt(within, o) === room).length;
+      const floor = room.storey === null ? "below the ground" : `on floor ${room.storey}`;
+      return `You are in ${roomWords(room)}, ${floor}: ${room.width} by ${room.length} blocks, the ceiling ${room.ceiling} blocks above the floor; ${plural(room.doors, "door")}; ${people(n, "here")}.`;
+    }
+    if (me.y !== undefined && !roofed(within, { ...me, y: me.y }))
+      return `You are outdoors within the ${within.name} (${size(within)}): the open sky above you; ${ground}${at}. ${people(near, `within ${NEAR_BLOCKS} blocks of you`, true)}.`;
+    const n = others.filter((o) => onFootprint(within, o)).length;
+    return `You are within the ${within.name}, between rooms: ${size(within)}, ${high(within)}. ${people(n, "within it", true)}.`;
+  }
   if (within) {
     const n = others.filter((o) => inside(within, o)).length;
-    if (within.kind === "schematic") return `You are within the ${within.name}: ${size(within)}, ${high(within)}. ${people(n, "within it", true)}.`;
     const s = within.spec;
     const parts = [`${words(s.floor)} floor`, `${words(s.walls)} walls`, s.windows > 0 && s.height >= 3 ? `${words(s.windowBlock)} windows` : "no windows",
       s.columns ? `${words(s.columns.block)} columns` : "no columns"];
     return `You are inside the ${within.name}: ${size(within)}, the ceiling ${s.height} blocks above the floor; ${parts.join(", ")}; ${door(within)}. ${people(n, "inside", true)}.`;
   }
   const dist = (b: PlacedBuilding) => Math.round(Math.hypot(Math.max(b.x1 - me.x, 0, me.x - (b.x2 + 1)), Math.max(b.z1 - me.z, 0, me.z - (b.z2 + 1))));
-  const near = others.filter((o) => Math.hypot(o.x - me.x, o.z - me.z) <= NEAR_BLOCKS).length;
   const open = buildings.some((b) => dist(b) <= OPEN_BLOCKS) ? "" : `no building within ${OPEN_BLOCKS} blocks of you, `;
-  const ground = me.ground ? `${words(me.ground)} ground` : "the ground";
-  const at = me.y === undefined ? "" : `; you stand at ${Math.floor(me.x)} ${Math.floor(me.y)} ${Math.floor(me.z)}`;
   const head = `You are outdoors: ${open}the open sky above you; ${ground}, no walls, no windows, no columns${at}. ${people(near, `within ${NEAR_BLOCKS} blocks of you`, true)}.`;
   if (open) return head;
   const far = buildings.map((b) => {
-    const n = others.filter((o) => inside(b, o)).length, there = `${n === 1 ? "1 person is" : `${n} people are`} ${b.kind === "schematic" ? "within it" : "inside"}`;
+    const n = others.filter((o) => b.kind === "schematic" ? onFootprint(b, o) : inside(b, o)).length, there = `${n === 1 ? "1 person is" : `${n} people are`} ${b.kind === "schematic" ? "within it" : "inside"}`;
     const what = b.kind === "schematic" ? `${size(b)}, ${high(b)}` : `${size(b)}, the ceiling ${b.spec.height} blocks above its floor`;
     const where = `is ${dist(b)} blocks to the ${direction((b.x1 + b.x2 + 1) / 2 - me.x, (b.z1 + b.z2 + 1) / 2 - me.z)}`;
     return { dist: dist(b), text: `The ${b.name} (${what}) ${where}; ${b.kind === "schematic" ? "" : `${door(b)}; `}${there}.` };
@@ -360,6 +524,7 @@ export function placeAll(b: Buildings | undefined, zones: readonly Zone[], floor
 export function buildingRecord(b: PlacedBuilding, built: boolean) {
   const common = { name: b.name, sha256: b.sha256, spec: b.spec, bounds: { x1: b.x1, z1: b.z1, x2: b.x2, z2: b.z2 }, floorY: b.floorY, built };
   return b.kind === "schematic"
-    ? { ...common, size: { width: b.schematic.width, height: b.schematic.height, length: b.schematic.length }, ground: b.ground }
+    ? { ...common, size: { width: b.schematic.width, height: b.schematic.height, length: b.schematic.length }, ground: b.ground,
+      rooms: b.rooms.length, named: b.rooms.filter((r) => r.name).length, ...(b.namesSha256 ? { namesSha256: b.namesSha256 } : {}) }
     : { ...common, door: b.door };
 }

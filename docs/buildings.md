@@ -3,7 +3,8 @@
 A scenario's `buildings` block puts parametric buildings on its zones, so the same society can live in an
 open field, a plain small shed or a vast stone hall with everything else fixed (D-place,
 `docs/knowledge/directions.md`); or a downloaded build, a schematic (below). Code: `src/world/buildings.ts`
-(the spec, the plan, the Place line), `src/world/schematic.ts` (reading a schematic),
+(the spec, the plan, the Place line, zones in the world), `src/world/schematic.ts` (reading a schematic),
+`src/world/rooms.ts` (its rooms and their names),
 `src/world/minecraft/buildings.ts` (building in the world, and undoing it), `src/analysis/buildings.ts`.
 
 ## The block
@@ -179,9 +180,8 @@ A `list` entry may name a downloaded build instead of parameters (plan `campus-l
   at or above the ground.
 - **Undo** as for any building: every changed block read first, put back at the end, `buildings-undo.txt`,
   `pnpm sim unbuild`.
-- **The Place line** for now says only where the build is: `You are within the campus: 97 by 99 blocks,
-  built 65 blocks above the ground. 3 others are within it.` (rooms come in step 3 of `campus-life`).
-- **Text twin**: described only, as every building.
+- **The Place line** names the room the agent is in (below, "Rooms as places").
+- **Text twin**: described only, as every building, but its rooms have floors (below).
 
 ## The rooms map
 
@@ -208,11 +208,88 @@ summary. Code: `src/world/rooms.ts`. From the blocks alone:
   least 8 long, else `room`.
 
 Coordinates are the schematic's own, from its corner; in the world add the zone's corner and
-`floorY - ground` (`ground` is in the run's `world` event). Names are given by hand in the file, one space
-per line, and kept when the map is made again from the same file; a map holding names for another version
-of the file (another sha256) is not overwritten. The campus, 2026-12-19: 12 levels, 221 spaces, 110
-furnished (a Python prototype found 12, 221 and 107, counting a furniture block for one space where this
-counts it for each it touches), in 0.5 s.
+`floorY - ground` (`ground` is in the run's `world` event). The file is for reading while naming spaces;
+a run finds the spaces again from the blocks (0.5 s for the campus), so it never reads a stale map. The
+campus, 2026-12-19: 12 levels, 221 spaces, 110 furnished (a Python prototype found 12, 221 and 107,
+counting a furniture block for one space where this counts it for each it touches).
+
+## Rooms as places
+
+**Room names** are committed, the geometry is not: a schematic building names a file under `scenarios/`,
+
+```json
+"buildings": { "list": [{ "zone": "campus", "schematic": "campus.schem", "names": "rooms/campus.names.json" }] }
+```
+
+which maps space ids to names, each with its cell count, for the file of one sha256:
+
+```json
+{ "schematic": "campus.schem", "sha256": "15807dd6…", "rooms": { "6-9": { "name": "classroom-3", "cells": 67 } } }
+```
+
+Loading fails (the scenario does not parse) when the sha256 is not the file's, a space id is not in the
+map, a space's cell count differs (the reader changed, so ids may have moved) or two spaces share a name.
+Names are lowercase words and numbers joined by `-`; a numbered kind is `classroom-3`, a single room
+`library`. The `world` event records each schematic building's `rooms`, how many are `named` and the
+names file's `namesSha256`.
+
+`scenarios/rooms/campus.names.json` names the 18 spaces a school day needs, from the suggested kind and
+the furniture, checked by the counts of beds, lecterns, bookshelves and cooking blocks around each:
+`hall` (6-8, 21 by 18, ceiling 11), `lecture-hall` (3-13, 34 stair seats, ceiling 9), `library` (9-7, 95
+bookshelves), `canteen` (4-13, 6 furnaces, 8 tables), `classroom-1` to `-4` (8 to 11 lecterns each) and
+`dorm-1` to `-10` (4 to 6 beds each, 46 beds). Corridors and the other 203 spaces stay unnamed.
+
+**The Place line** in a schematic building, the same slots as a parametric building's:
+
+    Place: You are in classroom 3, on floor 2: 8 by 11 blocks, the ceiling 3 blocks above the floor; 2 doors; 1 other is here.
+    Place: You are in the hall, on floor 2: 21 by 18 blocks, the ceiling 11 blocks above the floor; 7 doors; nobody else is here.
+    Place: You are in a corridor, on floor 1: 1 by 11 blocks, the ceiling 3 blocks above the floor; no doors; nobody else is here.
+    Place: You are in an unnamed space, below the ground: 8 by 6 blocks, the ceiling 2 blocks above the floor; no doors; nobody else is here.
+    Place: You are outdoors within the campus (97 by 99 blocks): the open sky above you; grass block ground; you stand at -48 65 -49. Nobody else is within 16 blocks of you.
+    Place: You are within the campus, between rooms: 97 by 99 blocks, built 65 blocks above the ground. 3 others are within it.
+
+- **In a room**: the agent's feet are in one of its boxes. The name is the setting, not the variable (in a
+  campus the name says what the room is for; an experiment that varies names says so). Unnamed: `a
+  corridor` when its suggested kind is, else `an unnamed space`. Size is its bounds, the ceiling the most
+  common, doors the door blocks beside it; "here" counts others whose feet are in the same room, so the
+  floor above does not count.
+- **The floor**: 1 plus the floor levels above the ground found under at least a tenth of the room's
+  cells (src/world/rooms.ts, `storeys`). A campus holds buildings of different storey heights, so a
+  level's rank over the whole build is not the floor a person would name; a gallery inside a hall counts
+  as a floor (the campus library, over the hall and its gallery, is on floor 4). At or below the ground:
+  `below the ground`.
+- **Elsewhere on the footprint**: outdoors under the open sky (nothing solid within 15 blocks overhead),
+  or `between rooms` (a doorway, a stair, a pocket too small to be a space).
+
+**The Rooms line.** With named rooms, every observation also lists them, numbered runs as ranges:
+
+    Rooms: canteen, classroom-1 to classroom-4, dorm-1 to dorm-10, hall, lecture-hall, library
+
+and `go_to_room` (`{"action":"go_to_room","room":"library"}`) is offered wherever `go_to` is. The runner
+walks the body to the room's entry cell (its cell nearest the middle of its bounds) as a `go_to`, and the
+action worked if the body's feet end in the room: `you are in the library`, or `you did not get into the
+library: ...` with where the walk ended. A name is matched lowercased, spaces as `-`. An institution
+refuses it as a `go_to` to the entry cell: by role where `go_to` is refused, by zone where the room is in
+a closed zone. In Minecraft a `go_to` keeps the height it is given when a body can stand there (a floor
+under a roof), instead of walking to the top of the column, so a room upstairs is reachable.
+
+**Zones of rooms.** A zone may be named rooms, `*` matching any run of characters, so the timetable opens
+and closes them (docs/institutions.md):
+
+```json
+"zones": [{ "name": "campus", "x1": -48, "z1": -49, "x2": 48, "z2": 49 },
+          { "name": "dorms", "rooms": ["dorm-*"] }, { "name": "teaching", "rooms": ["classroom-*", "lecture-hall"] }]
+```
+
+Each pattern must match a named room of the scenario's schematic buildings; such a zone holds no building
+and gets no fence. A box zone may also take a height range, `y1` and `y2` in blocks above the ground under
+its middle (a body's feet: 1 stands on the ground; a building's floor where one stands on the zone).
+Beacons put a zone of rooms' room tag in its largest box.
+
+**In the text twin** the rooms are the same: agents placed on a schematic's footprint stand on its
+lowest floor (as in Minecraft), a `go_to` into a room keeps the room's floor height, and the Place line
+reads the room from the height. What the plane still lacks: walls and stairs (a walk is a straight line
+at walking speed), and distances, hearing and sight are measured across the plane, not between floors.
 
 Measured with the campus (97 by 71 by 99, 681,813 cells, 164,592 not air) on the research server,
 2026-12-19: reading the file 9 ms, planning 0.4 s (53,437 boxes), reading the world and building 8 to 11 s

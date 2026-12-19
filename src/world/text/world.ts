@@ -31,6 +31,8 @@ export const AROUND_BLOCKS = 16;
 export const PLACE_BLOCKS = 6;
 
 export interface Point { x: number; z: number }
+/** Where a body stands: a point on the plane, and its feet's height when it stands on a building's floor (else the ground). */
+export interface Spot extends Point { y?: number }
 export interface Place extends Point { name: string }
 
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -93,6 +95,8 @@ export class TextWorld {
   /** Hearing by distance (the scenario's `hearing`); absent, a public message reaches everyone. The
    *  text plane has no walls, so wallsBlock changes nothing here. */
   hearing?: Hearing;
+  /** The feet's height of a floor at a point, when a schematic building's room has one there (a go_to keeps it). */
+  floorAt?: (p: { x: number; y: number; z: number }) => number | undefined;
   constructor(readonly clock: Clock, readonly t0: number, readonly timing: TextTiming = TEXT_TIMING) {}
 
   addPlace(name: string, p: Point): Place {
@@ -149,7 +153,7 @@ export class TextBody implements Body {
   private inbox: ChatLine[] = [];
   private seen: string[] = [];
 
-  constructor(private world: TextWorld, readonly name: string, public pos: Point) {}
+  constructor(private world: TextWorld, readonly name: string, public pos: Spot) {}
 
   private others(): { name: string; distance: number }[] {
     return this.world.bodies.filter((b) => b !== this).map((b) => ({ name: b.name, distance: dist(b.pos, this.pos) }));
@@ -162,7 +166,8 @@ export class TextBody implements Body {
   }
   noteSeen(what: string): void { this.seen.push(what); }
   forget(): void { this.inbox = []; this.seen = []; }
-  where(): { x: number; z: number } { return { x: this.pos.x, z: this.pos.z }; }
+  where(): { x: number; y: number; z: number } { return { x: this.pos.x, y: this.feet, z: this.pos.z }; }
+  private get feet(): number { return this.pos.y ?? GROUND_Y + 1; }
   ground(): string { return GROUND_BLOCK; }
   quit(): void {}
 
@@ -189,7 +194,7 @@ export class TextBody implements Body {
       .sort((a, b) => a.distance - b.distance);
     return {
       t: w.now(),
-      position: { x: this.pos.x, y: GROUND_Y + 1, z: this.pos.z },
+      position: { x: this.pos.x, y: this.feet, z: this.pos.z },
       health: 20, food: 20, timeOfDay: 6000,
       inventory: { ...this.inventory }, nearbyBlocks: logs ? { oak_log: logs } : {}, nearbyPlayers,
       chat: this.inbox.splice(0), seen: this.seen.splice(0), lastResult,
@@ -223,7 +228,7 @@ export class TextBody implements Body {
   }
 
   /** Next to someone: 1.5 blocks from them, on the side this agent comes from. */
-  private beside(target: Point): Point {
+  private beside(target: Point): Spot {
     const d = dist(target, this.pos);
     if (d <= 2) return { ...this.pos };
     return { x: target.x + ((this.pos.x - target.x) / d) * 1.5, z: target.z + ((this.pos.z - target.z) / d) * 1.5 };
@@ -259,21 +264,22 @@ export class TextBody implements Body {
       case "press":
         return { ms: 0, commit: () => ({ ok: true, message: "you pressed the button on your name tag" }) };
       case "go_to": {
-        const to = { x: a.x, z: a.z };
-        const note = Math.abs(a.y - (GROUND_Y + 1)) > 2 ? ` (the ground there is at y ${GROUND_Y + 1}, not ${a.y})` : "";
-        return { ms: walkMs(dist(this.pos, to), t), commit: () => { this.pos = to; return { ok: true, message: `you reached ${a.x} ${note ? GROUND_Y + 1 : a.y} ${a.z}${note}` }; } };
+        const floor = w.floorAt?.(a);
+        const to: Spot = floor === undefined ? { x: a.x, z: a.z } : { x: a.x, y: floor, z: a.z };
+        const note = floor === undefined && Math.abs(a.y - (GROUND_Y + 1)) > 2 ? ` (the ground there is at y ${GROUND_Y + 1}, not ${a.y})` : "";
+        return { ms: walkMs(dist(this.pos, to), t), commit: () => { this.pos = to; return { ok: true, message: `you reached ${a.x} ${note ? GROUND_Y + 1 : floor ?? a.y} ${a.z}${note}` }; } };
       }
       case "go_to_player": {
         const o = this.other(a.player);
         if (dist(o.pos, this.pos) > SIGHT_BLOCKS) throw new Error(`${a.player} is not in sight`);
-        const to = this.beside(o.pos);
+        const to = { ...this.beside(o.pos), y: o.pos.y };
         return { ms: walkMs(dist(this.pos, to), t), commit: () => { this.pos = to; this.face(a.player); return { ok: true, message: `you are next to ${a.player}` }; } };
       }
       case "give": {
         const have = this.count(a.item);
         if (have < a.count) throw new Error(`you have only ${have} ${a.item}`);
         const o = this.other(a.player);
-        const to = this.beside(o.pos);
+        const to = { ...this.beside(o.pos), y: o.pos.y };
         return { ms: walkMs(dist(this.pos, to), t) + t.giveMs, commit: () => {
           this.pos = to;
           this.face(a.player);

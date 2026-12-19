@@ -15,7 +15,7 @@ import { WOOL } from "../world/minecraft/pad.js";
 import { TEXT_TIMING, TextTiming } from "../world/text/timing.js";
 import { GROUND_Y, Point, TextBody, TextGrove, TextPad, TextWorld } from "../world/text/world.js";
 import { BeaconRecorder } from "./beacon-recorder.js";
-import { buildingRecord, placeAll } from "../world/buildings.js";
+import { buildingRecord, placeAll, planZones, roomAt, standingSpot, worldZones } from "../world/buildings.js";
 import { Clock, VirtualClock } from "./clock.js";
 import { RunLog } from "./log.js";
 import { AgentSummary, Phase, runScenario } from "./run.js";
@@ -83,12 +83,24 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
   const seasons = scenario.commons ? startSeasons(scenario, world, log, clock) : undefined;
   const phases = scenario.teach ? teachPhases(scenario, world, bodies, log) : scenario.diffusion ? diffusionPhases(scenario, world, bodies, log)
     : scenario.chain ? chainPhases(scenario, world, bodies, log) : undefined;
-  for (const z of scenario.zones) world.addPlace(z.name, { x: CENTER.x + (z.x1 + z.x2) / 2, z: CENTER.z + (z.z1 + z.z2) / 2 });
-  const beacons = scenario.beacons ? startBeacons(scenario, bodies, log, o.seed, t0, clock) : undefined;
-  const zones = scenario.zones.map((z) => ({ name: z.name, x1: CENTER.x + z.x1, z1: CENTER.z + z.z1, x2: CENTER.x + z.x2, z2: CENTER.z + z.z2 }));
-  // Buildings are described, never built: the plane has no walls (docs/buildings.md).
-  const buildings = placeAll(scenario.buildings, zones, () => GROUND_Y);
+  // Buildings are described, never built: the plane has no walls (docs/buildings.md). A schematic's rooms
+  // have floors, though: an agent stands on one, and a go_to there keeps its height.
+  const buildings = placeAll(scenario.buildings, planZones(scenario.zones, CENTER), () => GROUND_Y);
+  const zones = worldZones(scenario.zones, CENTER, () => GROUND_Y, buildings);
+  for (const z of zones) world.addPlace(z.name, { x: (z.x1 + z.x2) / 2, z: (z.z1 + z.z2) / 2 });
+  const beacons = scenario.beacons ? startBeacons(scenario, zones, bodies, log, o.seed, t0, clock) : undefined;
   if (scenario.buildings) log.event({ type: "world", buildings: buildings.map((b) => buildingRecord(b, false)) });
+  const schematics = buildings.filter((b) => b.kind === "schematic");
+  if (schematics.length) {
+    world.floorAt = (p) => schematics.map((b) => roomAt(b, p)).find((r) => r)?.y;
+    for (const body of bodies) {
+      const b = schematics.find((q) => body.pos.x >= q.x1 && body.pos.x < q.x2 + 1 && body.pos.z >= q.z1 && body.pos.z < q.z2 + 1);
+      if (!b) continue;
+      const to = standingSpot(b, body.pos);
+      body.pos = { x: to.x + 0.5, y: to.y, z: to.z + 0.5 };
+      log.event({ type: "setup", command: `stand ${body.name}`, output: `on the ${b.name} at ${to.x} ${to.y} ${to.z}` });
+    }
+  }
 
   // Every reply is recorded, so any text run can be branched later; a branch replays its parent's before T.
   const control: RunControl = { removed: new Set() };
@@ -173,11 +185,10 @@ function startSeasons(scenario: Scenario, world: TextWorld, log: RunLog, clock: 
 }
 
 /** Beacons on the plane: no walls, so the signal falls with distance only. */
-function startBeacons(scenario: Scenario, bodies: TextBody[], log: RunLog, seed: number, t0: number, clock: Clock) {
+function startBeacons(scenario: Scenario, zones: Zone[], bodies: TextBody[], log: RunLog, seed: number, t0: number, clock: Clock) {
   const c: BeaconConfig = { ...BEACON_DEFAULTS, ...scenario.beacons };
-  const zones: Zone[] = scenario.zones.map((z) => ({ name: z.name, x1: CENTER.x + z.x1, z1: CENTER.z + z.z1, x2: CENTER.x + z.x2, z2: CENTER.z + z.z2 }));
   const rooms = roomTags(zones, () => GROUND_Y);
-  const rec = new BeaconRecorder(log, c, seed, t0, bodies.map((b) => ({ name: b.name, pos: () => ({ x: b.pos.x, y: GROUND_Y + 2.2, z: b.pos.z }) })), rooms, zones, () => 0);
+  const rec = new BeaconRecorder(log, c, seed, t0, bodies.map((b) => ({ name: b.name, pos: () => ({ x: b.pos.x, y: (b.pos.y ?? GROUND_Y + 1) + 1.2, z: b.pos.z }) })), rooms, zones, () => 0);
   rec.tick(clock.now() - t0);
   const stop = clock.every(c.scanSeconds * 1000, () => rec.tick(clock.now() - t0));
   return { end() { stop(); rec.end(clock.now() - t0); } };

@@ -41,8 +41,24 @@ export const BEACON_DEFAULTS: BeaconConfig = {
 
 export interface Vec { x: number; y: number; z: number }
 export interface Tag { id: number; name: string; kind: "person" | "room"; pos: Vec }
-/** A named area on the ground; its room tag sits at the given point. */
-export interface Zone { name: string; x1: number; z1: number; x2: number; z2: number }
+/**
+ * A named area in world coordinates: a box on the ground plan (x1..x2, z1..z2, whole blocks), within a
+ * height range of a body's feet when y1 or y2 is given; or, with `boxes`, exactly those boxes
+ * (`[x1, y1, z1, x2, y2, z2]`, a schematic's rooms), the rest then their bounds.
+ */
+export interface Zone {
+  name: string; x1: number; z1: number; x2: number; z2: number;
+  y1?: number; y2?: number;
+  boxes?: [number, number, number, number, number, number][];
+}
+
+/** Whether a point is in a zone, by the block it is in. A height range or boxes need its y; without one it is not in boxes, and a range does not bind. */
+export function zoneContains(z: Zone, p: { x: number; y?: number; z: number }): boolean {
+  const x = Math.floor(p.x), zz = Math.floor(p.z), y = p.y === undefined ? undefined : Math.floor(p.y);
+  if (z.boxes) return y !== undefined && z.boxes.some(([x1, y1, z1, x2, y2, z2]) => x >= x1 && x <= x2 && y >= y1 && y <= y2 && zz >= z1 && zz <= z2);
+  if (x < Math.min(z.x1, z.x2) || x > Math.max(z.x1, z.x2) || zz < Math.min(z.z1, z.z2) || zz > Math.max(z.z1, z.z2)) return false;
+  return y === undefined || ((z.y1 === undefined || y >= z.y1) && (z.y2 === undefined || y <= z.y2));
+}
 
 export interface ContactRecord { t: number; observer: string; observerId: number; observed: string; observedId: number; kind: "person" | "room"; rssi: number }
 export interface TruthRecord { t: number; a: string; b: string; distance: number; sameZone: boolean; blocksBetween: number; talked: boolean; zoneA?: string; zoneB?: string }
@@ -63,14 +79,18 @@ export function meanRssi(c: BeaconConfig, d: number, walls: number): number {
 }
 
 export function zoneOf(zones: readonly Zone[], p: Vec): string | undefined {
-  return zones.find((z) => p.x >= Math.min(z.x1, z.x2) && p.x <= Math.max(z.x1, z.x2) + 1 && p.z >= Math.min(z.z1, z.z2) && p.z <= Math.max(z.z1, z.z2) + 1)?.name;
+  return zones.find((z) => zoneContains(z, p))?.name;
 }
 
-/** Room tags at the centre of each zone, one block above the given ground. */
+/** Room tags at the centre of each zone (of its largest box, for a zone of boxes), a block above the feet: on the given ground, or the zone's lowest feet height. */
 export function roomTags(zones: readonly Zone[], groundY: (x: number, z: number) => number, firstId = 200): Tag[] {
   return zones.map((z, i) => {
-    const x = (z.x1 + z.x2) / 2 + 0.5, zz = (z.z1 + z.z2) / 2 + 0.5;
-    return { id: firstId + i, name: `room:${z.name}`, kind: "room" as const, pos: { x, y: groundY(Math.floor(x), Math.floor(zz)) + 2, z: zz } };
+    const size = (b: number[]) => (b[3] - b[0] + 1) * (b[5] - b[2] + 1);
+    const b = z.boxes?.reduce((p, q) => (size(q) > size(p) ? q : p));
+    const [x1, z1, x2, z2] = b ? [b[0], b[2], b[3], b[5]] : [z.x1, z.z1, z.x2, z.z2];
+    const x = (x1 + x2) / 2 + 0.5, zz = (z1 + z2) / 2 + 0.5;
+    const feet = b ? b[1] : z.y1 ?? groundY(Math.floor(x), Math.floor(zz)) + 1;
+    return { id: firstId + i, name: `room:${z.name}`, kind: "room" as const, pos: { x, y: feet + 1, z: zz } };
   });
 }
 

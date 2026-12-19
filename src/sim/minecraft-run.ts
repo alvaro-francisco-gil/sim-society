@@ -20,7 +20,7 @@ import { HumanRecorder } from "./humans.js";
 import { PeopleRules } from "./people.js";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { diffusionBriefs, diffusionSetup, homes } from "./diffusion.js";
-import { buildingRecord, placeAll, planBoxes, standingSpot } from "../world/buildings.js";
+import { buildingRecord, placeAll, planBoxes, planZones, standingSpot, worldZones } from "../world/buildings.js";
 import { forServer, putBack, raiseBoxes } from "../world/minecraft/buildings.js";
 
 export interface MinecraftRunOptions {
@@ -79,13 +79,14 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     }
     if (staged) log.event({ type: "setup", command: `staged snapshot ${o.snapshot}: agents rejoin where it left them` });
     const center = staged ? staged.center : await place(scenario, log);
-    const zones = worldZones(scenario, center);
     buildings = scenario.buildings ? await raise(scenario, center, bodies, log, version) : undefined;
-    if (people) markZones(people, zones.filter((z) => !buildings?.placed.some((b) => b.name === z.name)), bodies[0].bot, log);
+    const zones = center ? worldZones(scenario.zones, center, (x, z) => groundY(bodies[0].bot, x, z), buildings?.placed ?? []) : [];
+    // A building's walls mark its zone, and rooms are within walls: the rest are fenced for people to see.
+    if (people) markZones(people, zones.filter((z) => !z.boxes && !buildings?.placed.some((b) => b.name === z.name)), bodies[0].bot, log);
     const seasons = scenario.commons ? await startSeasons(scenario, center, bodies, log) : undefined;
     const phases = scenario.teach ? await teachPhases(scenario, center, bodies, log) : scenario.diffusion ? await diffusionPhases(scenario, center, bodies, log) : undefined;
     humans?.start();
-    const beacons = scenario.beacons ? startBeacons(scenario, center, bodies, log, o.seed, t0) : undefined;
+    const beacons = scenario.beacons ? startBeacons(scenario, zones, bodies, log, o.seed, t0) : undefined;
     const summaries = await runScenario({
       scenario, scenarioSha256: o.scenarioSha256, backend: o.backend, agentBackends: o.agentBackends, bodies, log, runId, seed: o.seed, t0,
       world: { kind: "minecraft", version, worldSeed: env("MINECRAFT_SEED", "sim-society-0"), freshWorld: o.freshWorld, snapshot: o.snapshot, snapshotHash,
@@ -114,11 +115,6 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   }
 }
 
-/** The scenario's zones in world coordinates, around where the agents were placed (none without a centre). */
-function worldZones(scenario: Scenario, center: { x: number; z: number } | undefined): Zone[] {
-  return center ? scenario.zones.map((z) => ({ name: z.name, x1: center.x + z.x1, z1: center.z + z.z1, x2: center.x + z.x2, z2: center.z + z.z2 })) : [];
-}
-
 /**
  * Fences the zones for people to see, after the buildings (a building's walls already mark its zone), and
  * puts the fences' undo ahead of the buildings' in UNDO_FILE: taken down first, as people.end() does.
@@ -143,7 +139,7 @@ async function raise(scenario: Scenario, center: { x: number; z: number } | unde
   const b = scenario.buildings!;
   if (!center) throw new Error("buildings need a placement centre: the scenario's spread");
   const eye = bodies[0].bot;
-  const placed = placeAll(b, worldZones(scenario, center), (x, z) => groundY(eye, x, z)).map((p) => {
+  const placed = placeAll(b, planZones(scenario.zones, center), (x, z) => groundY(eye, x, z)).map((p) => {
     if (p.kind !== "schematic") return p;
     const { schematic, dropped } = forServer(p.schematic, version);
     if (Object.keys(dropped).length) log.event({ type: "setup", command: `schematic ${p.spec.schematic} for ${version}`, output: `unknown to this version, placed as air or without the state: ${JSON.stringify(dropped)}` });
@@ -232,10 +228,9 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * hears the others and the room tags (src/world/beacons.ts), with walls read from the world.
  * The run's talk, read from the log as it is written, is the ground truth for "they interacted".
  */
-function startBeacons(scenario: Scenario, center: { x: number; z: number } | undefined, bodies: MinecraftBody[], log: RunLog, seed: number, t0: number) {
+function startBeacons(scenario: Scenario, zones: Zone[], bodies: MinecraftBody[], log: RunLog, seed: number, t0: number) {
   const c: BeaconConfig = { ...BEACON_DEFAULTS, ...scenario.beacons };
   const eye = bodies[0].bot;
-  const zones = worldZones(scenario, center);
   const rooms = roomTags(zones, (x, z) => groundY(eye, x, z));
   const chest = (b: MinecraftBody): Vec => { const p = b.bot.entity.position; return { x: p.x, y: p.y + 1.2, z: p.z }; };
   const solid = (x: number, y: number, z: number) => eye.blockAt(new Vec3(x, y, z))?.boundingBox === "block";

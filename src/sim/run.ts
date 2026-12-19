@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
-import { Action, ActionName, SKILL_ACTIONS, withActions } from "../agent/actions.js";
+import { Action, ActionName, SKILL_ACTIONS, withActions, withRooms } from "../agent/actions.js";
 import { LlmMind, MindPart } from "../agent/mind.js";
 import { MemoryStream, StreamState } from "../agent/memory-stream.js";
 import { Done, SkillLibrary, SkillsState } from "../agent/skills.js";
@@ -18,7 +18,7 @@ import { SkillGrades } from "./skill-grades.js";
 import { InstitutionRules, timetablePhases } from "./institution.js";
 import { LifeState, RunLives } from "./lives.js";
 import type { Zone } from "../world/beacons.js";
-import { PlacedBuilding, describePlace } from "../world/buildings.js";
+import { PlacedBuilding, describePlace, namedRoomsOf, roomAt, roomWords, roomsLine } from "../world/buildings.js";
 import type { AdapterRecord } from "../generations/lineage.js";
 
 export interface ActionResult {
@@ -36,8 +36,8 @@ export interface Body {
   quit(): void;
   /** Drops what was heard and seen but not yet observed, at the start of a phase. */
   forget?(): void;
-  /** Where the body stands now, without observing (an institution's closed zones). */
-  where?(): { x: number; z: number };
+  /** Where the body stands now (its feet), without observing: an institution's closed zones, the room it is in. */
+  where?(): { x: number; y: number; z: number };
   /** The block under its feet (a Place line's ground). */
   ground?(): string;
 }
@@ -207,6 +207,14 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   // Offered on top of whatever a scenario, phase or role offers: an economy's pay and buy, a skill library's actions.
   const alwaysOffered: ActionName[] = [...(s.economy ? economyActions(s.economy) : []), ...(s.mind.skills ? SKILL_ACTIONS : [])];
   if (inst) inst.alwaysOffered = alwaysOffered;
+  // Named rooms of the described buildings: listed to every agent, and walked into by name (go_to_room).
+  const rooms = namedRoomsOf(o.buildings ?? []), roomList = rooms.size ? roomsLine(rooms.keys()) : undefined;
+  const findRoom = (name: string) => rooms.get(name.trim().toLowerCase().replace(/\s+/g, "-"));
+  if (inst && rooms.size) inst.roomEntry = (name) => findRoom(name)?.room.entry;
+  const offer = (list: readonly ActionName[] | undefined) => {
+    const l = withActions(list, alwaysOffered);
+    return rooms.size ? withRooms(l) : l;
+  };
   o.people?.attach(bank, inst);
   // Survey probes, and mood reports as one more (src/sim/mood.ts); with visible mood, others see each agent's last report.
   const probes = [...s.probes, ...(s.mood ? [moodProbe(s.mood)] : [])];
@@ -237,7 +245,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const skills = s.mind.skills ? new SkillLibrary(s.mind.skills, kept.skills as SkillsState | undefined) : undefined;
     const parts: MindPart[] = [...(s.mind.stream ? [new MemoryStream(s.mind.stream, kept.stream as StreamState | undefined)] : []), ...(skills ? [skills] : [])];
     const mind = new LlmMind(o.wrapBackend ? o.wrapBackend(body.name, own) : own, {
-      persona, world: s.world, memorySteps: s.mind.memorySteps, heardChars: s.mind.heardChars, seenChars: s.mind.seenChars, promptChars: s.mind.promptChars, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: withActions(s.actions, alwaysOffered), notebook, parts,
+      persona, world: s.world, memorySteps: s.mind.memorySteps, heardChars: s.mind.heardChars, seenChars: s.mind.seenChars, promptChars: s.mind.promptChars, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: offer(s.actions), notebook, parts,
     });
     const sum: AgentSummary = { name: body.name, steps: 0, actions: {}, failedActions: 0, noDecision: 0, llmErrors: 0, llmCalls: 0, llmMs: 0, inputTokens: 0, outputTokens: 0, finalInventory: {} };
     // Probes at set times fall due here, and are asked at the agent's next step.
@@ -297,11 +305,22 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   /** The body acts; a say or whisper that was spoken then holds its speaker for its speaking time, in
    *  both settings: the message lands at once, as chat does, and the speaker is busy saying it. */
   const act = async (body: Body, action: Action, until: number): Promise<ActionResult> => {
+    if (action.action === "go_to_room") return goToRoom(body, action.room, until);
     const r = await body.execute(action, timeout(until));
     const rate = s.speechCharsPerSecond;
     if (rate !== null && r.ok && (action.action === "say" || action.action === "whisper"))
       await clock.sleep(Math.max(0, Math.min(speakingMs(action.text, rate), until - clock.now())));
     return r;
+  };
+  /** go_to_room: a walk to the room's entry cell; it worked if the body ends in the room. */
+  const goToRoom = async (body: Body, name: string, until: number): Promise<ActionResult> => {
+    const found = findRoom(name);
+    if (!found) return { ok: false, message: `there is no room called ${name}${roomList ? `; the rooms: ${roomList}` : ""}` };
+    const { building, room } = found, e = room.entry;
+    const r = await body.execute({ action: "go_to", x: e.x + 0.5, y: e.y, z: e.z + 0.5 }, timeout(until));
+    const now = body.where?.();
+    return now && roomAt(building, now) === room ? { ok: true, message: `you are in ${roomWords(room)}` }
+      : { ok: false, message: `you did not get into ${roomWords(room)}: ${r.message}` };
   };
   /** save_skill: the agent's last actions, kept if the world says they worked. Writing it down takes a moment. */
   const saveSkill = async (a: Agent, action: Extract<Action, { action: "save_skill" }>, until: number): Promise<ActionResult> => {
@@ -374,6 +393,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
         const obs = body.observe(a.last);
         if (s.mind.seenChars === null && obs.seen) obs.seen = obs.seen.slice(0, SEEN_BEFORE_CAP);
         if (o.buildings) obs.place = describePlace(o.buildings, { ...obs.position, ...body.where?.(), ground: body.ground?.() }, agents.filter((x) => x !== a && !removed.has(x.body.name)).flatMap((x) => x.body.where?.() ?? []));
+        if (roomList) obs.rooms = roomList;
         if (bank) obs.purse = bank.view(body.name);
         if (s.mood?.visible) for (const p of obs.nearbyPlayers) { const look = looks.look(p.name, clock.now()); if (look) p.look = look; }
         log.event({ type: "observation", agent: body.name, step: sum.steps, observation: obs });
@@ -448,7 +468,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     log.event({ type: "institution", kind: "roles", roles: Object.fromEntries(everyone.map((n) => [n, inst.roleOf(n)])) });
     // Without a timetable the rules hold the whole run: each agent is told its role once.
     if (!s.institution!.timetable.length) for (const a of agents)
-      a.mind.setPhase({ brief: inst.briefFor(a.body.name), actions: inst.actionsFor(a.body.name) && withActions(inst.actionsFor(a.body.name), alwaysOffered), keepMemory: true });
+      a.mind.setPhase({ brief: inst.briefFor(a.body.name), actions: inst.actionsFor(a.body.name) && offer(inst.actionsFor(a.body.name)), keepMemory: true });
   }
   o.people?.ready();
 
@@ -465,7 +485,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const on = agents.filter((a) => ph.agents.includes(a.body.name) && !removed.has(a.body.name));
     for (const a of on) {
       const phaseActions = ph.actions?.(a.body.name);
-      a.mind.setPhase({ brief: ph.brief?.(a.body.name), actions: phaseActions && withActions(phaseActions, alwaysOffered), keepMemory: ph.keepMemory });
+      a.mind.setPhase({ brief: ph.brief?.(a.body.name), actions: phaseActions && offer(phaseActions), keepMemory: ph.keepMemory });
       a.body.forget?.();
       a.last = undefined;
     }
