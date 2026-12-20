@@ -42,7 +42,7 @@ const campus = existsSync(join(simHome(), "schematics", "campus.schem"));
 describe.skipIf(!campus)("scenarios/campus-life.json", () => {
   const file = join(import.meta.dirname, "../scenarios/campus-life.json");
 
-  it("is a teacher and eight students, a five-minute day three times, everyone with a dorm", () => {
+  it("is a teacher and eight students, a day of 6¾ minutes three times, everyone with a dorm", () => {
     const s = loadScenario(file).scenario;
     expect(s.agents).toHaveLength(9);
     expect(s.institution!.timetable.reduce((n, p) => n + p.seconds, 0)).toBe(s.days!.dayMinutes * 60);

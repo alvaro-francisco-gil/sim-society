@@ -1,0 +1,155 @@
+// pnpm test:e2e tests/kit.e2e.test.ts: needs Docker, the accepted EULA and SIM_HOME/schematics/campus.schem; skipped without it.
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import mineflayer, { type Bot } from "mineflayer";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { loadEnv, simHome } from "../src/env.js";
+import { ScriptedBackend } from "../src/llm/scripted.js";
+import type { RunEvent } from "../src/sim/log.js";
+import { runInMinecraft } from "../src/sim/minecraft-run.js";
+import { Scenario } from "../src/sim/scenario.js";
+import { rcon, restore } from "../src/world/minecraft/server.js";
+import { baseSnapshot } from "./e2e-world.js";
+
+loadEnv();
+const present = existsSync(join(simHome(), "schematics", "campus.schem"));
+
+/**
+ * A person on the campus with the student kit: a plain Mineflayer bot (Tester) stands in for a real client,
+ * right-clicks the book and clicks through its menus as a person would. Tomas, the teacher, only waits.
+ */
+const scenario = () => Scenario.parse({
+  id: "e2e-kit",
+  description: "A person buys, pays and finds a room through the student kit, and gets it taken back at the end.",
+  world: "A campus.",
+  agents: [{ name: "Tomas", description: "" }],
+  humans: ["Tester"],
+  humanJoinSeconds: 30,
+  setup: ["time set day", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "weather clear"],
+  spread: { biome: "minecraft:plains", radius: 2 },
+  actions: ["say", "whisper", "go_to", "wait"],
+  zones: [{ name: "campus", x1: -48, z1: -49, x2: 48, z2: 49 }],
+  buildings: { list: [{ zone: "campus", schematic: "campus.schem", names: "rooms/campus.names.json" }] },
+  days: { count: 2, dayMinutes: 1, reflection: false, homes: { Tomas: "dorm-10", Tester: "dorm-5" } },
+  economy: { start: 10, pay: { radius: 200 }, shop: [{ item: "notes", price: 4, text: "a stone pickaxe takes 3 cobblestone" }] },
+  institution: {
+    roles: { assigned: { Tomas: "teacher" }, default: "student" },
+    timetable: [
+      { name: "class", seconds: 40, room: "classroom-1", brief: { "*": "Go to classroom-1." } },
+      { name: "free", seconds: 20, brief: { "*": "Free time: go where you like." } },
+    ],
+  },
+  budget: { seconds: 120, stepsPerAgent: 40 },
+  actionTimeoutSeconds: 20,
+});
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** A chat component as text, whether Mineflayer hands over a string, a ChatMessage or plain JSON. */
+const text = (v: unknown): string => typeof v === "string" ? v : v && String(v) !== "[object Object]" ? String(v) : JSON.stringify(v);
+
+describe.skipIf(!present)("the student kit on the campus", () => {
+  let tester: Bot, onlooker: Bot;
+  let events: RunEvent[];
+  let dir: string;
+  const titles: string[] = [];
+  const chat: string[] = [];
+  const windows: string[] = [];
+  const seen: Record<string, unknown> = {};
+
+  const kitIn = (b: Bot) => b.inventory.items().filter((i) => i.name === "book" || i.name === "compass").map((i) => i.name).sort();
+  const labels = (b: Bot) => Object.values(b.entities).filter((e) => e.name === "text_display").length;
+  const nextWindow = () => new Promise<{ title: string; slots: (unknown | null)[] }>((r) => tester.once("windowOpen", (w) => {
+    const title = typeof w.title === "string" ? w.title : JSON.stringify(w.title);
+    windows.push(title);
+    r({ title, slots: w.slots });
+  }));
+  /** Right-clicks the book, then clicks the given slots one menu after another. */
+  const clickThrough = async (...slots: number[]) => {
+    tester.setQuickBarSlot(0);
+    let open = nextWindow();
+    tester.activateItem();
+    await open;
+    for (const [i, s] of slots.entries()) {
+      open = nextWindow();
+      await tester.clickWindow(s, 0, 0);
+      if (i < slots.length - 1) await open;
+    }
+    await sleep(1500);
+  };
+
+  beforeAll(async () => {
+    await restore(await baseSnapshot());
+    tester = mineflayer.createBot({ username: "Tester", host: "127.0.0.1", port: 25565, version: "1.21.1", auth: "offline" });
+    await new Promise<void>((r) => tester.once("spawn", () => r()));
+    tester.on("title", (t) => { titles.push(text(t)); });
+    tester.on("messagestr", (m) => { chat.push(m); });
+    onlooker = mineflayer.createBot({ username: "Onlooker", host: "127.0.0.1", port: 25565, version: "1.21.1", auth: "offline" });
+    await new Promise<void>((r) => onlooker.once("spawn", () => r()));
+
+    void (async () => {
+      // The kit comes once the campus is built and the run begins.
+      for (let i = 0; i < 600 && kitIn(tester).length < 2; i++) await sleep(250);
+      await sleep(3000);
+      seen.kit = kitIn(tester);
+      seen.slot0 = tester.inventory.slots[36]?.name;
+      rcon("tp Onlooker Tester");
+      await sleep(3000);
+      seen.labels = labels(tester);
+      seen.onlookerLabels = labels(onlooker);
+      seen.bossBars = Object.values((tester as unknown as { bossBars?: Record<string, { title: unknown }> }).bossBars ?? {}).map((b) => text(b.title));
+      const sb = (tester as unknown as { scoreboard?: { sidebar?: { items: { displayName?: unknown; name: string }[] } } }).scoreboard?.sidebar;
+      seen.sidebar = sb?.items.map((i) => text(i.displayName ?? i.name));
+      seen.compassBefore = tester.spawnPoint?.clone();
+      await clickThrough(11, 10);            // Shop → notes
+      rcon("gamemode spectator Onlooker");   // left out of the pay menu: only Tomas is near enough
+      await clickThrough(10, 0, 13);         // Pay → Tomas → 3
+      await clickThrough(13);                // My role
+      const rooms = Object.values(JSON.parse(readFileSync(join(import.meta.dirname, "../scenarios/rooms/campus.names.json"), "utf8")).rooms as Record<string, { name: string }>).map((r) => r.name).sort();
+      await clickThrough(15, rooms.indexOf("library")); // Where is… → library
+      seen.compassAfter = tester.spawnPoint?.clone();
+    })();
+
+    const run = await runInMinecraft({ scenario: scenario(), scenarioSha256: "e2e", backend: new ScriptedBackend("tomas", () => '{"action":"wait","seconds":10}'), label: "e2e", seed: 0, freshWorld: false });
+    dir = run.dir;
+    events = readFileSync(join(dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    await sleep(2000);
+    seen.kitAfter = kitIn(tester);
+    seen.labelsAfter = labels(tester);
+  }, 900_000);
+  afterAll(() => { tester?.quit(); onlooker?.quit(); });
+
+  it("hands the person a book and a compass, and takes them back at the end", () => {
+    expect(seen.kit).toEqual(["book", "compass"]);
+    expect(seen.slot0).toBe("book");
+    expect(seen.kitAfter).toEqual([]);
+  });
+
+  it("shows the room labels to the person only, and removes them at the end", () => {
+    expect(seen.labels).toBeGreaterThan(5);
+    expect(seen.onlookerLabels).toBe(0);
+    expect(seen.labelsAfter).toBe(0);
+  });
+
+  it("titles each period, counts it down in a boss bar and keeps a sidebar", () => {
+    expect(titles.join(" | ")).toMatch(/Class/);
+    expect(titles.join(" | ")).toMatch(/Go to classroom 1/);
+    expect(titles.join(" | ")).toMatch(/Night/);
+    expect(String(seen.bossBars)).toMatch(/Class/);
+    expect(String(seen.sidebar)).toMatch(/Coins/);
+  });
+
+  it("buys and pays through the menus, logged as typed commands are", () => {
+    expect(windows).toEqual(expect.arrayContaining([expect.stringMatching(/Student book/), expect.stringMatching(/Shop/), expect.stringMatching(/Pay whom/), expect.stringMatching(/how much/), expect.stringMatching(/Where is/)]));
+    const acts = events.filter((e) => e.agent === "Tester" && e.type === "action").map((e) => e.action as { action: string });
+    expect(acts).toContainEqual({ action: "buy", item: "notes" });
+    expect(acts).toContainEqual({ action: "pay", player: "Tomas", amount: 3 });
+    const economy = JSON.parse(readFileSync(join(dir, "economy.json"), "utf8"));
+    expect(economy.balances).toMatchObject({ Tester: 10 - 4 - 3, Tomas: 10 + 3 });
+  });
+
+  it("answers the role from the engine, and points the compass to the room picked", () => {
+    expect(chat.some((m) => /Your role: student/.test(m))).toBe(true);
+    expect(seen.compassAfter).not.toEqual(seen.compassBefore);
+    expect(chat.some((m) => /Library: \d+ blocks/.test(m))).toBe(true);
+  });
+});

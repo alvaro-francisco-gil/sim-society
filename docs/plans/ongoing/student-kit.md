@@ -2,7 +2,7 @@
 
 **Priority:** high (Álvaro, 2026-12-19)
 **Gate:** none
-**Next:** step 1
+**Next:** Álvaro tries the kit on the campus (docs/playing-the-features.md); then retire this plan
 
 **Goal.** A person in a run acts through items and menus, as on popular servers, not by typing `!` commands
 in chat. Álvaro, 2026-12-19, after his first campus run: "for human players it should be way easier. the chat

@@ -202,7 +202,7 @@ export const Scenario = z.object({
   if (s.mood) for (const message of moodProblems(s.mood, s.probes.map((p) => p.id))) ctx.addIssue({ code: "custom", path: ["mood"], message });
   if ([s.teach, s.commons, s.diffusion, s.chain].filter(Boolean).length > 1) ctx.addIssue({ code: "custom", path: ["teach"], message: "a scenario has one of a grove, a teach-skill task, a diffusion or a chain, not several" });
   if (s.lives) for (const message of livesProblems(s.lives, names, s.humans)) ctx.addIssue({ code: "custom", path: ["lives"], message });
-  if (s.institution) for (const message of institutionProblems(s.institution, { agents: names, humans: s.humans, zones: s.zones.map((z) => z.name), phased: !!(s.teach || s.diffusion || s.chain), days: !!s.days, budgetSeconds: s.budget.seconds })) ctx.addIssue({ code: "custom", path: ["institution"], message });
+  if (s.institution) for (const message of institutionProblems(s.institution, { agents: names, humans: s.humans, zones: s.zones.map((z) => z.name), phased: !!(s.teach || s.diffusion || s.chain), days: !!s.days, budgetSeconds: s.budget.seconds, rooms: () => scenarioRoomNames(s.buildings) })) ctx.addIssue({ code: "custom", path: ["institution"], message });
   if (s.buildings) for (const message of buildingsProblems(s.buildings, s.zones)) ctx.addIssue({ code: "custom", path: ["buildings"], message });
   for (const message of zoneProblems(s.zones, s.buildings)) ctx.addIssue({ code: "custom", path: ["zones"], message });
   if (new Set(s.zones.map((z) => z.name)).size !== s.zones.length) ctx.addIssue({ code: "custom", path: ["zones"], message: "two zones share a name" });

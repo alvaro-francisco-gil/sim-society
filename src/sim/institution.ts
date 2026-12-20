@@ -44,6 +44,9 @@ export const Period = z.object({
   brief: ByRole(z.string()).optional(),
   /** What the World says as the period starts; absent, a plain account of the period's rules. */
   announce: z.string().optional(),
+  /** Where the period is held: a named room of the scenario's schematic buildings. People's kit points their
+   *  compass there and names it in the period's title (src/sim/kit.ts); agents are told by the brief. */
+  room: z.string().optional(),
 });
 export type Period = z.infer<typeof Period>;
 
@@ -74,8 +77,9 @@ export const Institution = z.object({
 export type Institution = z.infer<typeof Institution>;
 
 /** What an institution needs from the rest of its scenario. */
-export function institutionProblems(i: Institution, o: { agents: string[]; humans?: string[]; zones: string[]; phased: boolean; days?: boolean; budgetSeconds: number }): string[] {
+export function institutionProblems(i: Institution, o: { agents: string[]; humans?: string[]; zones: string[]; phased: boolean; days?: boolean; budgetSeconds: number; rooms?: () => string[] }): string[] {
   const out: string[] = [];
+  for (const p of i.timetable) if (p.room && !o.rooms?.().includes(p.room)) out.push(`period ${p.name} is held in ${p.room}, which is not a named room of the scenario's schematic buildings`);
   for (const n of Object.keys(i.roles.assigned)) if (!o.agents.includes(n) && !o.humans?.includes(n)) out.push(`role assigned to ${n}, who is neither an agent nor a person in the run`);
   for (const p of i.timetable) for (const z of p.open ?? []) if (!o.zones.includes(z)) out.push(`period ${p.name} opens ${z}, which is not a zone`);
   if (i.timetable.length && o.phased) out.push("a timetable is the run's phases: it is not combined with teach-skill, diffusion or a chain");

@@ -130,11 +130,11 @@ describe("a person under the run's bank and rules", () => {
     s.people.end();
   });
 
-  it("fences the zones for people to see, red corners for the first, and takes the fences down at the end", () => {
+  it("fences the zones for people to see, red corners for the first, and takes the fences down at the end", async () => {
     const s = setup();
     const yard = { name: "yard", x1: 30, z1: 0, x2: 34, z2: 4 };
     const built: Box[][] = [];
-    s.people.markZones([hall, yard], (boxes) => { built.push(boxes); return [`undo ${boxes[0].block}`]; }, () => 63);
+    await s.people.markZones([hall, yard], (boxes) => { built.push(boxes); return [`undo ${boxes[0].block}`]; }, () => 63);
     expect(built[0].filter((b) => b.block === "red_wool").map((b) => [b.x1, b.z1, b.y1, b.y2])).toEqual([[0, 0, 64, 65], [10, 0, 64, 65], [10, 10, 64, 65], [0, 10, 64, 65]]);
     expect(built[0].filter((b) => b.block === "oak_fence")).toHaveLength(16);
     expect(built[1].filter((b) => b.block === "lime_wool")).toHaveLength(4);
@@ -144,21 +144,21 @@ describe("a person under the run's bank and rules", () => {
     expect(s.sent.slice(-2)).toEqual(["undo lime_wool", "undo red_wool"]);
   });
 
-  it("says in !help, next to each zone's colour, the periods it is open in", () => {
+  it("says in !help, next to each zone's colour, the periods it is open in", async () => {
     const yard = { name: "yard", x1: 30, z1: 0, x2: 34, z2: 4 }, pond = { name: "pond", x1: 50, z1: 0, x2: 54, z2: 4 };
     const s = setup({ timetable: [{ name: "class", seconds: 60, open: ["hall"] }, { name: "lunch", seconds: 60, open: ["hall", "yard"] }, { name: "play", seconds: 60 }] });
-    s.people.markZones([hall, yard, pond], () => [], () => 63);
+    await s.people.markZones([hall, yard, pond], () => [], () => 63);
     s.people.command("Me", "!help");
     expect(s.told().at(-1)).toBe("[World] Places: hall (red corners, always open), yard (lime corners, open in lunch and play), pond (light blue corners, open in play).");
     const t = setup({ timetable: [{ name: "class", seconds: 60, open: ["hall"] }, { name: "break", seconds: 60, open: [] }] });
-    t.people.markZones([hall, yard], () => [], () => 63);
+    await t.people.markZones([hall, yard], () => [], () => 63);
     t.people.command("Me", "!help");
     expect(t.told().at(-1)).toBe("[World] Places: hall (red corners, open in class), yard (lime corners, never open).");
   });
 
-  it("leaves a zone it cannot fence unmarked and out of the places it tells", () => {
+  it("leaves a zone it cannot fence unmarked and out of the places it tells", async () => {
     const s = setup();
-    s.people.markZones([hall], () => { throw new Error("the block at 0 64 0 is not loaded"); }, () => 63);
+    await s.people.markZones([hall], () => { throw new Error("the block at 0 64 0 is not loaded"); }, () => 63);
     s.people.command("Me", "!help");
     expect(s.told().some((t) => t.startsWith("[World] Places"))).toBe(false);
     expect(s.events()).toContainEqual(expect.objectContaining({ type: "setup", command: "fence zone hall", output: expect.stringMatching(/not loaded/) }));

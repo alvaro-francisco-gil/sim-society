@@ -29,4 +29,6 @@ services:
       - "127.0.0.1:${MINECRAFT_RCON_PORT:-25575}:25575"
     volumes:
       - ${SIM_MINECRAFT_DATA:?run through pnpm mc:up}:/data
+      # The student kit, built by `pnpm mc:up`; the image copies /plugins into /data/plugins at each start.
+      - ${SIM_KIT_JAR:?run through pnpm mc:up}:/plugins/sim-kit.jar:ro
     restart: "no"

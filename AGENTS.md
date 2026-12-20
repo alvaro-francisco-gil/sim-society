@@ -33,9 +33,10 @@ Each decision opens with a `**Summary:**` / `**Binds:**` / `**Recheck:**` block;
 | `src/judge/` | **The frozen judge**: every reported number, computed from a run's log alone (`judge.json` per run, `pnpm sim judge <run>`) |
 | `src/generations/` | Learning in the weights: a generation's runs → a training set (replayed prompts, a selection rule) → a LoRA adapter the next generation thinks with; lineage in every manifest (`pnpm gen`, `docs/generations.md`) |
 | `train/` | The LoRA trainer (Python, uv): QLoRA on the base model, under the GPU lock (`pnpm gen train`) |
-| `src/sim/` | Scenario schema, the runner (one loop per agent, budgets), the Minecraft run and staging, the run log, run comparison, the CLI; people in a run (`humans.ts` records them, `people.ts` holds them to the bank and rules: `docs/playing-the-features.md`) |
+| `src/sim/` | Scenario schema, the runner (one loop per agent, budgets), the Minecraft run and staging, the run log, run comparison, the CLI; people in a run (`humans.ts` records them, `people.ts` holds them to the bank and rules, `kit.ts` drives their student kit: `docs/playing-the-features.md`) |
 | `scenarios/` | Scenario files. `hello-world.json`, `grove-commons.json` (GovSim's regrowing commons as a grove of trees), `teach-skill.json` (a teacher, three students, a dev skill) and `place-field`/`place-shed`/`place-hall`/`place-none.json` (one society in three buildings, and told nothing) are plumbing checks until an experiment record names them, as is `campus-life.json` (a teacher and eight students living three days on the campus: docs/playing-the-features.md); `rooms/` holds the names of a schematic's rooms (`docs/buildings.md`, "Rooms as places") |
 | `infra/minecraft/compose.yml` | The research server: Paper 1.21.1, localhost only (`docs/decisions/0004-paper-server.md`) |
+| `infra/minecraft/plugin/` | The student kit, our Paper plugin (Java 21, Maven): menus, compass, sidebar, boss bar and labels for people in a run, driven by `src/sim/kit.ts` over RCON; `pnpm mc:up` builds and mounts it |
 | `infra/minecraft/play.compose.yml` | The play world for Álvaro and friends: online mode, allow-list, playit.gg tunnel (`pnpm play:up`, `docs/playing.md`) |
 | `infra/models/serve-vllm.sh` | The model server; `VLLM_LORA` serves generations' adapters beside the base model |
 | `docs/knowledge/` | What the research believes and why: findings, directions, assumptions, the research map, the bibliography (`papers/`, `sota/`) |
@@ -125,14 +126,14 @@ standard). Stage explicit paths only.
 
 ## Setup
 
-    mise install
+    mise install                  # Node, pnpm, and Java 21 with Maven for the kit plugin
     pnpm install --frozen-lockfile
     cp .env.example .env          # set MINECRAFT_EULA=TRUE if you accept the Minecraft EULA
     pnpm typecheck && pnpm test
 
 The world and the model, when you want a live run:
 
-    pnpm mc:up                    # Paper server in Docker on 127.0.0.1:25565; first start downloads it
+    pnpm mc:up                    # Paper server in Docker on 127.0.0.1:25565 with the student kit (built by Maven); first start downloads it
     uv tool install --python 3.12 vllm    # once per machine (homelab records it)
     pnpm model:serve              # in its own terminal: Qwen3-4B AWQ on the GPU, port 8000; takes gpu.lock itself
     pnpm sim run scenarios/hello-world.json --backend openai

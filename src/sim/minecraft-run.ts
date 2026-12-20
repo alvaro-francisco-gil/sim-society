@@ -20,7 +20,7 @@ import { HumanRecorder } from "./humans.js";
 import { PeopleRules } from "./people.js";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { diffusionBriefs, diffusionSetup, homes } from "./diffusion.js";
-import { buildingRecord, placeAll, planBoxes, planZones, standingSpot, worldZones } from "../world/buildings.js";
+import { buildingRecord, namedRoomsOf, placeAll, planBoxes, planZones, standingSpot, worldZones } from "../world/buildings.js";
 import { forServer, putBack, raiseBoxes } from "../world/minecraft/buildings.js";
 
 export interface MinecraftRunOptions {
@@ -57,11 +57,21 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
 
   const bodies: MinecraftBody[] = [];
   let humans: HumanRecorder | undefined;
+  // A body the server drops ends the run: the rest would go on beside a body that no longer acts
+  // (three agents timed out during a slow campus build and the run went on, 2026-12-20).
+  let lost: Error | undefined, leaving = false, onLost = (_: Error) => {};
+  const alive = () => { if (lost) throw lost; };
   let buildings: Awaited<ReturnType<typeof raise>> | undefined;
   try {
     for (const a of scenario.agents) {
       bodies.push(await MinecraftBody.connect({ username: a.name, host: "127.0.0.1", port: Number(env("MINECRAFT_PORT", "25565")), version, t0 }));
       bodies.at(-1)!.hearing = scenario.hearing;
+      bodies.at(-1)!.bot.once("end", (reason) => {
+        if (leaving || lost) return;
+        lost = new Error(`${a.name} lost its connection to the server (${reason}): the run stops`);
+        log.event({ type: "setup", command: `connection ${a.name}`, output: lost.message });
+        onLost(lost);
+      });
       log.event({ type: "join", agent: a.name });
       await new Promise((r) => setTimeout(r, 500));
     }
@@ -82,12 +92,19 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     buildings = scenario.buildings ? await raise(scenario, center, bodies, log, version) : undefined;
     const zones = center ? worldZones(scenario.zones, center, (x, z) => groundY(bodies[0].bot, x, z), buildings?.placed ?? []) : [];
     // A building's walls mark its zone, and rooms are within walls: the rest are fenced for people to see.
-    if (people) markZones(people, zones.filter((z) => !z.boxes && !buildings?.placed.some((b) => b.name === z.name)), bodies[0].bot, log);
+    if (people) await markZones(people, zones.filter((z) => !z.boxes && !buildings?.placed.some((b) => b.name === z.name)), bodies[0].bot, log);
+    if (people) {
+      const placed = buildings?.placed ?? [];
+      people.setPlaces({ buildings: placed, homes: scenario.days?.homes ?? {}, rooms: new Map([...namedRoomsOf(placed)].map(([n, { room }]) => [n, room])) });
+    }
     const seasons = scenario.commons ? await startSeasons(scenario, center, bodies, log) : undefined;
     const phases = scenario.teach ? await teachPhases(scenario, center, bodies, log) : scenario.diffusion ? await diffusionPhases(scenario, center, bodies, log) : undefined;
+    alive();
     humans?.start();
     const beacons = scenario.beacons ? startBeacons(scenario, zones, bodies, log, o.seed, t0) : undefined;
-    const summaries = await runScenario({
+    const control = { removed: new Set<string>() };
+    const died = new Promise<never>((_, reject) => { onLost = (e) => { for (const b of bodies) control.removed.add(b.name); reject(e); }; });
+    const summaries = await Promise.race([died, runScenario({ control,
       scenario, scenarioSha256: o.scenarioSha256, backend: o.backend, agentBackends: o.agentBackends, bodies, log, runId, seed: o.seed, t0,
       world: { kind: "minecraft", version, worldSeed: env("MINECRAFT_SEED", "sim-society-0"), freshWorld: o.freshWorld, snapshot: o.snapshot, snapshotHash,
         ...(buildings ? { buildings: buildings.records } : {}) },
@@ -100,7 +117,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
         const body = bodies.find((b) => b.name === name);
         for (let i = 0; body && i < 30 && body.bot.entity.position.distanceTo(new Vec3(p.x + 0.5, p.y, p.z + 0.5)) > 1; i++) await sleep(100);
       },
-    });
+    })]);
     seasons?.end();
     beacons?.end();
     if (humans) {
@@ -115,6 +132,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     log.writeJson("analysis.json", analyzeRun(log.dir));
     return { runId, dir: log.dir, summaries };
   } finally {
+    leaving = true;
     humans?.end();
     for (const b of bodies) b.quit();
     buildings?.remove();
@@ -125,8 +143,8 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
  * Fences the zones for people to see, after the buildings (a building's walls already mark its zone), and
  * puts the fences' undo ahead of the buildings' in UNDO_FILE: taken down first, as people.end() does.
  */
-function markZones(people: PeopleRules, zones: Zone[], eye: Bot, log: RunLog): void {
-  people.markZones(zones, (boxes) => raiseBoxes(boxes, eye, rcon).undo, (x, z) => groundY(eye, x, z, true));
+async function markZones(people: PeopleRules, zones: Zone[], eye: Bot, log: RunLog): Promise<void> {
+  await people.markZones(zones, async (boxes) => (await raiseBoxes(boxes, eye, rcon)).undo, (x, z) => groundY(eye, x, z, true));
   if (!people.unmarkCommands.length) return;
   const file = join(log.dir, UNDO_FILE);
   writeFileSync(file, [...people.unmarkCommands, ...(existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : [])].join("\n") + "\n");
@@ -156,7 +174,7 @@ async function raise(scenario: Scenario, center: { x: number; z: number } | unde
   if (!b.build || !placed.length) return { placed, records, remove: () => {} };
   const held = (body: MinecraftBody) => body.bot.inventory.items().reduce<Record<string, number>>((m, it) => ({ ...m, [it.name]: (m[it.name] ?? 0) + it.count }), {});
   const before = new Map(bodies.map((body) => [body.name, held(body)]));
-  const { built, undo } = raiseBoxes(placed.flatMap(planBoxes), eye, rcon);
+  const { built, undo } = await raiseBoxes(placed.flatMap(planBoxes), eye, rcon);
   writeFileSync(join(log.dir, UNDO_FILE), undo.join("\n") + "\n");
   let removed = false;
   const remove = () => {
