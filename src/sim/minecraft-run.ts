@@ -154,6 +154,8 @@ async function raise(scenario: Scenario, center: { x: number; z: number } | unde
   const records = placed.map((p) => buildingRecord(p, b.build));
   log.event({ type: "world", buildings: records });
   if (!b.build || !placed.length) return { placed, records, remove: () => {} };
+  const held = (body: MinecraftBody) => body.bot.inventory.items().reduce<Record<string, number>>((m, it) => ({ ...m, [it.name]: (m[it.name] ?? 0) + it.count }), {});
+  const before = new Map(bodies.map((body) => [body.name, held(body)]));
   const { built, undo } = raiseBoxes(placed.flatMap(planBoxes), eye, rcon);
   writeFileSync(join(log.dir, UNDO_FILE), undo.join("\n") + "\n");
   let removed = false;
@@ -175,9 +177,13 @@ async function raise(scenario: Scenario, center: { x: number; z: number } | unde
   }
   await sleep(1500); // the clients receive the building
   // Its blocks going up are nothing anyone did: neither the chat they caused nor what they knocked loose
-  // (seeds from the grass a campus was raised over, picked up by the first walk across it, 2026-12-19).
+  // (seeds from the grass a campus was raised over, picked up where the agents stood, 2026-12-19).
   for (const body of bodies) body.forget();
   for (const p of placed) rcon(`kill @e[type=item,x=${p.x1 - 8},y=-64,z=${p.z1 - 8},dx=${p.x2 - p.x1 + 16},dy=384,dz=${p.z2 - p.z1 + 16}]`);
+  for (const body of bodies) for (const [item, n] of Object.entries(held(body))) {
+    const extra = n - (before.get(body.name)?.[item] ?? 0);
+    if (extra > 0) log.event({ type: "setup", command: `clear ${body.name} ${item} ${extra}`, output: rcon(`clear ${body.name} ${item} ${extra}`) });
+  }
   return { placed, records, remove };
 }
 

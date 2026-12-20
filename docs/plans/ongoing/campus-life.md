@@ -5,7 +5,13 @@
 **Next:** the UNIHelios conversion (step 1's legacy `.schematic` to `.schem`, so the great hall stands beside
 the campus), then retire this plan. Steps 1 to 5 are built and step 6's docs written with them
 (`docs/buildings.md`, `docs/institutions.md` "A timetable within days", `docs/playing-the-features.md` "Live
-on the campus", AGENTS.md); until UNIHelios comes, the hall is the campus's own `hall` (space 6-8)
+on the campus", AGENTS.md); until UNIHelios comes, the hall is the campus's own `hall` (space 6-8).
+Checked 2026-12-20 with plumbing runs (not experiments): walks into rooms succeed 108/108 in the text twin
+(scripted, 3 days), 36/36 in Minecraft (scripted, 1 day, the library 9/9), 134/146 and 97/112 with Qwen3-4B
+(text twin and Minecraft, 1 day each); every Qwen failure in Minecraft was a walk cut short by its period's end
+(a cross-campus walk, canteen to library, takes about 50 s of a 60 s period). If that matters, lengthen the
+periods or let a walk outlast its period; no room is unreachable (the library's failures were
+mineflayer-pathfinder's `goto()` settling on an empty partial path, fixed in `src/world/minecraft/body.ts`)
 
 **Goal.** Agents live on a downloaded university campus as their home: named rooms (classrooms, dorms, a
 library, a hall), a day with a rhythm (class, meals, study, free time, sleep), and the interactions the engine
