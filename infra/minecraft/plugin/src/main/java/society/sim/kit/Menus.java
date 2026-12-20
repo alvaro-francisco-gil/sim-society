@@ -30,7 +30,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
 
 /**
- * The student book's chest menus: actions (pay, shop, where is…, help, hiding the screen) and, with a team project,
+ * The student book's chest menus: actions (pay, shop, talk to one person, help, hiding the screen) and, with a team project,
  * its page and giving pieces to a teammate; what a person needs to know now is on the screen (Hud). A click that acts sends the `!` line a person could type; the engine
  * answers on the action bar, or in chat when it is long.
  */
@@ -40,10 +40,24 @@ final class Menus implements Listener {
 
   Menus(SimKit kit) { this.kit = kit; }
 
-  /** A chest menu: what each slot does when clicked. */
+  /**
+   * A chest menu: its buttons packed from the top-left corner in reading order, no gaps, in as many rows as they
+   * need (Álvaro, 2026-12-21); what each slot does when clicked.
+   */
   static final class Menu implements InventoryHolder {
+    static final int MAX = 54;
+    final String title;
+    final List<ItemStack> icons = new ArrayList<>();
     final Map<Integer, Consumer<Player>> actions = new HashMap<>();
     Inventory inv;
+    Menu(String title) { this.title = title; }
+    /** The next button; null onClick: shown, does nothing. Past a full chest it is left out. */
+    void add(ItemStack icon, Consumer<Player> onClick) {
+      if (icons.size() >= MAX) return;
+      if (onClick != null) actions.put(icons.size(), onClick);
+      icons.add(icon);
+    }
+    static int rows(int buttons) { return Math.max(1, Math.min(6, (buttons + 8) / 9)); }
     @Override public Inventory getInventory() { return inv; }
   }
 
@@ -65,20 +79,14 @@ final class Menus implements Listener {
   private static Component t(String s) { return Component.text(s); }
   private static Component title(String s, NamedTextColor c) { return Component.text(s, c); }
 
-  private Menu open(Player p, int rows, String title) {
-    Menu m = new Menu();
-    m.inv = Bukkit.createInventory(m, rows * 9, Component.text(title));
-    return m;
+  private void show(Player p, Menu m) {
+    m.inv = Bukkit.createInventory(m, Menu.rows(m.icons.size()) * 9, Component.text(m.title));
+    for (int i = 0; i < m.icons.size(); i++) m.inv.setItem(i, m.icons.get(i));
+    p.openInventory(m.inv);
   }
 
-  private void put(Menu m, int slot, ItemStack icon, Consumer<Player> onClick) {
-    m.inv.setItem(slot, icon);
-    if (onClick != null) m.actions.put(slot, onClick);
-  }
-
-  private void back(Menu m) {
-    put(m, m.inv.getSize() - 5, icon(Material.ARROW, t("Back"), List.of()), this::main);
-  }
+  /** The last button: back to the book. */
+  private void back(Menu m) { m.add(icon(Material.ARROW, t("Back"), List.of()), this::main); }
 
   /** Sends the line, closes the menu. */
   private Consumer<Player> send(String line) {
@@ -88,63 +96,102 @@ final class Menus implements Listener {
   // --- the menus
 
   void main(Player p) {
-    Menu m = open(p, 3, "Student book");
-    put(m, 10, icon(Material.GOLD_NUGGET, title("Pay someone", NamedTextColor.GOLD),
-      List.of(t("People within " + (int) kit.radius + " blocks of you"))), this::pay);
-    put(m, 12, icon(Material.EMERALD, title("Shop", NamedTextColor.GREEN),
-      List.of(t("What the World sells"))), this::shop);
-    put(m, 14, icon(Material.COMPASS, title("Where is…", NamedTextColor.AQUA),
-      List.of(t(kit.teleport ? "Go to a room at once" : "Point your compass to a room"))), this::whereIs);
-    put(m, 16, icon(Material.WRITABLE_BOOK, title("Help", NamedTextColor.WHITE),
-      List.of(t("The rules and the places, in chat"))), send("!help"));
+    Menu m = new Menu("Student book");
     SimKit.State s = kit.state(p.getName());
-    if (s.team != null) put(m, 4, icon(Material.CRAFTING_TABLE, title("My project", NamedTextColor.GREEN),
+    if (s.team != null) m.add(icon(Material.CRAFTING_TABLE, title("My project", NamedTextColor.GREEN),
       List.of(t(s.team), t("Who holds which piece, what is next;"), t("give your pieces to a teammate"))), this::project);
-    put(m, 22, icon(Material.SPYGLASS, title("Hide or show the screen", NamedTextColor.GRAY),
-      List.of(t("The schedule on the left and your profile"), t("on the right; typing /hud does the same"))), x -> { x.closeInventory(); kit.hud.toggle(x); });
-    p.openInventory(m.inv);
+    String with = kit.talkingTo.get(p.getName());
+    if (with == null) m.add(icon(Material.FEATHER, title("Talk to…", NamedTextColor.LIGHT_PURPLE),
+      List.of(t("One person near you: what you type"), t("then goes to them only"))), this::talkWho);
+    else m.add(icon(Material.BELL, title("Talk to everyone", NamedTextColor.WHITE),
+      List.of(t("You talk to " + with + " now;"), t("typing /all does the same"))), x -> { x.closeInventory(); kit.endTalk(x, "Talking to " + with + " ended"); });
+    m.add(icon(Material.GOLD_NUGGET, title("Pay someone", NamedTextColor.GOLD),
+      List.of(t("People within " + (int) kit.radius + " blocks of you"))), this::pay);
+    m.add(icon(Material.EMERALD, title("Shop", NamedTextColor.GREEN), List.of(t("What the World sells"))), this::shop);
+    m.add(icon(Material.NAME_TAG, title("My role", NamedTextColor.LIGHT_PURPLE),
+      List.of(t("Your role and what it may do now, in chat"))), send("!role"));
+    m.add(icon(Material.WRITABLE_BOOK, title("Help", NamedTextColor.WHITE),
+      List.of(t("How to play, the rules and the places, in chat;"), t("right-click the compass to point it to a room"))), send("!help"));
+    m.add(icon(Material.SPYGLASS, title("Hide or show the screen", NamedTextColor.GRAY),
+      List.of(t("Your schedule and your profile;"), t("typing /hud does the same"))), x -> { x.closeInventory(); kit.hud.toggle(x); });
+    show(p, m);
+  }
+
+  /** Everyone within talking distance, nearest first: a click and what you type goes to them only. */
+  void talkWho(Player p) {
+    Menu m = new Menu("Talk to whom?");
+    List<Player> near = near(p, SimKit.TALK_BLOCKS);
+    if (near.isEmpty()) m.add(icon(Material.BARRIER, title("Nobody is near enough", NamedTextColor.RED),
+      List.of(t("Walk within " + (int) SimKit.TALK_BLOCKS + " blocks of someone"))), null);
+    for (int i = 0; i < Math.min(near.size(), 45); i++) {
+      Player o = near.get(i);
+      m.add(head(o, "Talk to " + o.getName(), Math.round(o.getLocation().distance(p.getLocation())) + " blocks away"), x -> { x.closeInventory(); kit.talk(x, o.getName()); });
+    }
+    back(m);
+    show(p, m);
+  }
+
+  /** Right-clicked with the book: talk to them, pay them, or give them your project pieces. */
+  void someone(Player p, Player o) {
+    String n = o.getName();
+    Menu m = new Menu(n);
+    m.add(icon(Material.WRITABLE_BOOK, title("Talk to " + n, NamedTextColor.LIGHT_PURPLE),
+      List.of(t("What you type goes to " + n + " only,"), t("until /all or you walk away"))), x -> { x.closeInventory(); kit.talk(x, n); });
+    m.add(icon(Material.GOLD_NUGGET, title("Pay " + n, NamedTextColor.GOLD), List.of(t("Choose how much"))), x -> amount(x, n));
+    m.add(icon(Material.CRAFTING_TABLE, title("Give to " + n, NamedTextColor.GREEN),
+      List.of(t("Every piece of the project you hold"))), send("!give " + n));
+    show(p, m);
+  }
+
+  private List<Player> near(Player p, double blocks) {
+    Location me = p.getLocation();
+    List<Player> out = new ArrayList<>();
+    for (Player o : Bukkit.getOnlinePlayers())
+      if (o != p && o.getWorld() == p.getWorld() && o.getGameMode() != GameMode.SPECTATOR && o.getLocation().distance(me) <= blocks) out.add(o);
+    out.sort(Comparator.comparingDouble(o -> o.getLocation().distance(me)));
+    return out;
+  }
+
+  private static ItemStack head(Player o, String name, String lore) {
+    ItemStack head = icon(Material.PLAYER_HEAD, title(name, NamedTextColor.GOLD), List.of(t(lore)));
+    SkullMeta sm = (SkullMeta) head.getItemMeta();
+    sm.setOwningPlayer(o);
+    head.setItemMeta(sm);
+    return head;
   }
 
   /** Everyone within the pay radius, nearest first. */
   void pay(Player p) {
     Location me = p.getLocation();
-    List<Player> near = new ArrayList<>();
-    for (Player o : Bukkit.getOnlinePlayers())
-      if (o != p && o.getWorld() == p.getWorld() && o.getGameMode() != GameMode.SPECTATOR && o.getLocation().distance(me) <= kit.radius) near.add(o);
-    near.sort(Comparator.comparingDouble(o -> o.getLocation().distance(me)));
-    Menu m = open(p, 6, "Pay whom?");
-    if (near.isEmpty()) put(m, 22, icon(Material.BARRIER, title("Nobody is near enough", NamedTextColor.RED),
+    List<Player> near = near(p, kit.radius);
+    Menu m = new Menu("Pay whom?");
+    if (near.isEmpty()) m.add(icon(Material.BARRIER, title("Nobody is near enough", NamedTextColor.RED),
       List.of(t("Walk within " + (int) kit.radius + " blocks of someone"), t("or right-click them with the book"))), null);
     for (int i = 0; i < Math.min(near.size(), 45); i++) {
       Player o = near.get(i);
-      ItemStack head = icon(Material.PLAYER_HEAD, title(o.getName(), NamedTextColor.GOLD),
-        List.of(t(Math.round(o.getLocation().distance(me)) + " blocks away")));
-      SkullMeta sm = (SkullMeta) head.getItemMeta();
-      sm.setOwningPlayer(o);
-      head.setItemMeta(sm);
-      put(m, i, head, x -> amount(x, o.getName()));
+      m.add(head(o, o.getName(), Math.round(o.getLocation().distance(me)) + " blocks away"), x -> amount(x, o.getName()));
     }
     back(m);
-    p.openInventory(m.inv);
+    show(p, m);
   }
 
   /** The team project's page, and a teammate's head to click to give them your pieces. */
   void project(Player p) {
     SimKit.State s = kit.state(p.getName());
-    Menu m = open(p, 3, "My project");
+    Menu m = new Menu("My project");
     List<Component> page = new ArrayList<>();
     for (String line : s.project) for (String part : wrap(line, 40)) page.add(t(part));
-    put(m, 4, icon(Material.WRITABLE_BOOK, title(s.team == null ? "No team" : s.team, NamedTextColor.GREEN), page), null);
+    m.add(icon(Material.WRITABLE_BOOK, title(s.team == null ? "No team" : s.team, NamedTextColor.GREEN), page), null);
     for (int i = 0; i < Math.min(s.mates.size(), 7); i++) {
       String mate = s.mates.get(i);
       ItemStack head = icon(Material.PLAYER_HEAD, title("Give your pieces to " + mate, NamedTextColor.GOLD),
         List.of(t("Every piece of the project you hold,"), t("if " + mate + " is within " + (int) kit.radius + " blocks")));
       Player o = Bukkit.getPlayerExact(mate);
       if (o != null) { SkullMeta sm = (SkullMeta) head.getItemMeta(); sm.setOwningPlayer(o); head.setItemMeta(sm); }
-      put(m, 10 + i, head, send("!give " + mate));
+      m.add(head, send("!give " + mate));
     }
     back(m);
-    p.openInventory(m.inv);
+    show(p, m);
   }
 
   /** A line cut at spaces into pieces of at most `width` characters, for an icon's lore. */
@@ -161,41 +208,42 @@ final class Menus implements Listener {
   }
 
   void amount(Player p, String to) {
-    Menu m = open(p, 3, "Pay " + to + " how much?");
+    Menu m = new Menu("Pay " + to + " how much?");
     for (int i = 0; i < AMOUNTS.length; i++) {
       int n = AMOUNTS[i];
       ItemStack it = icon(Material.GOLD_NUGGET, title(n + " " + kit.currency, NamedTextColor.GOLD), List.of(t("Pay " + to + " " + n + " " + kit.currency)));
       it.setAmount(n);
-      put(m, 11 + i, it, send("!pay " + to + " " + n));
+      m.add(it, send("!pay " + to + " " + n));
     }
     back(m);
-    p.openInventory(m.inv);
+    show(p, m);
   }
 
   void shop(Player p) {
-    Menu m = open(p, 3, "Shop");
-    if (kit.shop.isEmpty()) put(m, 13, icon(Material.BARRIER, title("Nothing is for sale here", NamedTextColor.RED), List.of()), null);
-    int i = 10;
+    Menu m = new Menu("Shop");
+    if (kit.shop.isEmpty()) m.add(icon(Material.BARRIER, title("Nothing is for sale here", NamedTextColor.RED), List.of()), null);
     for (var e : kit.shop.entrySet())
-      put(m, i++, icon(Material.PAPER, title(words(e.getKey()), NamedTextColor.GREEN),
+      m.add(icon(Material.PAPER, title(words(e.getKey()), NamedTextColor.GREEN),
         List.of(t(e.getValue() + " " + kit.currency), t("Click to buy"))), send("!buy " + e.getKey()));
     back(m);
-    p.openInventory(m.inv);
+    show(p, m);
   }
 
+  /** The compass's menu, right-clicked: every room, a click points the compass (and its trail) there until the next period. */
   void whereIs(Player p) {
-    Menu m = open(p, 6, "Where is…");
-    if (kit.rooms.isEmpty()) put(m, 22, icon(Material.BARRIER, title("No named rooms in this run", NamedTextColor.RED), List.of()), null);
+    Menu m = new Menu("Where is…");
+    if (kit.rooms.isEmpty()) m.add(icon(Material.BARRIER, title("No named rooms in this run", NamedTextColor.RED), List.of()), null);
     List<SimKit.Room> rooms = new ArrayList<>(kit.rooms.values());
     rooms.sort(Comparator.comparing(SimKit.Room::name));
     for (int i = 0; i < Math.min(rooms.size(), 45); i++) {
       SimKit.Room r = rooms.get(i);
       List<Component> lore = new ArrayList<>(List.of(t(directions(p, r))));
       if (!r.storey().equals("-")) lore.add(t("floor " + r.storey()));
-      put(m, i, icon(roomIcon(r.name()), title(words(r.name()), NamedTextColor.AQUA), lore), send("!goto " + r.name()));
+      m.add(icon(roomIcon(r.name()), title(words(r.name()), NamedTextColor.AQUA), lore), send("!goto " + r.name()));
     }
-    back(m);
-    p.openInventory(m.inv);
+    m.add(icon(Material.CLOCK, title("Back to my period", NamedTextColor.YELLOW),
+      List.of(t("The compass points where your period is"), t("again (your dorm at night)"))), send("!goto"));
+    show(p, m);
   }
 
   private static String directions(Player p, SimKit.Room r) {
@@ -228,19 +276,21 @@ final class Menus implements Listener {
     if (k.equals("book")) main(e.getPlayer());
     else {
       SimKit.Room r = kit.target(e.getPlayer().getName());
+      whereIs(e.getPlayer());
       e.getPlayer().sendActionBar(Component.text(r == null
         ? "Your compass points nowhere now: go where you like."
         : "Your compass points to " + words(r.name()) + ": " + directions(e.getPlayer(), r) + (r.storey().equals("-") ? "" : ", floor " + r.storey()) + ".", NamedTextColor.AQUA));
     }
   }
 
-  /** Right-click someone with the book: pay them. */
+  /** Right-click someone with the book: talk to them, pay them, give them your pieces; again while talking to them, stop. */
   @EventHandler
   public void onUseOn(PlayerInteractEntityEvent e) {
     if (e.getHand() != EquipmentSlot.HAND || !kit.isPerson(e.getPlayer()) || !(e.getRightClicked() instanceof Player o)) return;
     if (!"book".equals(kit.hud.kindOf(e.getPlayer().getInventory().getItemInMainHand()))) return;
     e.setCancelled(true);
-    amount(e.getPlayer(), o.getName());
+    if (o.getName().equals(kit.talkingTo.get(e.getPlayer().getName()))) kit.endTalk(e.getPlayer(), "Talking to " + o.getName() + " ended");
+    else someone(e.getPlayer(), o);
   }
 
   @EventHandler

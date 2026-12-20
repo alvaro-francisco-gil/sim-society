@@ -25,6 +25,7 @@ import { diffusionBriefs, diffusionSetup, homes } from "./diffusion.js";
 import { type PlacedRoom, buildingRecord, namedRoomsOf, placeAll, planBoxes, planZones, standingSpot, worldZones } from "../world/buildings.js";
 import { forServer, putBack, raiseBoxes } from "../world/minecraft/buildings.js";
 import { routesFor } from "../world/minecraft/routes.js";
+import { outfitCommands } from "../world/minecraft/outfit.js";
 import { allowListCommands, gatewayDown, gatewayUp, isBedrock, parseAllowList, xboxSignIn } from "../world/minecraft/gateway.js";
 
 export interface MinecraftRunOptions {
@@ -67,6 +68,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   const alive = () => { if (lost) throw lost; };
   let buildings: Awaited<ReturnType<typeof raise>> | undefined;
   const switchPeople = scenario.humans.filter(isBedrock);
+  const dressed = new Set<string>();
   try {
     await openGateway(scenario, switchPeople, log);
     for (const a of scenario.agents) {
@@ -129,7 +131,10 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       scenario, scenarioSha256: o.scenarioSha256, backend: o.backend, agentBackends: o.agentBackends, bodies, log, runId, seed: o.seed, t0,
       world: { kind: "minecraft", version, worldSeed: env("MINECRAFT_SEED", "sim-society-0"), freshWorld: o.freshWorld, snapshot: o.snapshot, snapshotHash,
         ...(buildings ? { buildings: buildings.records } : {}) },
-      phases, announce, people,
+      phases, people,
+      // The schedule's lines reach everyone but people who see it on the kit's panels (Álvaro, 2026-12-21).
+      announce: (text, kind) => { if (!(kind === "schedule" && people?.announceSchedule(worldText(text)))) announce(text); },
+      dress: (name, outfit) => { for (const c of outfitCommands(name, outfit)) rcon(c); dressed.add(name); },
       zones,
       buildings: scenario.buildings?.describe ? buildings?.placed : undefined,
       moveTo: async (name, p) => {
@@ -159,6 +164,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     return { runId, dir: log.dir, summaries };
   } finally {
     leaving = true;
+    for (const n of dressed) for (const c of outfitCommands(n)) try { rcon(c); } catch { /* gone */ }
     humans?.end();
     for (const b of bodies) b.quit();
     buildings?.remove();
@@ -319,8 +325,10 @@ async function raise(scenario: Scenario, center: { x: number; z: number } | unde
   return { placed, records, remove };
 }
 
+/** A World line as tellraw carries it: double quotes become single ones. */
+const worldText = (text: string): string => text.replace(/"/g, "'");
 /** The world says something in chat; agents hear it as from "World". */
-const announce = (text: string): void => { rcon(`tellraw @a {"text":"[World] ${text.replace(/"/g, "'")}"}`); };
+const announce = (text: string): void => { rcon(`tellraw @a {"text":"[World] ${worldText(text)}"}`); };
 
 /** Builds the grove and runs its seasons: regrowth and an announcement at each boundary. */
 async function startSeasons(scenario: Scenario, center: { x: number; z: number } | undefined, bodies: MinecraftBody[], log: RunLog) {

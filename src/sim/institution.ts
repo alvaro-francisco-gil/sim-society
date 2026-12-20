@@ -66,6 +66,14 @@ export const Institution = z.object({
   }).default({ assigned: {}, default: "member", describe: {} }),
   /** The role a hierarchy answers to. */
   lead: RoleName.default("teacher"),
+  /** What each role wears, as leather armour dyed these colours (0xRRGGBB), so people tell the teacher at a glance:
+   *  put on as the run starts and taken off as it ends, in Minecraft only. An agent's inventory never lists armour. */
+  outfits: z.record(RoleName, z.object({
+    head: z.number().int().min(0).max(0xffffff).optional(),
+    chest: z.number().int().min(0).max(0xffffff).optional(),
+    legs: z.number().int().min(0).max(0xffffff).optional(),
+    feet: z.number().int().min(0).max(0xffffff).optional(),
+  })).default({}),
   /** Who may speak to whom, outside any period that sets its own. */
   speech: Speech.default("flat"),
   /** The actions on offer by role, outside any period that sets its own. */
@@ -79,6 +87,7 @@ export const Institution = z.object({
   passing: z.number().int().min(0).default(0),
 });
 export type Institution = z.infer<typeof Institution>;
+export type Outfit = Institution["outfits"][string];
 
 /** What an institution needs from the rest of its scenario. */
 export function institutionProblems(i: Institution, o: { agents: string[]; humans?: string[]; zones: string[]; phased: boolean; days?: boolean; budgetSeconds: number; rooms?: () => string[] }): string[] {
@@ -142,6 +151,15 @@ export class InstitutionRules {
   }
 
   speech(): Speech { return this.period?.speech ?? this.inst.speech; }
+
+  /** Who one may speak to now, in a few words for a person's screen ("Talk: free"), from the rule briefFor tells. */
+  talkWords(agent: string): string {
+    const role = this.roleOf(agent), sp = this.speech();
+    if (sp === "flat") return "free";
+    if (sp === "hierarchical") return role === this.inst.lead ? "everyone" : `whisper to ${this.inst.lead} only`;
+    const may = sp.whitelist[role] ?? [];
+    return may.includes("all") ? "everyone" : may.length ? `whisper to ${may.join(", ")} only` : "silence";
+  }
 
   /** What the agent is told about the institution: its role, the role's description, the period. */
   briefFor(agent: string): string {

@@ -49,7 +49,10 @@ moment the last one ends, with no time to move.
    stretch or around another body in its way; the trail uses the same routes. Fixes the stuck agent outside
    dorm 4. Check: Qwen walking, with the presentation day, at least 8 of 9 in every period's room, the hall and
    the library included (Álvaro's pick 2026-12-20: walking, not teleport, on the campus).
-9. **What Álvaro asked for while playing, 2026-12-21** (run 20261220-235… with the project). One PR, in progress:
+9. **What Álvaro asked for while playing, 2026-12-21** (run 20261220-235… with the project). Built in one PR
+   (docs/playing-the-features.md, "The kit"); waits for him to try it. His words on step 1's screen: "the left
+   details in the schedule should be moved more to the left and up, not that much of a center of the screen",
+   "same for my profile, should be top right corner".
    - The schedule panel in the top-left corner and the profile in the top-right one, drawn like the schedule because
      the vanilla sidebar cannot move. `/hud left|right <px>` is remembered per person across runs.
    - Chat coloured by who speaks: teacher gold `[Teacher]`, team green `[Team]`, other students white, whispers to

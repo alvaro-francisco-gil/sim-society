@@ -17,6 +17,7 @@ same in the text twin and in Minecraft. The judge does not read it.
     "describe": { "teacher": "You teach the others.", "student": "You are here to learn." }
   },
   "lead": "teacher",
+  "outfits": { "teacher": { "chest": 5978665, "legs": 3026486, "feet": 1973019 } },
   "speech": "flat",
   "actions": { "student": ["say", "whisper", "wait"], "*": ["say", "whisper", "go_to", "wait"] },
   "timetable": [
@@ -32,6 +33,9 @@ same in the text twin and in Minecraft. The judge does not read it.
   named by `trait` (src/sim/population.ts); its own answer to `chosen`, asked of every agent still
   without one before anyone acts; else `default`. Each agent is told its role and the role's
   `describe` line in its prompt.
+- **Outfits by role** (`outfits`, Minecraft only): leather armour dyed these colours (0xRRGGBB as a number;
+  `head`, `chest`, `legs`, `feet`, each optional), put on everyone of the role once roles are set and taken off
+  as the run ends, so people tell the teacher at a glance. An agent's observed inventory never lists armour.
 - **Actions by role.** `actions` maps a role (or `"*"` for the others) to the actions it is offered.
   A period's own `actions` win while it lasts; a period without them goes back to the institution's,
   then to the scenario's. An action outside the list is refused if the model answers with it anyway.
