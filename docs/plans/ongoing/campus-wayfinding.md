@@ -2,7 +2,7 @@
 
 **Priority:** high (Álvaro, 2026-12-20)
 **Gate:** none
-**Next:** Álvaro tries it on the campus (all steps built; live checks 2026-12-20: Qwen reaches classroom 1 and the canteen 8 of 9, the hall and the library still 4-6 of 9, walks upstairs running out of time; with `travel: teleport` 9 of 9 everywhere)
+**Next:** step 8, while Álvaro tries steps 1–7 on the campus (live checks 2026-12-20: Qwen reaches classroom 1 and the canteen 8 of 9, the hall and the library still 4-6 of 9, walks upstairs running out of time; with `travel: teleport` 9 of 9 everywhere)
 
 **Goal.** A person and the agents on the campus know where things are and reach each period's room on time,
 while the walk between rooms stays part of daily life. Álvaro tried the student kit on 2026-12-20: "as a human i
@@ -43,3 +43,9 @@ moment the last one ends, with no time to move.
    numbers above. Tests only: no record, no finding.
 7. **Docs.** `docs/playing-the-features.md` (the screen, `/hud`, the trail, the bell, day 0), and the settings in
    the docs that describe days and institutions.
+8. **Routes worked out before the run.** The campus does not change during a run, so the walking routes between
+   named rooms, dorms included, are computed once after the build (the same movement rules the bodies use) and
+   cached by the build's sha256 in `SIM_HOME`. A body follows the cached route, searching only for the last
+   stretch or around another body in its way; the trail uses the same routes. Fixes the stuck agent outside
+   dorm 4. Check: Qwen walking, with the presentation day, at least 8 of 9 in every period's room, the hall and
+   the library included (Álvaro's pick 2026-12-20: walking, not teleport, on the campus).
