@@ -83,7 +83,7 @@ export const Scenario = z.object({
   })).min(1),
   /** People who join with a real Minecraft client (Minecraft only): the run waits for them, places
    *  them with the agents, and logs them like agents, marked human (src/sim/humans.ts). */
-  humans: z.array(z.string().regex(/^[A-Za-z0-9_]{3,16}$/, "a Minecraft username: 3-16 letters, digits or _")).default([]),
+  humans: z.array(z.string().regex(/^([A-Za-z0-9_]{3,16}|\.[A-Za-z0-9_]{1,15})$/, "a Minecraft username (3-16 letters, digits or _), or a Switch player's: . and their gamertag, spaces as _, 16 in all")).default([]),
   /** How long the run waits for every person to join before it gives up. */
   humanJoinSeconds: z.number().int().min(1).default(300),
   /** Agents that differ, drawn with a seed (src/sim/population.ts): traits added to every agent,

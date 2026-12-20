@@ -37,6 +37,7 @@ Each decision opens with a `**Summary:**` / `**Binds:**` / `**Recheck:**` block;
 | `scenarios/` | Scenario files. `hello-world.json`, `grove-commons.json` (GovSim's regrowing commons as a grove of trees), `teach-skill.json` (a teacher, three students, a dev skill) and `place-field`/`place-shed`/`place-hall`/`place-none.json` (one society in three buildings, and told nothing) are plumbing checks until an experiment record names them, as is `campus-life.json` (a teacher and eight students living three days on the campus: docs/playing-the-features.md); `rooms/` holds the names of a schematic's rooms (`docs/buildings.md`, "Rooms as places") |
 | `infra/minecraft/compose.yml` | The research server: Paper 1.21.1, localhost only (`docs/decisions/0004-paper-server.md`) |
 | `infra/minecraft/plugin/` | The student kit, our Paper plugin (Java 21, Maven): menus, compass, sidebar, boss bar and labels for people in a run, driven by `src/sim/kit.ts` over RCON; `pnpm mc:up` builds and mounts it |
+| `infra/minecraft/gateway.compose.yml` | The gateway: a Switch player joins a run on the research server through it (Velocity, Geyser), up only during that run (`docs/playing-the-features.md`, "From a Nintendo Switch") |
 | `infra/minecraft/play.compose.yml` | The play world for Álvaro and friends: online mode, allow-list, playit.gg tunnel (`pnpm play:up`, `docs/playing.md`) |
 | `infra/models/serve-vllm.sh` | The model server; `VLLM_LORA` serves generations' adapters beside the base model |
 | `docs/knowledge/` | What the research believes and why: findings, directions, assumptions, the research map, the bibliography (`papers/`, `sota/`) |
@@ -76,9 +77,12 @@ models vLLM serves and the RAM free.
 - **The Claude backend is for checking that pieces fit, never for results.** It bills
   Álvaro's subscription, ignores seed and temperature, and is not an open model.
 - **The research server stays on localhost.** Agents join in offline mode, so anyone who
-  reaches the port can join as anyone. The play world (`infra/minecraft/play.compose.yml`) is
-  the only server that faces the internet, through playit.gg: it checks real Minecraft accounts
-  and admits only `PLAY_PLAYERS`, and no agent joins it (Álvaro, 2026-12-08).
+  reaches the port can join as anyone. People from elsewhere reach it only through the gateway
+  (`infra/minecraft/gateway.compose.yml`), which checks every account and is up only during a run
+  with a Switch player in it, while the server's allow-list holds only that run's names (step 2 of
+  `docs/plans/ongoing/people-play-the-features.md`, Álvaro 2026-12-08 and 2026-12-20). The play world
+  (`infra/minecraft/play.compose.yml`) is the only server that faces the internet, through playit.gg:
+  it checks real Minecraft accounts and admits only `PLAY_PLAYERS`, and no agent joins it (Álvaro, 2026-12-08).
 - `MINECRAFT_EULA=TRUE` is Álvaro's acceptance (2026-12-02); it lives in his `.env`, which
   is never committed and which agents do not read.
 

@@ -4,8 +4,8 @@ A person in a run (`"humans": ["YourName"]`, docs/watching.md) lives under the s
 as the agents: a balance, pay and the shop (docs/economy.md), a role, speech rules, closed zones and
 the timetable (docs/institutions.md). It is the same engine code the agents go through: what you do in
 your client becomes the action an agent would send, and is checked, refused and logged the same way
-(`src/sim/people.ts`). On this PC only for now; friends come with step 2 of
-`docs/plans/ongoing/people-play-the-features.md`.
+(`src/sim/people.ts`). On this PC, or from a Nintendo Switch at home (below); friends from elsewhere come
+with the rest of step 2 of `docs/plans/ongoing/people-play-the-features.md`.
 
 You play with a **student kit**, as on the popular Minecraft servers: what you need to know now on the
 screen (your profile on the right, the day's schedule on the left), a book for what you do, a compass that
@@ -137,6 +137,31 @@ to point to; the fences below show the places.
 
 `pnpm mc:up`, then `pnpm sim run scenarios/play-features.json --backend openai` (or `--backend scripted`),
 then join `localhost` as above.
+
+## From a Nintendo Switch
+
+A person on a Switch plays a run like anyone else, with the agents. Name them in `humans` as Floodgate names
+them: a `.` before their gamertag, spaces as `_`, 16 characters in all (`.YourGamertag`). Such a name opens the
+**gateway** for the run (`infra/minecraft/gateway.compose.yml`, `src/world/minecraft/gateway.ts`): a Velocity
+proxy with Geyser, so Bedrock speaks to the research server, and the play world's Xbox broadcaster, so the run
+shows in the Switch's Friends tab. The research server itself is unchanged and stays on localhost; while the
+gateway is up it admits only the run's agents and people (its allow-list), and when the run ends the gateway
+stops and the allow-list is lifted. The first opening downloads it (about a minute); then about 15 seconds.
+
+Once: everything the play world needs for a Switch (docs/playing.md, "From a Nintendo Switch": the world's own
+Microsoft account, signed in once, which the gateway shares, the firewall rule, the Switch signed in to a
+*different* Microsoft account that is friends with the world's). The play world must be down (`pnpm play:down`):
+both use the same port and account.
+
+Each time, the village with you on the Switch:
+
+    pnpm sim run scenarios/play-features.json --backend openai --set 'humans=[".YourGamertag"]' --set institution.roles.assigned.POWERVARO=null
+
+Then on the Switch: Minecraft → Play → Friends → the world, under Joinable Friends. The run waits 5 minutes.
+
+What differs from a computer: the kit's resource pack does not reach Bedrock, so the schedule is the sidebar's
+`Now` line only; chat buttons (`!help`, `!shop`) cannot be clicked, so type the commands; the book's menus,
+the compass, the boss bar and titles come through Geyser. The Switch likely needs Nintendo Switch Online.
 
 ## The rules, as they hold for you
 

@@ -2,7 +2,7 @@
 
 **Priority:** high (Álvaro's next step after the play world, 2026-12-08)
 **Gate:** none
-**Next:** step 2 (friends through a proxy), after Álvaro has tried step 1 (built: docs/playing-the-features.md)
+**Next:** step 2's Switch part is built and waits for Álvaro's try from the Switch; then Java friends through the tunnel
 
 **Goal.** What we design for agents is playable by people with an ordinary Minecraft client:
 a person has a balance, pays, buys, holds a role, is bound by a zone or a timetable, exactly as
@@ -54,6 +54,13 @@ localhost behind it, and while a game is open the engine sets its allow-list to 
 agents and people. Default skins (offline UUIDs). This rewrites the hard stop "the research server
 stays on localhost" to "reached only through the account-checking proxy, during a game": Álvaro's
 word on it is given with this plan's approval; AGENTS.md changes in step 2's PR.
+
+**Built first, 2026-12-20: Álvaro's Switch at home** (his picks: the Switch before friends, the play world's
+Xbox account shared, the village to test). The proxy carries Geyser, Floodgate and ViaVersion (the research
+server stays untouched), and the run itself opens it: a person named with Floodgate's `.` prefix brings the
+gateway up and the allow-list on for the run's names, and both go when the run ends. Its Java port is on
+localhost only. Left for friends: the tunnel pointed at the gateway, and an allow-list check at the gateway
+so a Java account named like an agent cannot take its place.
 
 ## Logging people
 
