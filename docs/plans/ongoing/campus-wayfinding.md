@@ -2,7 +2,7 @@
 
 **Priority:** high (Álvaro, 2026-12-20)
 **Gate:** none
-**Next:** step 8, while Álvaro tries steps 1–7 on the campus (live checks 2026-12-20: Qwen reaches classroom 1 and the canteen 8 of 9, the hall and the library still 4-6 of 9, walks upstairs running out of time; with `travel: teleport` 9 of 9 everywhere)
+**Next:** Álvaro tries steps 1–8 on the campus. Step 8 is built (routes guide every walk to a room, no corner-cutting step; `pnpm sim arrivals <run>`); live 2026-12-20, Qwen walking with the presentation day, 3 days: classroom 1 27/27, hall 27/27, library 27/27, canteen 22/27 (7 and 6 of 9 at two lunches: agents talking just outside it and leaving early for the hall, no walk to it failed). Before step 8: 24, 23, 15 and 13 of 27. Left: a person can still climb onto the stair counter on floor 2 (schematic x 54 z 13) and get stuck; the canteen's misses are the agents' choices, not the walking.
 
 **Goal.** A person and the agents on the campus know where things are and reach each period's room on time,
 while the walk between rooms stays part of daily life. Álvaro tried the student kit on 2026-12-20: "as a human i
