@@ -72,8 +72,14 @@ The Switch (Bedrock 1.26.71, NetherNet) fails with "Door", InitialConnection-115
   broadcaster, even after restarting Minecraft. Suspect: a same-LAN client tries NetherNet LAN discovery
   (UDP 7551), which Geyser does not serve yet (GeyserMC/Geyser#6853); the firewall would also drop it.
 - The firewall logged no blocked unicast packet from the Switch during any try.
-Next: Geyser `nethernet-debug` on, a try with the PC off the `varoxd` hotspot (its four interfaces all become
-ICE candidates; set `bedrock.signaling.advertise-addresses`), and watch #6853. A run stopped with a signal while
+Found upstream the next day (2026-12-21): consoles on Bedrock 26.70 fail the same way against self-hosted Geyser,
+with our exact setup (Geyser built-in HTTP signaling, MCXboxBroadcast build 167): a PS5 gets "Door",
+InitialConnection-115 through MCXboxBroadcast and BedrockTogether alike, and its packet capture shows a parallel TLS
+ClientHello that plain-HTTP signaling refuses (GeyserMC/Geyser#6973, open). BedrockConnect's console route broke for
+Switch on 26.70 with the same code (Pugmatt/BedrockConnect#746, "unexpected breaking changes"). Mojang's console
+update, not this network; wait for a fixed Geyser or MCXboxBroadcast build, then try again. Worth trying meanwhile: Geyser `nethernet-debug` on, the PC off the `varoxd` hotspot (its four
+interfaces all become ICE candidates; set `bedrock.signaling.advertise-addresses`), and HTTPS signaling with a
+trusted certificate (geysermc.org/wiki/geyser/nethernet-https), the one difference #6973 points at; watch #6853 too. A run stopped with a signal while
 waiting for a person left the gateway up and the allow-list on (closed by hand); the run must close them on
 SIGINT too.
 
