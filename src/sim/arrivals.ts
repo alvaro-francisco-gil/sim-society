@@ -1,0 +1,57 @@
+/**
+ * Who reached each period's room (`pnpm sim arrivals <run>`): an agent counts for a period if any of its
+ * observations during it places it in that period's room, and its arrival is the first such one, in seconds
+ * from the period's start. People are left out. A check of the campus's wayfinding, not the judge.
+ */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { nameWords } from "../world/buildings.js";
+import type { RunEvent } from "./log.js";
+
+export interface PeriodArrivals { phase: string; room: string; agents: number; arrived: number; seconds: number[] }
+
+interface Manifest { scenario: { agents: { name: string }[]; institution?: { timetable: { name: string; room?: string }[] } } }
+
+export function arrivals(events: readonly RunEvent[], manifest: Manifest): PeriodArrivals[] {
+  const rooms = new Map((manifest.scenario.institution?.timetable ?? []).flatMap((p) => p.room ? [[p.name, p.room] as const] : []));
+  const agents = new Set(manifest.scenario.agents.map((a) => a.name));
+  const out: PeriodArrivals[] = [];
+  let cur: { p: PeriodArrivals; start: number; first: Map<string, number>; inRoom: RegExp } | undefined;
+  const close = () => { if (cur) { cur.p.seconds = [...cur.first.values()].sort((a, b) => a - b); cur.p.arrived = cur.first.size; out.push(cur.p); } };
+  for (const e of events) {
+    if (e.type === "phase" && typeof e.name === "string") {
+      close();
+      const room = rooms.get(e.name.replace(/-\d+$/, ""));
+      cur = room ? {
+        p: { phase: e.name, room, agents: agents.size, arrived: 0, seconds: [] }, start: Number(e.t), first: new Map(),
+        inRoom: new RegExp(`^You are in (the )?${nameWords(room).replace(/^the /, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[,.]`),
+      } : undefined;
+    } else if (cur && e.type === "observation" && agents.has(String(e.agent)) && !cur.first.has(String(e.agent))) {
+      const place = (e.observation as { place?: string } | undefined)?.place ?? "";
+      if (cur.inRoom.test(place)) cur.first.set(String(e.agent), Math.round((Number(e.t) - cur.start) / 1000));
+    }
+  }
+  close();
+  return out;
+}
+
+/** Each room's arrivals over the run's periods: arrived of expected. */
+export function byRoom(periods: readonly PeriodArrivals[]): Map<string, { arrived: number; agents: number }> {
+  const m = new Map<string, { arrived: number; agents: number }>();
+  for (const p of periods) {
+    const r = m.get(p.room) ?? { arrived: 0, agents: 0 };
+    r.arrived += p.arrived; r.agents += p.agents;
+    m.set(p.room, r);
+  }
+  return m;
+}
+
+export function arrivalsReport(runDir: string): string {
+  const events = readFileSync(join(runDir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as RunEvent);
+  const periods = arrivals(events, JSON.parse(readFileSync(join(runDir, "manifest.json"), "utf8")) as Manifest);
+  return [
+    ...periods.map((p) => `${p.phase.padEnd(12)} ${p.room.padEnd(14)} ${p.arrived}/${p.agents}  arrived at s: ${p.seconds.join(" ")}`),
+    "",
+    ...[...byRoom(periods)].map(([room, r]) => `${room.padEnd(14)} ${r.arrived}/${r.agents}`),
+  ].join("\n");
+}

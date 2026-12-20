@@ -24,6 +24,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { diffusionBriefs, diffusionSetup, homes } from "./diffusion.js";
 import { type PlacedRoom, buildingRecord, namedRoomsOf, placeAll, planBoxes, planZones, standingSpot, worldZones } from "../world/buildings.js";
 import { forServer, putBack, raiseBoxes } from "../world/minecraft/buildings.js";
+import { routesFor } from "../world/minecraft/routes.js";
 
 export interface MinecraftRunOptions {
   scenario: Scenario;
@@ -94,6 +95,8 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     if (staged) log.event({ type: "setup", command: `staged snapshot ${o.snapshot}: agents rejoin where it left them` });
     const center = staged ? staged.center : await place(scenario, log);
     buildings = scenario.buildings ? await raise(scenario, center, bodies, log, version) : undefined;
+    const routes = buildings && routesFor(buildings.placed, version, (line) => log.event({ type: "setup", command: "routes", output: line }));
+    for (const b of bodies) b.routes = routes;
     const zones = center ? worldZones(scenario.zones, center, (x, z) => groundY(bodies[0].bot, x, z), buildings?.placed ?? []) : [];
     // A building's walls mark its zone, and rooms are within walls: the rest are fenced for people to see.
     if (people) await markZones(people, zones.filter((z) => !z.boxes && !buildings?.placed.some((b) => b.name === z.name)), bodies[0].bot, log);

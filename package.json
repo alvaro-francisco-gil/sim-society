@@ -33,6 +33,8 @@
     "minecraft-data": "3.119.0",
     "mineflayer": "4.39.0",
     "mineflayer-pathfinder": "2.4.5",
+    "prismarine-block": "1.23.0",
+    "prismarine-registry": "1.12.0",
     "vec3": "^0.1.10",
     "zod": "^4.6.7"
   },
