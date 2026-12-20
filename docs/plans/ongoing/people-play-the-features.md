@@ -62,6 +62,21 @@ gateway up and the allow-list on for the run's names, and both go when the run e
 localhost only. Left for friends: the tunnel pointed at the gateway, and an allow-list check at the gateway
 so a Java account named like an agent cannot take its place.
 
+**First tries from the Switch, 2026-12-20/21: no join yet.** The gateway, the allow-list and the broadcaster
+work (the world's own Xbox account, separate from Álvaro's PowerVaro, is a friend and shows as joinable, 1/100).
+The Switch (Bedrock 1.26.71, NetherNet) fails with "Door", InitialConnection-115:
+- On a network other than the PC's (the `varoxd` hotspot, 10.42.1.x) the first try reached the PC: the
+  broadcaster logged "Relayed bedrock client PowerVaro", then the WebRTC connection failed. Later tries on
+  `varoxd` never reached the broadcaster.
+- On the PC's own LAN (`MiFibra-E8C2`, 192.168.1.x) the Switch stays on "Conectando" and nothing reaches the
+  broadcaster, even after restarting Minecraft. Suspect: a same-LAN client tries NetherNet LAN discovery
+  (UDP 7551), which Geyser does not serve yet (GeyserMC/Geyser#6853); the firewall would also drop it.
+- The firewall logged no blocked unicast packet from the Switch during any try.
+Next: Geyser `nethernet-debug` on, a try with the PC off the `varoxd` hotspot (its four interfaces all become
+ICE candidates; set `bedrock.signaling.advertise-addresses`), and watch #6853. A run stopped with a signal while
+waiting for a person left the gateway up and the allow-list on (closed by hand); the run must close them on
+SIGINT too.
+
 ## Logging people
 
 Their events are logged as now (`human: true`), but play sessions are never research data unless
