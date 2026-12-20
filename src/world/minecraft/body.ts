@@ -78,6 +78,9 @@ export class MinecraftBody {
   hearing?: Hearing;
   /** Whether a line reaches this body at all (people's commands and refused speech do not; src/sim/people.ts). */
   hears?: (from: string, text: string, to?: string) => boolean;
+  /** Hands items over at once (the server's clear and give) instead of tossing them: in a team room a toss was picked
+   *  up by whoever stood nearest, the giver too, and a maker waited for pieces that never came (2026-12-20). */
+  handOver?: (to: string, item: string, n: number) => void;
   /** Pads this body can lay blocks on with place_at; the nearest within reach is used. */
   pads: Pad[] = [];
   private mc: ReturnType<typeof minecraftData>;
@@ -459,6 +462,10 @@ export class MinecraftBody {
         const p = this.player(a.player).position;
         if (!(await this.walk(new goals.GoalNear(p.x, p.y, p.z, 2), this.walkMs))) throw new Error(`you could not get within reach of ${a.player}`);
         await b.lookAt(this.player(a.player).position.offset(0, 1.6, 0));
+        if (this.handOver) {
+          this.handOver(a.player, a.item, a.count);
+          return { ok: true, message: `you handed ${a.count} ${a.item} to ${a.player}` };
+        }
         await b.toss(item.id, null, a.count);
         return { ok: true, message: `you threw ${a.count} ${a.item} to ${a.player}` };
       }
@@ -556,6 +563,7 @@ export class MinecraftBody {
         const times = Math.ceil(a.count / recipe.result.count);
         const before = this.count(a.item);
         await b.craft(recipe, times, table ?? undefined);
+        await new Promise((r) => setTimeout(r, 300)); // the crafted items reach the inventory
         return { ok: true, message: `you crafted ${this.count(a.item) - before} ${a.item}` };
       }
     }

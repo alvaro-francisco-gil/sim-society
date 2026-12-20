@@ -128,6 +128,9 @@ member of a team holds one piece and the team succeeds only by putting the piece
   (default 6) of someone of the `showTo` role, at any time of the day: a `world` event `project: "done"`. An
   economy's `project` rule pays every member then (docs/economy.md). `project.json` in the run folder counts
   each team's rounds done.
+- **Giving.** In a scenario with a project, a Minecraft `give` hands the items over at once (the server's clear and
+  give, once the giver has walked within reach) instead of tossing them: in a team room a toss went to whoever
+  stood nearest, the giver too, and a maker waited for pieces that never came (scripted campus day, 2026-12-20).
 - **People** in a team see it on the kit and give their pieces from the book (docs/playing-the-features.md).
 
 The text twin crafts the item without a crafting table (docs/text-twin.md). The judge does not read the project.

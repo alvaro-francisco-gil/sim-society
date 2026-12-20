@@ -85,6 +85,8 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       ...(scenario.days?.presentation && scenario.institution ? { tour: tourStops(scenario.institution.timetable).map((t) => t.room) } : {}),
     }) : undefined;
     if (people) for (const b of bodies) b.hears = people.hears;
+    // A team project's pieces change hands at once: tossed, they went to whoever stood nearest (src/world/minecraft/body.ts).
+    if (scenario.project) for (const b of bodies) b.handOver = (to, item, n) => { rcon(`clear ${b.name} ${item} ${n}`); rcon(`give ${to} ${item} ${n}`); };
     humans = people ? new HumanRecorder({ humans: scenario.humans, bots: bodies.map((b) => b.bot), log, t0, rcon, sayRadius: scenario.hearing?.sayRadius, rules: people }) : undefined;
     if (humans) {
       const port = env("MINECRAFT_PORT", "25565");
