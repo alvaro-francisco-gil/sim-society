@@ -68,6 +68,10 @@ export class MinecraftBody {
   private inbox: ChatLine[] = [];
   private seen: string[] = [];
   private walkMs = 20_000;
+  /** Why the last walk ended short of its goal, in the words an agent is told. */
+  private walkEnd = "stopped";
+  /** A walk out of time goes on (toward the next period's room once the bell rang): it reports, and the body keeps walking. */
+  private keepWalking = false;
   /** What the world states about itself at every step (the state of a commons), when it has one. */
   worldStatus?: () => string[];
   /** Hearing by distance (the scenario's `hearing`); absent, public chat is heard server-wide. */
@@ -225,8 +229,9 @@ export class MinecraftBody {
 
   /** Runs one action. On timeout the action is cancelled and allowed to settle, so it never
    *  keeps moving the body while the next action runs. */
-  async execute(a: Action, timeoutMs = 60_000): Promise<ActionResult> {
+  async execute(a: Action, timeoutMs = 60_000, o: { keepWalking?: boolean } = {}): Promise<ActionResult> {
     this.walkMs = Math.max(1000, timeoutMs - 3000); // a bounded walk ends, and reports, before the action times out
+    this.keepWalking = !!o.keepWalking;
     const running = this.run(a).catch((e: Error): ActionResult => ({ ok: false, message: e.message }));
     let timer: NodeJS.Timeout | undefined;
     const timedOut = new Promise<"timeout">((resolve) => { timer = setTimeout(() => resolve("timeout"), timeoutMs); });
@@ -256,6 +261,7 @@ export class MinecraftBody {
     const b = this.bot;
     return new Promise((resolve) => {
       let settled = false;
+      this.walkEnd = "stopped";
       const there = () => goal.isEnd(b.entity.position.floored() as never); // the pathfinder asks it of a position too
       const done = (reached: boolean) => {
         if (settled) return;
@@ -268,10 +274,19 @@ export class MinecraftBody {
         resolve(reached);
       };
       const reached_ = () => done(true);
-      const update = (r: { status: string }) => { if (r.status === "noPath" || r.status === "timeout") { done(there()); b.pathfinder.stop(); } };
+      const update = (r: { status: string }) => {
+        if (r.status !== "noPath" && r.status !== "timeout") return;
+        this.walkEnd = r.status === "noPath" ? "no way on from there" : "the way took too long to find";
+        done(there());
+        b.pathfinder.stop();
+      };
       const stopped = () => done(there());
       const replaced = (g: unknown) => { if (g !== goal) done(there()); };
-      const timer = setTimeout(() => { done(there()); b.pathfinder.stop(); }, ms);
+      const timer = setTimeout(() => {
+        this.walkEnd = this.keepWalking ? "still walking there" : "out of time";
+        done(there());
+        if (!this.keepWalking) b.pathfinder.stop();
+      }, ms);
       b.pathfinder.setGoal(goal);
       b.on("goal_reached", reached_);
       b.on("path_update", update);
@@ -300,6 +315,9 @@ export class MinecraftBody {
     if (!last || last.status === "noPath") return undefined;
     return [{ x: Math.floor(from.x), y: Math.floor(from.y), z: Math.floor(from.z) }, ...last.path.map((p) => ({ x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) }))];
   }
+
+  /** Stops whatever the body is doing (a walk going on past its action): before it is moved, or as it leaves. */
+  halt(): void { this.cancel(); }
 
   private cancel(): void {
     const b = this.bot;
@@ -377,7 +395,7 @@ export class MinecraftBody {
         } catch { /* not loaded yet: keep the y given */ }
         await this.walk(new goals.GoalNear(x, y, z, 1), this.walkMs);
         const left = b.entity.position.distanceTo(new Vec3(x, y, z));
-        if (left > 2.5) return { ok: false, message: `you could not reach ${x} ${y} ${z}${note}; you stopped ${Math.round(left)} blocks away` };
+        if (left > 2.5) return { ok: false, message: `you could not reach ${x} ${y} ${z}${note}; you stopped ${Math.round(left)} blocks away (${this.walkEnd})` };
         return { ok: true, message: `you reached ${x} ${y} ${z}${note}` };
       }
       case "go_to_player": {

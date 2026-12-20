@@ -33,7 +33,8 @@ export interface ActionResult {
 export interface Body {
   readonly name: string;
   observe(last?: ActionResult): Observation;
-  execute(a: Action, timeoutMs: number): Promise<ActionResult>;
+  /** keepWalking: a walk out of time reports but goes on (toward the next period's room once the bell rang). */
+  execute(a: Action, timeoutMs: number, o?: { keepWalking?: boolean }): Promise<ActionResult>;
   quit(): void;
   /** Drops what was heard and seen but not yet observed, at the start of a phase. */
   forget?(): void;
@@ -156,6 +157,8 @@ export const TRADE_MS = 1000;
 /** The longest a walk into a room by name may take, whatever the scenario's action timeout: crossing a
  *  campus and its stairs took longer than 20 s (the walk back down to dorm-1, 2026-12-19). A period's end still stops it. */
 export const ROOM_WALK_SECONDS = 90;
+/** How many times a walk into a room is started, when the pathfinder gives up part way (2026-12-20). */
+export const ROOM_WALK_TRIES = 3;
 
 /** Per agent: refused repeats in a row, and until when its notebook is put away. */
 export interface NoteState { repeats: number; awayUntil: number }
@@ -354,10 +357,19 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
       await o.moveTo(body.name, e);
       return { ok: true, message: `you are in ${roomWords(room)}: you were moved there at once` };
     }
-    const r = await body.execute({ action: "go_to", x: e.x + 0.5, y: e.y, z: e.z + 0.5 }, Math.min(Math.max(s.actionTimeoutSeconds, ROOM_WALK_SECONDS) * 1000, Math.max(1000, until - clock.now())));
-    const now = body.where?.();
-    return now && roomAt(building, now) === room ? { ok: true, message: `you are in ${roomWords(room)}` }
-      : { ok: false, message: `you did not get into ${roomWords(room)}: ${r.message}` };
+    // A walk the pathfinder gives up on part way tries again from where it stopped, while time is left: from a
+    // stair seat or a crowded doorway the first search can find no way that a step later it finds.
+    const end = Math.min(clock.now() + Math.max(s.actionTimeoutSeconds, ROOM_WALK_SECONDS) * 1000, until);
+    // Toward the room the bell announced, the walk goes on into the next period, while the agent decides again.
+    const keepWalking = !!inst?.next?.room && inst.next.room === room.name;
+    let r: ActionResult = { ok: false, message: "" };
+    for (let tries = 0; tries < ROOM_WALK_TRIES && clock.now() < end - 1000; tries++) {
+      if (tries) await clock.sleep(1000);
+      r = await body.execute({ action: "go_to", x: e.x + 0.5, y: e.y, z: e.z + 0.5 }, Math.max(1000, end - clock.now()), { keepWalking });
+      const now = body.where?.();
+      if (now && roomAt(building, now) === room) return { ok: true, message: `you are in ${roomWords(room)}` };
+    }
+    return { ok: false, message: `you did not get into ${roomWords(room)}: ${r.message}` };
   };
   /** save_skill: the agent's last actions, kept if the world says they worked. Writing it down takes a moment. */
   const saveSkill = async (a: Agent, action: Extract<Action, { action: "save_skill" }>, until: number): Promise<ActionResult> => {

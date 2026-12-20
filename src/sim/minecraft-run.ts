@@ -118,9 +118,10 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       zones,
       buildings: scenario.buildings?.describe ? buildings?.placed : undefined,
       moveTo: async (name, p) => {
+        const body = bodies.find((b) => b.name === name);
+        body?.halt(); // a walk going on would take it back the way it came
         rcon(`tp ${name} ${p.x + 0.5} ${p.y} ${p.z + 0.5}`);
         // An agent's next look must see where it was moved: wait for its client to hear of the move.
-        const body = bodies.find((b) => b.name === name);
         for (let i = 0; body && i < 30 && body.bot.entity.position.distanceTo(new Vec3(p.x + 0.5, p.y, p.z + 0.5)) > 1; i++) await sleep(100);
       },
     })]);
