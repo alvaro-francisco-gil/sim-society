@@ -34,7 +34,8 @@ describe("a run in Minecraft", () => {
     expect(events[0].type).toBe("join");
     expect(events.at(-1)!.type).toBe("run_end");
     const setup = events.filter((e) => e.type === "setup").map((e) => e.command as string);
-    expect(setup[0]).toBe("clear @a");
+    expect(setup.slice(0, 2)).toEqual(["tag @a remove sim_agent", "tag E2eAna add sim_agent"]);
+    expect(setup).toContain("clear @a[tag=sim_agent]");
     expect(setup.some((c) => c.startsWith("spreadplayers"))).toBe(true);
   });
 
