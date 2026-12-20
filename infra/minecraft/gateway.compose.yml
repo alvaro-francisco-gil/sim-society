@@ -1,0 +1,30 @@
+# The gateway: how a Nintendo Switch (or any Bedrock device) joins a run on the research server.
+# A Velocity proxy with Geyser and Floodgate: Geyser speaks Bedrock to the Switch, Floodgate checks
+# the player's Xbox sign-in, ViaVersion bridges Geyser's newer Java protocol down to the research
+# server's 1.21.1, and MCXboxBroadcast shows the run in the Switch's Friends tab. The research server
+# itself is untouched and stays bound to 127.0.0.1; the agents keep joining it directly.
+#
+# Up only while a run with Bedrock people is open: the run starts it and stops it
+# (src/world/minecraft/gateway.ts), and meanwhile the research server admits only that run's
+# agents and people. Java's port listens on 127.0.0.1 only; only Geyser's UDP 19132 faces the
+# network, and the firewall opens it to the home network alone (docs/playing.md). Shares the host's
+# network for the same reason as the play world: NetherNet must offer this PC's real addresses.
+name: sim-society-gateway
+services:
+  gateway:
+    image: itzg/mc-proxy:java25
+    container_name: sim-society-gateway
+    environment:
+      TYPE: VELOCITY
+      MEMORY: 512M
+      # Geyser and Floodgate always at their latest build: the Switch updates Bedrock on its own.
+      PLUGINS: |
+        https://download.geysermc.org/v2/projects/geyser/versions/latest/builds/latest/downloads/velocity
+        https://download.geysermc.org/v2/projects/floodgate/versions/latest/builds/latest/downloads/velocity
+      HANGAR_PROJECTS: ViaVersion
+    network_mode: host
+    volumes:
+      - ${SIM_GATEWAY_DATA:?run through a run with Bedrock people}:/server
+      # The world's Xbox account, signed in once and shared with the play world (never both up at once).
+      - ${SIM_GATEWAY_XBOX:?run through a run with Bedrock people}:/server/plugins/Geyser-Velocity/extensions/mcxboxbroadcast
+    restart: "no"

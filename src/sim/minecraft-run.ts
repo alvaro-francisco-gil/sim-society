@@ -25,6 +25,7 @@ import { diffusionBriefs, diffusionSetup, homes } from "./diffusion.js";
 import { type PlacedRoom, buildingRecord, namedRoomsOf, placeAll, planBoxes, planZones, standingSpot, worldZones } from "../world/buildings.js";
 import { forServer, putBack, raiseBoxes } from "../world/minecraft/buildings.js";
 import { routesFor } from "../world/minecraft/routes.js";
+import { allowListCommands, gatewayDown, gatewayUp, isBedrock, parseAllowList, xboxSignIn } from "../world/minecraft/gateway.js";
 
 export interface MinecraftRunOptions {
   scenario: Scenario;
@@ -65,7 +66,9 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   let lost: Error | undefined, leaving = false, onLost = (_: Error) => {};
   const alive = () => { if (lost) throw lost; };
   let buildings: Awaited<ReturnType<typeof raise>> | undefined;
+  const switchPeople = scenario.humans.filter(isBedrock);
   try {
+    await openGateway(scenario, switchPeople, log);
     for (const a of scenario.agents) {
       bodies.push(await MinecraftBody.connect({ username: a.name, host: "127.0.0.1", port: Number(env("MINECRAFT_PORT", "25565")), version, t0 }));
       bodies.at(-1)!.hearing = scenario.hearing;
@@ -91,7 +94,13 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     humans = people ? new HumanRecorder({ humans: scenario.humans, bots: bodies.map((b) => b.bot), log, t0, rcon, sayRadius: scenario.hearing?.sayRadius, rules: people }) : undefined;
     if (humans) {
       const port = env("MINECRAFT_PORT", "25565");
-      const missing = await humans.waitForAll(scenario.humanJoinSeconds, (m) => console.log(`waiting for ${m.join(", ")} to join localhost:${port} (Minecraft ${version}, multiplayer, direct connection)`));
+      const missing = await humans.waitForAll(scenario.humanJoinSeconds, (m) => {
+        const java = m.filter((n) => !isBedrock(n)), bedrock = m.filter(isBedrock);
+        if (java.length) console.log(`waiting for ${java.join(", ")} to join localhost:${port} (Minecraft ${version}, multiplayer, direct connection)`);
+        if (bedrock.length) console.log(`waiting for ${bedrock.join(", ")} to join from the Switch (Minecraft -> Play -> Friends -> the world, under Joinable Friends)`);
+        const signIn = bedrock.length ? xboxSignIn() : undefined;
+        if (signIn) console.log(`  first, the world's Xbox account signs in once (not your own account): ${signIn}`);
+      });
       if (missing.length) throw new Error(`${missing.join(", ")} did not join within ${scenario.humanJoinSeconds} s`);
     }
     if (staged) log.event({ type: "setup", command: `staged snapshot ${o.snapshot}: agents rejoin where it left them` });
@@ -153,6 +162,36 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     humans?.end();
     for (const b of bodies) b.quit();
     buildings?.remove();
+    if (switchPeople.length) closeGateway(log);
+  }
+}
+
+/**
+ * People on a Switch come in through the gateway (src/world/minecraft/gateway.ts), and while it is up
+ * the research server admits only this run's agents and people. A run with no one on a Switch closes
+ * a gateway a stopped run left open, before it lifts the allow-list.
+ */
+async function openGateway(scenario: Scenario, switchPeople: string[], log: RunLog): Promise<void> {
+  if (!switchPeople.length) {
+    gatewayDown();
+    rcon("whitelist off");
+    return;
+  }
+  const names = [...scenario.agents.map((a) => a.name), ...scenario.humans];
+  for (const c of allowListCommands(parseAllowList(rcon("whitelist list")), names)) rcon(c);
+  log.event({ type: "setup", command: "allow-list", output: names.join(", ") });
+  console.log("Opening the gateway for the Switch (first time: a minute or two to download it)...");
+  await gatewayUp();
+  log.event({ type: "setup", command: "gateway", output: `open for ${switchPeople.join(", ")}` });
+}
+
+function closeGateway(log: RunLog): void {
+  try {
+    gatewayDown();
+    rcon("whitelist off");
+    log.event({ type: "setup", command: "gateway", output: "closed" });
+  } catch (e) {
+    console.error(`closing the gateway: ${(e as Error).message} (docker compose -f infra/minecraft/gateway.compose.yml down)`);
   }
 }
 
