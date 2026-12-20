@@ -9,6 +9,7 @@ import { putBack } from "../world/minecraft/buildings.js";
 import { FURNISHED, writeRoomsMap } from "../world/rooms.js";
 import { rcon } from "../world/minecraft/server.js";
 import { runInText } from "./text-run.js";
+import { arrivalsReport } from "./arrivals.js";
 import { CHARS_PER_TOKEN, loadScenario } from "./scenario.js";
 import { compareRuns, pairs, readTraces } from "./compare.js";
 import { judgeRun } from "../judge/metrics.js";
@@ -35,6 +36,7 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
                                         folder); names given open its series panel on those runs
        pnpm sim analyze <run-id|last>   attention, rhythm and the spread of a skill (analysis.json; not the judge)
        pnpm sim unbuild <run-id|last>   put back the blocks a killed run's buildings and zone fences changed (docs/buildings.md)
+       pnpm sim arrivals <run-id|last>  who reached each period's room, and when (a wayfinding check, not the judge)
        pnpm sim rooms <file.schem>      the rooms map of a schematic, <file>.rooms.json beside it (docs/buildings.md)
        pnpm sim branch <run-id|last> --at <seconds|first-message:Name> [--remove Name]... [--say text]...
                     [--set path=value]... [--repeat N] [--no-control] [--backend ...] [--agent-model ...]
@@ -155,6 +157,10 @@ async function main(): Promise<void> {
     const undo = readFileSync(join(runDir(positionals[1]), UNDO_FILE), "utf8").trim().split("\n");
     putBack(undo, rcon);
     console.log(`put back the blocks under the run's buildings (${undo.length} commands)`);
+    return;
+  }
+  if (positionals[0] === "arrivals" && positionals[1]) {
+    console.log(arrivalsReport(runDir(positionals[1])));
     return;
   }
   if (positionals[0] === "rooms" && positionals[1]) {

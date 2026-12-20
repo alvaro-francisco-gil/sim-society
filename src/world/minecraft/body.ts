@@ -10,6 +10,7 @@ import { type Hearing, heardMessage } from "../hearing.js";
 import { slotAlreadyHolds } from "../pad-rules.js";
 import { groundY } from "./grove.js";
 import { Pad } from "./pad.js";
+import type { Routes } from "./routes.js";
 
 const { pathfinder, Movements, goals } = pathfinderPkg;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -52,7 +53,9 @@ type Moves = InstanceType<typeof Movements>;
  * 2026-12-19) nor builds up or across with what the body carries. Glass panes and bars are walls, never a
  * floor: the pathfinder planned walks along the top of a gallery's pane railing, where a body cannot stand.
  * Doors, open or closed, are walls too (schematic buildings are placed without them, src/world/schematic.ts).
- * No parkour: fewer falls, more predictable paths.
+ * No parkour: fewer falls, more predictable paths. No cutting a corner: a diagonal step needs both cells beside
+ * it clear, as the pathfinder asks only one; a body steering past a doorway's pillar catches on it, and Hugo
+ * stood a whole day in dorm 4's doorway trying the same step (2026-12-20).
  */
 export function walkingOnly(moves: Moves): Moves {
   moves.canDig = false;
@@ -60,7 +63,20 @@ export function walkingOnly(moves: Moves): Moves {
   moves.scafoldingBlocks = [];
   moves.allowParkour = false;
   for (const b of moves.bot.registry.blocksArray) if (b.name.endsWith("glass_pane") || b.name === "iron_bars") moves.fences.add(b.id);
+  const m = moves as unknown as Diagonal;
+  const diagonal = m.getMoveDiagonal.bind(m);
+  m.getMoveDiagonal = (node, dir, neighbors) => {
+    const up = m.getBlock(node, dir.x, 0, dir.z).physical ? 1 : 0;
+    const clear = (dx: number, dz: number) => m.getBlock(node, dx, up, dz).safe && m.getBlock(node, dx, up + 1, dz).safe;
+    if (clear(dir.x, 0) && clear(0, dir.z)) diagonal(node, dir, neighbors);
+  };
   return moves;
+}
+
+/** The parts of mineflayer-pathfinder's Movements a diagonal step is made of (lib/movements.js). */
+interface Diagonal {
+  getBlock(node: unknown, dx: number, dy: number, dz: number): { physical: boolean; safe: boolean };
+  getMoveDiagonal(node: unknown, dir: { x: number; z: number }, neighbors: unknown[]): void;
 }
 
 /** Block columns (x,z) an agent is felling right now, by its name. */
@@ -85,6 +101,8 @@ export class MinecraftBody {
   handOver?: (to: string, item: string, n: number) => void;
   /** Pads this body can lay blocks on with place_at; the nearest within reach is used. */
   pads: Pad[] = [];
+  /** The building's walking routes (src/world/minecraft/routes.ts): a walk to a room's entry follows them. */
+  routes?: Routes;
   private mc: ReturnType<typeof minecraftData>;
   private constructor(readonly bot: Bot, private t0: number) {
     this.mc = minecraftData(bot.version);
@@ -307,6 +325,11 @@ export class MinecraftBody {
 
   private planner?: Moves;
 
+  /** A goal within range of a spot, guided by the routes when the spot is a room's entry. */
+  private goalNear(x: number, y: number, z: number, range: number): InstanceType<typeof goals.GoalNear> {
+    return this.routes?.goal(x, y, z, range) ?? new goals.GoalNear(x, y, z, range);
+  }
+
   /**
    * The way between two spots as this body's pathfinder plans a walk (walkingOnly), without moving: the cells a
    * person's trail and the signs on the way are drawn along (src/sim/kit.ts). Searched in slices with the event
@@ -315,7 +338,7 @@ export class MinecraftBody {
   async pathBetween(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }, ms = 3000): Promise<{ x: number; y: number; z: number }[] | undefined> {
     const b = this.bot;
     this.planner ??= walkingOnly(new Movements(b));
-    const search = b.pathfinder.getPathFromTo(this.planner, new Vec3(from.x, from.y, from.z), new goals.GoalNear(to.x, to.y, to.z, 1), { timeout: ms, tickTimeout: 10 });
+    const search = b.pathfinder.getPathFromTo(this.planner, new Vec3(from.x, from.y, from.z), this.goalNear(to.x, to.y, to.z, 1), { timeout: ms, tickTimeout: 10 });
     let last: { status: string; path: { x: number; y: number; z: number }[] } | undefined;
     for (const { result } of search) {
       last = result;
@@ -403,7 +426,7 @@ export class MinecraftBody {
           const ground = groundY(b, Math.floor(x), Math.floor(z)) + 1;
           if (!this.standable(x, y, z) && Math.abs(y - ground) > 2) { note = ` (the ground there is at y ${ground}, not ${a.y})`; y = ground; }
         } catch { /* not loaded yet: keep the y given */ }
-        await this.walk(new goals.GoalNear(x, y, z, 1), this.walkMs);
+        await this.walk(this.goalNear(x, y, z, 1), this.walkMs);
         const left = b.entity.position.distanceTo(new Vec3(x, y, z));
         if (left > 2.5) return { ok: false, message: `you could not reach ${x} ${y} ${z}${note}; you stopped ${Math.round(left)} blocks away (${this.walkEnd})` };
         return { ok: true, message: `you reached ${x} ${y} ${z}${note}` };

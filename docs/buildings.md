@@ -287,12 +287,27 @@ walk that ends short says why: `(no way on from there)`, `(out of time)`, `(stil
 
 **Walks change nothing** (`walkingOnly`, src/world/minecraft/body.ts): the pathfinder neither digs (walks
 dug through the campus's walls and doors before, 2026-12-19) nor builds up or across with what a body
-carries, nor jumps gaps. Glass panes and iron bars are walls, never floors: the pathfinder planned walks
+carries, nor jumps gaps, nor cuts a corner (a diagonal step needs both cells beside it clear: a body steering
+past a doorway's pillar catches on it, and Hugo stood a whole day in dorm 4's doorway, 2026-12-20). Glass panes and iron bars are walls, never floors: the pathfinder planned walks
 along the top of a gallery's pane railing, where a body falls off. A door, open or closed, is a wall to it
 (a schematic's are left out, above); one a person places stays in the way. Each body searches paths for
 at most 4 ms a physics tick (`PATH_MS_PER_TICK`): every body of a run shares one event loop, and at the
 pathfinder's default 40 ms nine agents walking at once starved one another's movement (canteen to hall, 28 s
 alone, over 60 s among nine; 32 s among nine at 4 ms).
+
+**Walking routes** (src/world/minecraft/routes.ts). The campus does not change during a run, so after the
+build the runner works out, from the schematic file alone and under the same movement rules (`walkingOnly`
+over the blocks as the server holds them), every spot a body can stand on and how far each is from each named
+room's entry on foot. A walk to a room's entry (`go_to_room`, a person's trail) then searches with that
+distance as its guide, so it goes almost straight there: on the campus, dorm 4 to the library visits 288 spots
+instead of 17,967, and canteen to hall 175 instead of 4,956, with the same path. The search still runs live, so
+a body in the way, or a block a person placed, is walked around. The table is cached in `SIM_HOME/routes/` by
+the build's sha256, the server version and the rooms' entries (`ROUTES_VERSION` bumps it); the campus's takes
+about a second the first time. The run log's `setup` line `routes` says how many spots, whether it came from the
+cache, and the spots a walk gets into but not back out of to any room (pits, drops off a ledge): on the campus
+162 of 22,346, none on the daily rooms' ways. A spot the pathfinder cannot reach at all is not in the table: a
+person who jumps onto a stair counter under a low ceiling can still get stuck there (the campus, x 54 z 13 of the
+schematic, floor 2, 2026-12-20).
 
 **Zones of rooms.** A zone may be named rooms, `*` matching any run of characters, so the timetable opens
 and closes them (docs/institutions.md):
