@@ -2,7 +2,7 @@
 
 **Priority:** high (Álvaro, 2026-12-20)
 **Gate:** none
-**Next:** step 1
+**Next:** step 6, the live checks (steps 1-5 and 7 built)
 
 **Goal.** A person and the agents on the campus know where things are and reach each period's room on time,
 while the walk between rooms stays part of daily life. Álvaro tried the student kit on 2026-12-20: "as a human i

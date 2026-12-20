@@ -46,8 +46,6 @@ public final class SimKit extends JavaPlugin {
   /** The way to each person's compass target, block cells in order, drawn while they hold the compass. */
   final Map<String, List<int[]>> trails = new HashMap<>();
   final Map<String, State> states = new HashMap<>();
-  /** A room a person picked under "Where is…": the compass points there until the next period. */
-  final Map<String, String> picked = new HashMap<>();
   /** Lines `<name> <!command>` waiting for the engine. */
   final ConcurrentLinkedQueue<String> outbox = new ConcurrentLinkedQueue<>();
   String currency = "coins";
@@ -106,9 +104,9 @@ public final class SimKit extends JavaPlugin {
     return true;
   }
 
-  /** Where the compass points for a person: a room they picked, else the engine's target. */
+  /** Where the compass points for a person: the engine's target (a room they picked under "Where is…" among them). */
   Room target(String name) {
-    String r = picked.getOrDefault(name, state(name).target);
+    String r = state(name).target;
     return r == null ? null : rooms.get(r);
   }
 
@@ -140,13 +138,11 @@ public final class SimKit extends JavaPlugin {
           period = new Period(j.get("name").getAsString(), j.get("seconds").getAsInt(), System.currentTimeMillis(),
             j.get("title").getAsString(), j.has("subtitle") ? j.get("subtitle").getAsString() : "", j.has("day") ? j.get("day").getAsInt() : null);
           bell = null;
-          picked.clear();
           hud.periodStarts();
         }
         case "bell" -> {
           JsonObject j = JsonParser.parseString(rest).getAsJsonObject();
           bell = new Bell(j.get("next").getAsString(), j.get("seconds").getAsInt(), System.currentTimeMillis());
-          picked.clear();
           hud.bell(j.get("title").getAsString(), j.get("subtitle").getAsString());
         }
         case "title" -> {
@@ -209,7 +205,6 @@ public final class SimKit extends JavaPlugin {
     shop.clear();
     timetable.clear();
     states.clear();
-    picked.clear();
     outbox.clear();
     tour.clear();
     trails.clear();

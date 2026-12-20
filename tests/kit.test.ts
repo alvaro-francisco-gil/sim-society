@@ -132,9 +132,12 @@ describe("a person with the kit", () => {
     expect(s.sent).toContain('simkit period {"name":"tour-dorm-5","seconds":60,"title":"Presentation day","subtitle":"Follow the tour to Dorm 5 (1 of 2)","day":0}');
     s.log.event({ type: "tour", kind: "here", room: "dorm-5", where: "floor 1", text: "This is dorm 5: floor 1." });
     expect(s.sent).toContain('simkit title {"title":"Dorm 5","subtitle":"floor 1"}');
-    s.clicks.push("Me !goto classroom-1");
+    s.clicks.push("Me !goto dorm-5");
     vi.advanceTimersByTime(300);
-    expect(s.sent.at(-1)).toBe('title Me actionbar {"text":"Classroom 1: follow your compass. Moving at once is off in this run.","color":"yellow"}');
+    expect(s.sent).toContain('title Me actionbar {"text":"Dorm 5: 1 block away, floor 1. Hold your compass to see the way.","color":"yellow"}');
+    expect(s.sent.at(-1)).toMatch(/"target":"dorm-5"/);
+    s.inst.startPeriod(s.inst.inst.timetable[0]);
+    expect(s.sent.at(-1)).toMatch(/"target":"classroom-1"/);
     s.people.end();
   });
 

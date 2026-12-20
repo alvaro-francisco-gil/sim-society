@@ -157,22 +157,10 @@ final class Menus implements Listener {
       SimKit.Room r = rooms.get(i);
       List<Component> lore = new ArrayList<>(List.of(t(directions(p, r))));
       if (!r.storey().equals("-")) lore.add(t("floor " + r.storey()));
-      put(m, i, icon(roomIcon(r.name()), title(words(r.name()), NamedTextColor.AQUA), lore),
-        kit.teleport ? send("!goto " + r.name()) : x -> point(x, r.name()));
+      put(m, i, icon(roomIcon(r.name()), title(words(r.name()), NamedTextColor.AQUA), lore), send("!goto " + r.name()));
     }
     back(m);
     p.openInventory(m.inv);
-  }
-
-  /** The compass to a room until the next period, and where it is on the action bar. */
-  void point(Player p, String room) {
-    SimKit.Room r = kit.rooms.get(room);
-    if (r == null) return;
-    kit.picked.put(p.getName(), room);
-    kit.hud.update(p);
-    p.closeInventory();
-    p.sendActionBar(Component.text(words(room) + ": " + directions(p, r) + (r.storey().equals("-") ? "" : ", floor " + r.storey())
-      + ". Hold the compass to see the way.", NamedTextColor.AQUA));
   }
 
   private static String directions(Player p, SimKit.Room r) {

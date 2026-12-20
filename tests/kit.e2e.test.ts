@@ -16,7 +16,8 @@ const present = existsSync(join(simHome(), "schematics", "campus.schem"));
 
 /**
  * A person on the campus with the student kit: a plain Mineflayer bot (Tester) stands in for a real client,
- * right-clicks the book and clicks through its menus as a person would. Tomas, the teacher, only waits.
+ * right-clicks the book and clicks through its menus as a person would, then holds the compass. Tomas, the
+ * teacher, only waits. The passing bell rings 10 s before class ends.
  */
 const scenario = () => Scenario.parse({
   id: "e2e-kit",
@@ -34,6 +35,7 @@ const scenario = () => Scenario.parse({
   economy: { start: 10, pay: { radius: 200 }, shop: [{ item: "notes", price: 4, text: "a stone pickaxe takes 3 cobblestone" }] },
   institution: {
     roles: { assigned: { Tomas: "teacher" }, default: "student" },
+    passing: 10,
     timetable: [
       { name: "class", seconds: 40, room: "classroom-1", brief: { "*": "Go to classroom-1." } },
       { name: "free", seconds: 20, brief: { "*": "Free time: go where you like." } },
@@ -56,6 +58,8 @@ describe.skipIf(!present)("the student kit on the campus", () => {
   const chat: string[] = [];
   const windows: string[] = [];
   const seen: Record<string, unknown> = {};
+  const packets: Record<string, number> = {};
+  let packUrl: string | undefined;
 
   const kitIn = (b: Bot) => b.inventory.items().filter((i) => i.name === "book" || i.name === "compass").map((i) => i.name).sort();
   const labels = (b: Bot) => Object.values(b.entities).filter((e) => e.name === "text_display").length;
@@ -86,6 +90,12 @@ describe.skipIf(!present)("the student kit on the campus", () => {
     // The sidebar's lines, as the server sends them (Mineflayer's scoreboard drops their display names).
     tester._client.on("packet", (data: unknown, meta: { name: string }) => { if (/score|objective/.test(meta.name)) scores.push(`${meta.name} ${JSON.stringify(data)}`); });
     tester.on("messagestr", (m) => { chat.push(m); });
+    // The action bar, where the kit's short replies go: Mineflayer leaves it out of its chat events.
+    tester._client.on("packet", (data: { url?: string; text?: unknown }, meta: { name: string }) => {
+      packets[meta.name] = (packets[meta.name] ?? 0) + 1;
+      if (meta.name === "add_resource_pack") packUrl = data.url;
+      if (meta.name === "action_bar") chat.push(text(data.text));
+    });
     onlooker = mineflayer.createBot({ username: "Onlooker", host: "127.0.0.1", port: 25565, version: "1.21.1", auth: "offline" });
     await new Promise<void>((r) => onlooker.once("spawn", () => r()));
 
@@ -101,13 +111,29 @@ describe.skipIf(!present)("the student kit on the campus", () => {
       seen.onlookerLabels = labels(onlooker);
       seen.bossBars = Object.values((tester as unknown as { bossBars?: Record<string, { title: unknown }> }).bossBars ?? {}).map((b) => text(b.title));
       seen.compassBefore = tester.spawnPoint?.clone();
-      await clickThrough(11, 10);            // Shop → notes
+      await clickThrough(12, 10);            // Shop → notes
       rcon("gamemode spectator Onlooker");   // left out of the pay menu: only Tomas is near enough
       await clickThrough(10, 0, 13);         // Pay → Tomas → 3
-      await clickThrough(13);                // My role
+      tester.chat("!role");
       const rooms = Object.values(JSON.parse(readFileSync(join(import.meta.dirname, "../scenarios/rooms/campus.names.json"), "utf8")).rooms as Record<string, { name: string }>).map((r) => r.name).sort();
-      await clickThrough(15, rooms.indexOf("library")); // Where is… → library
+      await clickThrough(14, rooms.indexOf("library")); // Where is… → library
+      await sleep(2500);
       seen.compassAfter = tester.spawnPoint?.clone();
+      const dust = () => packets.world_particles ?? 0;
+      const before = dust();
+      tester.setQuickBarSlot(1);             // the compass in hand: its trail on the floor
+      await sleep(6000);
+      seen.trailDust = dust() - before;
+      tester.setQuickBarSlot(0);
+      await sleep(1000);
+      const after = dust();
+      await sleep(3000);
+      seen.dustWithoutCompass = dust() - after;
+      tester.chat("/hud");
+      await sleep(1000);
+      seen.hudReply = chat.filter((m) => /Screen/.test(m)).at(-1);
+      tester.chat("/hud");
+      if (packUrl) seen.pack = (await fetch(packUrl)).status;
     })();
 
     const run = await runInMinecraft({ scenario: scenario(), scenarioSha256: "e2e", backend: new ScriptedBackend("tomas", () => '{"action":"wait","seconds":10}'), label: "e2e", seed: 0, freshWorld: false });
@@ -125,8 +151,9 @@ describe.skipIf(!present)("the student kit on the campus", () => {
     expect(seen.kitAfter).toEqual([]);
   });
 
-  it("shows the room labels to the person only, and removes them at the end", () => {
+  it("shows the room labels and the signs on the way to the person only, and removes them at the end", () => {
     expect(seen.labels).toBeGreaterThan(5);
+    expect(events.filter((e) => e.type === "setup" && String(e.command).startsWith("signs ")).length).toBeGreaterThan(0);
     expect(seen.onlookerLabels).toBe(0);
     expect(seen.labelsAfter).toBe(0);
   });
@@ -137,7 +164,26 @@ describe.skipIf(!present)("the student kit on the campus", () => {
     expect(titles.join(" | ")).toMatch(/Night/);
     expect(String(seen.bossBars)).toMatch(/Class/);
     expect(scores.some((p) => p.startsWith("scoreboard_display_objective"))).toBe(true);
+    // A bot never takes the pack, so the period stays on the sidebar ("Now: ") instead of the panel.
     for (const line of ["Coins: ", "Now: ", "You are in: ", "Compass: ", "Role: "]) expect(scores.join("\n")).toContain(line);
+  });
+
+  it("rings the passing bell before class ends, with the next period's title", () => {
+    const bell = events.find((e) => e.type === "institution" && e.kind === "bell");
+    expect(bell?.next).toBe("free");
+    expect(titles.join(" | ")).toMatch(/Next: Free/);
+    expect(chat.some((m) => /The bell rings: free starts in 10 seconds/.test(m))).toBe(true);
+  });
+
+  it("offers the schedule panel's pack, served by the plugin, and /hud hides the screen", () => {
+    expect(packUrl).toMatch(/^http:\/\/localhost:\d+\/simkit-pack\.zip$/);
+    expect(seen.pack).toBe(200);
+    expect(String(seen.hudReply)).toMatch(/Screen hidden/);
+  });
+
+  it("draws the way on the floor while the compass is held, and not otherwise", () => {
+    expect(seen.trailDust).toBeGreaterThan(20);
+    expect(seen.dustWithoutCompass).toBe(0);
   });
 
   it("buys and pays through the menus, logged as typed commands are", () => {
@@ -152,6 +198,6 @@ describe.skipIf(!present)("the student kit on the campus", () => {
   it("answers the role from the engine, and points the compass to the room picked", () => {
     expect(chat.some((m) => /Your role: student/.test(m))).toBe(true);
     expect(seen.compassAfter).not.toEqual(seen.compassBefore);
-    expect(chat.some((m) => /Library: \d+ blocks/.test(m))).toBe(true);
+    expect(chat.some((m) => /Library: \d+ blocks away, floor \d+/.test(m))).toBe(true);
   });
 });

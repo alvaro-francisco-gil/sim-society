@@ -135,6 +135,8 @@ export class PeopleRules implements PeopleSide {
   /** Each person's last trail: what it leads to, its cells, and whether one is being found. */
   private trails = new Map<string, { to: string; path: Pos[] }>();
   private finding = new Set<string>();
+  /** A room a person picked under "Where is…" (or `!goto`): their compass points there until the next period. */
+  private picked = new Map<string, string>();
 
   constructor(private o: PeopleRulesOptions) { this.names = o.names; }
 
@@ -238,7 +240,7 @@ export class PeopleRules implements PeopleSide {
   /** Where a person's compass points: home at night, the tour's stop, the next period's room once the bell rang, the period's, else home. */
   private target(p: string): string | undefined {
     const home = this.places?.homes[p];
-    return this.night ? home : this.touring ?? this.inst?.next?.room ?? this.inst?.period?.room ?? home;
+    return this.night ? home : this.picked.get(p) ?? this.touring ?? this.inst?.next?.room ?? this.inst?.period?.room ?? home;
   }
 
   /** For an agent's ears: does it hear this line from this player? to: the agent, for a whisper. */
@@ -312,11 +314,22 @@ export class PeopleRules implements PeopleSide {
     if (action.action === "buy" && result.ok) this.tell(name, reply); else this.notify(name, reply);
   }
 
-  /** `!goto <room>`: with travel by teleport, into the room at once if it is open now, as an agent's go_to_room; otherwise the way there. */
+  /**
+   * `!goto <room>` ("Where is…" in the book): with travel by teleport, into the room at once if it is open now, as
+   * an agent's go_to_room; walking, the compass points there until the next period, and its trail shows the way.
+   */
   private goTo(name: string, room: string): void {
     const r = this.places?.rooms.get(room);
     if (!r) return this.notify(name, `No: there is no room called ${room}.`);
-    if (this.o.travel !== "teleport") return this.notify(name, `${roomTitle(room)}: follow your compass. Moving at once is off in this run.`);
+    if (this.o.travel !== "teleport") {
+      this.picked.set(name, room);
+      const at = this.position(name);
+      const n = at && Math.round(Math.hypot(r.entry.x + 0.5 - at.x, r.entry.z + 0.5 - at.z));
+      const far = at ? `${n} block${n === 1 ? "" : "s"} away, ` : "";
+      this.notify(name, `${roomTitle(room)}: ${far}${r.storey === null ? "below the ground" : `floor ${r.storey}`}. Hold your compass to see the way.`);
+      if (this.kit) this.sidebar();
+      return;
+    }
     const action: Action = { action: "go_to_room", room };
     const refusal = this.inst?.check(name, action, () => undefined);
     let result: ActionResult;
@@ -412,6 +425,7 @@ export class PeopleRules implements PeopleSide {
   }
 
   private onEvent(ev: RunEvent): void {
+    if (ev.type === "phase" || ev.type === "tour" || (ev.type === "institution" && (ev.kind === "period" || ev.kind === "bell")) || ev.type === "home") this.picked.clear();
     if (ev.type === "phase" && typeof ev.name === "string") {
       const m = /-(\d+)$/.exec(ev.name);
       this.day = ev.name.startsWith("tour-") ? 0 : m ? Number(m[1]) : this.day;
@@ -448,6 +462,7 @@ export class PeopleRules implements PeopleSide {
     }
     if (ev.type === "institution" && ev.kind === "period") {
       this.night = false;
+      this.touring = undefined;
       for (const p of this.names) { this.tell(p, this.inst!.briefFor(p)); this.applyMode(p); }
       const period = this.inst?.period;
       if (this.kit && period) {
