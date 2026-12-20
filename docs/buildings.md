@@ -287,7 +287,8 @@ walk that ends short says why: `(no way on from there)`, `(out of time)`, `(stil
 
 **Walks change nothing** (`walkingOnly`, src/world/minecraft/body.ts): the pathfinder neither digs (walks
 dug through the campus's walls and doors before, 2026-12-19) nor builds up or across with what a body
-carries, nor jumps gaps. Glass panes and iron bars are walls, never floors: the pathfinder planned walks
+carries, nor jumps gaps, nor cuts a corner (a diagonal step needs both cells beside it clear: a body steering
+past a doorway's pillar catches on it, and Hugo stood a whole day in dorm 4's doorway, 2026-12-20). Glass panes and iron bars are walls, never floors: the pathfinder planned walks
 along the top of a gallery's pane railing, where a body falls off. A door, open or closed, is a wall to it
 (a schematic's are left out, above); one a person places stays in the way. Each body searches paths for
 at most 4 ms a physics tick (`PATH_MS_PER_TICK`): every body of a run shares one event loop, and at the
@@ -304,7 +305,7 @@ a body in the way, or a block a person placed, is walked around. The table is ca
 the build's sha256, the server version and the rooms' entries (`ROUTES_VERSION` bumps it); the campus's takes
 about a second the first time. The run log's `setup` line `routes` says how many spots, whether it came from the
 cache, and the spots a walk gets into but not back out of to any room (pits, drops off a ledge): on the campus
-162 of 22,374, none on the daily rooms' ways. A spot the pathfinder cannot reach at all is not in the table: a
+162 of 22,346, none on the daily rooms' ways. A spot the pathfinder cannot reach at all is not in the table: a
 person who jumps onto a stair counter under a low ceiling can still get stuck there (the campus, x 54 z 13 of the
 schematic, floor 2, 2026-12-20).
 

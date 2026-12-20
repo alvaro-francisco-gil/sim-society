@@ -24,7 +24,7 @@ const { Movements, goals } = pathfinderPkg;
 const Move = createRequire(import.meta.url)("mineflayer-pathfinder/lib/move") as new (x: number, y: number, z: number, remainingBlocks: number, cost: number) => Pt & { hash: string; cost: number };
 
 /** Bumped when the way routes are worked out changes, so no cached routes of the old way are read. */
-export const ROUTES_VERSION = 1;
+export const ROUTES_VERSION = 2;
 
 /** A walk that ends within this of a room's entry has arrived (go_to's GoalNear). */
 const RANGE = 1;

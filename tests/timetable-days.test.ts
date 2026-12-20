@@ -121,9 +121,9 @@ describe("walking changes nothing", () => {
     expect([m.canDig, m.allow1by1towers, m.scafoldingBlocks, m.allowParkour]).toEqual([false, false, [], false]);
     expect(m.getBlock(at(1, 1, 0), 0, 0, 0)).toMatchObject({ safe: false, physical: false });
     expect(m.getBlock(at(2, 1, 0), 0, 0, 0)).toMatchObject({ safe: true });
-    // From (0, 1, 0) eastward: no way through the pane, nor onto it; around it, yes.
+    // From (0, 1, 0) eastward: no way through the pane, nor onto it, nor past its corner; around it, yes.
     const next = m.getNeighbors({ x: 0, y: 1, z: 0, remainingBlocks: 0 } as never) as { x: number; y: number; z: number }[];
-    expect(next.filter((n) => n.x === 1 && n.z === 0)).toEqual([]);
-    expect(next.some((n) => n.x === 1 && n.z === 1)).toBe(true);
+    expect(next.filter((n) => n.x === 1 && (n.z === 0 || n.z === 1))).toEqual([]);
+    expect(next.some((n) => n.x === 0 && n.z === 1)).toBe(true);
   });
 });

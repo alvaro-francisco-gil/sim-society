@@ -51,7 +51,9 @@ type Moves = InstanceType<typeof Movements>;
  * 2026-12-19) nor builds up or across with what the body carries. Glass panes and bars are walls, never a
  * floor: the pathfinder planned walks along the top of a gallery's pane railing, where a body cannot stand.
  * Doors, open or closed, are walls too (schematic buildings are placed without them, src/world/schematic.ts).
- * No parkour: fewer falls, more predictable paths.
+ * No parkour: fewer falls, more predictable paths. No cutting a corner: a diagonal step needs both cells beside
+ * it clear, as the pathfinder asks only one; a body steering past a doorway's pillar catches on it, and Hugo
+ * stood a whole day in dorm 4's doorway trying the same step (2026-12-20).
  */
 export function walkingOnly(moves: Moves): Moves {
   moves.canDig = false;
@@ -59,7 +61,20 @@ export function walkingOnly(moves: Moves): Moves {
   moves.scafoldingBlocks = [];
   moves.allowParkour = false;
   for (const b of moves.bot.registry.blocksArray) if (b.name.endsWith("glass_pane") || b.name === "iron_bars") moves.fences.add(b.id);
+  const m = moves as unknown as Diagonal;
+  const diagonal = m.getMoveDiagonal.bind(m);
+  m.getMoveDiagonal = (node, dir, neighbors) => {
+    const up = m.getBlock(node, dir.x, 0, dir.z).physical ? 1 : 0;
+    const clear = (dx: number, dz: number) => m.getBlock(node, dx, up, dz).safe && m.getBlock(node, dx, up + 1, dz).safe;
+    if (clear(dir.x, 0) && clear(0, dir.z)) diagonal(node, dir, neighbors);
+  };
   return moves;
+}
+
+/** The parts of mineflayer-pathfinder's Movements a diagonal step is made of (lib/movements.js). */
+interface Diagonal {
+  getBlock(node: unknown, dx: number, dy: number, dz: number): { physical: boolean; safe: boolean };
+  getMoveDiagonal(node: unknown, dir: { x: number; z: number }, neighbors: unknown[]): void;
 }
 
 /** Block columns (x,z) an agent is felling right now, by its name. */

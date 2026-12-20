@@ -83,3 +83,16 @@ describe("walking routes worked out from a schematic", () => {
     expect(routesKey("abc", "1.21.1", [DOWN, UP])).not.toBe(routesKey("abd", "1.21.1", [DOWN, UP]));
   });
 });
+
+describe("walking never cuts a corner", () => {
+  const steps = (pillar: boolean) => {
+    const s = parseSchematic(makeSchem(3, { width: 4, height: 4, length: 4 }, (x, y, z) => y === 0 || (pillar && x === 1 && z === 1 && y <= 2) ? "stone" : "air"));
+    const moves = walkingOnly(new pathfinderPkg.Movements(schematicBot(s, "1.21.1") as never));
+    return (moves.getNeighbors(new Move(1, 1, 2, 0, 0)) as { x: number; z: number }[]).map((n) => `${n.x},${n.z}`);
+  };
+  it("steps diagonally past nothing, and not past a pillar beside the step (a doorway's side)", () => {
+    expect(steps(false)).toContain("0,1");
+    expect(steps(true)).not.toContain("0,1");
+    expect(steps(true)).toContain("0,2");
+  });
+});
