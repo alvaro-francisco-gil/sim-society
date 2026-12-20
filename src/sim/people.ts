@@ -33,7 +33,7 @@ import type { RunEvent, RunLog } from "./log.js";
 import { type KitPlaces, bellCommand, kitAnswers, parseHolding, parsePoll, periodCommand, periodTitle, roomTitle, setupCommands, stateCommand, titleCommand, trailCommand, whereWords } from "./kit.js";
 import { listed } from "./presentation.js";
 import type { ProjectRules } from "./project.js";
-import { parseInventory } from "./humans.js";
+import { readInventory } from "./humans.js";
 import type { ActionResult, PeopleSide } from "./run.js";
 
 /** What a person typed after "!". */
@@ -373,7 +373,7 @@ export class PeopleRules implements PeopleSide {
 
   /** What a person holds, by item. */
   private inventory(name: string): Record<string, number> {
-    try { return parseInventory(this.o.rcon(`data get entity ${name} Inventory`)); } catch { return {}; }
+    try { return readInventory(this.o.rcon, name); } catch { return {}; }
   }
 
   /**

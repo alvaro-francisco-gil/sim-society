@@ -20,7 +20,8 @@ function setup(inst: object = {}) {
   let me = { x: 20, y: 64, z: 20 };
   const rcon = (cmd: string) => {
     sent.push(cmd);
-    if (cmd === "data get entity Me Inventory") return 'Me has the following entity data: [{count: 3, Slot: 2b, id: "minecraft:cobblestone"}]';
+    if (cmd === "data get entity Me Inventory[0].id") return 'Me has the following entity data: "minecraft:cobblestone"';
+    if (cmd === "data get entity Me Inventory[0].count") return "Me has the following entity data: 3";
     return cmd === "data get entity Me Pos" ? `Me has the following entity data: [${me.x}d, ${me.y}d, ${me.z}d]` : "";
   };
   const people = new PeopleRules({
