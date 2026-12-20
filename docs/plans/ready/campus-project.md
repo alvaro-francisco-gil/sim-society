@@ -1,0 +1,39 @@
+# Campus project: students who need each other
+
+**Priority:** high (Álvaro, 2026-12-20)
+**Gate:** none
+**Next:** step 1
+
+**Goal.** On the campus, students talk to each other and to a person playing among them, because the work needs
+it. Álvaro, 2026-12-20, playing a campus run: "it would be nice to force a bit the collaboration between
+students like doing a project or something. right now i think any ai has talked to me cause there is no
+incentive". In that run (20261220 ~19:50, a test) every student line went to Tomas, and none to POWERVARO: a
+student's only goal was to learn from the teacher.
+
+The method is the jigsaw classroom: each member of a team holds one piece, and the team succeeds only by putting
+the pieces together. Álvaro's picks, 2026-12-20 ("go"): a jigsaw on the stone pickaxe, teams of three with him in
+one, coins for the whole team, a project period, and his team and project shown in the kit.
+
+## Steps
+
+1. **Teams and pieces.** A scenario setting for teams: three teams of three in campus-life. A person named in
+   `humans` takes a student's place in a team. Each member gets one piece of the stone pickaxe: the recipe (a
+   note), the cobblestone (items), or the sticks (the know-how, or planks). No member can finish alone. Each
+   agent is told its team, what it holds, and what the team still needs from whom, the person included ("your
+   team: POWERVARO and Ana; POWERVARO holds the cobblestone").
+2. **The project period.** Each day gets a 90 s `project` period, taken from free time so the day gets no longer.
+   Each team works in its own room (classroom-2, -3, -4), and speech is open within the team.
+3. **Done, and the reward.** A team is done when one member holds a stone pickaxe and shows it to Tomas (near him,
+   or an action). Every member then gets the same coins (campus-life: 5), logged like any payment. The judge
+   reads it from the log as it reads the rest; the judge itself does not change.
+4. **The person's kit.** The right panel gets a `Team:` line. The book gets a "My project" page: what the team
+   needs, who holds which piece, and what is done. Giving an item to a teammate is a book action, if the kit
+   cannot do it yet.
+5. **Readable labels.** Álvaro, 2026-12-20: the place names floating in the middle of the university "is not easy
+   to read". Make the room labels and signs readable at a walking distance: bigger, facing the viewer,
+   strong contrast, short text, no overlap where doorways sit close together.
+6. **Check.** Unit tests. A scripted campus day in which all three teams finish. A Qwen campus day: how many
+   teams finish, how many lines go between students rather than to Tomas, and lines to a stand-in person (a test
+   bot in the person's place). Tests only: no record, no finding.
+7. **Docs.** `docs/playing-the-features.md` (teams, the project page, giving items) and the docs describing
+   institutions and the economy.
