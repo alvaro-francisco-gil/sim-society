@@ -190,6 +190,8 @@ export interface PlacedRoom {
   boxes: [number, number, number, number, number, number][];
   /** Where a walk into it ends: its cell nearest the middle of its bounds that is clear to stand in (no stair, no water). */
   entry: { x: number; y: number; z: number };
+  /** Its doors' lower cells (a double door is two), where the labels of people's kit float (src/sim/kit.ts). */
+  doorCells: { x: number; y: number; z: number }[];
 }
 export type PlacedBuilding = PlacedParametric | PlacedSchematic;
 
@@ -217,7 +219,8 @@ export function placeSchematic(spec: SchematicBuilding, zone: Zone, floorY: numb
       if (d < best) { best = d; entry = { x, z }; }
     }
     return { id: r.id, name: r.name, kind: r.kind, storey: r.storey, y: r.level + dy, width: r.bounds.x2 - r.bounds.x1 + 1, length: r.bounds.z2 - r.bounds.z1 + 1,
-      ceiling: r.ceiling, doorways: doorways(r.doors), boxes, entry: { x: entry.x + x1, y: r.level + dy, z: entry.z + z1 } };
+      ceiling: r.ceiling, doorways: doorways(r.doors), boxes, entry: { x: entry.x + x1, y: r.level + dy, z: entry.z + z1 },
+      doorCells: r.doors.map((d) => ({ x: d.x + x1, y: d.y + dy, z: d.z + z1 })) };
   });
   return { kind: "schematic", name: zone.name, spec, x1, z1, x2, z2, floorY, sha256: schematic.sha256, schematic: schematic.schematic, ground, rooms, ...(namesSha256 ? { namesSha256 } : {}) };
 }

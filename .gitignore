@@ -4,3 +4,4 @@ dist/
 *.log
 .venv/
 __pycache__/
+infra/minecraft/plugin/target/

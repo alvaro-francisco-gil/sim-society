@@ -42,11 +42,13 @@ export function blockState(bot: Bot, x: number, y: number, z: number): string {
  * put back every block they changed, read from the world before building (block entities such as a
  * chest's contents excepted).
  */
-export function raiseBoxes(boxes: readonly Box[], bot: Bot, rcon: (cmd: string) => string): { built: string[]; undo: string[] } {
+export async function raiseBoxes(boxes: readonly Box[], bot: Bot, rcon: (cmd: string) => string): Promise<{ built: string[]; undo: string[] }> {
   const before: Cell[] = [];
+  let n = 0;
   for (const c of plannedCells(boxes).values()) {
     const was = blockState(bot, c.x, c.y, c.z);
     if (was !== c.block) before.push({ ...c, block: was });
+    if (++n % 5000 === 0) await yieldToClients();
   }
   // First every changed cell to air, then what stood there from the bottom up: grass put back under
   // a block of the build turns to dirt, and a plant put back before its ground falls off.
@@ -56,7 +58,8 @@ export function raiseBoxes(boxes: readonly Box[], bot: Bot, rcon: (cmd: string) 
     "kill @e[type=item]",
   ];
   const built: string[] = [];
-  for (const cmd of [...boxes.flatMap(fillCommands), "kill @e[type=item]"]) {
+  for (const [i, cmd] of [...boxes.flatMap(fillCommands), "kill @e[type=item]"].entries()) {
+    if (i % YIELD_EVERY === YIELD_EVERY - 1) await yieldToClients();
     const out = rcon(cmd);
     if (FAILED.test(out)) {
       for (const u of undo) rcon(u);
@@ -66,6 +69,14 @@ export function raiseBoxes(boxes: readonly Box[], bot: Bot, rcon: (cmd: string) 
   }
   return { built, undo };
 }
+
+/**
+ * Each RCON command blocks the event loop until the server answers, and every body of a run shares it: a
+ * campus build of thousands of fills on a slow server starved the bots' keepalives until the server dropped
+ * three of them ("Timed out", 2026-12-20). The build lets their sockets run every few commands.
+ */
+const YIELD_EVERY = 16;
+const yieldToClients = () => new Promise<void>((r) => setImmediate(r));
 
 /** What the server answers a fill it did not carry out. */
 const FAILED = /not loaded|Unknown|Incorrect|Too many|Expected/;

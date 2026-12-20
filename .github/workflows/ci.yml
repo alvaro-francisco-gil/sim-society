@@ -12,6 +12,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+      # The student kit, our Paper plugin (Java 21 and Maven from mise.toml).
+      - name: student kit plugin
+        run: mvn -q -B package
+        working-directory: infra/minecraft/plugin
       # The research layer's checks (agent-research checks.md 0.1.0). They run once the ledger exists.
       - name: ledger check
         if: hashFiles('docs/experiments/ledger.md') != ''

@@ -1,13 +1,16 @@
 # The world the agents live in. Started by `pnpm mc:up`, which sets SIM_MINECRAFT_DATA.
 # Bound to localhost only: the agents join in offline mode, so this must never face a network.
+# Paper, not vanilla, so people in a run get their kit from our plugin (docs/decisions/0004-paper-server.md);
+# the build is pinned, so every run plays on the same server.
 services:
   minecraft:
     image: itzg/minecraft-server:java21
     container_name: sim-society-mc
     environment:
       EULA: ${MINECRAFT_EULA:?read https://www.minecraft.net/eula and set MINECRAFT_EULA=TRUE in .env if you accept it}
-      TYPE: VANILLA
+      TYPE: PAPER
       VERSION: ${MINECRAFT_VERSION:-1.21.1}
+      PAPER_BUILD: ${MINECRAFT_PAPER_BUILD:-133}
       SEED: ${MINECRAFT_SEED:-sim-society-0}
       ONLINE_MODE: "FALSE"
       ENFORCE_SECURE_PROFILE: "FALSE"
@@ -26,4 +29,6 @@ services:
       - "127.0.0.1:${MINECRAFT_RCON_PORT:-25575}:25575"
     volumes:
       - ${SIM_MINECRAFT_DATA:?run through pnpm mc:up}:/data
+      # The student kit, built by `pnpm mc:up`; the image copies /plugins into /data/plugins at each start.
+      - ${SIM_KIT_JAR:?run through pnpm mc:up}:/plugins/sim-kit.jar:ro
     restart: "no"

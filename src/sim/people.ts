@@ -12,7 +12,9 @@
  *   adventure mode;
  * - their own balance, role and period on the action bar; earnings and payments told in chat;
  * - zones marked by a fence of posts on their edge with coloured wool corners, since a person cannot
- *   see a zone otherwise; `!help` names each zone, its colour and the periods it is open in.
+ *   see a zone otherwise; `!help` names each zone, its colour and the periods it is open in;
+ * - on a server with our plugin, the student kit (src/sim/kit.ts): a book of menus whose clicks arrive here
+ *   as the `!` lines they stand for, a compass to the period's room, a sidebar, a boss bar and room labels.
  *
  * It reads the world as it happens (chat, positions), so later sources of a person's actions (a
  * long-lived host, a web page, voice) feed the same actions in.
@@ -23,6 +25,7 @@ import type { InstitutionRules } from "./institution.js";
 import type { Zone } from "../world/beacons.js";
 import { type Box, zoneFence } from "../world/buildings.js";
 import type { RunEvent, RunLog } from "./log.js";
+import { type KitPlaces, kitAnswers, parsePoll, periodCommand, periodTitle, setupCommands, stateCommand, whereWords } from "./kit.js";
 import type { ActionResult, PeopleSide } from "./run.js";
 
 /** What a person typed after "!". */
@@ -88,6 +91,8 @@ export interface PeopleRulesOptions {
   chooseSeconds?: number;
   zoneMs?: number;
   barMs?: number;
+  /** How often the kit's clicks are collected. */
+  pollMs?: number;
 }
 
 export class PeopleRules implements PeopleSide {
@@ -103,6 +108,12 @@ export class PeopleRules implements PeopleSide {
   private unmark: string[] = [];
   /** The zones fenced, each with its corners' colour. */
   private marked: { zone: string; colour: string }[] = [];
+  /** The run's named rooms and homes, for the kit. */
+  private places?: KitPlaces;
+  /** The plugin answered: people have the kit. */
+  private kit = false;
+  /** Between a night's move home and the next period. */
+  private night = false;
 
   constructor(private o: PeopleRulesOptions) { this.names = o.names; }
 
@@ -129,16 +140,16 @@ export class PeopleRules implements PeopleSide {
    * Fences every zone's edge (zoneFence), corners in one wool colour per zone. build raises the boxes
    * and returns the commands that undo them, run at end(); a zone it cannot build is left unmarked.
    */
-  markZones(zones: Zone[], build: (boxes: Box[]) => string[], groundY: (x: number, z: number) => number): void {
-    zones.forEach((z, i) => {
+  async markZones(zones: Zone[], build: (boxes: Box[]) => Promise<string[]> | string[], groundY: (x: number, z: number) => number): Promise<void> {
+    for (const [i, z] of zones.entries()) {
       const colour = ZONE_COLOURS[i % ZONE_COLOURS.length];
       try {
-        this.unmark.unshift(...build(zoneFence(z, `${colour}_wool`, groundY)));
+        this.unmark.unshift(...await build(zoneFence(z, `${colour}_wool`, groundY)));
         this.marked.push({ zone: z.name, colour: colour.replace("_", " ") });
       } catch (e) {
         this.o.log.event({ type: "setup", command: `fence zone ${z.name}`, output: `not marked: ${(e as Error).message}` });
       }
-    });
+    }
   }
 
   /** The fenced zones, their colours and, when the timetable closes zones, the periods each is open in. */
@@ -153,6 +164,9 @@ export class PeopleRules implements PeopleSide {
     }).join(", ");
   }
 
+  /** The named rooms and homes of the run, before ready(): the kit's compass, labels and "Where is…". */
+  setPlaces(p: KitPlaces): void { this.places = p; }
+
   /** The commands that put back what the zone fences changed, last fence first. */
   get unmarkCommands(): readonly string[] { return this.unmark; }
 
@@ -163,8 +177,47 @@ export class PeopleRules implements PeopleSide {
       if (this.inst) this.tell(p, this.inst.briefFor(p));
       this.applyMode(p);
     }
-    if (this.bank || this.inst) this.timers.push(setInterval(() => this.bar(), this.o.barMs ?? 2000));
+    this.startKit();
+    if (this.bank || this.inst || this.kit) this.timers.push(setInterval(() => this.bar(), this.o.barMs ?? 2000));
     if (this.inst?.inst.timetable.some((p) => p.open)) this.timers.push(setInterval(() => this.watchZones(), this.o.zoneMs ?? 1000));
+  }
+
+  /**
+   * Hands people the kit when the server has our plugin, and collects their clicks as the `!` lines they stand
+   * for. Without the plugin (`simkit` unknown), people play by typing, as before, and the log says so.
+   */
+  private startKit(): void {
+    let status: string;
+    try { status = this.o.rcon("simkit status"); } catch (e) { status = (e as Error).message; }
+    if (!kitAnswers(status)) {
+      this.o.log.event({ type: "setup", command: "simkit status", output: `no student kit, people type commands: ${status}` });
+      return;
+    }
+    const e = this.bank?.e;
+    const cmds = setupCommands({
+      people: this.names, currency: e?.currency, radius: e?.pay?.radius, shop: e?.shop,
+      timetable: this.inst?.inst.timetable, places: this.places,
+    });
+    for (const c of cmds) {
+      const out = this.o.rcon(c);
+      if (out !== "ok") throw new Error(`the student kit refused ${c.split(" ").slice(0, 2).join(" ")}: ${out}`);
+    }
+    this.o.log.event({ type: "setup", command: "student kit", output: `${cmds.length} commands: ${this.o.rcon("simkit status")}` });
+    this.kit = true;
+    this.timers.push(setInterval(() => this.collectClicks(), this.o.pollMs ?? 250));
+  }
+
+  /** Clicks in the kit, handled as the lines they stand for. */
+  private collectClicks(): void {
+    let out: string;
+    try { out = this.o.rcon("simkit poll"); } catch { return; }
+    for (const { name, line } of parsePoll(out)) if (this.isPerson(name)) this.command(name, line);
+  }
+
+  /** Where a person's compass points: home at night, else the period's room, else home. */
+  private target(p: string): string | undefined {
+    const home = this.places?.homes[p];
+    return this.night ? home : this.inst?.period?.room ?? home;
   }
 
   /** For an agent's ears: does it hear this line from this player? to: the agent, for a whisper. */
@@ -185,9 +238,10 @@ export class PeopleRules implements PeopleSide {
     return action.action === "say" ? { ok: true, message: `said "${action.text}"` } : { ok: true, message: `whispered to ${action.player}: "${action.text}"` };
   }
 
-  /** A "!" line from a person. */
+  /** A "!" line from a person: typed in chat, or clicked in the kit. */
   command(name: string, text: string): void {
-    const c = parseCommand(text)!;
+    const c = parseCommand(text);
+    if (!c) return;
     if (c.kind === "usage") return this.tell(name, `Type ${c.message}.`);
     if (c.kind === "help") return this.help(name);
     if (c.kind === "money") return this.tell(name, this.bank ? `You have ${this.bank.balance(name)} ${this.bank.e.currency}.` : "There is no money in this run.");
@@ -270,6 +324,7 @@ export class PeopleRules implements PeopleSide {
   }
 
   private bar(): void {
+    if (this.kit) return this.sidebar();
     for (const p of this.names) {
       const parts = [
         ...(this.inst ? [this.inst.roleOf(p), ...(this.inst.period ? [this.inst.period.name] : [])] : []),
@@ -279,16 +334,43 @@ export class PeopleRules implements PeopleSide {
     }
   }
 
+  /** Each person's sidebar and compass, as the run stands now. */
+  private sidebar(): void {
+    for (const p of this.names) {
+      const at = this.position(p);
+      const cmd = stateCommand(p, {
+        ...(this.bank ? { coins: this.bank.balance(p) } : {}),
+        ...(this.inst ? { role: this.inst.roleOf(p) } : {}),
+        period: this.night ? "night" : this.inst?.period?.name ?? "-",
+        ...(at ? { room: whereWords(this.places?.buildings ?? [], at) } : {}),
+        ...(this.target(p) ? { target: this.target(p) } : {}),
+      });
+      try { this.o.rcon(cmd); } catch { /* the server is busy for a moment */ }
+    }
+  }
+
   private onEvent(ev: RunEvent): void {
     // Moved home by the run: where they now stand is theirs, even in a zone that closes (src/sim/days.ts).
     if (ev.type === "home" && this.isPerson(String(ev.agent))) {
       const at = ev.at as { x: number; y: number; z: number }, p = String(ev.agent);
       this.last.set(p, { x: at.x + 0.5, y: at.y, z: at.z + 0.5 });
       this.tell(p, `You are home, in ${ev.room}.`);
+      if (this.kit && String(ev.when).startsWith("night") && !this.night) {
+        this.night = true;
+        try { this.o.rcon(periodCommand("night", 0, "Night", "Everyone sleeps in their dorm")); } catch { /* busy */ }
+        this.sidebar();
+      }
       return;
     }
     if (ev.type === "institution" && ev.kind === "period") {
+      this.night = false;
       for (const p of this.names) { this.tell(p, this.inst!.briefFor(p)); this.applyMode(p); }
+      const period = this.inst?.period;
+      if (this.kit && period) {
+        const { title, subtitle } = periodTitle(period);
+        try { this.o.rcon(periodCommand(period.name, period.seconds, title, subtitle)); } catch { /* busy */ }
+        this.sidebar();
+      }
       return;
     }
     if (ev.type !== "world" || !this.bank) return;
@@ -307,6 +389,8 @@ export class PeopleRules implements PeopleSide {
     for (const t of this.timers) clearInterval(t);
     this.timers = [];
     for (const p of this.names) if (this.mode.get(p) === "adventure") try { this.o.rcon(`gamemode survival ${p}`); } catch { /* offline */ }
+    if (this.kit) try { this.o.rcon("simkit clear"); } catch { /* gone: the plugin forgets the run when the server stops */ }
+    this.kit = false;
     for (const cmd of this.unmark) this.o.rcon(cmd);
     this.unmark = [];
   }

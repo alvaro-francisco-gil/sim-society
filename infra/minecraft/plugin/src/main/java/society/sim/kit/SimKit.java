@@ -1,0 +1,159 @@
+package society.sim.kit;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.ConsoleCommandSender;
+import org.bukkit.command.RemoteConsoleCommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+
+/**
+ * The student kit (docs/playing-the-features.md): items, menus, a sidebar, a boss bar and labels for the people
+ * in a sim-society run. It knows nothing of the run's rules. The engine tells it who the people are and what to
+ * show (`/simkit ...` over RCON), and a click never acts on the world: it becomes the `!` command a person could
+ * type, queued until the engine collects it (`/simkit poll`) and handles it as it handles a typed one
+ * (src/sim/people.ts). Agents never get the kit and never see its labels.
+ */
+public final class SimKit extends JavaPlugin {
+  record Room(String name, Location entry, String storey) {}
+  record Slot(String name, int seconds, String room) {}
+  record Period(String name, int seconds, long startMillis, String title, String subtitle) {}
+  /** What the engine last said about a person. */
+  static final class State { String coins = "-", role = "-", period = "-", room = "-", target; }
+
+  final Set<String> people = new LinkedHashSet<>();
+  final Map<String, Room> rooms = new LinkedHashMap<>();
+  final Map<String, Integer> shop = new LinkedHashMap<>();
+  final List<Slot> timetable = new ArrayList<>();
+  final Map<String, State> states = new HashMap<>();
+  /** A room a person picked under "Where is…": the compass points there until the next period. */
+  final Map<String, String> picked = new HashMap<>();
+  /** Lines `<name> <!command>` waiting for the engine. */
+  final ConcurrentLinkedQueue<String> outbox = new ConcurrentLinkedQueue<>();
+  String currency = "coins";
+  double radius = 6;
+  Period period;
+
+  Hud hud;
+  Menus menus;
+
+  @Override
+  public void onEnable() {
+    hud = new Hud(this);
+    menus = new Menus(this);
+    getServer().getPluginManager().registerEvents(menus, this);
+    getServer().getPluginManager().registerEvents(hud, this);
+    getServer().getScheduler().runTaskTimer(this, hud::tick, 20, 20);
+  }
+
+  @Override
+  public void onDisable() { clear(); }
+
+  boolean isPerson(Player p) { return people.contains(p.getName()); }
+
+  World world() { return Bukkit.getWorlds().get(0); }
+
+  /** A click, as the line the person could have typed. */
+  void send(Player p, String line) { outbox.add(p.getName() + " " + line); }
+
+  State state(String name) { return states.computeIfAbsent(name, n -> new State()); }
+
+  /** Where the compass points for a person: a room they picked, else the engine's target. */
+  Room target(String name) {
+    String r = picked.getOrDefault(name, state(name).target);
+    return r == null ? null : rooms.get(r);
+  }
+
+  @Override
+  public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+    // Only the engine, over RCON (or the server console): never a player, operator or not.
+    if (!(sender instanceof ConsoleCommandSender || sender instanceof RemoteConsoleCommandSender)) {
+      sender.sendMessage("simkit is the engine's: run it over RCON");
+      return true;
+    }
+    if (args.length == 0) return false;
+    String rest = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
+    try {
+      switch (args[0]) {
+        case "person" -> {
+          people.add(args[1]);
+          Player p = Bukkit.getPlayerExact(args[1]);
+          if (p != null) hud.join(p);
+        }
+        case "room" -> rooms.put(args[1], new Room(args[1], new Location(world(), d(args[2]) + 0.5, d(args[3]), d(args[4]) + 0.5), args[5]));
+        case "label" -> hud.label(new Location(world(), d(args[1]), d(args[2]), d(args[3])), String.join(" ", Arrays.copyOfRange(args, 4, args.length)));
+        case "shop" -> shop.put(args[1], Integer.parseInt(args[2]));
+        case "currency" -> currency = rest;
+        case "radius" -> radius = d(args[1]);
+        case "timetable" -> timetable.add(new Slot(args[1], Integer.parseInt(args[2]), args[3].equals("-") ? null : args[3]));
+        case "period" -> {
+          JsonObject j = JsonParser.parseString(rest).getAsJsonObject();
+          period = new Period(j.get("name").getAsString(), j.get("seconds").getAsInt(), System.currentTimeMillis(),
+            j.get("title").getAsString(), j.has("subtitle") ? j.get("subtitle").getAsString() : "");
+          picked.clear();
+          hud.periodStarts();
+        }
+        case "state" -> {
+          JsonObject j = JsonParser.parseString(String.join(" ", Arrays.copyOfRange(args, 2, args.length))).getAsJsonObject();
+          State s = state(args[1]);
+          if (j.has("coins")) s.coins = j.get("coins").getAsString();
+          if (j.has("role")) s.role = j.get("role").getAsString();
+          if (j.has("period")) s.period = j.get("period").getAsString();
+          if (j.has("room")) s.room = j.get("room").getAsString();
+          s.target = j.has("target") && !j.get("target").isJsonNull() ? j.get("target").getAsString() : null;
+          Player p = Bukkit.getPlayerExact(args[1]);
+          if (p != null && isPerson(p)) hud.update(p);
+        }
+        case "poll" -> {
+          StringBuilder out = new StringBuilder();
+          for (String line; (line = outbox.poll()) != null; ) out.append(line).append('\n');
+          sender.sendMessage(out.toString());
+          return true;
+        }
+        case "clear" -> clear();
+        case "status" -> {
+          sender.sendMessage("people=" + String.join(",", people) + " rooms=" + rooms.size() + " labels=" + hud.labels() + " shop=" + shop.size()
+            + " timetable=" + timetable.size() + " period=" + (period == null ? "-" : period.name()));
+          return true;
+        }
+        default -> { return false; }
+      }
+    } catch (RuntimeException e) {
+      sender.sendMessage("simkit " + args[0] + ": " + e);
+      return true;
+    }
+    sender.sendMessage("ok");
+    return true;
+  }
+
+  private static double d(String s) { return Double.parseDouble(s); }
+
+  /** The run is over: every kit, label, sidebar and bar taken away, and the people forgotten. */
+  void clear() {
+    if (hud != null) hud.clear();
+    people.clear();
+    rooms.clear();
+    shop.clear();
+    timetable.clear();
+    states.clear();
+    picked.clear();
+    outbox.clear();
+    currency = "coins";
+    radius = 6;
+    period = null;
+  }
+}

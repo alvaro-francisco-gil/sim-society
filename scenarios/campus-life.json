@@ -27,7 +27,7 @@
   "buildings": { "list": [{ "zone": "campus", "schematic": "campus.schem", "names": "rooms/campus.names.json" }] },
   "days": {
     "count": 3,
-    "dayMinutes": 5,
+    "dayMinutes": 6.75,
     "homes": { "Tomas": "dorm-10", "Ana": "dorm-1", "Bruno": "dorm-1", "Carla": "dorm-2", "Diego": "dorm-2", "Elena": "dorm-3", "Felix": "dorm-3", "Greta": "dorm-4", "Hugo": "dorm-4" }
   },
   "hearing": { "sayRadius": 16 },
@@ -55,21 +55,21 @@
     "lead": "teacher",
     "speech": "flat",
     "timetable": [
-      { "name": "class", "seconds": 75, "open": ["campus", "teaching"], "speech": "hierarchical",
+      { "name": "class", "seconds": 90, "room": "classroom-1", "open": ["campus", "teaching"], "speech": "hierarchical",
         "actions": { "teacher": ["say", "whisper", "go_to", "go_to_player", "note", "wait"], "student": ["whisper", "go_to", "go_to_player", "note", "wait"] },
         "brief": { "teacher": "Go to classroom-1 and teach the class: explain one step of making a stone pickaxe.", "student": "Go to classroom-1 and listen to the teacher; whisper a question to the teacher if you have one." } },
-      { "name": "lunch", "seconds": 45, "open": ["campus", "canteen"],
+      { "name": "lunch", "seconds": 45, "room": "canteen", "open": ["campus", "canteen"],
         "brief": { "*": "Go to the canteen for lunch and talk with whoever is there." } },
-      { "name": "assembly", "seconds": 60, "open": ["campus", "hall"], "speech": "hierarchical",
+      { "name": "assembly", "seconds": 90, "room": "hall", "open": ["campus", "hall"], "speech": "hierarchical",
         "brief": { "teacher": "Go to the hall and tell everyone, in a few words, what the class learned today.", "student": "Go to the hall for the assembly and listen to the teacher." } },
-      { "name": "study", "seconds": 60, "open": ["campus", "library"],
+      { "name": "study", "seconds": 90, "room": "library", "open": ["campus", "library"],
         "speech": { "whitelist": { "teacher": ["teacher", "student"], "student": ["teacher", "student"] } },
         "brief": { "*": "Go to the library and study: write down what you learned. Only whispers here." } },
-      { "name": "free", "seconds": 60,
+      { "name": "free", "seconds": 90,
         "brief": { "*": "Free time: go where you like and talk to anyone. At night you sleep in your dorm." } }
     ]
   },
-  "budget": { "seconds": 900, "stepsPerAgent": 400 },
+  "budget": { "seconds": 1215, "stepsPerAgent": 400 },
   "mind": { "memorySteps": 8, "temperature": 0.7 },
   "actionTimeoutSeconds": 20
 }

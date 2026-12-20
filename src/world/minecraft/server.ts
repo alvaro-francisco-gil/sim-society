@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { env, simHome } from "../../env.js";
 import { closeRcon, rconCommand } from "./rcon.js";
@@ -33,12 +33,44 @@ function inContainer(script: string, ...args: string[]): string {
   return r.stdout.trim();
 }
 
+/** The student kit, our Paper plugin (infra/minecraft/plugin), as the server loads it. */
+const KIT = resolve(import.meta.dirname, "../../../infra/minecraft/plugin");
+const KIT_JAR = join(KIT, "target", "sim-kit.jar");
+
+/** The newest change to the plugin's sources, in ms. */
+function kitSourcesTime(dir = KIT): number {
+  let t = 0;
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    if (e.name === "target") continue;
+    const p = join(dir, e.name);
+    t = Math.max(t, e.isDirectory() ? kitSourcesTime(p) : statSync(p).mtimeMs);
+  }
+  return t;
+}
+
+/** Builds the kit's jar when it is missing or older than its sources (Java 21 and Maven, from `mise install`). */
+export function buildKit(): string {
+  if (existsSync(KIT_JAR) && statSync(KIT_JAR).mtimeMs >= kitSourcesTime()) return KIT_JAR;
+  const r = spawnSync("mvn", ["-q", "-B", "package"], { cwd: KIT, stdio: ["ignore", "inherit", "inherit"] });
+  if (r.error || r.status !== 0) throw new Error(`could not build the student kit (infra/minecraft/plugin): ${r.error?.message ?? `mvn exited ${r.status}`}; Java 21 and Maven come with \`mise install\``);
+  return KIT_JAR;
+}
+
 function compose(...args: string[]): void {
   const r = spawnSync("docker", ["compose", "--progress", "quiet", "-f", COMPOSE, ...args], {
     stdio: ["ignore", "ignore", "inherit"],
-    env: { ...process.env, SIM_MINECRAFT_DATA: dataDir() },
+    env: { ...process.env, SIM_MINECRAFT_DATA: dataDir(), SIM_KIT_JAR: KIT_JAR },
   });
   if (r.status !== 0) throw new Error(`docker compose ${args.join(" ")} failed`);
+}
+
+/**
+ * Bukkit refuses a second login from one address within 4 s (bukkit.yml, connection-throttle), and every
+ * agent comes from the same Docker gateway, 500 ms apart: off, as in vanilla. Before the first start the
+ * file holds only this; Paper adds its defaults around it.
+ */
+function unthrottle(): void {
+  inContainer(`f=/data/bukkit.yml; if [ -f $f ]; then sed -i 's/^\\( *connection-throttle:\\).*/\\1 -1/' $f; else printf 'settings:\\n  connection-throttle: -1\\n' > $f; fi`);
 }
 
 export function health(): string {
@@ -49,6 +81,8 @@ export function health(): string {
 export async function up(timeoutMs = 300_000): Promise<void> {
   if (env("MINECRAFT_EULA", "").toUpperCase() !== "TRUE")
     throw new Error("MINECRAFT_EULA is not TRUE in .env: read https://www.minecraft.net/eula and set it if you accept it");
+  buildKit();
+  unthrottle();
   compose("up", "-d");
   const t0 = Date.now();
   while (health() !== "healthy") {

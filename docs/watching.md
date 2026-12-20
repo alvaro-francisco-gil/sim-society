@@ -71,7 +71,7 @@ page and prints its address with those runs already chosen.
 
 ## During the run: a spectator
 
-The server is vanilla Minecraft 1.21.1 on `127.0.0.1:25565`, offline mode, so a Minecraft Java
+The server is Minecraft 1.21.1 (Paper) on `127.0.0.1:25565`, offline mode, so a Minecraft Java
 Edition client on this machine can join it (Multiplayer → Direct Connection → `localhost`).
 You can join at any time: placement moves only the agents (they carry a tag), never you. Make
 yourself invisible to them:
