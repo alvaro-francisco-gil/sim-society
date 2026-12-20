@@ -571,7 +571,8 @@ export class MinecraftBody {
         const times = Math.ceil(a.count / recipe.result.count);
         const before = this.count(a.item);
         await b.craft(recipe, times, table ?? undefined);
-        await new Promise((r) => setTimeout(r, 300)); // the crafted items reach the inventory
+        // The crafted items reach the inventory a moment later: "you crafted 0" sent a Qwen maker crafting again (2026-12-20).
+        for (let i = 0; i < 20 && this.count(a.item) === before; i++) await new Promise((r) => setTimeout(r, 100));
         return { ok: true, message: `you crafted ${this.count(a.item) - before} ${a.item}` };
       }
     }
