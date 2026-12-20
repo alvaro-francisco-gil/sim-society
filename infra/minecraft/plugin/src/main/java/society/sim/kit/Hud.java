@@ -1,13 +1,18 @@
 package society.sim.kit;
 
 import io.papermc.paper.scoreboard.numbers.NumberFormat;
+import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.resource.ResourcePackInfo;
+import net.kyori.adventure.resource.ResourcePackRequest;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -17,6 +22,8 @@ import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.Sound;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -25,6 +32,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerResourcePackStatusEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -34,17 +42,32 @@ import org.bukkit.scoreboard.DisplaySlot;
 import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.Scoreboard;
 
-/** What a person sees: the kit in the hotbar, the sidebar, the period's boss bar and title, the compass, the room labels. */
+/**
+ * What a person sees: the kit in the hotbar; on the right the sidebar, their profile (coins, role, where they are,
+ * where the compass points); on the left the schedule panel (Panel), the day's periods with the one now marked and
+ * the time to the next; the period's boss bar and title; the passing bell; the compass and its trail on the
+ * floor; the labels over the rooms' doors and the signs on the way. /hud hides or shows the sidebar and panel.
+ */
 final class Hud implements Listener {
-  /** Every label carries this tag, so one left behind by a server stopped mid-run is removed when its chunk loads. */
+  /** Every label and sign carries this tag, so one left behind by a server stopped mid-run is removed when its chunk loads. */
   static final String LABEL_TAG = "simkit_label";
-  private static final String[] LINES = {"coins", "period", "room", "goto", "role"};
+  private static final String[] LINES = {"coins", "role", "room", "goto", "period"};
+  /** The pack's id, so a person's client keeps one copy of it. */
+  private static final UUID PACK_ID = UUID.nameUUIDFromBytes("sim-society kit pack".getBytes());
 
   private final SimKit kit;
   final NamespacedKey kitKey;
   private final List<UUID> labels = new ArrayList<>();
   private final Map<String, Scoreboard> boards = new HashMap<>();
   private final BossBar bar = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
+  /** Each person's schedule panel: a white bar, see-through with the pack, whose title is the panel. */
+  private final Map<String, BossBar> panels = new HashMap<>();
+  /** People whose client took the pack: they get the panel. */
+  private final Set<String> packed = new HashSet<>();
+  /** People who hid their screen with /hud. */
+  private final Set<String> hidden = new HashSet<>();
+  /** Where each person put their panel, pixels left of the centre. */
+  private final Map<String, Integer> left = new HashMap<>();
 
   Hud(SimKit kit) {
     this.kit = kit;
@@ -57,12 +80,12 @@ final class Hud implements Listener {
 
   ItemStack book() {
     return item(Material.BOOK, "book", Component.text("Student book", NamedTextColor.GOLD),
-      List.of(Component.text("Right-click: pay, shop, your role,", NamedTextColor.GRAY), Component.text("the timetable, where each room is.", NamedTextColor.GRAY)));
+      List.of(Component.text("Right-click: pay, shop, where each room is,", NamedTextColor.GRAY), Component.text("help, hide or show the screen.", NamedTextColor.GRAY)));
   }
 
   ItemStack compass() {
     return item(Material.COMPASS, "compass", Component.text("Campus compass", NamedTextColor.AQUA),
-      List.of(Component.text("Points to where your period is,", NamedTextColor.GRAY), Component.text("or your dorm at night. Right-click: where to.", NamedTextColor.GRAY)));
+      List.of(Component.text("Points to where your period is, or your dorm", NamedTextColor.GRAY), Component.text("at night. Hold it: a trail on the floor shows the way.", NamedTextColor.GRAY)));
   }
 
   private ItemStack item(Material m, String kind, Component name, List<Component> lore) {
@@ -103,25 +126,74 @@ final class Hud implements Listener {
   void join(Player p) {
     handOut(p);
     Scoreboard sb = Bukkit.getScoreboardManager().getNewScoreboard();
-    Objective o = sb.registerNewObjective("simkit", Criteria.DUMMY, Component.text("Your day", NamedTextColor.GOLD, TextDecoration.BOLD));
+    Objective o = sb.registerNewObjective("simkit", Criteria.DUMMY, Component.text(p.getName(), NamedTextColor.GOLD, TextDecoration.BOLD));
     o.setDisplaySlot(DisplaySlot.SIDEBAR);
     o.numberFormat(NumberFormat.blank());
     for (int i = 0; i < LINES.length; i++) o.getScore(LINES[i]).setScore(LINES.length - i);
     boards.put(p.getName(), sb);
-    p.setScoreboard(sb);
     for (UUID id : labels) {
       Entity e = Bukkit.getEntity(id);
       if (e != null) p.showEntity(kit, e);
     }
-    if (kit.period != null) p.showBossBar(bar);
+    // The panel's bar first, so it sits at the very top and the period's bar below it.
+    p.hideBossBar(bar);
+    BossBar panel = panels.computeIfAbsent(p.getName(), n -> BossBar.bossBar(Component.empty(), 0f, BossBar.Color.WHITE, BossBar.Overlay.PROGRESS));
+    show(p);
+    if (kit.packServed && !packed.contains(p.getName()))
+      p.sendResourcePacks(ResourcePackRequest.resourcePackRequest()
+        .packs(ResourcePackInfo.resourcePackInfo(PACK_ID, URI.create(Pack.URL), kit.pack.sha1))
+        .prompt(Component.text("The student kit draws your day's schedule on the left of the screen with this pack.", NamedTextColor.YELLOW))
+        .required(false).build());
     update(p);
+  }
+
+  /** The sidebar, the panel and the period's bar as the person wants them: shown, or hidden with /hud. */
+  private void show(Player p) {
+    BossBar panel = panels.get(p.getName());
+    boolean on = !hidden.contains(p.getName());
+    Scoreboard sb = boards.get(p.getName());
+    p.setScoreboard(on && sb != null ? sb : Bukkit.getScoreboardManager().getMainScoreboard());
+    if (panel != null) { if (on && packed.contains(p.getName())) p.showBossBar(panel); else p.hideBossBar(panel); }
+    if (kit.period != null) p.showBossBar(bar);
+  }
+
+  /** /hud: the screen hidden, or shown again. */
+  void toggle(Player p) {
+    if (!hidden.remove(p.getName())) hidden.add(p.getName());
+    show(p);
+    p.sendActionBar(Component.text(hidden.contains(p.getName()) ? "Screen hidden: /hud shows it again" : "Screen shown: /hud hides it", NamedTextColor.YELLOW));
+  }
+
+  /** /hud left <pixels>: the panel that far left of the screen's centre. */
+  void moveLeft(Player p, int px) {
+    left.put(p.getName(), Math.max(0, Math.min(1000, px)));
+    panel(p);
+    p.sendActionBar(Component.text("The panel starts " + left.get(p.getName()) + " pixels left of the centre (" + Panel.LEFT + " at first)", NamedTextColor.YELLOW));
+  }
+
+  @EventHandler
+  public void onPack(PlayerResourcePackStatusEvent e) {
+    Player p = e.getPlayer();
+    if (!kit.isPerson(p)) return;
+    if (e.getStatus() == PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED) {
+      packed.add(p.getName());
+      p.hideBossBar(bar); // the panel goes back on top
+      show(p);
+      update(p);
+    } else if (e.getStatus() == PlayerResourcePackStatusEvent.Status.DECLINED || e.getStatus() == PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD
+      || e.getStatus() == PlayerResourcePackStatusEvent.Status.INVALID_URL || e.getStatus() == PlayerResourcePackStatusEvent.Status.FAILED_RELOAD
+      || e.getStatus() == PlayerResourcePackStatusEvent.Status.DISCARDED) {
+      packed.remove(p.getName());
+      show(p);
+      p.sendMessage(Component.text("[Kit] ", NamedTextColor.GOLD).append(Component.text("Without the pack your schedule is on the sidebar (the line Now) and in the book's Help.")));
+    }
   }
 
   @EventHandler
   public void onJoin(PlayerJoinEvent e) { if (kit.isPerson(e.getPlayer())) join(e.getPlayer()); }
 
   @EventHandler
-  public void onQuit(PlayerQuitEvent e) { boards.remove(e.getPlayer().getName()); }
+  public void onQuit(PlayerQuitEvent e) { boards.remove(e.getPlayer().getName()); packed.remove(e.getPlayer().getName()); }
 
   // --- what the engine pushes
 
@@ -134,12 +206,15 @@ final class Hud implements Listener {
     if (sb != null) {
       Objective o = sb.getObjective("simkit");
       line(o, "coins", "Coins: ", s.coins.equals("-") ? "-" : s.coins + " " + kit.currency, NamedTextColor.GOLD);
-      line(o, "period", "Now: ", s.period, NamedTextColor.YELLOW);
+      line(o, "role", "Role: ", s.role, NamedTextColor.LIGHT_PURPLE);
       line(o, "room", "You are in: ", s.room, NamedTextColor.WHITE);
       line(o, "goto", "Compass: ", to == null ? "-" : Menus.words(to.name()), NamedTextColor.AQUA);
-      line(o, "role", "Role: ", s.role, NamedTextColor.GRAY);
+      // The period is on the panel; without the pack, here.
+      if (packed.contains(p.getName())) sb.resetScores("period");
+      else { o.getScore("period").setScore(LINES.length - 4); line(o, "period", "Now: ", s.period, NamedTextColor.YELLOW); }
     }
     if (to != null) p.setCompassTarget(to.entry());
+    panel(p);
   }
 
   private static void line(Objective o, String entry, String head, String value, NamedTextColor colour) {
@@ -159,8 +234,81 @@ final class Hud implements Listener {
     tick();
   }
 
-  /** Every second: the bar counts the period down. */
+  /** The passing bell: a ring, and the next period's title. */
+  void bell(String title, String subtitle) {
+    Title t = Title.title(Component.text(title, NamedTextColor.AQUA), Component.text(subtitle, NamedTextColor.YELLOW),
+      Title.Times.times(Duration.ofMillis(200), Duration.ofMillis(2500), Duration.ofMillis(500)));
+    for (Player p : people()) {
+      p.playSound(p.getLocation(), Sound.BLOCK_BELL_USE, 1f, 1f);
+      p.showTitle(t);
+      update(p);
+    }
+  }
+
+  /** A title on every person's screen (a tour stop's room). */
+  void title(String title, String subtitle) {
+    Title t = Title.title(Component.text(title, NamedTextColor.GOLD), Component.text(subtitle, NamedTextColor.YELLOW),
+      Title.Times.times(Duration.ofMillis(300), Duration.ofMillis(4000), Duration.ofMillis(700)));
+    for (Player p : people()) p.showTitle(t);
+  }
+
+  /** Seconds left in the period now, or -1 when it has no end (the night). */
+  private long secondsLeft() {
+    SimKit.Period pd = kit.period;
+    if (pd == null || pd.seconds() <= 0) return -1;
+    return Math.max(0, pd.seconds() - (System.currentTimeMillis() - pd.startMillis()) / 1000);
+  }
+
+  private static String clock(long s) { return s / 60 + ":" + String.format("%02d", s % 60); }
+
+  /** The schedule panel's lines: the day, its periods (or the tour's stops) with the one now marked, and what is next. */
+  List<List<Panel.Seg>> schedule() {
+    List<List<Panel.Seg>> out = new ArrayList<>();
+    SimKit.Period pd = kit.period;
+    boolean touring = pd != null && pd.name().startsWith("tour-");
+    String day = pd == null ? "Your day" : touring ? "Presentation day" : pd.name().equals("night") ? "Night"
+      : pd.day() == null ? "Today" : "Day " + pd.day();
+    out.add(Panel.line(new Panel.Seg(0, day, NamedTextColor.GOLD)));
+    int now = -1;
+    List<String[]> rows = new ArrayList<>();
+    if (touring) for (String r : kit.tour) { if (pd.name().equals("tour-" + r)) now = rows.size(); rows.add(new String[] {Menus.words(r), ""}); }
+    else for (SimKit.Slot s : kit.timetable) {
+      if (pd != null && s.name().equals(pd.name())) now = rows.size();
+      rows.add(new String[] {Menus.words(s.name()), s.room() == null ? "anywhere" : Menus.words(s.room())});
+    }
+    for (int i = 0; i < rows.size() && out.size() < Panel.LINES - 2; i++) {
+      boolean cur = i == now, past = now >= 0 && i < now;
+      NamedTextColor c = cur ? NamedTextColor.YELLOW : past ? NamedTextColor.DARK_GRAY : NamedTextColor.WHITE;
+      out.add(Panel.line(new Panel.Seg(0, cur ? ">" : "", NamedTextColor.YELLOW), new Panel.Seg(8, rows.get(i)[0], c),
+        new Panel.Seg(62, rows.get(i)[1], cur ? NamedTextColor.AQUA : past ? NamedTextColor.DARK_GRAY : NamedTextColor.GRAY)));
+    }
+    long left = secondsLeft();
+    String next;
+    NamedTextColor colour = NamedTextColor.AQUA;
+    if (kit.bell != null) {
+      long in = Math.max(0, kit.bell.seconds() - (System.currentTimeMillis() - kit.bell.startMillis()) / 1000);
+      SimKit.Slot to = kit.timetable.stream().filter(s -> s.name().equals(kit.bell.next())).findFirst().orElse(null);
+      next = "Bell: " + Menus.words(kit.bell.next()) + (to != null && to.room() != null ? " in " + Menus.words(to.room()) : "") + ", " + clock(in);
+      colour = NamedTextColor.RED;
+    } else if (pd == null) next = "";
+    else if (pd.name().equals("night")) next = "Sleep: the day starts soon";
+    else if (touring) next = "Follow the tour, " + clock(Math.max(0, left));
+    else if (now >= 0 && now + 1 < rows.size()) next = "Next: " + rows.get(now + 1)[0] + " in " + clock(Math.max(0, left));
+    else next = "Night in " + clock(Math.max(0, left));
+    out.add(Panel.line());
+    out.add(Panel.line(new Panel.Seg(0, next, colour)));
+    return out;
+  }
+
+  /** A person's panel, drawn again. */
+  private void panel(Player p) {
+    BossBar b = panels.get(p.getName());
+    if (b != null && packed.contains(p.getName())) b.name(Panel.render(schedule(), left.getOrDefault(p.getName(), Panel.LEFT)));
+  }
+
+  /** Every second: the bar counts the period down, and each panel with it. */
   void tick() {
+    for (Player p : people()) panel(p);
     SimKit.Period pd = kit.period;
     if (pd == null) return;
     long left = pd.seconds() <= 0 ? 0 : Math.max(0, pd.seconds() - (System.currentTimeMillis() - pd.startMillis()) / 1000);
@@ -169,7 +317,44 @@ final class Hud implements Listener {
     bar.color(pd.seconds() > 0 && left <= 10 ? BossBar.Color.RED : BossBar.Color.YELLOW);
   }
 
-  // --- labels over the rooms' doors
+  // --- the trail under a held compass
+
+  boolean holdsCompass(Player p) { return "compass".equals(kindOf(p.getInventory().getItemInMainHand())); }
+
+  /** People holding the compass now: the engine finds their way (src/sim/people.ts). */
+  List<String> holding() {
+    List<String> out = new ArrayList<>();
+    for (Player p : people()) if (holdsCompass(p)) out.add(p.getName());
+    return out;
+  }
+
+  private static final Particle.DustOptions TRAIL = new Particle.DustOptions(Color.fromRGB(80, 220, 255), 0.9f);
+
+  /** Four times a second: the next stretch of each held compass's way, as dust on the floor, seen by that person only. */
+  void drawTrails() {
+    for (Player p : people()) {
+      List<int[]> cells = kit.trails.get(p.getName());
+      if (cells == null || cells.isEmpty() || !holdsCompass(p)) continue;
+      Location at = p.getLocation();
+      int from = 0;
+      double best = Double.MAX_VALUE;
+      for (int i = 0; i < cells.size(); i++) {
+        int[] c = cells.get(i);
+        double d = Math.pow(c[0] + 0.5 - at.getX(), 2) + Math.pow(c[1] - at.getY(), 2) * 4 + Math.pow(c[2] + 0.5 - at.getZ(), 2);
+        if (d < best) { best = d; from = i; }
+      }
+      for (int i = from; i < Math.min(cells.size(), from + 24); i++) {
+        int[] c = cells.get(i);
+        p.spawnParticle(Particle.DUST, c[0] + 0.5, c[1] + 0.15, c[2] + 0.5, 1, 0, 0, 0, 0, TRAIL);
+        if (i + 1 < cells.size()) {
+          int[] n = cells.get(i + 1);
+          p.spawnParticle(Particle.DUST, (c[0] + n[0]) / 2.0 + 0.5, (c[1] + n[1]) / 2.0 + 0.15, (c[2] + n[2]) / 2.0 + 0.5, 1, 0, 0, 0, 0, TRAIL);
+        }
+      }
+    }
+  }
+
+  // --- labels over the rooms' doors, and signs on the way
 
   /** A floating label, shown to people only: agents' clients never receive it. */
   void label(Location at, String text) {
@@ -177,6 +362,22 @@ final class Hud implements Listener {
       t.text(Component.text(text, NamedTextColor.WHITE));
       t.setBillboard(Display.Billboard.CENTER);
       t.setBackgroundColor(Color.fromARGB(150, 0, 0, 0));
+      t.setShadowed(true);
+      t.setVisibleByDefault(false);
+      t.addScoreboardTag(LABEL_TAG);
+    });
+    labels.add(d.getUniqueId());
+    for (Player p : people()) p.showEntity(kit, d);
+  }
+
+  /** A sign at a turn of the way: fixed, facing whoever walks there (yaw), shown to people only. */
+  void sign(Location at, float yaw, String text) {
+    at.setYaw(yaw);
+    at.setPitch(0);
+    TextDisplay d = at.getWorld().spawn(at, TextDisplay.class, t -> {
+      t.text(Component.text(text, NamedTextColor.AQUA));
+      t.setBillboard(Display.Billboard.FIXED);
+      t.setBackgroundColor(Color.fromARGB(170, 0, 0, 0));
       t.setShadowed(true);
       t.setVisibleByDefault(false);
       t.addScoreboardTag(LABEL_TAG);
@@ -207,10 +408,14 @@ final class Hud implements Listener {
       for (ItemStack it : p.getInventory().getContents()) if (kindOf(it) != null) p.getInventory().remove(it);
       p.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard());
       p.hideBossBar(bar);
+      BossBar panel = panels.get(p.getName());
+      if (panel != null) p.hideBossBar(panel);
       p.setCompassTarget(p.getWorld().getSpawnLocation());
       p.closeInventory();
     }
     boards.clear();
+    panels.clear();
+    hidden.clear();
     for (UUID id : labels) {
       Entity e = Bukkit.getEntity(id);
       if (e != null) e.remove();

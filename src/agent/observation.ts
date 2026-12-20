@@ -8,6 +8,8 @@ export interface Observation {
   place?: string;
   /** The named rooms an agent can walk into by name (go_to_room), in one line (src/world/buildings.ts). */
   rooms?: string;
+  /** The timetable as it stands: the period now and what comes next, or the passing bell (src/sim/institution.ts). */
+  schedule?: string;
   health: number;
   food: number;
   timeOfDay: number;               // 0..24000 game ticks
@@ -67,6 +69,7 @@ export function renderObservation(o: Observation, caps: PromptCaps = {}): string
     `Position: ${r(o.position.x)} ${r(o.position.y)} ${r(o.position.z)} | health ${r(o.health)}/20 | food ${r(o.food)}/20 | ${o.timeOfDay < 12000 ? "day" : "night"}`,
     ...(o.place ? [`Place: ${o.place}`] : []),
     ...(o.rooms ? [`Rooms: ${o.rooms}`] : []),
+    ...(o.schedule ? [`Timetable: ${o.schedule}`] : []),
     `Inventory: ${inv}`,
     `Around you: ${blocks}`,
     ...(o.world?.length ? [`World: ${o.world.join("; ")}`] : []),

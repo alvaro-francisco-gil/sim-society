@@ -280,6 +280,27 @@ export class MinecraftBody {
     });
   }
 
+  private planner?: Moves;
+
+  /**
+   * The way between two spots as this body's pathfinder plans a walk (walkingOnly), without moving: the cells a
+   * person's trail and the signs on the way are drawn along (src/sim/kit.ts). Searched in slices with the event
+   * loop free between them, for at most ms; a search that runs out gives the way to the nearest it got.
+   */
+  async pathBetween(from: { x: number; y: number; z: number }, to: { x: number; y: number; z: number }, ms = 3000): Promise<{ x: number; y: number; z: number }[] | undefined> {
+    const b = this.bot;
+    this.planner ??= walkingOnly(new Movements(b));
+    const search = b.pathfinder.getPathFromTo(this.planner, new Vec3(from.x, from.y, from.z), new goals.GoalNear(to.x, to.y, to.z, 1), { timeout: ms, tickTimeout: 10 });
+    let last: { status: string; path: { x: number; y: number; z: number }[] } | undefined;
+    for (const { result } of search) {
+      last = result;
+      if ((result.status as string) !== "partial") break;
+      await new Promise((r) => setImmediate(r));
+    }
+    if (!last || last.status === "noPath") return undefined;
+    return [{ x: Math.floor(from.x), y: Math.floor(from.y), z: Math.floor(from.z) }, ...last.path.map((p) => ({ x: Math.floor(p.x), y: Math.floor(p.y), z: Math.floor(p.z) }))];
+  }
+
   private cancel(): void {
     const b = this.bot;
     b.pathfinder.stop();

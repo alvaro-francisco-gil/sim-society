@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { ACTION_NAMES, Action, ActionName, OPT_IN } from "../agent/actions.js";
 import { type Zone, zoneContains } from "../world/beacons.js";
+import { nameWords } from "../world/buildings.js";
 import { type Days, night } from "./days.js";
 import type { Phase } from "./run.js";
 
@@ -73,12 +74,16 @@ export const Institution = z.object({
   timetable: z.array(Period).default([]),
   /** Run the timetable again from the top until the budget is spent. */
   repeat: z.boolean().default(false),
+  /** The passing bell: this many seconds before a period ends, the next is announced, its zones open
+   *  beside the current ones, and agents see it in their Timetable line. 0: no bell, no Timetable line. */
+  passing: z.number().int().min(0).default(0),
 });
 export type Institution = z.infer<typeof Institution>;
 
 /** What an institution needs from the rest of its scenario. */
 export function institutionProblems(i: Institution, o: { agents: string[]; humans?: string[]; zones: string[]; phased: boolean; days?: boolean; budgetSeconds: number; rooms?: () => string[] }): string[] {
   const out: string[] = [];
+  for (const p of i.timetable) if (i.passing && i.passing >= p.seconds) out.push(`the passing bell (${i.passing} s) rings before period ${p.name} (${p.seconds} s) begins`);
   for (const p of i.timetable) if (p.room && !o.rooms?.().includes(p.room)) out.push(`period ${p.name} is held in ${p.room}, which is not a named room of the scenario's schematic buildings`);
   for (const n of Object.keys(i.roles.assigned)) if (!o.agents.includes(n) && !o.humans?.includes(n)) out.push(`role assigned to ${n}, who is neither an agent nor a person in the run`);
   for (const p of i.timetable) for (const z of p.open ?? []) if (!o.zones.includes(z)) out.push(`period ${p.name} opens ${z}, which is not a zone`);
@@ -99,6 +104,8 @@ export type LogFn = (e: Record<string, unknown>) => void;
 export class InstitutionRules {
   readonly roles = new Map<string, string>();
   period?: Period;
+  /** The period the passing bell announced: its zones are open beside the current period's until it starts. */
+  next?: Period;
   private refusals: Record<string, Record<string, number>> = {};
   private periods: { name: string; t: number }[] = [];
   /** Actions the run adds to every list (an economy's pay and buy): never refused by role. */
@@ -161,6 +168,7 @@ export class InstitutionRules {
   /** Starts a period: the rules change, and it is logged. */
   startPeriod(p: Period): void {
     this.period = p;
+    this.next = undefined;
     this.periods.push({ name: p.name, t: this.now() });
     this.log({ type: "institution", kind: "period", name: p.name, seconds: p.seconds, open: p.open, speech: p.speech ?? this.inst.speech });
   }
@@ -176,9 +184,27 @@ export class InstitutionRules {
     return parts.join(" ");
   }
 
+  /** The passing bell rings for the next period: logged, and its zones open with the current ones. Returns what the World says. */
+  bell(next: Period, seconds: number): string {
+    this.next = next;
+    this.log({ type: "institution", kind: "bell", next: next.name, seconds, open: next.open });
+    return `The bell rings: ${next.name} starts in ${seconds} seconds${next.room ? `, in ${nameWords(next.room)}. Go there now` : ""}.`;
+  }
+
+  /** The Timetable line of an observation: the period now, where, and what comes next. endsAt and now in ms. */
+  scheduleLine(now: number, endsAt: number, next?: Period): string | undefined {
+    const p = this.period;
+    if (!p) return undefined;
+    const where = (q: Period) => `${q.name}${q.room ? ` in ${nameWords(q.room)}` : ""}`;
+    const left = Math.max(0, Math.round((endsAt - now) / 1000));
+    if (this.next) return `the bell has rung: ${where(this.next)} starts in ${left} s${this.next.room ? `; go to ${this.next.room} now` : ""}`;
+    return `now ${where(p)}, ${left} s left${next ? `; next: ${where(next)}` : ""}`;
+  }
+
   private closedAt(p: { x: number; y?: number; z: number }): Zone | undefined {
-    const open = this.period?.open;
-    if (!open) return undefined;
+    const now = this.period?.open, then = this.next ? this.next.open : [];
+    if (!now || !then) return undefined;
+    const open = [...now, ...then];
     return this.zones.find((z) => !open.includes(z.name) && zoneContains(z, p));
   }
 
@@ -238,8 +264,12 @@ export class InstitutionRules {
 export function timetablePhases(rules: InstitutionRules, agents: string[], budgetSeconds: number, scenarioActions?: readonly ActionName[], days?: Days): Phase[] | undefined {
   const tt = rules.inst.timetable;
   if (!tt.length) return undefined;
-  const period = (p: Period, name: string, o: { keepMemory: boolean; opening?: string }): Phase => ({
+  const passing = rules.inst.passing;
+  // The bell rings for the next period of the same day (or round): the night moves everyone itself.
+  const period = (p: Period, name: string, o: { keepMemory: boolean; opening?: string; next?: Period }): Phase => ({
     name, seconds: p.seconds, agents, keepMemory: o.keepMemory,
+    ...(passing ? { schedule: (now: number, endsAt: number) => rules.scheduleLine(now, endsAt, o.next) } : {}),
+    ...(passing && o.next ? { bell: { seconds: passing, ring: () => rules.bell(o.next!, passing) } } : {}),
     before: async () => rules.startPeriod(p),
     opening: [o.opening, rules.announcement(p)].filter(Boolean).join(" "),
     brief: (a) => rules.briefFor(a),
@@ -249,17 +279,18 @@ export function timetablePhases(rules: InstitutionRules, agents: string[], budge
   const out: Phase[] = [];
   if (days) {
     for (let day = 1; day <= days.count; day++) {
-      tt.forEach((p, i) => out.push(period(p, `${p.name}-${day}`, i ? { keepMemory: true }
-        : { keepMemory: day > 1 ? days.keepMemory : true, opening: `Day ${day} of ${days.count} begins.` })));
+      tt.forEach((p, i) => out.push(period(p, `${p.name}-${day}`, { next: tt[i + 1], ...(i ? { keepMemory: true }
+        : { keepMemory: day > 1 ? days.keepMemory : true, opening: `Day ${day} of ${days.count} begins.` }) })));
       if (day < days.count) out.push(night(day, days.count));
     }
     return out;
   }
   let total = 0;
   for (let round = 1; total < budgetSeconds && (round === 1 || rules.inst.repeat); round++) {
-    for (const p of tt) {
+    for (const [i, p] of tt.entries()) {
       if (total >= budgetSeconds) break;
-      out.push(period(p, rules.inst.repeat ? `${p.name}-${round}` : p.name, { keepMemory: true }));
+      const next = tt[i + 1] ?? (rules.inst.repeat ? tt[0] : undefined);
+      out.push(period(p, rules.inst.repeat ? `${p.name}-${round}` : p.name, { keepMemory: true, next: total + p.seconds < budgetSeconds ? next : undefined }));
       total += p.seconds;
     }
   }

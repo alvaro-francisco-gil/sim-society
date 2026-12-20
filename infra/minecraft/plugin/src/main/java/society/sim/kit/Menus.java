@@ -29,7 +29,11 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
 
-/** The student book's chest menus. A click that acts sends the `!` line a person could type; the engine answers in chat. */
+/**
+ * The student book's chest menus: actions only (pay, shop, where is…, help, and hiding the screen); what a person
+ * needs to know now is on the screen (Hud). A click that acts sends the `!` line a person could type; the engine
+ * answers on the action bar, or in chat when it is long.
+ */
 final class Menus implements Listener {
   private static final int[] AMOUNTS = {1, 2, 3, 5, 10};
   private final SimKit kit;
@@ -84,22 +88,17 @@ final class Menus implements Listener {
   // --- the menus
 
   void main(Player p) {
-    SimKit.State s = kit.state(p.getName());
     Menu m = open(p, 3, "Student book");
     put(m, 10, icon(Material.GOLD_NUGGET, title("Pay someone", NamedTextColor.GOLD),
       List.of(t("People within " + (int) kit.radius + " blocks of you"))), this::pay);
-    put(m, 11, icon(Material.EMERALD, title("Shop", NamedTextColor.GREEN),
+    put(m, 12, icon(Material.EMERALD, title("Shop", NamedTextColor.GREEN),
       List.of(t("What the World sells"))), this::shop);
-    put(m, 12, icon(Material.GOLD_INGOT, title("My money", NamedTextColor.YELLOW),
-      List.of(t(s.coins + " " + kit.currency))), send("!money"));
-    put(m, 13, icon(Material.NAME_TAG, title("My role", NamedTextColor.LIGHT_PURPLE),
-      List.of(t("You are a " + s.role), t("Click: what you may do now"))), send("!role"));
-    put(m, 14, icon(Material.CLOCK, title("Timetable", NamedTextColor.YELLOW),
-      List.of(t("Now: " + s.period))), this::timetable);
-    put(m, 15, icon(Material.COMPASS, title("Where is…", NamedTextColor.AQUA),
-      List.of(t("Point your compass to a room"))), this::whereIs);
+    put(m, 14, icon(Material.COMPASS, title("Where is…", NamedTextColor.AQUA),
+      List.of(t(kit.teleport ? "Go to a room at once" : "Point your compass to a room"))), this::whereIs);
     put(m, 16, icon(Material.WRITABLE_BOOK, title("Help", NamedTextColor.WHITE),
       List.of(t("The rules and the places, in chat"))), send("!help"));
+    put(m, 22, icon(Material.SPYGLASS, title("Hide or show the screen", NamedTextColor.GRAY),
+      List.of(t("The schedule on the left and your profile"), t("on the right; typing /hud does the same"))), x -> { x.closeInventory(); kit.hud.toggle(x); });
     p.openInventory(m.inv);
   }
 
@@ -149,26 +148,6 @@ final class Menus implements Listener {
     p.openInventory(m.inv);
   }
 
-  void timetable(Player p) {
-    Menu m = open(p, 3, "Timetable");
-    String now = kit.period == null ? null : kit.period.name();
-    if (kit.timetable.isEmpty()) put(m, 13, icon(Material.BARRIER, title("No timetable in this run", NamedTextColor.RED), List.of()), null);
-    int i = 9 + Math.max(0, (9 - kit.timetable.size()) / 2);
-    for (SimKit.Slot s : kit.timetable) {
-      List<Component> lore = new ArrayList<>();
-      lore.add(t(s.seconds() + " seconds"));
-      if (s.room() != null) lore.add(t("in " + words(s.room())));
-      if (s.name().equals(now)) lore.add(Component.text("Now", NamedTextColor.GREEN));
-      ItemStack it = icon(Material.CLOCK, title(words(s.name()), s.name().equals(now) ? NamedTextColor.GREEN : NamedTextColor.YELLOW), lore);
-      if (s.name().equals(now)) { ItemMeta meta = it.getItemMeta(); meta.setEnchantmentGlintOverride(true); it.setItemMeta(meta); }
-      SimKit.Slot slot = s;
-      put(m, i++, it, slot.room() == null ? null : x -> point(x, slot.room()));
-      if (i >= 18) break;
-    }
-    back(m);
-    p.openInventory(m.inv);
-  }
-
   void whereIs(Player p) {
     Menu m = open(p, 6, "Where is…");
     if (kit.rooms.isEmpty()) put(m, 22, icon(Material.BARRIER, title("No named rooms in this run", NamedTextColor.RED), List.of()), null);
@@ -178,21 +157,22 @@ final class Menus implements Listener {
       SimKit.Room r = rooms.get(i);
       List<Component> lore = new ArrayList<>(List.of(t(directions(p, r))));
       if (!r.storey().equals("-")) lore.add(t("floor " + r.storey()));
-      put(m, i, icon(roomIcon(r.name()), title(words(r.name()), NamedTextColor.AQUA), lore), x -> point(x, r.name()));
+      put(m, i, icon(roomIcon(r.name()), title(words(r.name()), NamedTextColor.AQUA), lore),
+        kit.teleport ? send("!goto " + r.name()) : x -> point(x, r.name()));
     }
     back(m);
     p.openInventory(m.inv);
   }
 
-  /** The compass to a room until the next period, and where it is in chat. */
+  /** The compass to a room until the next period, and where it is on the action bar. */
   void point(Player p, String room) {
     SimKit.Room r = kit.rooms.get(room);
     if (r == null) return;
     kit.picked.put(p.getName(), room);
     kit.hud.update(p);
     p.closeInventory();
-    p.sendMessage(Component.text("[Kit] ", NamedTextColor.GOLD).append(t(words(room) + ": " + directions(p, r)
-      + (r.storey().equals("-") ? "" : ", floor " + r.storey()) + ". Your compass points there until the next period.")));
+    p.sendActionBar(Component.text(words(room) + ": " + directions(p, r) + (r.storey().equals("-") ? "" : ", floor " + r.storey())
+      + ". Hold the compass to see the way.", NamedTextColor.AQUA));
   }
 
   private static String directions(Player p, SimKit.Room r) {
@@ -225,9 +205,9 @@ final class Menus implements Listener {
     if (k.equals("book")) main(e.getPlayer());
     else {
       SimKit.Room r = kit.target(e.getPlayer().getName());
-      e.getPlayer().sendMessage(Component.text("[Kit] ", NamedTextColor.GOLD).append(t(r == null
+      e.getPlayer().sendActionBar(Component.text(r == null
         ? "Your compass points nowhere now: go where you like."
-        : "Your compass points to " + words(r.name()) + ": " + directions(e.getPlayer(), r) + (r.storey().equals("-") ? "" : ", floor " + r.storey()) + ".")));
+        : "Your compass points to " + words(r.name()) + ": " + directions(e.getPlayer(), r) + (r.storey().equals("-") ? "" : ", floor " + r.storey()) + ".", NamedTextColor.AQUA));
     }
   }
 

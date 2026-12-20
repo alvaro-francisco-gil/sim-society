@@ -10,11 +10,13 @@
  * - zones: a person walking into a closed zone is moved back to where they stood outside it;
  * - a period whose actions for the person's role include no mining or placing puts them in
  *   adventure mode;
- * - their own balance, role and period on the action bar; earnings and payments told in chat;
+ * - their own balance, role and period on the action bar; earnings and payments told in chat (with the kit,
+ *   short replies and news go to the action bar, and chat stays for people talking);
  * - zones marked by a fence of posts on their edge with coloured wool corners, since a person cannot
  *   see a zone otherwise; `!help` names each zone, its colour and the periods it is open in;
  * - on a server with our plugin, the student kit (src/sim/kit.ts): a book of menus whose clicks arrive here
- *   as the `!` lines they stand for, a compass to the period's room, a sidebar, a boss bar and room labels.
+ *   as the `!` lines they stand for, a compass to the period's room with a trail on the floor while it is held,
+ *   signs at the turns of the daily walks, a sidebar, a schedule panel, the passing bell and room labels.
  *
  * It reads the world as it happens (chat, positions), so later sources of a person's actions (a
  * long-lived host, a web page, voice) feed the same actions in.
@@ -25,7 +27,8 @@ import type { InstitutionRules } from "./institution.js";
 import type { Zone } from "../world/beacons.js";
 import { type Box, zoneFence } from "../world/buildings.js";
 import type { RunEvent, RunLog } from "./log.js";
-import { type KitPlaces, kitAnswers, parsePoll, periodCommand, periodTitle, setupCommands, stateCommand, whereWords } from "./kit.js";
+import { type KitPlaces, bellCommand, kitAnswers, parseHolding, parsePoll, periodCommand, periodTitle, roomTitle, setupCommands, stateCommand, titleCommand, trailCommand, whereWords } from "./kit.js";
+import { listed } from "./presentation.js";
 import type { ActionResult, PeopleSide } from "./run.js";
 
 /** What a person typed after "!". */
@@ -33,6 +36,7 @@ export type Command =
   | { kind: "trade"; action: Extract<Action, { action: "pay" | "buy" }> }
   | { kind: "money" } | { kind: "shop" } | { kind: "help" }
   | { kind: "role"; choice?: string }
+  | { kind: "goto"; room: string }
   | { kind: "usage"; message: string };
 
 const USAGE = { pay: "!pay <name> <amount>, e.g. !pay Ana 3", buy: "!buy <item>, e.g. !buy hint" };
@@ -53,6 +57,7 @@ export function parseCommand(text: string): Command | undefined {
     case "money": case "balance": return { kind: "money" };
     case "shop": return { kind: "shop" };
     case "role": return { kind: "role", choice: args[0]?.toLowerCase() };
+    case "goto": return args.length === 1 ? { kind: "goto", room: args[0].toLowerCase() } : { kind: "usage", message: "!goto <room>, e.g. !goto library" };
     default: return { kind: "help" };
   }
 }
@@ -62,6 +67,9 @@ export function parsePos(out: string): { x: number; y: number; z: number } | und
   const m = /\[(-?[\d.]+)d, (-?[\d.]+)d, (-?[\d.]+)d\]/.exec(out);
   return m ? { x: Number(m[1]), y: Number(m[2]), z: Number(m[3]) } : undefined;
 }
+
+/** The longest reply shown on the action bar; longer ones go to chat. */
+const NOTIFY_CHARS = 70;
 
 /** Corner colours of the zones, in the order of the scenario. */
 const ZONE_COLOURS = ["red", "lime", "light_blue", "yellow", "magenta", "orange"];
@@ -93,6 +101,12 @@ export interface PeopleRulesOptions {
   barMs?: number;
   /** How often the kit's clicks are collected. */
   pollMs?: number;
+  /** The scenario's travel: with "teleport", "Where is…" and `!goto` move a person into the room at once. */
+  travel?: "walk" | "teleport";
+  /** The way between two spots as a body walks it (the trail under a held compass); absent, no trail. */
+  pathFor?: (from: Pos, to: Pos) => Promise<Pos[] | undefined>;
+  /** The presentation day's stops, for the schedule panel. */
+  tour?: string[];
 }
 
 export class PeopleRules implements PeopleSide {
@@ -114,6 +128,13 @@ export class PeopleRules implements PeopleSide {
   private kit = false;
   /** Between a night's move home and the next period. */
   private night = false;
+  /** The presentation day's stop now. */
+  private touring?: string;
+  /** The day now, for the schedule panel: 0 is the presentation day. */
+  private day?: number;
+  /** Each person's last trail: what it leads to, its cells, and whether one is being found. */
+  private trails = new Map<string, { to: string; path: Pos[] }>();
+  private finding = new Set<string>();
 
   constructor(private o: PeopleRulesOptions) { this.names = o.names; }
 
@@ -196,7 +217,7 @@ export class PeopleRules implements PeopleSide {
     const e = this.bank?.e;
     const cmds = setupCommands({
       people: this.names, currency: e?.currency, radius: e?.pay?.radius, shop: e?.shop,
-      timetable: this.inst?.inst.timetable, places: this.places,
+      timetable: this.inst?.inst.timetable, places: this.places, travel: this.o.travel, tour: this.o.tour,
     });
     for (const c of cmds) {
       const out = this.o.rcon(c);
@@ -214,10 +235,10 @@ export class PeopleRules implements PeopleSide {
     for (const { name, line } of parsePoll(out)) if (this.isPerson(name)) this.command(name, line);
   }
 
-  /** Where a person's compass points: home at night, else the period's room, else home. */
+  /** Where a person's compass points: home at night, the tour's stop, the next period's room once the bell rang, the period's, else home. */
   private target(p: string): string | undefined {
     const home = this.places?.homes[p];
-    return this.night ? home : this.inst?.period?.room ?? home;
+    return this.night ? home : this.touring ?? this.inst?.next?.room ?? this.inst?.period?.room ?? home;
   }
 
   /** For an agent's ears: does it hear this line from this player? to: the agent, for a whisper. */
@@ -244,7 +265,8 @@ export class PeopleRules implements PeopleSide {
     if (!c) return;
     if (c.kind === "usage") return this.tell(name, `Type ${c.message}.`);
     if (c.kind === "help") return this.help(name);
-    if (c.kind === "money") return this.tell(name, this.bank ? `You have ${this.bank.balance(name)} ${this.bank.e.currency}.` : "There is no money in this run.");
+    if (c.kind === "money") return this.notify(name, this.bank ? `You have ${this.bank.balance(name)} ${this.bank.e.currency}.` : "There is no money in this run.");
+    if (c.kind === "goto") return this.goTo(name, c.room);
     if (c.kind === "shop") {
       const shop = this.bank?.e.shop ?? [];
       return this.tell(name, shop.length ? "The World sells (one click types the command):" : "Nothing is for sale here.",
@@ -285,7 +307,27 @@ export class PeopleRules implements PeopleSide {
       result = r.ok && text !== undefined ? { ...r, message: `${r.message}: ${text}` } : r;
     }
     this.o.record(name, action, result);
-    this.tell(name, `${result.ok ? "" : "No: "}${result.message[0].toUpperCase()}${result.message.slice(1)}.`);
+    const reply = `${result.ok ? "" : "No: "}${result.message[0].toUpperCase()}${result.message.slice(1)}.`;
+    // What a purchase says is something to keep reading: chat.
+    if (action.action === "buy" && result.ok) this.tell(name, reply); else this.notify(name, reply);
+  }
+
+  /** `!goto <room>`: with travel by teleport, into the room at once if it is open now, as an agent's go_to_room; otherwise the way there. */
+  private goTo(name: string, room: string): void {
+    const r = this.places?.rooms.get(room);
+    if (!r) return this.notify(name, `No: there is no room called ${room}.`);
+    if (this.o.travel !== "teleport") return this.notify(name, `${roomTitle(room)}: follow your compass. Moving at once is off in this run.`);
+    const action: Action = { action: "go_to_room", room };
+    const refusal = this.inst?.check(name, action, () => undefined);
+    let result: ActionResult;
+    if (refusal) { this.inst!.refused(name, action, refusal, { human: true }); result = { ok: false, message: refusal.message }; }
+    else {
+      try { this.o.rcon(`tp ${name} ${r.entry.x + 0.5} ${r.entry.y} ${r.entry.z + 0.5}`); } catch { /* offline */ }
+      this.last.set(name, { x: r.entry.x + 0.5, y: r.entry.y, z: r.entry.z + 0.5 });
+      result = { ok: true, message: `you are in ${roomTitle(room)}: you were moved there at once` };
+    }
+    this.o.record(name, action, result);
+    this.notify(name, `${result.ok ? "" : "No: "}${result.message[0].toUpperCase()}${result.message.slice(1)}.`);
   }
 
   private position(name: string): Pos | undefined {
@@ -310,7 +352,7 @@ export class PeopleRules implements PeopleSide {
       this.inst!.refused(p, action, r, { human: true });
       this.o.record(p, action, { ok: false, message: r.message });
       this.o.rcon(`tp ${p} ${before.x} ${before.y} ${before.z}`);
-      this.tell(p, `${r.message[0].toUpperCase()}${r.message.slice(1)}: you were moved back.`);
+      this.notify(p, `${r.message[0].toUpperCase()}${r.message.slice(1)}: you were moved back.`);
     }
   }
 
@@ -334,8 +376,10 @@ export class PeopleRules implements PeopleSide {
     }
   }
 
-  /** Each person's sidebar and compass, as the run stands now. */
+  /** Each person's sidebar and compass, as the run stands now; the trail for those holding the compass. */
   private sidebar(): void {
+    let holding: string[] = [];
+    if (this.o.pathFor) try { holding = parseHolding(this.o.rcon("simkit holding")); } catch { /* busy */ }
     for (const p of this.names) {
       const at = this.position(p);
       const cmd = stateCommand(p, {
@@ -346,10 +390,50 @@ export class PeopleRules implements PeopleSide {
         ...(this.target(p) ? { target: this.target(p) } : {}),
       });
       try { this.o.rcon(cmd); } catch { /* the server is busy for a moment */ }
+      if (at && holding.includes(p)) this.trail(p, at);
     }
   }
 
+  /**
+   * The way from where a person stands to their compass's room, found as a body would walk it, and sent to the
+   * plugin, which draws it on the floor while they hold the compass. Found again only when the target changes or
+   * they leave it by more than 4 blocks: walking along it needs nothing new.
+   */
+  private trail(p: string, at: Pos): void {
+    const to = this.target(p), room = to ? this.places?.rooms.get(to) : undefined;
+    if (!to || !room || this.finding.has(p)) return;
+    const had = this.trails.get(p);
+    if (had && had.to === to && had.path.some((c) => Math.hypot(c.x + 0.5 - at.x, c.y - at.y, c.z + 0.5 - at.z) < 4)) return;
+    this.finding.add(p);
+    this.o.pathFor!(at, room.entry).then((path) => {
+      this.trails.set(p, { to, path: path ?? [] });
+      try { this.o.rcon(trailCommand(p, path ?? [])); } catch { /* busy */ }
+    }).catch(() => {}).finally(() => this.finding.delete(p));
+  }
+
   private onEvent(ev: RunEvent): void {
+    if (ev.type === "phase" && typeof ev.name === "string") {
+      const m = /-(\d+)$/.exec(ev.name);
+      this.day = ev.name.startsWith("tour-") ? 0 : m ? Number(m[1]) : this.day;
+      if (!ev.name.startsWith("tour-")) this.touring = undefined;
+      return;
+    }
+    if (ev.type === "tour") {
+      const room = String(ev.room);
+      if (ev.kind === "stop") {
+        this.touring = room;
+        if (this.kit) try { this.o.rcon(periodCommand(`tour-${room}`, Number(ev.seconds), "Presentation day", `Follow the tour to ${roomTitle(room)} (${ev.stop} of ${ev.of})`, 0)); } catch { /* busy */ }
+      } else if (this.kit) try { this.o.rcon(titleCommand(roomTitle(room), String(ev.where))); } catch { /* busy */ }
+      for (const p of this.names) this.tell(p, String(ev.text ?? `Presentation day: follow the tour to ${roomTitle(room)}.`));
+      if (this.kit) this.sidebar();
+      return;
+    }
+    if (ev.type === "institution" && ev.kind === "bell") {
+      const next = this.inst?.next;
+      if (this.kit && next) try { this.o.rcon(bellCommand(next.name, Number(ev.seconds), next.room)); } catch { /* busy */ }
+      if (this.kit) this.sidebar();
+      return;
+    }
     // Moved home by the run: where they now stand is theirs, even in a zone that closes (src/sim/days.ts).
     if (ev.type === "home" && this.isPerson(String(ev.agent))) {
       const at = ev.at as { x: number; y: number; z: number }, p = String(ev.agent);
@@ -368,15 +452,22 @@ export class PeopleRules implements PeopleSide {
       const period = this.inst?.period;
       if (this.kit && period) {
         const { title, subtitle } = periodTitle(period);
-        try { this.o.rcon(periodCommand(period.name, period.seconds, title, subtitle)); } catch { /* busy */ }
+        try { this.o.rcon(periodCommand(period.name, period.seconds, title, subtitle, this.day)); } catch { /* busy */ }
         this.sidebar();
       }
       return;
     }
     if (ev.type !== "world" || !this.bank) return;
     const cur = this.bank.e.currency;
-    if (ev.economy === "earn" && this.isPerson(String(ev.agent))) this.tell(String(ev.agent), `You earned ${ev.amount} ${cur} ${ev.why}.`);
-    if (ev.economy === "pay" && this.isPerson(String(ev.to))) this.tell(String(ev.to), `${ev.agent} paid you ${ev.amount} ${cur}.`);
+    if (ev.economy === "earn" && this.isPerson(String(ev.agent))) this.notify(String(ev.agent), `You earned ${ev.amount} ${cur} ${ev.why}.`);
+    if (ev.economy === "pay" && this.isPerson(String(ev.to))) this.notify(String(ev.to), `${ev.agent} paid you ${ev.amount} ${cur}.`);
+  }
+
+  /** A short reply or piece of news for one person: on the action bar with the kit (chat stays for people talking), else in chat. */
+  private notify(name: string, text: string): void {
+    // Past a line's length (a purchase's text), chat: the action bar shows a few seconds of one line.
+    if (!this.kit || text.length > NOTIFY_CHARS) return this.tell(name, text);
+    try { this.o.rcon(`title ${name} actionbar ${JSON.stringify({ text, color: "yellow" })}`); } catch { /* offline */ }
   }
 
   /** A line from the World to one person only (agents never receive it). */
@@ -396,7 +487,3 @@ export class PeopleRules implements PeopleSide {
   }
 }
 
-/** "a", "a and b", "a, b and c". */
-function listed(xs: string[]): string {
-  return xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`;
-}

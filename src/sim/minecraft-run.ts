@@ -18,9 +18,11 @@ import { Pad, WOOL } from "../world/minecraft/pad.js";
 import { briefs, padView, skillFor } from "./teach.js";
 import { HumanRecorder } from "./humans.js";
 import { PeopleRules } from "./people.js";
+import { type Sign, mergeSigns, roomTitle, signsAlong } from "./kit.js";
+import { tourStops } from "./presentation.js";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { diffusionBriefs, diffusionSetup, homes } from "./diffusion.js";
-import { buildingRecord, namedRoomsOf, placeAll, planBoxes, planZones, standingSpot, worldZones } from "../world/buildings.js";
+import { type PlacedRoom, buildingRecord, namedRoomsOf, placeAll, planBoxes, planZones, standingSpot, worldZones } from "../world/buildings.js";
 import { forServer, putBack, raiseBoxes } from "../world/minecraft/buildings.js";
 
 export interface MinecraftRunOptions {
@@ -79,6 +81,8 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     const people = scenario.humans.length ? new PeopleRules({
       names: scenario.humans, log, rcon, record: (n, a, r) => humans!.record(n, a, r),
       agentsAt: () => bodies.flatMap((b) => b.bot.entity ? [{ name: b.name, ...b.bot.entity.position }] : []),
+      travel: scenario.travel, pathFor: (from, to) => bodies[0].pathBetween(from, to),
+      ...(scenario.days?.presentation && scenario.institution ? { tour: tourStops(scenario.institution.timetable).map((t) => t.room) } : {}),
     }) : undefined;
     if (people) for (const b of bodies) b.hears = people.hears;
     humans = people ? new HumanRecorder({ humans: scenario.humans, bots: bodies.map((b) => b.bot), log, t0, rcon, sayRadius: scenario.hearing?.sayRadius, rules: people }) : undefined;
@@ -95,7 +99,9 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     if (people) await markZones(people, zones.filter((z) => !z.boxes && !buildings?.placed.some((b) => b.name === z.name)), bodies[0].bot, log);
     if (people) {
       const placed = buildings?.placed ?? [];
-      people.setPlaces({ buildings: placed, homes: scenario.days?.homes ?? {}, rooms: new Map([...namedRoomsOf(placed)].map(([n, { room }]) => [n, room])) });
+      const rooms = new Map([...namedRoomsOf(placed)].map(([n, { room }]) => [n, room]));
+      const signs = await waySigns(scenario, rooms, bodies[0], log);
+      people.setPlaces({ buildings: placed, homes: scenario.days?.homes ?? {}, rooms, signs });
     }
     const seasons = scenario.commons ? await startSeasons(scenario, center, bodies, log) : undefined;
     const phases = scenario.teach ? await teachPhases(scenario, center, bodies, log) : scenario.diffusion ? await diffusionPhases(scenario, center, bodies, log) : undefined;
@@ -137,6 +143,30 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     for (const b of bodies) b.quit();
     buildings?.remove();
   }
+}
+
+/**
+ * Signs at the turns of each person's daily walk, from home through the rooms of the timetable and home again,
+ * along the paths a body's pathfinder plans (src/sim/kit.ts, signsAlong): shown to people only, by the kit.
+ */
+async function waySigns(scenario: Scenario, rooms: Map<string, PlacedRoom>, eye: MinecraftBody, log: RunLog): Promise<Sign[]> {
+  const stops = tourStops(scenario.institution?.timetable ?? []).map((t) => t.room);
+  if (!stops.length) return [];
+  const walks = new Map<string, [string, string]>();
+  for (const p of scenario.humans) {
+    const home = scenario.days?.homes[p];
+    const route = [...(home ? [home] : []), ...stops, ...(home ? [home] : [])];
+    for (let i = 1; i < route.length; i++) walks.set(`${route[i - 1]}>${route[i]}`, [route[i - 1], route[i]]);
+  }
+  const signs: Sign[] = [];
+  for (const [from, to] of walks.values()) {
+    const a = rooms.get(from), b = rooms.get(to);
+    if (!a || !b) continue;
+    const path = await eye.pathBetween(a.entry, b.entry, 5000);
+    if (path) signs.push(...signsAlong(path, roomTitle(to)));
+    log.event({ type: "setup", command: `signs ${from} to ${to}`, output: path ? `${path.length} steps` : "no way found" });
+  }
+  return mergeSigns(signs);
 }
 
 /**

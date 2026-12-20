@@ -11,6 +11,7 @@ import { Chain, chainProblems } from "./chain.js";
 import { Mood, moodProblems } from "./mood.js";
 import { drawPopulation, Population, populationProblems } from "./population.js";
 import { Institution, institutionProblems } from "./institution.js";
+import { tourStops } from "./presentation.js";
 import { Lives, livesProblems } from "./lives.js";
 import { StreamConfig } from "../agent/memory-stream.js";
 import { SkillsConfig } from "../agent/skills.js";
@@ -133,6 +134,9 @@ export const Scenario = z.object({
   /** How fast agents speak: a say or whisper holds its speaker its length over this many characters a
    *  second (at least SPEECH_MIN_MS); talk is never refused, only paced. null: speech takes no time. */
   speechCharsPerSecond: z.number().positive().nullable().default(SPEECH_CHARS_PER_SECOND),
+  /** How bodies get into a named room (go_to_room) and how people's "Where is…" works: a walk, or moved there at
+   *  once. For everyone in a run alike, never for people alone (docs/playing-the-features.md). */
+  travel: z.enum(["walk", "teleport"]).default("walk"),
   /** The actions agents are offered; all when absent. A scenario with no chest leaves out the
    *  chest actions, or agents spend their turns looking for one. */
   actions: z.array(z.enum(ACTION_NAMES as [ActionName, ...ActionName[]])).min(1).optional(),
@@ -190,7 +194,7 @@ export const Scenario = z.object({
 }).superRefine((s, ctx) => {
   if (new Set(s.agents.map((a) => a.name)).size !== s.agents.length) ctx.addIssue({ code: "custom", path: ["agents"], message: "two agents share a name" });
   const names = s.agents.map((a) => a.name);
-  const tt = s.institution?.timetable.length ? { seconds: s.institution.timetable.reduce((n, p) => n + p.seconds, 0), repeat: s.institution.repeat } : undefined;
+  const tt = s.institution?.timetable.length ? { seconds: s.institution.timetable.reduce((n, p) => n + p.seconds, 0), repeat: s.institution.repeat, rooms: tourStops(s.institution.timetable).length } : undefined;
   if (s.days) for (const message of daysProblems(s.days, { teach: !!s.teach, commons: !!s.commons, budgetSeconds: s.budget.seconds, timetable: tt, names: [...names, ...s.humans], rooms: () => scenarioRoomNames(s.buildings) })) ctx.addIssue({ code: "custom", path: ["days"], message });
   for (const h of s.humans) if (names.includes(h)) ctx.addIssue({ code: "custom", path: ["humans"], message: `${h} is both an agent and a person` });
   for (const p of s.probes) for (const n of p.agents ?? []) if (!names.includes(n)) ctx.addIssue({ code: "custom", path: ["probes"], message: `probe ${p.id} asks ${n}, who is not one of the agents` });

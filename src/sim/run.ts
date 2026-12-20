@@ -8,7 +8,8 @@ import { Notebook } from "../agent/notebook.js";
 import { Observation } from "../agent/observation.js";
 import { LlmBackend } from "../llm/backend.js";
 import { Clock, realClock } from "./clock.js";
-import { withDays } from "./days.js";
+import { night as nightPhase, withDays } from "./days.js";
+import { tourPhases } from "./presentation.js";
 import { Bank, economyActions } from "./economy.js";
 import { RunLog } from "./log.js";
 import { SelfReport, probeTimes, writeSelfReports } from "./probes.js";
@@ -64,6 +65,12 @@ export interface Phase {
   opening?: string;
   /** A night between days (src/sim/days.ts): no agent acts; reflection and forgetting happen. */
   night?: { day: number; of: number };
+  /** The passing bell: `seconds` before the phase ends, ring() opens what comes next and returns what the World says. */
+  bell?: { seconds: number; ring: () => string };
+  /** Each agent's Timetable line at a step (now and the phase's end, in ms). */
+  schedule?: (now: number, endsAt: number) => string | undefined;
+  /** Written in every acting agent's notebook as the phase ends: what a presentation day shows (src/sim/presentation.ts). */
+  remember?: string;
 }
 
 export interface RunOptions {
@@ -205,7 +212,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
 
   const people = o.people?.names ?? [];
   const inst = s.institution ? new InstitutionRules(s.institution, o.zones ?? [], (e) => log.event(e), () => clock.now() - o.t0) : undefined;
-  const phases = (inst && timetablePhases(inst, [...o.bodies.map((b) => b.name), ...people], s.budget.seconds, s.actions, s.days)) ?? withDays(s.days, o.phases, o.bodies.map((b) => b.name));
+  const days = (inst && timetablePhases(inst, [...o.bodies.map((b) => b.name), ...people], s.budget.seconds, s.actions, s.days)) ?? withDays(s.days, o.phases, o.bodies.map((b) => b.name));
   const announce = o.announce ?? (() => {});
   // The economy, when the scenario has one: balances, earning rules, pay and buy (src/sim/economy.ts).
   const bank = s.economy ? new Bank(s.economy, [...o.bodies.map((b) => b.name), ...people], log) : undefined;
@@ -216,6 +223,13 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   const rooms = namedRoomsOf(o.buildings ?? []), roomList = rooms.size ? roomsLine(rooms.keys()) : undefined;
   const findRoom = (name: string) => rooms.get(name.trim().toLowerCase().replace(/\s+/g, "-"));
   if (inst && rooms.size) inst.roomEntry = (name) => findRoom(name)?.room.entry;
+  // The presentation day: a tour of the timetable's rooms, then a night, then day 1 (src/sim/presentation.ts).
+  const tour = s.days?.presentation && inst ? tourPhases({
+    timetable: inst.inst.timetable, rooms: new Map([...rooms].map(([n, r]) => [n, r.room])), agents: [...o.bodies.map((b) => b.name), ...people],
+    leads: () => ({ role: inst.inst.lead, names: [...inst.roles].filter(([, r]) => r === inst.inst.lead).map(([n]) => n) }),
+    say: (text) => announce(text), log: (e) => log.event(e),
+  }) : [];
+  const phases = tour.length && days ? [...tour, nightPhase(0, s.days!.count), ...days] : days;
   // Homes: each moved into its room as the run starts and as each night falls. A home the world cannot find stops the run.
   const homes = Object.entries(s.days?.homes ?? {}).map(([who, room]) => {
     const found = findRoom(room);
@@ -336,6 +350,10 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const found = findRoom(name);
     if (!found) return { ok: false, message: `there is no room called ${name}${roomList ? `; the rooms: ${roomList}` : ""}` };
     const { building, room } = found, e = room.entry;
+    if (s.travel === "teleport" && o.moveTo) {
+      await o.moveTo(body.name, e);
+      return { ok: true, message: `you are in ${roomWords(room)}: you were moved there at once` };
+    }
     const r = await body.execute({ action: "go_to", x: e.x + 0.5, y: e.y, z: e.z + 0.5 }, Math.min(Math.max(s.actionTimeoutSeconds, ROOM_WALK_SECONDS) * 1000, Math.max(1000, until - clock.now())));
     const now = body.where?.();
     return now && roomAt(building, now) === room ? { ok: true, message: `you are in ${roomWords(room)}` }
@@ -402,6 +420,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   };
 
   // Each loop runs under its agent's index, so a windowed clock wakes agents due together in that order.
+  let phase: Phase | undefined;
   const loop = (a: Agent, until: number): Promise<void> => clock.as(agents.indexOf(a), async () => {
     const { body, mind, notebook, sum } = a;
     clock.enter();
@@ -414,6 +433,8 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
         if (s.mind.seenChars === null && obs.seen) obs.seen = obs.seen.slice(0, SEEN_BEFORE_CAP);
         if (o.buildings) obs.place = describePlace(o.buildings, { ...obs.position, ...body.where?.(), ground: body.ground?.() }, agents.filter((x) => x !== a && !removed.has(x.body.name)).flatMap((x) => x.body.where?.() ?? []));
         if (roomList) obs.rooms = homeOf.has(body.name) ? `${roomList}; your home: ${homeOf.get(body.name)}` : roomList;
+        const schedule = phase?.schedule?.(clock.now(), until);
+        if (schedule) obs.schedule = schedule;
         if (bank) obs.purse = bank.view(body.name);
         if (s.mood?.visible) for (const p of obs.nearbyPlayers) { const look = looks.look(p.name, clock.now()); if (look) p.look = look; }
         log.event({ type: "observation", agent: body.name, step: sum.steps, observation: obs });
@@ -514,10 +535,21 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
       a.last = undefined;
     }
     log.event({ type: "phase", name: ph.name, agents: ph.agents, seconds: ph.seconds });
+    phase = ph;
     if (ph.opening) announce(ph.opening);
-    const until = Math.min(deadline, clock.now() + ph.seconds * 1000);
+    const full = clock.now() + ph.seconds * 1000, until = Math.min(deadline, full);
+    // A phase the budget cuts short has no next to ring for.
+    const bell = ph.bell, rings = bell && until === full ? until - bell.seconds * 1000 : undefined;
+    let rung = false;
+    const stopBell = rings === undefined ? () => {} : clock.every(250, () => { if (!rung && clock.now() >= rings) { rung = true; announce(bell!.ring()); } });
     await Promise.all(on.map((a) => loop(a, until)));
+    stopBell();
+    phase = undefined;
     await ph.after?.();
+    if (ph.remember) for (const a of on) if (a.notebook) {
+      a.notebook.add(ph.remember);
+      log.event({ type: "note", agent: a.body.name, text: ph.remember, from: ph.name });
+    }
     await askAfter(ph.name);
   }
   if (probes.length || reports.length) writeSelfReports(log.dir, reports);

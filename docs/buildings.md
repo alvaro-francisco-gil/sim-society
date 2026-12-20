@@ -240,7 +240,9 @@ names file's `namesSha256`.
 `scenarios/rooms/campus.names.json` names the 18 spaces a school day needs, from the suggested kind and
 the furniture, checked by the counts of beds, lecterns, bookshelves and cooking blocks around each:
 `hall` (6-8, 21 by 18, ceiling 11), `lecture-hall` (3-13, 34 stair seats, ceiling 9), `library` (9-7, 95
-bookshelves), `canteen` (4-13, 6 furnaces, 8 tables), `classroom-1` to `-4` (8 to 11 lecterns each) and
+bookshelves), `canteen` (3-29, 3 cooking blocks and 5 tables on classroom 1's floor, chosen over the larger
+4-13 across the campus so the day's rooms lie close together: docs/plans/ongoing/campus-wayfinding.md),
+`classroom-1` to `-4` (8 to 11 lecterns each) and
 `dorm-1` to `-10` (4 to 6 beds each, 46 beds). Corridors and the other 203 spaces stay unnamed.
 
 **The Place line** in a schematic building, the same slots as a parametric building's:

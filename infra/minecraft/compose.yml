@@ -24,9 +24,13 @@ services:
       ENABLE_RCON: "TRUE"
       # No RCON_PASSWORD: the image generates one; rcon-cli and the engine (src/world/minecraft/rcon.ts) read it from the container.
       MEMORY: 3G
+      # The kit's resource pack (the schedule panel), served by the plugin and fetched by the client on this machine.
+      SIMKIT_PACK_PORT: "25580"
+      SIMKIT_PACK_URL: http://localhost:${SIM_KIT_PACK_PORT:-25580}/simkit-pack.zip
     ports:
       - "127.0.0.1:${MINECRAFT_PORT:-25565}:25565"
       - "127.0.0.1:${MINECRAFT_RCON_PORT:-25575}:25575"
+      - "127.0.0.1:${SIM_KIT_PACK_PORT:-25580}:25580"
     volumes:
       - ${SIM_MINECRAFT_DATA:?run through pnpm mc:up}:/data
       # The student kit, built by `pnpm mc:up`; the image copies /plugins into /data/plugins at each start.
