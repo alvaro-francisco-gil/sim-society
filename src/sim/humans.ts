@@ -23,24 +23,16 @@ import type { ActionResult, AgentSummary } from "./run.js";
 
 const SPECTATOR = 3;
 
-/** Item counts from `data get entity <name> Inventory`: the top-level items' id and count only. */
-export function parseInventory(out: string): Record<string, number> {
+/**
+ * A person's item counts, read slot by slot: `data get entity <name> Inventory` as a whole is cut short ("...")
+ * once an item carries long components (the student kit's book and compass), and the items after it were lost.
+ */
+export function readInventory(rcon: (command: string) => string, name: string): Record<string, number> {
   const inv: Record<string, number> = {};
-  const start = out.indexOf("[");
-  if (start < 0) return inv;
-  let depth = 0, item = "";
-  for (const ch of out.slice(start)) {
-    if (ch === "{") { depth++; if (depth === 1) { item = ""; continue; } }
-    if (ch === "}") {
-      depth--;
-      if (depth === 0) {
-        // Only this item's own keys: nested components were skipped below.
-        const id = /\bid: "(?:minecraft:)?([a-z0-9_]+)"/.exec(item)?.[1], count = /\bcount: (\d+)/i.exec(item)?.[1];
-        if (id) inv[id] = (inv[id] ?? 0) + Number(count ?? 1);
-        continue;
-      }
-    }
-    if (depth === 1) item += ch;
+  for (let i = 0; i < 64; i++) {
+    const id = /entity data: "(?:minecraft:)?([a-z0-9_]+)"/.exec(rcon(`data get entity ${name} Inventory[${i}].id`))?.[1];
+    if (!id) break;
+    inv[id] = (inv[id] ?? 0) + (parseNumber(rcon(`data get entity ${name} Inventory[${i}].count`)) ?? 1);
   }
   return inv;
 }
@@ -170,7 +162,7 @@ export class HumanRecorder {
     for (const h of this.o.humans) {
       try {
         const s = this.status.get(h)!;
-        s.inventory = parseInventory(this.o.rcon(`data get entity ${h} Inventory`));
+        s.inventory = readInventory(this.o.rcon, h);
         s.health = parseNumber(this.o.rcon(`data get entity ${h} Health`)) ?? s.health;
         s.food = parseNumber(this.o.rcon(`data get entity ${h} foodLevel`)) ?? s.food;
       } catch { /* offline for a moment: keep the last reading */ }
