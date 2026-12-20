@@ -52,6 +52,7 @@ describe.skipIf(!present)("the student kit on the campus", () => {
   let events: RunEvent[];
   let dir: string;
   const titles: string[] = [];
+  const scores: string[] = [];
   const chat: string[] = [];
   const windows: string[] = [];
   const seen: Record<string, unknown> = {};
@@ -82,6 +83,8 @@ describe.skipIf(!present)("the student kit on the campus", () => {
     tester = mineflayer.createBot({ username: "Tester", host: "127.0.0.1", port: 25565, version: "1.21.1", auth: "offline" });
     await new Promise<void>((r) => tester.once("spawn", () => r()));
     tester.on("title", (t) => { titles.push(text(t)); });
+    // The sidebar's lines, as the server sends them (Mineflayer's scoreboard drops their display names).
+    tester._client.on("packet", (data: unknown, meta: { name: string }) => { if (/score|objective/.test(meta.name)) scores.push(`${meta.name} ${JSON.stringify(data)}`); });
     tester.on("messagestr", (m) => { chat.push(m); });
     onlooker = mineflayer.createBot({ username: "Onlooker", host: "127.0.0.1", port: 25565, version: "1.21.1", auth: "offline" });
     await new Promise<void>((r) => onlooker.once("spawn", () => r()));
@@ -97,8 +100,6 @@ describe.skipIf(!present)("the student kit on the campus", () => {
       seen.labels = labels(tester);
       seen.onlookerLabels = labels(onlooker);
       seen.bossBars = Object.values((tester as unknown as { bossBars?: Record<string, { title: unknown }> }).bossBars ?? {}).map((b) => text(b.title));
-      const sb = (tester as unknown as { scoreboard?: { sidebar?: { items: { displayName?: unknown; name: string }[] } } }).scoreboard?.sidebar;
-      seen.sidebar = sb?.items.map((i) => text(i.displayName ?? i.name));
       seen.compassBefore = tester.spawnPoint?.clone();
       await clickThrough(11, 10);            // Shop → notes
       rcon("gamemode spectator Onlooker");   // left out of the pay menu: only Tomas is near enough
@@ -135,7 +136,8 @@ describe.skipIf(!present)("the student kit on the campus", () => {
     expect(titles.join(" | ")).toMatch(/Go to classroom 1/);
     expect(titles.join(" | ")).toMatch(/Night/);
     expect(String(seen.bossBars)).toMatch(/Class/);
-    expect(String(seen.sidebar)).toMatch(/Coins/);
+    expect(scores.some((p) => p.startsWith("scoreboard_display_objective"))).toBe(true);
+    for (const line of ["Coins: ", "Now: ", "You are in: ", "Compass: ", "Role: "]) expect(scores.join("\n")).toContain(line);
   });
 
   it("buys and pays through the menus, logged as typed commands are", () => {
