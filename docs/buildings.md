@@ -279,7 +279,11 @@ refuses it as a `go_to` to the entry cell: by role where `go_to` is refused, by 
 a closed zone. In Minecraft a `go_to` keeps the height it is given when a body can stand there (a floor
 under a roof), instead of walking to the top of the column, so a room upstairs is reachable. A walk into a
 room may take up to 90 s (`ROOM_WALK_SECONDS`, src/sim/run.ts) whatever the scenario's `actionTimeoutSeconds`,
-since crossing the campus and its stairs takes longer than 20 s; the period's end still stops it.
+since crossing the campus and its stairs takes longer than 20 s; the period's end still stops it, except
+toward the room the passing bell announced (docs/institutions.md): that walk reports at the period's end and
+the body walks on while its agent decides again, until another walk or a move home replaces it. A walk the
+pathfinder gives up on part way starts again from where it stopped, up to 3 times (`ROOM_WALK_TRIES`), and a
+walk that ends short says why: `(no way on from there)`, `(out of time)`, `(still walking there)`.
 
 **Walks change nothing** (`walkingOnly`, src/world/minecraft/body.ts): the pathfinder neither digs (walks
 dug through the campus's walls and doors before, 2026-12-19) nor builds up or across with what a body
