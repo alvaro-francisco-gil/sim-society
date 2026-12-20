@@ -49,3 +49,22 @@ moment the last one ends, with no time to move.
    stretch or around another body in its way; the trail uses the same routes. Fixes the stuck agent outside
    dorm 4. Check: Qwen walking, with the presentation day, at least 8 of 9 in every period's room, the hall and
    the library included (Álvaro's pick 2026-12-20: walking, not teleport, on the campus).
+9. **What Álvaro asked for while playing, 2026-12-21** (run 20261220-235… with the project). One PR, in progress:
+   - The schedule panel in the top-left corner and the profile in the top-right one, drawn like the schedule because
+     the vanilla sidebar cannot move. `/hud left|right <px>` is remembered per person across runs.
+   - Chat coloured by who speaks: teacher gold `[Teacher]`, team green `[Team]`, other students white, whispers to
+     you purple, World yellow, refusals red, your own lines gray.
+   - The teacher dressed as one (jacket, trousers, shoes; a per-role outfit), shown as gold "Prof. Tomas" to people.
+     A real skin needs a download and waits for his pick.
+   - Chat without what the screen already shows: no period announcements or briefs, no tour lines, no project page
+     each period, a one-line welcome; refusals, "your team is done" and replies he asked for stay. Without the pack,
+     the old chat comes back.
+   - Talking to one person from the book: right-click a person for Talk / Pay / Give; "Talk to Ana" sends what he
+     types as whispers until he stops, walks away or types `/all`; "Talking to: Ana" on the profile.
+   - A refused public line is shown to nobody, and the profile shows the period's talk rule ("Talk: teacher only").
+     The speech rules themselves stay (his pick a, 2026-12-21); loosening class to whispers between students is
+     the next thing to try if they still bother him.
+   - The compass out of the book: right-click the compass opens "Where is…", with "Back to my period".
+   - Every kit menu packed from the top-left in reading order: My project, Talk to…, Pay, Shop, money and role,
+     Help, Hide screen.
+   - Fixed already (#73): a person's inventory read slot by slot, so giving pieces and showing the pickaxe work.
