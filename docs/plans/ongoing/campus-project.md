@@ -2,7 +2,7 @@
 
 **Priority:** high (Álvaro, 2026-12-20)
 **Gate:** none
-**Next:** step 1
+**Next:** step 6's live checks on the research server (a scripted campus day in Minecraft, a Qwen campus day with a stand-in), then Álvaro plays a campus run as POWERVARO
 
 **Goal.** On the campus, students talk to each other and to a person playing among them, because the work needs
 it. Álvaro, 2026-12-20, playing a campus run: "it would be nice to force a bit the collaboration between
@@ -37,3 +37,20 @@ one, coins for the whole team, a project period, and his team and project shown 
    bot in the person's place). Tests only: no record, no finding.
 7. **Docs.** `docs/playing-the-features.md` (teams, the project page, giving items) and the docs describing
    institutions and the economy.
+
+## Done
+
+Steps 1–5 and 7 are built (`src/sim/project.ts`, docs/institutions.md "A team project"); step 6's unit tests and a
+text-twin campus day with the scripted policy (all three teams finished) pass. Choices made while building:
+
+- Teams are dealt from the students in order, people first; never a team of one (8 students: 3, 3, 2).
+- The pieces move round each day, so a person holds the recipe (and makes the pickaxe) on day 2.
+- The project replaces free time (90 s), right after class; its speech is flat, so anyone may talk.
+- Done any time of day: a member holding the pickaxe within 6 blocks of Tomas. Tomas waits in classroom 1.
+- Each team room gets a crafting table at setup (Minecraft); the text twin crafts without one.
+- The judge is unchanged: `project.json` and the `project` events count teams done.
+
+## Handoff
+
+The plugin changed (team line, My project, labels): the server's plugin mount must point at a jar built from main
+(`pnpm mc:up` from the main checkout rebuilds it).

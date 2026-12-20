@@ -35,7 +35,12 @@ public final class SimKit extends JavaPlugin {
   /** The passing bell rang for the next period, which starts `seconds` after startMillis. */
   record Bell(String next, int seconds, long startMillis) {}
   /** What the engine last said about a person. */
-  static final class State { String coins = "-", role = "-", period = "-", room = "-", target; }
+  static final class State {
+    String coins = "-", role = "-", period = "-", room = "-", target;
+    /** A team project (src/sim/project.ts): the team, its room, the book's page, the teammates. */
+    String team, teamRoom;
+    List<String> project = List.of(), mates = List.of();
+  }
 
   final Set<String> people = new LinkedHashSet<>();
   final Map<String, Room> rooms = new LinkedHashMap<>();
@@ -170,6 +175,10 @@ public final class SimKit extends JavaPlugin {
           if (j.has("period")) s.period = j.get("period").getAsString();
           if (j.has("room")) s.room = j.get("room").getAsString();
           s.target = j.has("target") && !j.get("target").isJsonNull() ? j.get("target").getAsString() : null;
+          s.team = j.has("team") ? j.get("team").getAsString() : null;
+          s.teamRoom = j.has("teamRoom") ? j.get("teamRoom").getAsString() : null;
+          s.project = j.has("project") ? strings(j.getAsJsonArray("project")) : List.of();
+          s.mates = j.has("mates") ? strings(j.getAsJsonArray("mates")) : List.of();
           Player p = Bukkit.getPlayerExact(args[1]);
           if (p != null && isPerson(p)) hud.update(p);
         }
@@ -196,6 +205,12 @@ public final class SimKit extends JavaPlugin {
   }
 
   private static double d(String s) { return Double.parseDouble(s); }
+
+  private static List<String> strings(com.google.gson.JsonArray a) {
+    List<String> out = new ArrayList<>();
+    a.forEach(e -> out.add(e.getAsString()));
+    return out;
+  }
 
   /** The run is over: every kit, label, sidebar and bar taken away, and the people forgotten. */
   void clear() {

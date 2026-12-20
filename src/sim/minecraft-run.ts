@@ -103,6 +103,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       const signs = await waySigns(scenario, rooms, bodies[0], log);
       people.setPlaces({ buildings: placed, homes: scenario.days?.homes ?? {}, rooms, signs });
     }
+    if (scenario.project) projectTables(scenario.project.rooms, new Map([...namedRoomsOf(buildings?.placed ?? [])].map(([n, { room }]) => [n, room])), log);
     const seasons = scenario.commons ? await startSeasons(scenario, center, bodies, log) : undefined;
     const phases = scenario.teach ? await teachPhases(scenario, center, bodies, log) : scenario.diffusion ? await diffusionPhases(scenario, center, bodies, log) : undefined;
     alive();
@@ -123,6 +124,10 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
         rcon(`tp ${name} ${p.x + 0.5} ${p.y} ${p.z + 0.5}`);
         // An agent's next look must see where it was moved: wait for its client to hear of the move.
         for (let i = 0; body && i < 30 && body.bot.entity.position.distanceTo(new Vec3(p.x + 0.5, p.y, p.z + 0.5)) > 1; i++) await sleep(100);
+      },
+      hand: (name, give, take) => {
+        for (const item of take) rcon(`clear ${name} ${item}`);
+        for (const [item, n] of Object.entries(give)) rcon(`give ${name} ${item} ${n}`);
       },
     })]);
     seasons?.end();
@@ -168,6 +173,40 @@ async function waySigns(scenario: Scenario, rooms: Map<string, PlacedRoom>, eye:
     log.event({ type: "setup", command: `signs ${from} to ${to}`, output: path ? `${path.length} steps` : "no way found" });
   }
   return mergeSigns(signs);
+}
+
+/**
+ * A crafting table in each team room of a project (src/sim/project.ts), on the floor two or three steps from where
+ * walks into the room end, away from its doors, on a cell that is air. Inside the building, so it goes when the
+ * building is put back.
+ */
+function projectTables(teamRooms: readonly string[], rooms: Map<string, PlacedRoom>, log: RunLog): void {
+  for (const name of teamRooms) {
+    const room = rooms.get(name);
+    if (!room) continue;
+    const e = room.entry;
+    let placed: string | undefined;
+    for (const c of tableSpots(room)) {
+      const out = rcon(`setblock ${c.x} ${c.y} ${c.z} crafting_table keep`);
+      if (/changed/i.test(out)) { placed = `${c.x} ${c.y} ${c.z}`; break; }
+    }
+    log.event({ type: "setup", command: `crafting table in ${name}`, output: placed ? `at ${placed}, the entry at ${e.x} ${e.y} ${e.z}` : "no free cell near the entry" });
+  }
+}
+
+/** Where a team room's crafting table may stand, best first: its own floor cells 2 to 3 steps from the entry, none beside a door. */
+export function tableSpots(room: PlacedRoom): { x: number; y: number; z: number }[] {
+  const e = room.entry, out: { x: number; y: number; z: number; d: number }[] = [];
+  for (const [x1, y1, z1, x2, y2, z2] of room.boxes) {
+    if (e.y < y1 || e.y > y2) continue;
+    for (let x = x1; x <= x2; x++) for (let z = z1; z <= z2; z++) {
+      const d = Math.abs(x - e.x) + Math.abs(z - e.z);
+      if (d < 2 || d > 3) continue;
+      if (room.doorCells.some((c) => Math.abs(c.x - x) + Math.abs(c.z - z) <= 2)) continue;
+      out.push({ x, y: e.y, z, d });
+    }
+  }
+  return out.sort((a, b) => a.d - b.d || a.x - b.x || a.z - b.z).map(({ x, y, z }) => ({ x, y, z }));
 }
 
 /**

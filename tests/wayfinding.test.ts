@@ -72,7 +72,7 @@ describe("the kit's way signs, trail and bell", () => {
 
   it("puts a sign where the way turns and where it starts up a floor, each facing the walker", () => {
     const signs = signsAlong(path, "Library");
-    expect(signs.map((s) => s.lines[0])).toEqual(["Library: turn right", "Library: turn left, upstairs"]);
+    expect(signs.map((s) => s.lines[0])).toEqual(["Library →", "← Library, upstairs"]);
     // Walking east, the first sign faces west (yaw 90) to be read; walking south, the second faces north (180).
     expect(signs.map((s) => s.yaw)).toEqual([90, 180]);
   });
@@ -81,7 +81,7 @@ describe("the kit's way signs, trail and bell", () => {
     const a = signsAlong(path, "Library"), b = signsAlong(path, "Hall");
     const merged = mergeSigns([...a, ...b]);
     expect(merged).toHaveLength(a.length);
-    expect(merged[0].lines).toEqual(["Library: turn right", "Hall: turn right"]);
+    expect(merged[0].lines).toEqual(["Library →", "Hall →"]);
   });
 
   it("says it to the plugin: signs, travel and tour at setup, the bell, the trail", () => {

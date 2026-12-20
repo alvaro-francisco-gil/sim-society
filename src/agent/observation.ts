@@ -10,6 +10,8 @@ export interface Observation {
   rooms?: string;
   /** The timetable as it stands: the period now and what comes next, or the passing bell (src/sim/institution.ts). */
   schedule?: string;
+  /** The team project: one's team, who holds which piece, what to do next (src/sim/project.ts). */
+  project?: string;
   health: number;
   food: number;
   timeOfDay: number;               // 0..24000 game ticks
@@ -70,6 +72,7 @@ export function renderObservation(o: Observation, caps: PromptCaps = {}): string
     ...(o.place ? [`Place: ${o.place}`] : []),
     ...(o.rooms ? [`Rooms: ${o.rooms}`] : []),
     ...(o.schedule ? [`Timetable: ${o.schedule}`] : []),
+    ...(o.project ? [`Project: ${o.project}`] : []),
     `Inventory: ${inv}`,
     `Around you: ${blocks}`,
     ...(o.world?.length ? [`World: ${o.world.join("; ")}`] : []),

@@ -41,6 +41,9 @@ import org.bukkit.scoreboard.Criteria;
 import org.bukkit.scoreboard.DisplaySlot;
 import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.Scoreboard;
+import org.bukkit.util.Transformation;
+import org.joml.AxisAngle4f;
+import org.joml.Vector3f;
 
 /**
  * What a person sees: the kit in the hotbar; on the right the sidebar, their profile (coins, role, where they are,
@@ -51,7 +54,7 @@ import org.bukkit.scoreboard.Scoreboard;
 final class Hud implements Listener {
   /** Every label and sign carries this tag, so one left behind by a server stopped mid-run is removed when its chunk loads. */
   static final String LABEL_TAG = "simkit_label";
-  private static final String[] LINES = {"coins", "role", "room", "goto", "period"};
+  private static final String[] LINES = {"coins", "role", "team", "room", "goto", "period"};
   /** The pack's id, so a person's client keeps one copy of it. */
   private static final UUID PACK_ID = UUID.nameUUIDFromBytes("sim-society kit pack".getBytes());
 
@@ -207,11 +210,13 @@ final class Hud implements Listener {
       Objective o = sb.getObjective("simkit");
       line(o, "coins", "Coins: ", s.coins.equals("-") ? "-" : s.coins + " " + kit.currency, NamedTextColor.GOLD);
       line(o, "role", "Role: ", s.role, NamedTextColor.LIGHT_PURPLE);
+      if (s.team == null) sb.resetScores("team");
+      else { o.getScore("team").setScore(LINES.length - 2); line(o, "team", "Team: ", s.team, NamedTextColor.GREEN); }
       line(o, "room", "You are in: ", s.room, NamedTextColor.WHITE);
       line(o, "goto", "Compass: ", to == null ? "-" : Menus.words(to.name()), NamedTextColor.AQUA);
       // The period is on the panel; without the pack, here.
       if (packed.contains(p.getName())) sb.resetScores("period");
-      else { o.getScore("period").setScore(LINES.length - 4); line(o, "period", "Now: ", s.period, NamedTextColor.YELLOW); }
+      else { o.getScore("period").setScore(LINES.length - 5); line(o, "period", "Now: ", s.period, NamedTextColor.YELLOW); }
     }
     if (to != null) p.setCompassTarget(to.entry());
     panel(p);
@@ -262,7 +267,8 @@ final class Hud implements Listener {
   private static String clock(long s) { return s / 60 + ":" + String.format("%02d", s % 60); }
 
   /** The schedule panel's lines: the day, its periods (or the tour's stops) with the one now marked, and what is next. */
-  List<List<Panel.Seg>> schedule() {
+  List<List<Panel.Seg>> schedule(Player p) {
+    String teamRoom = kit.state(p.getName()).teamRoom;
     List<List<Panel.Seg>> out = new ArrayList<>();
     SimKit.Period pd = kit.period;
     boolean touring = pd != null && pd.name().startsWith("tour-");
@@ -274,7 +280,7 @@ final class Hud implements Listener {
     if (touring) for (String r : kit.tour) { if (pd.name().equals("tour-" + r)) now = rows.size(); rows.add(new String[] {Menus.words(r), ""}); }
     else for (SimKit.Slot s : kit.timetable) {
       if (pd != null && s.name().equals(pd.name())) now = rows.size();
-      rows.add(new String[] {Menus.words(s.name()), s.room() == null ? "anywhere" : Menus.words(s.room())});
+      rows.add(new String[] {Menus.words(s.name()), roomWords(s.room(), teamRoom)});
     }
     for (int i = 0; i < rows.size() && out.size() < Panel.LINES - 2; i++) {
       boolean cur = i == now, past = now >= 0 && i < now;
@@ -288,7 +294,7 @@ final class Hud implements Listener {
     if (kit.bell != null) {
       long in = Math.max(0, kit.bell.seconds() - (System.currentTimeMillis() - kit.bell.startMillis()) / 1000);
       SimKit.Slot to = kit.timetable.stream().filter(s -> s.name().equals(kit.bell.next())).findFirst().orElse(null);
-      next = "Bell: " + Menus.words(kit.bell.next()) + (to != null && to.room() != null ? " in " + Menus.words(to.room()) : "") + ", " + clock(in);
+      next = "Bell: " + Menus.words(kit.bell.next()) + (to != null && to.room() != null ? " in " + roomWords(to.room(), teamRoom) : "") + ", " + clock(in);
       colour = NamedTextColor.RED;
     } else if (pd == null) next = "";
     else if (pd.name().equals("night")) next = "Sleep: the day starts soon";
@@ -300,10 +306,17 @@ final class Hud implements Listener {
     return out;
   }
 
+  /** Where a period is held, in the panel's words: "@team" is the person's team room (a team project). */
+  private static String roomWords(String room, String teamRoom) {
+    if (room == null) return "anywhere";
+    if (room.equals("@team")) return teamRoom == null ? "your team's room" : Menus.words(teamRoom);
+    return Menus.words(room);
+  }
+
   /** A person's panel, drawn again. */
   private void panel(Player p) {
     BossBar b = panels.get(p.getName());
-    if (b != null && packed.contains(p.getName())) b.name(Panel.render(schedule(), left.getOrDefault(p.getName(), Panel.LEFT)));
+    if (b != null && packed.contains(p.getName())) b.name(Panel.render(schedule(p), left.getOrDefault(p.getName(), Panel.LEFT)));
   }
 
   /** Every second: the bar counts the period down, and each panel with it. */
@@ -356,29 +369,36 @@ final class Hud implements Listener {
 
   // --- labels over the rooms' doors, and signs on the way
 
-  /** A floating label, shown to people only: agents' clients never receive it. */
+  /** A room label's size: one line of text is about 0.4 blocks high, readable across a corridor. */
+  static final float LABEL_SCALE = 1.6f;
+  /** A sign's size: smaller than a room's label, as it may hold a line for each room the way leads to. */
+  static final float SIGN_SCALE = 1.3f;
+
+  /**
+   * A floating label, shown to people only: agents' clients never receive it. Large, bold, white on a nearly opaque
+   * black panel, lit at full brightness whatever the light where it floats (a dark corridor drew it dim, 2026-12-20),
+   * and turned to face whoever looks at it, upright (a label tilting with the viewer's pitch was harder to read).
+   */
   void label(Location at, String text) {
-    TextDisplay d = at.getWorld().spawn(at, TextDisplay.class, t -> {
-      t.text(Component.text(text, NamedTextColor.WHITE));
-      t.setBillboard(Display.Billboard.CENTER);
-      t.setBackgroundColor(Color.fromARGB(150, 0, 0, 0));
-      t.setShadowed(true);
-      t.setVisibleByDefault(false);
-      t.addScoreboardTag(LABEL_TAG);
-    });
-    labels.add(d.getUniqueId());
-    for (Player p : people()) p.showEntity(kit, d);
+    display(at, Component.text(text, NamedTextColor.WHITE, TextDecoration.BOLD), Display.Billboard.VERTICAL, LABEL_SCALE, 210);
   }
 
-  /** A sign at a turn of the way: fixed, facing whoever walks there (yaw), shown to people only. */
+  /** A sign at a turn of the way: fixed, facing whoever walks there (yaw), shown to people only, lit as a label is. */
   void sign(Location at, float yaw, String text) {
     at.setYaw(yaw);
     at.setPitch(0);
+    display(at, Component.text(text, NamedTextColor.AQUA), Display.Billboard.FIXED, SIGN_SCALE, 200);
+  }
+
+  private void display(Location at, Component text, Display.Billboard billboard, float scale, int backgroundAlpha) {
     TextDisplay d = at.getWorld().spawn(at, TextDisplay.class, t -> {
-      t.text(Component.text(text, NamedTextColor.AQUA));
-      t.setBillboard(Display.Billboard.FIXED);
-      t.setBackgroundColor(Color.fromARGB(170, 0, 0, 0));
+      t.text(text);
+      t.setBillboard(billboard);
+      t.setBackgroundColor(Color.fromARGB(backgroundAlpha, 0, 0, 0));
       t.setShadowed(true);
+      t.setSeeThrough(false);
+      t.setBrightness(new Display.Brightness(15, 15));
+      t.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(scale, scale, scale), new AxisAngle4f()));
       t.setVisibleByDefault(false);
       t.addScoreboardTag(LABEL_TAG);
     });

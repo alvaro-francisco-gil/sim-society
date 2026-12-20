@@ -34,6 +34,8 @@ export const TEXT_TIMING = {
   pickUpMs: 700,
   placeAtMs: 450,
   giveMs: 800,
+  /** A craft: an estimate, not measured (no run had crafted by 2026-12-05). */
+  craftMs: 1000,
   /** A failed action still costs a moment (Minecraft answers a refusal in a few ms to a second). */
   refusedMs: 50,
 } as const;

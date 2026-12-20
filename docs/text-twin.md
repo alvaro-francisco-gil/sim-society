@@ -54,7 +54,7 @@ What it leaves out is what D-embodiment measures. Per scenario:
 | all | Terrain, obstacles and getting stuck; a walk that ends short of its goal; the world refusing an action (a placement refused from the edge of a block, a log out of reach); real-time races between agents; the model's latency varying; agents' bodies in each other's way |
 | grove-commons | Felling log by log (a stopped collect gets nothing, not part); logs dropping and lying on the ground, or picked up by someone else; trees seen at a distance through leaves; the grove regrowing as blocks |
 | teach-skill | A demonstration happening in front of a student: the twin shows the practice pad's state each step, which Minecraft also shows, but not the teacher walking and placing; standing where you can reach a slot |
-| hello-world | Crafting, chests, placing blocks freely, eating: `craft`, `place`, `store`, `take`, `look_in_chest` and `eat` are refused ("not possible in the text world") |
+| hello-world | Chests, placing blocks freely, eating: `place`, `store`, `take`, `look_in_chest` and `eat` are refused ("not possible in the text world"). `craft` knows a few recipes (planks, sticks, a crafting table, a stone pickaxe: `TEXT_RECIPES`) and needs no crafting table |
 | beacons | Walls between people and rooms: the signal falls with distance only |
 | buildings | Walls, a roof and a door: the twin describes a building in the same words, but walking ignores it (docs/buildings.md) |
 

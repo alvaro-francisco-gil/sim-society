@@ -17,6 +17,7 @@ import { Demeanours, MOOD_PROBE_ID, moodProbe } from "./mood.js";
 import { SEEN_BEFORE_CAP, Scenario, speakingMs } from "./scenario.js";
 import { SkillGrades } from "./skill-grades.js";
 import { InstitutionRules, timetablePhases } from "./institution.js";
+import { type Hand, ProjectRules } from "./project.js";
 import { LifeState, RunLives } from "./lives.js";
 import type { Zone } from "../world/beacons.js";
 import { PlacedBuilding, describePlace, namedRoomsOf, roomAt, roomWords, roomsLine } from "../world/buildings.js";
@@ -108,13 +109,15 @@ export interface RunOptions {
   buildings?: PlacedBuilding[];
   /** Moves an agent or a person to a spot at once (its feet there): home as a night falls (src/sim/days.ts). */
   moveTo?: (name: string, p: { x: number; y: number; z: number }) => void | Promise<void>;
+  /** Hands items to an agent or a person and takes others back: a team project's pieces (src/sim/project.ts). */
+  hand?: Hand;
 }
 
 /** What the runner needs from the people in a run: who they are, and where to hand its bank and rules. */
 export interface PeopleSide {
   names: string[];
   /** The run's bank and rules, as soon as they exist and before any role is set. */
-  attach(bank: Bank | undefined, inst: InstitutionRules | undefined): void;
+  attach(bank: Bank | undefined, inst: InstitutionRules | undefined, project?: ProjectRules): void;
   /** The people's answers to the institution's chosen-role question, by name (unanswered: absent). */
   choose(question: string, options: string[], who: string[]): Promise<Record<string, string>>;
   /** Every role is set: the people are told theirs. */
@@ -251,7 +254,12 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const l = withActions(list, alwaysOffered);
     return rooms.size ? withRooms(l) : l;
   };
-  o.people?.attach(bank, inst);
+  // A team project: teams of the project's role, pieces dealt as its period starts, a reward when one is shown (src/sim/project.ts).
+  if (s.project && !o.hand) throw new Error("this world cannot hand out a project's pieces");
+  const project = s.project && inst ? new ProjectRules(s.project, log, o.hand!, (n) => inst.roleOf(n), () => clock.now() - o.t0) : undefined;
+  // People first: they are dealt into teams first, so each person is in a team of agents.
+  const peopleFirst = [...people, ...o.bodies.map((b) => b.name)];
+  o.people?.attach(bank, inst, project);
   // Survey probes, and mood reports as one more (src/sim/mood.ts); with visible mood, others see each agent's last report.
   const probes = [...s.probes, ...(s.mood ? [moodProbe(s.mood)] : [])];
   const looks = new Demeanours();
@@ -448,6 +456,11 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
         const schedule = phase?.schedule?.(clock.now(), until);
         if (schedule) obs.schedule = schedule;
         if (bank) obs.purse = bank.view(body.name);
+        if (project) {
+          project.observed(body.name, obs.inventory, obs.nearbyPlayers);
+          const line = project.line(body.name, peopleFirst);
+          if (line) obs.project = line;
+        }
         if (s.mood?.visible) for (const p of obs.nearbyPlayers) { const look = looks.look(p.name, clock.now()); if (look) p.look = look; }
         log.event({ type: "observation", agent: body.name, step: sum.steps, observation: obs });
         let decided;
@@ -519,6 +532,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const everyone = [...agents.map((a) => a.body.name), ...people];
     for (const n of everyone) inst.roles.set(n, inst.roleOf(n)); // the default, written down
     log.event({ type: "institution", kind: "roles", roles: Object.fromEntries(everyone.map((n) => [n, inst.roleOf(n)])) });
+    project?.form(peopleFirst);
     // Without a timetable the rules hold the whole run: each agent is told its role once.
     if (!s.institution!.timetable.length) for (const a of agents)
       a.mind.setPhase({ brief: inst.briefFor(a.body.name), actions: inst.actionsFor(a.body.name) && offer(inst.actionsFor(a.body.name)), keepMemory: true });
@@ -542,7 +556,8 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const on = agents.filter((a) => ph.agents.includes(a.body.name) && !removed.has(a.body.name));
     for (const a of on) {
       const phaseActions = ph.actions?.(a.body.name);
-      a.mind.setPhase({ brief: ph.brief?.(a.body.name), actions: phaseActions && offer(phaseActions), keepMemory: ph.keepMemory });
+      const teamBrief = project && !ph.name.startsWith("tour-") && project.isPeriod(inst?.period?.name) ? project.brief(a.body.name) : undefined;
+      a.mind.setPhase({ brief: [ph.brief?.(a.body.name), teamBrief].filter(Boolean).join(" ") || undefined, actions: phaseActions && offer(phaseActions), keepMemory: ph.keepMemory });
       if (!morning) a.body.forget?.();
       a.last = undefined;
     }
@@ -568,6 +583,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   bank?.end();
   grades?.end();
   inst?.write(log.dir);
+  project?.write(log.dir);
   for (const a of agents) {
     a.sum.finalInventory = a.body.observe(a.last).inventory;
     log.event({ type: "agent_end", agent: a.body.name, steps: a.sum.steps });

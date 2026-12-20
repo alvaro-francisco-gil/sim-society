@@ -20,6 +20,7 @@ function setup(inst: object = {}) {
   let me = { x: 20, y: 64, z: 20 };
   const rcon = (cmd: string) => {
     sent.push(cmd);
+    if (cmd === "data get entity Me Inventory") return 'Me has the following entity data: [{count: 3, Slot: 2b, id: "minecraft:cobblestone"}]';
     return cmd === "data get entity Me Pos" ? `Me has the following entity data: [${me.x}d, ${me.y}d, ${me.z}d]` : "";
   };
   const people = new PeopleRules({
@@ -47,6 +48,10 @@ describe("people's commands", () => {
     expect(parseCommand("!money")).toEqual({ kind: "money" });
     expect(parseCommand("!role student")).toEqual({ kind: "role", choice: "student" });
     expect(parseCommand("!whatever")).toEqual({ kind: "help" });
+    expect(parseCommand("!give Ana")).toEqual({ kind: "give", to: "Ana" });
+    expect(parseCommand("!give Ana Cobblestone 3")).toEqual({ kind: "give", to: "Ana", item: "cobblestone", count: 3 });
+    expect(parseCommand("!give Ana cobblestone none")).toMatchObject({ kind: "usage" });
+    expect(parseCommand("!project")).toEqual({ kind: "project" });
     expect(parsePos("Me has the following entity data: [1.5d, 64.0d, -2.25d]")).toEqual({ x: 1.5, y: 64, z: -2.25 });
   });
 });
@@ -60,6 +65,17 @@ describe("a person under the run's bank and rules", () => {
     expect(s.records.map((r) => r.result.ok)).toEqual([true, false]);
     expect(s.records[1].result.message).toMatch(/Ana is not close enough/);
     expect(s.events().filter((e) => e.economy === "pay")).toHaveLength(1);
+  });
+
+  it("gives an item to someone within reach, logged as a give; refused when they are far", () => {
+    const s = setup();
+    s.people.command("Me", "!give tea cobblestone 3");
+    expect(s.sent).toEqual(expect.arrayContaining(["clear Me cobblestone 3", "give Tea cobblestone 3"]));
+    s.people.command("Me", "!give Ana cobblestone 3");
+    expect(s.records.map((r) => [r.action.action, r.result.ok])).toEqual([["give", true], ["give", false]]);
+    expect(s.records[1].result.message).toBe("Ana is 99 blocks away; walk within 6 blocks first");
+    s.people.command("Me", "!give Tea stick");
+    expect(s.records[2].result).toEqual({ ok: false, message: "you have no stick" });
   });
 
   it("buys from the shop and is told what was bought", () => {
