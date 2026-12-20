@@ -14,6 +14,8 @@ import { Pad } from "./pad.js";
 const { pathfinder, Movements, goals } = pathfinderPkg;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 
+/** How far a craft looks for a crafting table to walk to. */
+export const TABLE_BLOCKS = 8;
 const NOTABLE = /(_log|_ore|crafting_table|chest|furnace|water|lava|wheat|carrots|potatoes|_bed|sugar_cane|pumpkin|melon)$/;
 
 /** A packet Mineflayer could read only in part: harmless here. */
@@ -556,10 +558,16 @@ export class MinecraftBody {
       case "craft": {
         const item = this.mc.itemsByName[a.item];
         if (!item) throw new Error(`there is no item called ${a.item}`);
-        const tableAt = this.scan((n) => n === "crafting_table", 4, 3)[0];
+        // A recipe that needs a table is crafted at the nearest one within TABLE_BLOCKS, walked to: a maker standing in its
+        // team room 4.4 blocks from the table was told there was none near (campus project, 2026-12-20).
+        const me = b.entity.position;
+        const tableAt = b.recipesFor(item.id, null, 1, null)[0] ? undefined
+          : this.scan((n) => n === "crafting_table", TABLE_BLOCKS, 2).sort((p, q) => p.distanceTo(me) - q.distanceTo(me))[0];
         const table = tableAt ? b.blockAt(tableAt) : null;
+        if (table && me.distanceTo(table.position) > 3.5 && !(await this.walk(new goals.GoalNear(table.position.x, table.position.y, table.position.z, 2), this.walkMs)))
+          throw new Error("you could not get within reach of the crafting_table");
         const recipe = b.recipesFor(item.id, null, 1, table ?? null)[0];
-        if (!recipe) throw new Error(`you cannot craft ${a.item} with what you have${table ? "" : " (no crafting_table near)"}`);
+        if (!recipe) throw new Error(`you cannot craft ${a.item} with what you have${table ? "" : ` (no crafting_table within ${TABLE_BLOCKS} blocks)`}`);
         const times = Math.ceil(a.count / recipe.result.count);
         const before = this.count(a.item);
         await b.craft(recipe, times, table ?? undefined);
