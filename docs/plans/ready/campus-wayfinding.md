@@ -1,0 +1,45 @@
+# Campus wayfinding: knowing where to go, and getting there on time
+
+**Priority:** high (Álvaro, 2026-12-20)
+**Gate:** none
+**Next:** step 1
+
+**Goal.** A person and the agents on the campus know where things are and reach each period's room on time,
+while the walk between rooms stays part of daily life. Álvaro tried the student kit on 2026-12-20: "as a human i
+was not able to arrive to the proper places on time". The agents were late too. Run
+20261220-111842-campus-life-openai-s0-c1c5 (Qwen, Paper, 3 days, a test, not an experiment) shows how many of
+the 9 agents reached each room: classroom-1 23/27, canteen 22/27, hall 17/27, library 10/27. Periods start the
+moment the last one ends, with no time to move.
+
+Álvaro's picks, 2026-12-20 ("go"):
+- What changes and what he needs now is on screen, not in an item: "i dont want to use an object to check my money".
+- Teleport only as a setting that applies to everyone, never for humans alone.
+- A presentation day, as a university has one.
+
+## Steps
+
+1. **The screen.** Right side (the sidebar): the person's profile, with coins, role and where they are now.
+   Left side: the day's schedule, with each period and its room, the current period highlighted, and the
+   countdown to the next. A server resource pack draws the left panel, using the font trick big servers use; the
+   plugin serves the pack, and the client asks once to accept it. `/hud` and a button in the book hide or show
+   the overlay. The book keeps only actions: pay, shop, where is…, help. Short replies ("Paid Tomas 3") go to
+   the action bar; chat stays for people talking.
+2. **The passing bell.** A scenario setting `passing` (seconds, campus-life 25). Before a period ends, a bell
+   and a title announce the next one ("Next: Library in 0:25"). The next room opens, and both rooms stay open
+   until the change. Agents get the same announcement in their observation.
+3. **The way there.** While the compass is held, a particle trail on the floor shows the path to its target,
+   from the same pathfinding the agents' bodies use. Signs at corridor junctions name the way to the daily
+   rooms ("← Library, upstairs"), placed with the build and undone with it. Campus-life's daily rooms move
+   closer together where the rooms map allows: the canteen is the far one.
+4. **Teleport as a setting, off by default.** `travel: "walk" | "teleport"` for everyone in a run: in teleport
+   mode, `go_to_room` and the book's "Where is…" move a body to the room's door at once. The campus keeps
+   `walk`.
+5. **Presentation day.** An optional day 0 (`days.presentation: true` in campus-life). Tomas leads everyone room
+   by room along the daily rooms; at each, a title for people and a line for agents name it, with its floor and
+   what it is next to ("The library, floor 3, above the hall"). The agents' memory (`docs/memory.md`) keeps the
+   tour.
+6. **Check.** Unit tests for each setting. A live e2e test of the bell and the trail. A scripted campus day and
+   a Qwen campus day with the presentation day: at least 8 of 9 agents in every period's room, against the
+   numbers above. Tests only: no record, no finding.
+7. **Docs.** `docs/playing-the-features.md` (the screen, `/hud`, the trail, the bell, day 0), and the settings in
+   the docs that describe days and institutions.
