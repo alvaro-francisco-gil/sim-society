@@ -61,7 +61,7 @@ Step by step, from a terminal (each command is one line; press Enter after it):
 | **The schedule** | left side, under the top bars | The day (`Day 2`, or `Presentation day`), each period and its room, the one now marked `>` in yellow, those past in grey; at the bottom `Next: Lunch in 0:42`, and after the bell `Bell: Study in Library, 0:18` in red |
 | **Boss bar** | top of the screen | The period's name and the time left; it turns red in the last 10 seconds |
 | **Title** | middle of the screen, a few seconds | Each period as it starts ("Lunch / Go to the canteen"), the bell ("Next: Study / Library in 0:25"), each stop of the presentation day |
-| **Action bar** | just above the hotbar | Short replies and news: "You paid Tomas 3 coins", "You earned 3 coins", "Library: 34 blocks away, floor 9". Chat stays for people talking, the World's announcements and anything long |
+| **Action bar** | just above the hotbar | Short replies and news: "You paid Tomas 3 coins", "You earned 3 coins", "Library: 34 blocks away, floor 4". Chat stays for people talking, the World's announcements and anything long |
 | **Labels** | floating over each named room's door | "Classroom 1", "Canteen", "Dorm 5"... |
 | **Signs on the way** | floating at the turns of your daily walk | "Library: turn left, upstairs": one where the way from your dorm through the day's rooms turns or changes floor, facing you as you come |
 

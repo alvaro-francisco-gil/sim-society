@@ -89,7 +89,7 @@ the next day starts the timetable from the top:
   university holds one. The lead role leads everyone room by room through the rooms the timetable is held in
   (`room` on a period), in the order a day first uses them, 60 s a stop (`tour-classroom-1`, `tour-canteen`...).
   Every agent's brief says where the tour goes; at each stop the World names the room, its floor and the room
-  under it or next to it (`This is the library: floor 9, above the hall. Study is held here.`, a `tour` event),
+  under it or next to it (`This is the library: floor 4, above the hall. Study is held here.`, a `tour` event),
   and the same line is written in every agent's notebook (a `note` event), so it lasts across the nights. A
   night (`night-0`) follows, everyone is moved home, then day 1. The budget must hold the tour: 60 s for each
   room.

@@ -2,7 +2,7 @@
 
 **Priority:** high (Álvaro, 2026-12-20)
 **Gate:** none
-**Next:** step 6, the live checks (steps 1-5 and 7 built)
+**Next:** Álvaro tries it on the campus (all steps built; live checks 2026-12-20: Qwen reaches classroom 1 and the canteen 8 of 9, the hall and the library still 4-6 of 9, walks upstairs running out of time; with `travel: teleport` 9 of 9 everywhere)
 
 **Goal.** A person and the agents on the campus know where things are and reach each period's room on time,
 while the walk between rooms stays part of daily life. Álvaro tried the student kit on 2026-12-20: "as a human i

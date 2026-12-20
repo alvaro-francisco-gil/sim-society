@@ -6,7 +6,7 @@ notebook in at most `reflectionChars` (`src/sim/days.ts`). Nothing survives the 
 per scenario, and a scenario without it runs, and prompts, exactly as before.
 
 A presentation day (`days.presentation`, docs/institutions.md) writes each room of the tour in every agent's
-notebook as the tour reaches it (`Presentation day: the library is on floor 9, above the hall; study is held
+notebook as the tour reaches it (`Presentation day: the library is on floor 4, above the hall; study is held
 here.`), so where the rooms are lasts as notes do, through the nights' rewrites.
 
 ## Lives across runs
