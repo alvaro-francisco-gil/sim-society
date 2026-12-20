@@ -257,8 +257,13 @@ export class MinecraftBody {
    * the hall, the library over it took 33 slices, so 62 of 68 walks into it ended where they began,
    * 2026-12-19). This waits for the search's verdict.
    */
-  private walk(goal: InstanceType<typeof goals.GoalNear>, ms: number): Promise<boolean> {
+  private walk(want: InstanceType<typeof goals.GoalNear>, ms: number): Promise<boolean> {
     const b = this.bot;
+    // A walk to the same spot that is still going on (past its period, toward the bell's room) is joined, not
+    // started again: a new goal throws away the path search, which across the campus's floors takes 20 s or more.
+    const cur = b.pathfinder.goal as InstanceType<typeof goals.GoalNear> | null;
+    const going = cur instanceof goals.GoalNear && cur.x === want.x && cur.y === want.y && cur.z === want.z && cur.rangeSq === want.rangeSq;
+    const goal = going ? cur : want;
     return new Promise((resolve) => {
       let settled = false;
       this.walkEnd = "stopped";
@@ -287,7 +292,7 @@ export class MinecraftBody {
         done(there());
         if (!this.keepWalking) b.pathfinder.stop();
       }, ms);
-      b.pathfinder.setGoal(goal);
+      if (!going) b.pathfinder.setGoal(goal);
       b.on("goal_reached", reached_);
       b.on("path_update", update);
       b.on("path_stop", stopped);
