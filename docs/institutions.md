@@ -47,6 +47,18 @@ same in the text twin and in Minecraft. The judge does not read it.
   holds it, so a period that opens rooms of a building must open the building's own zone too (`"open":
   ["campus", "teaching"]`). `repeat` runs the timetable again until the budget ends. A timetable is not
   combined with teach-skill, diffusion or a chain, which have phases of their own.
+- **The passing bell** (`"passing": 25`, seconds; 0 or absent: none). That long before a period ends, the
+  World says `The bell rings: study starts in 25 seconds, in the library. Go there now.`, the next period's
+  zones open beside the current ones until it starts (an `institution` event `bell`), and people hear a bell
+  and see the next period's title. The day's last period rings nothing: the night moves everyone home. With a
+  bell, every agent's observation also carries a `Timetable:` line: `now class in classroom 1, 42 s left;
+  next: lunch in the canteen`, and after the bell `the bell has rung: lunch in the canteen starts in 18 s; go
+  to canteen now`. Before the bell (2026-12-20) periods started the moment the last one ended, and 9 Qwen
+  students reached the library in 10 of 27 study periods. A bell as long as a period is refused.
+- **Travel** (scenario-wide, `"travel": "walk"` by default, or `"teleport"`): with `teleport`, `go_to_room`
+  moves a body into the room's entry cell at once instead of walking (refused, as a walk is, when the room is
+  closed), and people's "Where is…" does the same for them. It holds for everyone in the run, never for people
+  alone (Álvaro, 2026-12-20).
 
 ## A timetable within days
 
@@ -73,6 +85,14 @@ the next day starts the timetable from the top:
   and may stay there when the dorms close, as anyone inside a zone as it closes may. A name that is no one
   in the run, or a room the buildings do not name, stops the scenario from loading; a home the world cannot
   find (rooms not described: `buildings.describe: false`) stops the run before anyone acts.
+- **A presentation day** (`days.presentation: true`, src/sim/presentation.ts): a day 0 before day 1, as a
+  university holds one. The lead role leads everyone room by room through the rooms the timetable is held in
+  (`room` on a period), in the order a day first uses them, 60 s a stop (`tour-classroom-1`, `tour-canteen`...).
+  Every agent's brief says where the tour goes; at each stop the World names the room, its floor and the room
+  under it or next to it (`This is the library: floor 4, above the hall. Study is held here.`, a `tour` event),
+  and the same line is written in every agent's notebook (a `note` event), so it lasts across the nights. A
+  night (`night-0`) follows, everyone is moved home, then day 1. The budget must hold the tour: 60 s for each
+  room.
 
 ## What a refusal does
 

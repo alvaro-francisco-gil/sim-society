@@ -31,7 +31,9 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class SimKit extends JavaPlugin {
   record Room(String name, Location entry, String storey) {}
   record Slot(String name, int seconds, String room) {}
-  record Period(String name, int seconds, long startMillis, String title, String subtitle) {}
+  record Period(String name, int seconds, long startMillis, String title, String subtitle, Integer day) {}
+  /** The passing bell rang for the next period, which starts `seconds` after startMillis. */
+  record Bell(String next, int seconds, long startMillis) {}
   /** What the engine last said about a person. */
   static final class State { String coins = "-", role = "-", period = "-", room = "-", target; }
 
@@ -39,29 +41,44 @@ public final class SimKit extends JavaPlugin {
   final Map<String, Room> rooms = new LinkedHashMap<>();
   final Map<String, Integer> shop = new LinkedHashMap<>();
   final List<Slot> timetable = new ArrayList<>();
+  /** The presentation day's stops, in order. */
+  final List<String> tour = new ArrayList<>();
+  /** The way to each person's compass target, block cells in order, drawn while they hold the compass. */
+  final Map<String, List<int[]>> trails = new HashMap<>();
   final Map<String, State> states = new HashMap<>();
-  /** A room a person picked under "Where is…": the compass points there until the next period. */
-  final Map<String, String> picked = new HashMap<>();
   /** Lines `<name> <!command>` waiting for the engine. */
   final ConcurrentLinkedQueue<String> outbox = new ConcurrentLinkedQueue<>();
   String currency = "coins";
   double radius = 6;
+  /** "Where is…" moves a person into the room at once (the scenario's travel), instead of pointing the compass. */
+  boolean teleport;
   Period period;
+  Bell bell;
 
   Hud hud;
   Menus menus;
+  Pack pack;
+  /** The pack is served: people are asked to take it, and the panel is drawn for those who did. */
+  boolean packServed;
 
   @Override
   public void onEnable() {
+    pack = new Pack();
+    packServed = pack.serve();
+    if (!packServed) getLogger().warning("could not serve the resource pack on port " + Pack.PORT + ": no schedule panel, the sidebar shows the period");
     hud = new Hud(this);
     menus = new Menus(this);
     getServer().getPluginManager().registerEvents(menus, this);
     getServer().getPluginManager().registerEvents(hud, this);
     getServer().getScheduler().runTaskTimer(this, hud::tick, 20, 20);
+    getServer().getScheduler().runTaskTimer(this, hud::drawTrails, 5, 5);
   }
 
   @Override
-  public void onDisable() { clear(); }
+  public void onDisable() {
+    clear();
+    if (pack != null) pack.stop();
+  }
 
   boolean isPerson(Player p) { return people.contains(p.getName()); }
 
@@ -72,14 +89,30 @@ public final class SimKit extends JavaPlugin {
 
   State state(String name) { return states.computeIfAbsent(name, n -> new State()); }
 
-  /** Where the compass points for a person: a room they picked, else the engine's target. */
+  /** A person's own command, /hud: hide or show the screen, or move the panel. */
+  private boolean hudCommand(CommandSender sender, String[] args) {
+    if (!(sender instanceof Player p) || !isPerson(p)) {
+      sender.sendMessage("/hud is for the people in a run");
+      return true;
+    }
+    if (args.length == 2 && args[0].equals("left")) {
+      try { hud.moveLeft(p, Integer.parseInt(args[1])); } catch (NumberFormatException e) { return false; }
+      return true;
+    }
+    if (args.length > 0) return false;
+    hud.toggle(p);
+    return true;
+  }
+
+  /** Where the compass points for a person: the engine's target (a room they picked under "Where is…" among them). */
   Room target(String name) {
-    String r = picked.getOrDefault(name, state(name).target);
+    String r = state(name).target;
     return r == null ? null : rooms.get(r);
   }
 
   @Override
   public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+    if (command.getName().equals("hud")) return hudCommand(sender, args);
     // Only the engine, over RCON (or the server console): never a player, operator or not.
     if (!(sender instanceof ConsoleCommandSender || sender instanceof RemoteConsoleCommandSender)) {
       sender.sendMessage("simkit is the engine's: run it over RCON");
@@ -103,9 +136,31 @@ public final class SimKit extends JavaPlugin {
         case "period" -> {
           JsonObject j = JsonParser.parseString(rest).getAsJsonObject();
           period = new Period(j.get("name").getAsString(), j.get("seconds").getAsInt(), System.currentTimeMillis(),
-            j.get("title").getAsString(), j.has("subtitle") ? j.get("subtitle").getAsString() : "");
-          picked.clear();
+            j.get("title").getAsString(), j.has("subtitle") ? j.get("subtitle").getAsString() : "", j.has("day") ? j.get("day").getAsInt() : null);
+          bell = null;
           hud.periodStarts();
+        }
+        case "bell" -> {
+          JsonObject j = JsonParser.parseString(rest).getAsJsonObject();
+          bell = new Bell(j.get("next").getAsString(), j.get("seconds").getAsInt(), System.currentTimeMillis());
+          hud.bell(j.get("title").getAsString(), j.get("subtitle").getAsString());
+        }
+        case "title" -> {
+          JsonObject j = JsonParser.parseString(rest).getAsJsonObject();
+          hud.title(j.get("title").getAsString(), j.get("subtitle").getAsString());
+        }
+        case "tour" -> { tour.clear(); tour.addAll(Arrays.asList(args).subList(1, args.length)); }
+        case "travel" -> teleport = args[1].equals("teleport");
+        case "sign" -> hud.sign(new Location(world(), d(args[1]), d(args[2]), d(args[3])), (float) d(args[4]),
+          String.join(" ", Arrays.copyOfRange(args, 5, args.length)).replace("|", "\n"));
+        case "trail" -> {
+          List<int[]> cells = new ArrayList<>();
+          for (int i = 2; i < args.length; i++) cells.add(Arrays.stream(args[i].split(",")).mapToInt(Integer::parseInt).toArray());
+          trails.put(args[1], cells);
+        }
+        case "holding" -> {
+          sender.sendMessage("holding=" + String.join(",", hud.holding()));
+          return true;
         }
         case "state" -> {
           JsonObject j = JsonParser.parseString(String.join(" ", Arrays.copyOfRange(args, 2, args.length))).getAsJsonObject();
@@ -150,10 +205,13 @@ public final class SimKit extends JavaPlugin {
     shop.clear();
     timetable.clear();
     states.clear();
-    picked.clear();
     outbox.clear();
+    tour.clear();
+    trails.clear();
     currency = "coins";
     radius = 6;
+    teleport = false;
     period = null;
+    bell = null;
   }
 }

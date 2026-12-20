@@ -461,7 +461,10 @@ function roofed(b: PlacedSchematic, p: { x: number; y: number; z: number }): boo
 
 /** A room as an agent hears it: its given name in words (`classroom 3`, `the library`), a corridor as such, else an unnamed space. */
 export const roomWords = (r: PlacedRoom): string =>
-  r.name ? `${/-\d+$/.test(r.name) ? "" : "the "}${r.name.replace(/-/g, " ")}` : r.kind === "corridor" ? "a corridor" : "an unnamed space";
+  r.name ? nameWords(r.name) : r.kind === "corridor" ? "a corridor" : "an unnamed space";
+
+/** A room's name in words: `classroom 3`, `the library`. */
+export const nameWords = (name: string): string => `${/-\d+$/.test(name) ? "" : "the "}${name.replace(/-/g, " ")}`;
 
 /** Every named room of the buildings, by name. */
 export function namedRoomsOf(buildings: readonly PlacedBuilding[]): Map<string, { building: PlacedSchematic; room: PlacedRoom }> {

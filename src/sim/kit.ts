@@ -67,17 +67,81 @@ export function whereWords(buildings: readonly PlacedBuilding[], at: Pos): strin
   return "outdoors";
 }
 
-/** What the run knows about its places, for the kit: its named rooms and each person's home. */
+/** What the run knows about its places, for the kit: its named rooms, each person's home, the signs on the way. */
 export interface KitPlaces {
   rooms: Map<string, PlacedRoom>;
   buildings: readonly PlacedBuilding[];
   homes: Record<string, string>;
+  signs?: Sign[];
+}
+
+/** A sign at a turn of the way to a room, facing whoever walks there: yaw as Minecraft's (0 faces south, +z). */
+export interface Sign { at: Pos; yaw: number; lines: string[] }
+
+/** The four ways along a floor, as (dx, dz). */
+type Heading = [number, number];
+const headingOf = (a: Pos, b: Pos): Heading | undefined => {
+  const dx = b.x - a.x, dz = b.z - a.z;
+  if (dx === 0 && dz === 0) return undefined;
+  return Math.abs(dx) >= Math.abs(dz) ? [Math.sign(dx), 0] : [0, Math.sign(dz)];
+};
+const same = (a?: Heading, b?: Heading) => !!a && !!b && a[0] === b[0] && a[1] === b[1];
+/** The yaw of something facing (dx, dz). */
+const yawFacing = ([dx, dz]: Heading) => ((Math.round(Math.atan2(-dx, dz) * 180 / Math.PI) % 360) + 360) % 360;
+
+/**
+ * Signs along one walk to a room, from the path a body's pathfinder plans (src/world/minecraft/body.ts): one
+ * where the way turns ("Library: turn left") and one where it starts up or down a floor ("Library: upstairs"),
+ * each facing the walker, at head height, at least `gap` steps apart. Headings are read `look` steps ahead,
+ * so a path's zigzags are not turns. The first and last few steps (inside the rooms) get none.
+ */
+export function signsAlong(path: readonly Pos[], label: string, o: { look?: number; gap?: number } = {}): Sign[] {
+  const look = o.look ?? 3, gap = o.gap ?? 4, out: Sign[] = [];
+  const ahead = (i: number) => headingOf(path[i], path[Math.min(i + look, path.length - 1)]);
+  let was = ahead(0), last = -gap, climbing = false;
+  for (let i = 2; i < path.length - look; i++) {
+    const h = ahead(i), dy = path[i + 2] ? path[i + 2].y - path[i].y : 0;
+    const sign = (text: string, facing: Heading) => {
+      if (i - last < gap) return;
+      out.push({ at: { x: path[i].x + 0.5, y: path[i].y + 2, z: path[i].z + 0.5 }, yaw: yawFacing([-facing[0], -facing[1]] as Heading), lines: [`${label}: ${text}`] });
+      last = i;
+    };
+    const turn = (to: Heading | undefined) => {
+      if (!to || !was || same(to, was)) return undefined;
+      const cross = was[0] * to[1] - was[1] * to[0];
+      return cross > 0 ? "turn right" : cross < 0 ? "turn left" : "turn back";
+    };
+    if (!climbing && Math.abs(dy) >= 1 && was) {
+      const t = turn(h);
+      sign(`${t ? `${t}, ` : ""}${dy > 0 ? "upstairs" : "downstairs"}`, was);
+      climbing = true;
+      if (h) was = h;
+    } else if (climbing && dy === 0 && path[i + 1].y === path[i].y) climbing = false;
+    if (h && was && !same(h, was) && same(h, ahead(i + 1))) {
+      if (!climbing) sign(turn(h)!, was);
+      was = h;
+    } else if (!was) was = h;
+  }
+  return out;
+}
+
+/** Signs of several walks, those at one spot facing one way merged into one with every line. */
+export function mergeSigns(signs: readonly Sign[]): Sign[] {
+  const out: Sign[] = [];
+  for (const s of signs) {
+    const there = out.find((o) => o.yaw === s.yaw && Math.hypot(o.at.x - s.at.x, o.at.y - s.at.y, o.at.z - s.at.z) < 2);
+    if (!there) out.push({ ...s, lines: [...s.lines] });
+    else for (const l of s.lines) if (!there.lines.includes(l)) there.lines.push(l);
+  }
+  return out;
 }
 
 /** The kit's setup, as the commands that give it to the plugin. */
 export function setupCommands(o: {
   people: string[]; currency?: string; radius?: number; shop?: { item: string; price: number }[];
-  timetable?: readonly Period[]; places?: KitPlaces;
+  timetable?: readonly Period[]; places?: KitPlaces; travel?: "walk" | "teleport";
+  /** The presentation day's stops, in order (src/sim/presentation.ts). */
+  tour?: readonly string[];
 }): string[] {
   return [
     "simkit clear",
@@ -87,6 +151,9 @@ export function setupCommands(o: {
     ...(o.timetable ?? []).map((p) => `simkit timetable ${p.name} ${p.seconds} ${p.room ?? "-"}`),
     ...[...(o.places?.rooms.values() ?? [])].map((r) => `simkit room ${r.name} ${r.entry.x} ${r.entry.y} ${r.entry.z} ${r.storey ?? "-"}`),
     ...roomLabels(o.places?.rooms.values() ?? []).map((l) => `simkit label ${round(l.at.x)} ${round(l.at.y)} ${round(l.at.z)} ${l.text}`),
+    ...(o.places?.signs ?? []).map((g) => `simkit sign ${round(g.at.x)} ${round(g.at.y)} ${round(g.at.z)} ${g.yaw} ${g.lines.join("|")}`),
+    ...(o.travel === "teleport" ? ["simkit travel teleport"] : []),
+    ...(o.tour?.length ? [`simkit tour ${o.tour.join(" ")}`] : []),
     ...o.people.map((p) => `simkit person ${p}`),
   ];
 }
@@ -98,9 +165,28 @@ export function stateCommand(name: string, s: { coins?: number; role?: string; p
   return `simkit state ${name} ${JSON.stringify(s)}`;
 }
 
-export function periodCommand(name: string, seconds: number, title: string, subtitle: string): string {
-  return `simkit period ${JSON.stringify({ name, seconds, title, subtitle })}`;
+/** A period, a tour stop or the night begins: its title, the boss bar's countdown, and the day for the schedule panel. */
+export function periodCommand(name: string, seconds: number, title: string, subtitle: string, day?: number): string {
+  return `simkit period ${JSON.stringify({ name, seconds, title, subtitle, ...(day !== undefined ? { day } : {}) })}`;
 }
+
+/** The passing bell: a sound and a title for the next period, which the schedule panel counts down to. */
+export function bellCommand(next: string, seconds: number, room?: string): string {
+  return `simkit bell ${JSON.stringify({ next, seconds, title: `Next: ${roomTitle(next)}`, subtitle: `${room ? `${roomTitle(room)} ` : ""}in 0:${String(seconds).padStart(2, "0")}` })}`;
+}
+
+/** A title on every person's screen (a tour stop's room). */
+export function titleCommand(title: string, subtitle: string): string {
+  return `simkit title ${JSON.stringify({ title, subtitle })}`;
+}
+
+/** The way to a person's compass target, drawn on the floor while they hold the compass: block cells, in order. */
+export function trailCommand(name: string, path: readonly Pos[]): string {
+  return `simkit trail ${name} ${path.map((p) => `${Math.floor(p.x)},${Math.floor(p.y)},${Math.floor(p.z)}`).join(" ")}`.trimEnd();
+}
+
+/** Who holds the compass now, from `simkit holding`: `holding=Me,You`. */
+export const parseHolding = (out: string): string[] => /^holding=(.*)$/m.exec(out)?.[1].split(",").filter(Boolean) ?? [];
 
 /** Is the plugin there? `simkit status` answers `people=...`; anything else means no kit. */
 export const kitAnswers = (statusOut: string): boolean => statusOut.startsWith("people=");

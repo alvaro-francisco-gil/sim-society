@@ -7,20 +7,24 @@ your client becomes the action an agent would send, and is checked, refused and 
 (`src/sim/people.ts`). On this PC only for now; friends come with step 2 of
 `docs/plans/ongoing/people-play-the-features.md`.
 
-You play with a **student kit**, as on the popular Minecraft servers: a book of menus, a compass and
-signs on the screen. You never have to type a command. The kit comes from our own server plugin
+You play with a **student kit**, as on the popular Minecraft servers: what you need to know now on the
+screen (your profile on the right, the day's schedule on the left), a book for what you do, a compass that
+draws the way on the floor. You never have to type a command. The kit comes from our own server plugin
 (`infra/minecraft/plugin`, docs/decisions/0004-paper-server.md); agents never get it and never see it.
 
 ## Live on the campus
 
 `scenarios/campus-life.json`: Tomas (the teacher) and eight students live three days on the university
 campus (docs/buildings.md, "Rooms as places"; the file `campus.schem` must be in `SIM_HOME/schematics`).
-A day is 6¾ minutes: class in classroom 1 (90 s, only the teacher speaks to everyone; 3 coins of wage),
-lunch in the canteen (45 s), the assembly in the hall (90 s, the teacher speaks), study in the library
-above it (90 s, whispers only) and free time (90 s, every room open); periods are long enough to cross the
-campus between them (a walk from the canteen up to the library takes about 50 s). Then night falls and
-everyone is moved into their dorm. You join as a student, with dorm 5 as your home. About 22 minutes in
-all, building included.
+It opens with a **presentation day**: Tomas leads everyone to each room of the day in turn (classroom 1, the
+canteen, the hall, the library; a minute each), and at each a title names it, its floor and what it is next
+to or above. Then a night, and day 1. A day is 6¾ minutes: class in classroom 1 (90 s, only the teacher
+speaks to everyone; 3 coins of wage), lunch in the canteen beside it (45 s), the assembly in the hall above
+them (90 s, the teacher speaks), study in the library above the hall (90 s, whispers only) and free time
+(90 s, every room open). **The passing bell** rings 25 s before each period ends: you hear a bell, a title
+says what is next and where, and the next room is already open, so you can walk there in time. Then night
+falls and everyone is moved into their dorm. You join as a student, with dorm 5 as your home. About 26
+minutes in all, building included.
 
 Step by step, from a terminal (each command is one line; press Enter after it):
 
@@ -41,36 +45,55 @@ Step by step, from a terminal (each command is one line; press Enter after it):
 5. Prism Launcher → your 1.21.1 instance → Launch → Multiplayer → Direct Connection → `localhost` → Join
    Server.
 6. The campus goes up around you (about 10 seconds), you are moved into dorm 5 and the kit appears in
-   your hotbar (the row of slots at the bottom of the screen).
+   your hotbar (the row of slots at the bottom of the screen). The game asks once whether to use the
+   server's resource pack: click **Yes** (it draws the schedule on the left of the screen; it is ours,
+   made by the plugin, about 6 KB). Without it the schedule is still on the sidebar, as the line `Now`.
 7. When it ends (or press `Ctrl+C` in the terminal to stop it early) the campus is taken down and the kit
    taken back. Then `pnpm mc:down` stops the server. The replay: `pnpm sim view last`.
 
 ## The kit
 
+**On the screen**, always (what changes and what you need now):
+
+| What | Where | What it shows |
+|---|---|---|
+| **Your profile** (the sidebar) | right edge, under your name | Your coins, your role, the room you are in, where your compass points |
+| **The schedule** | left side, under the top bars | The day (`Day 2`, or `Presentation day`), each period and its room, the one now marked `>` in yellow, those past in grey; at the bottom `Next: Lunch in 0:42`, and after the bell `Bell: Study in Library, 0:18` in red |
+| **Boss bar** | top of the screen | The period's name and the time left; it turns red in the last 10 seconds |
+| **Title** | middle of the screen, a few seconds | Each period as it starts ("Lunch / Go to the canteen"), the bell ("Next: Study / Library in 0:25"), each stop of the presentation day |
+| **Action bar** | just above the hotbar | Short replies and news: "You paid Tomas 3 coins", "You earned 3 coins", "Library: 34 blocks away, floor 4". Chat stays for people talking, the World's announcements and anything long |
+| **Labels** | floating over each named room's door | "Classroom 1", "Canteen", "Dorm 5"... |
+| **Signs on the way** | floating at the turns of your daily walk | "Library: turn left, upstairs": one where the way from your dorm through the day's rooms turns or changes floor, facing you as you come |
+
+Type `/hud` (press `T`, type it, Enter) to hide the schedule and your profile, and again to show them; the
+book has the same button. If the schedule sits too far left or right on your screen, `/hud left 180` moves
+its left edge to 180 pixels left of the screen's centre (230 at first; your Minecraft GUI scale changes how
+far that is).
+
+**In the hotbar**, what you do:
+
 | What | Where | What it does |
 |---|---|---|
 | **Student book** | hotbar slot 1 (press `1`) | Right-click (hold it in your hand, then the right mouse button) opens its menu, below |
-| **Campus compass** | hotbar slot 2 (press `2`) | Its needle points to where your period is held (classroom 1 in class, the canteen at lunch), and to your dorm at night and in free time. Right-click: where it points and how far |
-| **Sidebar** | right edge of the screen | Your coins, the period now, the room you are in, where your compass points, your role |
-| **Boss bar** | top of the screen | The period's name and the time left; it turns red in the last 10 seconds |
-| **Title** | middle of the screen, a few seconds | Each period as it starts: "Lunch / Go to the canteen" |
-| **Labels** | floating over each named room's door | "Classroom 1", "Canteen", "Dorm 5"... so you can find your way along the corridors |
+| **Campus compass** | hotbar slot 2 (press `2`) | Its needle points to where your period is held (classroom 1 in class, the canteen at lunch; the next room once the bell rings; each stop on the presentation day), and to your dorm at night and in free time. **Hold it in your hand and a trail of blue dust on the floor shows the way**, the same way an agent's body would walk; put it away and the trail goes. Right-click: where it points and how far |
 
 The book's menu is a chest-like window: hover over an icon to read it, click it to choose. `Esc` closes it.
 
 | Icon | Menu | |
 |---|---|---|
 | gold nugget | **Pay someone** | the people within the pay radius (6 blocks on the campus), nearest first; click one, then an amount (1, 2, 3, 5 or 10 coins). Quicker: hold the book and right-click the person |
-| emerald | **Shop** | what the World sells and its price; click to buy. What you bought is told to you in chat |
-| gold ingot | **My money** | your balance, in chat |
-| name tag | **My role** | your role and what you may do now, in chat |
-| clock | **Timetable** | the day's periods, how long each lasts and where; the one now glows. Click one to point your compass there |
-| compass | **Where is…** | every named room, how far and which way, and its floor; click one and your compass points there until the next period |
+| emerald | **Shop** | what the World sells and its price; click to buy. What you bought (its text) is told to you in chat |
+| compass | **Where is…** | every named room, how far and which way, and its floor; click one and your compass (and its trail) points there until the next period. In a run with `"travel": "teleport"`, a click moves you into the room at once instead, if it is open |
 | book and quill | **Help** | the rules and the fenced places, in chat |
+| spyglass | **Hide or show the screen** | the same as `/hud` |
 
 Every click does exactly what typing the command below would: the plugin hands it to the engine, which
-checks it against the rules, answers you in chat (`[World] ...`) and logs it. A payment refused (too far,
-not enough coins, the rules of the period) is refused the same way.
+checks it against the rules, answers you on the action bar (or in chat when it is long) and logs it. A
+payment refused (too far, not enough coins, the rules of the period) is refused the same way.
+
+**Moving at once** (`"travel": "teleport"` in a scenario, or `--set travel=teleport` on the command line)
+moves everyone into a room at once: agents' `go_to_room` and your "Where is…" alike. It is off on the campus,
+where the walk between rooms is part of the day; it is never on for people alone.
 
 Talking is still the chat: press `T`, type, press Enter; agents hear it if the rules allow. A whisper to
 one person or agent: `/msg Ana hello`.
@@ -89,6 +112,7 @@ prefer, the same things are chat commands. Agents never hear a line that starts 
 | `!pay Tomas 3` | pays 3 coins, if Tomas is within the scenario's radius |
 | `!role` | your role and what it may do now |
 | `!role teacher` | your answer, when the scenario lets people choose a role (60 s, buttons offered) |
+| `!goto library` | "Where is…": your compass to the library until the next period, or, with travel by teleport, into it at once |
 
 ## A smaller try: the village
 
@@ -132,8 +156,19 @@ runs are not research data (AGENTS.md: no data about real people).
 ## How the kit works
 
 The engine drives the plugin over RCON with `simkit` commands (`src/sim/kit.ts`): at the run's start it
-names the people and gives the shop, the timetable, the named rooms and their door labels; at each period
-the title and the boss bar; every 2 seconds each person's sidebar and compass. A click is queued in the
+names the people and gives the shop, the timetable, the named rooms and their door labels, the signs on the
+way and the presentation day's stops; at each period the title, the boss bar and the day; at the bell the
+next period; every 2 seconds each person's sidebar and compass, and for whoever holds the compass the way to
+its room, found by an agent's pathfinder (`MinecraftBody.pathBetween`) and found again only when the target
+changes or they stray 4 blocks from it. The signs come from the same pathfinder at setup: the walks from each
+person's home through the day's rooms and back, a sign where the way turns or starts up or down a floor
+(`signsAlong`).
+
+The schedule panel is the title of a second boss bar, drawn with the resource pack the plugin writes and
+serves itself (`Pack.java`, port 25580 on localhost; nothing downloaded): the client's own font glyphs in
+fonts that sit lower on the screen, and space glyphs that move the pen left of the centre, the trick big
+servers draw their screens with (`Panel.java`); the pack also makes white boss bars see-through, so that
+bar shows no bar. A client that declines the pack keeps the period on the sidebar. A click is queued in the
 plugin as the `!` line it stands for; the engine collects the queue four times a second (`simkit poll`)
 and hands each line to `PeopleRules.command`, as a typed one. At the end, `simkit clear` takes the kit,
 the sidebar, the bar and the labels away. A run killed outright leaves them until the next run with

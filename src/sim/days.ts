@@ -15,6 +15,7 @@
  */
 import { z } from "zod";
 import type { Phase } from "./run.js";
+import { TOUR_STOP_SECONDS } from "./presentation.js";
 
 export const Days = z.object({
   count: z.number().int().min(1).max(30),
@@ -28,6 +29,8 @@ export const Days = z.object({
   keepMemory: z.boolean().default(false),
   /** Each agent's or person's home: a named room of the scenario's schematic buildings (`"Ana": "dorm-1"`). */
   homes: z.record(z.string(), z.string()).default({}),
+  /** A day 0 before the first: the lead role leads everyone through the timetable's rooms, then a night (src/sim/presentation.ts). */
+  presentation: z.boolean().default(false),
 });
 export type Days = z.infer<typeof Days>;
 
@@ -35,7 +38,7 @@ export type Days = z.infer<typeof Days>;
 export function daysProblems(d: Days, o: {
   teach: boolean; commons: boolean; budgetSeconds: number;
   /** The scenario's timetable: the length of its periods together, and whether it repeats. */
-  timetable?: { seconds: number; repeat: boolean };
+  timetable?: { seconds: number; repeat: boolean; rooms: number };
   /** Agents and people in the run, and the named rooms of its schematic buildings (read only when there are homes). */
   names: string[]; rooms: () => string[];
 }): string[] {
@@ -49,7 +52,10 @@ export function daysProblems(d: Days, o: {
     if (!o.rooms().includes(room)) out.push(`${who}'s home ${room} is not a named room of the scenario's schematic buildings`);
   }
   if (o.teach && d.count !== 2) out.push("a teach-skill scenario with days has 2: the pre-test and lesson, a night, the post-test");
-  if (!o.teach && d.count * d.dayMinutes * 60 > o.budgetSeconds) out.push(`${d.count} days of ${d.dayMinutes} minutes need a budget of ${d.count * d.dayMinutes * 60} s`);
+  const tour = d.presentation ? (o.timetable?.rooms ?? 0) * TOUR_STOP_SECONDS : 0;
+  if (d.presentation && !o.timetable?.rooms) out.push("a presentation day tours the rooms the timetable is held in: it needs periods with a room");
+  if (!o.teach && d.count * d.dayMinutes * 60 + tour > o.budgetSeconds)
+    out.push(`${d.count} days of ${d.dayMinutes} minutes${tour ? ` and a presentation day of ${tour} s` : ""} need a budget of ${d.count * d.dayMinutes * 60 + tour} s`);
   return out;
 }
 

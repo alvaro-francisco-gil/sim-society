@@ -240,7 +240,9 @@ names file's `namesSha256`.
 `scenarios/rooms/campus.names.json` names the 18 spaces a school day needs, from the suggested kind and
 the furniture, checked by the counts of beds, lecterns, bookshelves and cooking blocks around each:
 `hall` (6-8, 21 by 18, ceiling 11), `lecture-hall` (3-13, 34 stair seats, ceiling 9), `library` (9-7, 95
-bookshelves), `canteen` (4-13, 6 furnaces, 8 tables), `classroom-1` to `-4` (8 to 11 lecterns each) and
+bookshelves), `canteen` (3-29, 3 cooking blocks and 5 tables on classroom 1's floor, chosen over the larger
+4-13 across the campus so the day's rooms lie close together: docs/plans/ongoing/campus-wayfinding.md),
+`classroom-1` to `-4` (8 to 11 lecterns each) and
 `dorm-1` to `-10` (4 to 6 beds each, 46 beds). Corridors and the other 203 spaces stay unnamed.
 
 **The Place line** in a schematic building, the same slots as a parametric building's:
@@ -277,7 +279,11 @@ refuses it as a `go_to` to the entry cell: by role where `go_to` is refused, by 
 a closed zone. In Minecraft a `go_to` keeps the height it is given when a body can stand there (a floor
 under a roof), instead of walking to the top of the column, so a room upstairs is reachable. A walk into a
 room may take up to 90 s (`ROOM_WALK_SECONDS`, src/sim/run.ts) whatever the scenario's `actionTimeoutSeconds`,
-since crossing the campus and its stairs takes longer than 20 s; the period's end still stops it.
+since crossing the campus and its stairs takes longer than 20 s; the period's end still stops it, except
+toward the room the passing bell announced (docs/institutions.md): that walk reports at the period's end and
+the body walks on while its agent decides again, until another walk or a move home replaces it. A walk the
+pathfinder gives up on part way starts again from where it stopped, up to 3 times (`ROOM_WALK_TRIES`), and a
+walk that ends short says why: `(no way on from there)`, `(out of time)`, `(still walking there)`.
 
 **Walks change nothing** (`walkingOnly`, src/world/minecraft/body.ts): the pathfinder neither digs (walks
 dug through the campus's walls and doors before, 2026-12-19) nor builds up or across with what a body

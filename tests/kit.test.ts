@@ -95,6 +95,8 @@ describe("a person with the kit", () => {
     vi.advanceTimersByTime(300);
     expect(s.bank.all()).toEqual({ Tea: 13, Me: 3 });
     expect(s.records.map((r) => r.action)).toEqual([{ action: "pay", player: "Tea", amount: 3 }, { action: "buy", item: "notes" }]);
+    // A short reply on the action bar, a purchase's text (and anything longer than a line) in chat.
+    expect(s.sent).toContain('title Me actionbar {"text":"You paid Tea 3 coins; you have 7 left.","color":"yellow"}');
     expect(s.sent.filter((c) => c.startsWith("tellraw Me")).at(-1)).toMatch(/You bought notes for 4 coins: lay red first/);
     s.people.end();
   });
@@ -115,6 +117,28 @@ describe("a person with the kit", () => {
     expect(s.sent.at(-1)).toMatch(/"period":"night".*"target":"dorm-5"/);
     s.people.end();
     expect(s.sent.at(-1)).toBe("simkit clear");
+  });
+
+  it("rings the bell with the next period, follows a tour, and moves at once only when the run travels so", () => {
+    vi.useFakeTimers();
+    const s = withPlugin();
+    s.people.ready();
+    s.inst.startPeriod(s.inst.inst.timetable[1]);
+    s.inst.bell(s.inst.inst.timetable[0], 20);
+    expect(s.sent).toContain('simkit bell {"next":"class","seconds":20,"title":"Next: Class","subtitle":"Classroom 1 in 0:20"}');
+    expect(s.sent.at(-1)).toMatch(/"target":"classroom-1"/);
+    s.log.event({ type: "phase", name: "tour-dorm-5" });
+    s.log.event({ type: "tour", kind: "stop", room: "dorm-5", stop: 1, of: 2, seconds: 60 });
+    expect(s.sent).toContain('simkit period {"name":"tour-dorm-5","seconds":60,"title":"Presentation day","subtitle":"Follow the tour to Dorm 5 (1 of 2)","day":0}');
+    s.log.event({ type: "tour", kind: "here", room: "dorm-5", where: "floor 1", text: "This is dorm 5: floor 1." });
+    expect(s.sent).toContain('simkit title {"title":"Dorm 5","subtitle":"floor 1"}');
+    s.clicks.push("Me !goto dorm-5");
+    vi.advanceTimersByTime(300);
+    expect(s.sent).toContain('title Me actionbar {"text":"Dorm 5: 1 block away, floor 1. Hold your compass to see the way.","color":"yellow"}');
+    expect(s.sent.at(-1)).toMatch(/"target":"dorm-5"/);
+    s.inst.startPeriod(s.inst.inst.timetable[0]);
+    expect(s.sent.at(-1)).toMatch(/"target":"classroom-1"/);
+    s.people.end();
   });
 
   it("plays by typing when the server has no plugin, and the log says so", () => {
