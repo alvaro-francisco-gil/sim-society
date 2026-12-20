@@ -41,7 +41,7 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
                                         a text run continued from a virtual time with one change (docs/branches.md)
        pnpm sim run <scenario.json> [--backend openai|claude|scripted] [--seed N] [--reset]
                     [--setting minecraft|text] [--set path=value]... [--agent-model Name=model@baseUrl]...
-                    [--adapter name] [--agent-adapter Name=name]...
+                    [--adapter name] [--agent-adapter Name=name]... [--stand-in Name]
 
   --backend openai    the self-hosted model server at LLM_BASE_URL (default)
   --backend claude    Claude through the logged-in Claude Code subscription (plumbing tests only)
@@ -54,7 +54,9 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
   --agent-model Name=model@baseUrl   one agent thinks with another OpenAI-compatible server, e.g.
                       --agent-model Tomas=AMead10/Llama-3.2-3B-Instruct-AWQ@http://127.0.0.1:8001/v1
   --adapter name      every agent thinks with a generation's LoRA adapter, served by vLLM beside the
-                      base model (VLLM_LORA; docs/generations.md); --agent-adapter Name=name for one agent`;
+                      base model (VLLM_LORA; docs/generations.md); --agent-adapter Name=name for one agent
+  --stand-in Name     one agent stands in for a person: a scripted bot that never speaks and gives its
+                      project piece only after a teammate spoke to it (src/llm/scripted.ts; a test)`;
 
 function openAi(model: string, baseUrl: string, adapter?: string): LlmBackend {
   return new OpenAiCompatibleBackend({
@@ -107,7 +109,7 @@ async function main(): Promise<void> {
     allowPositionals: true,
     options: { backend: { type: "string", default: "openai" }, seed: { type: "string", default: "0" }, reset: { type: "boolean", default: false }, world: { type: "string" }, help: { type: "boolean" },
       set: { type: "string", multiple: true, default: [] }, at: { type: "string" }, remove: { type: "string", multiple: true, default: [] },
-      say: { type: "string", multiple: true, default: [] }, adapter: { type: "string" }, "agent-adapter": { type: "string", multiple: true, default: [] }, repeat: { type: "string", default: "1" }, "no-control": { type: "boolean", default: false }, setting: { type: "string", default: "minecraft" }, "agent-model": { type: "string", multiple: true, default: [] } },
+      say: { type: "string", multiple: true, default: [] }, adapter: { type: "string" }, "agent-adapter": { type: "string", multiple: true, default: [] }, repeat: { type: "string", default: "1" }, "no-control": { type: "boolean", default: false }, setting: { type: "string", default: "minecraft" }, "agent-model": { type: "string", multiple: true, default: [] }, "stand-in": { type: "string", multiple: true, default: [] } },
   });
   const seed = wholeNumber("--seed", values.seed!), repeat = wholeNumber("--repeat", values.repeat!, 1);
   // A run against a model server that is down still ends and is graded, all zeros (2026-12-09):
@@ -219,6 +221,11 @@ async function main(): Promise<void> {
     if (!scenario.agents.some((a) => a.name === m[1])) throw new Error(`${m[1]} is not one of the scenario's agents`);
     if (agentBackends[m[1]]) throw new Error(`${m[1]} has both --agent-model and --agent-adapter`);
     agentBackends[m[1]] = openAi(env("LLM_MODEL"), env("LLM_BASE_URL"), m[2]);
+  }
+  for (const n of values["stand-in"]!) {
+    if (!scenario.agents.some((a) => a.name === n)) throw new Error(`${n} is not one of the scenario's agents`);
+    if (agentBackends[n]) throw new Error(`${n} has both a model of its own and --stand-in`);
+    agentBackends[n] = helloPolicy({ standIn: true });
   }
   await checkServed([backend, ...Object.values(agentBackends)]);
   for (const b of [backend, ...Object.values(agentBackends)]) if (b instanceof OpenAiCompatibleBackend) await checkContext(b.baseUrl, scenario.mind.promptChars);

@@ -28,6 +28,8 @@ export const EarnRule = z.discriminatedUnion("kind", [
   /** For a teacher: perSlot for every slot a student gained from pre- to post-test (losses count
    *  nothing), summed over the students. agents: the teachers paid (the task's teacher when absent). */
   z.object({ kind: z.literal("gain"), agents: names, perSlot: z.number().int().min(1) }),
+  /** For a team project done (src/sim/project.ts): amount to every member of the team, each round it finishes. */
+  z.object({ kind: z.literal("project"), agents: names, amount: z.number().int().min(1) }),
 ]);
 export type EarnRule = z.infer<typeof EarnRule>;
 
@@ -50,7 +52,7 @@ export const Economy = z.object({
 export type Economy = z.infer<typeof Economy>;
 
 /** Checks an economy against its scenario; returns the problems. */
-export function economyProblems(e: Economy, agents: string[], ctx: { teach?: boolean; teacher?: string; diffusion?: boolean; phases?: boolean }): string[] {
+export function economyProblems(e: Economy, agents: string[], ctx: { teach?: boolean; teacher?: string; diffusion?: boolean; phases?: boolean; project?: boolean }): string[] {
   const out: string[] = [];
   const known = (list: string[] | undefined, what: string) => { for (const n of list ?? []) if (!agents.includes(n)) out.push(`${what}: ${n} is not one of the players`); };
   if (typeof e.start === "object") known(Object.keys(e.start), "start");
@@ -59,6 +61,7 @@ export function economyProblems(e: Economy, agents: string[], ctx: { teach?: boo
     if (r.kind === "gain" && !ctx.teach) out.push("earn gain needs a teach-skill task (pre- and post-tests)");
     if (r.kind === "gain" && !r.agents && !ctx.teacher) out.push("earn gain without agents pays the task's teacher, and this task has none");
     if (r.kind === "test" && !ctx.teach && !ctx.diffusion) out.push("earn test needs a teach-skill task or a diffusion (a test on a pad)");
+    if (r.kind === "project" && !ctx.project) out.push("earn project needs a team project (the scenario's project)");
     if (r.kind === "wage" && r.amount === 0 && r.perMinute === 0) out.push("earn wage pays nothing: set amount or perMinute");
     if (r.kind === "test" && r.perSlot === 0 && r.exact === 0) out.push("earn test pays nothing: set perSlot or exact");
   }
@@ -130,6 +133,11 @@ export class Bank {
       return;
     }
     if (ev.type !== "world") return;
+    if (ev.project === "done" && Array.isArray(ev.members)) {
+      for (const r of this.e.earn) if (r.kind === "project")
+        for (const a of ev.members as string[]) if (this.applies(r, a)) this.credit(a, r.amount, `because ${ev.team} showed its ${String(ev.make ?? "work").replace(/_/g, " ")} to ${ev.to}`, { rule: "project", team: ev.team, round: ev.round });
+      return;
+    }
     if ((ev.teach === "setup" || ev.diffusion === "setup") && Array.isArray(ev.pattern)) {
       this.grade = {
         pattern: ev.pattern as string[], kinds: Number(ev.kinds), rule: ev.rule as string | undefined,

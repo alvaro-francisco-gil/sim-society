@@ -141,6 +141,18 @@ export class TextWorld {
   }
 }
 
+/**
+ * What the text twin can craft, from what: a few of Minecraft's recipes, enough for a team project's stone
+ * pickaxe (src/sim/project.ts). No crafting table is needed here: the plane has none to stand by.
+ */
+export const TEXT_RECIPES: Record<string, { from: Record<string, number>; makes: number }> = {
+  oak_planks: { from: { oak_log: 1 }, makes: 4 },
+  stick: { from: { oak_planks: 2 }, makes: 4 },
+  crafting_table: { from: { oak_planks: 4 }, makes: 1 },
+  stone_pickaxe: { from: { cobblestone: 3, stick: 2 }, makes: 1 },
+};
+const listItems = (m: Record<string, number>) => Object.entries(m).map(([i, n]) => `${n} ${i}`).join(" and ");
+
 /** One agent with no body: a point, hands, ears. The same Body the runner drives in Minecraft. */
 export class TextBody implements Body {
   inventory: Record<string, number> = {};
@@ -338,6 +350,17 @@ export class TextBody implements Body {
         return { ms: Math.max(t.refusedMs, t.placeAtMs * todo.length), commit: () => {
           for (const e of todo) this.putIn(pad, e.block, e.slot);
           return { ok: true, message: `you laid ${laid} blocks on slots 1 to ${a.blocks.length}` };
+        } };
+      }
+      case "craft": {
+        const r = TEXT_RECIPES[a.item];
+        if (!r) throw new Error(`you cannot craft ${a.item} here (the text twin knows ${Object.keys(TEXT_RECIPES).join(", ")})`);
+        const times = Math.ceil(a.count / r.makes);
+        for (const [item, n] of Object.entries(r.from)) if (this.count(item) < n * times) throw new Error(`you cannot craft ${a.item} with what you have: it takes ${listItems(r.from)}`);
+        return { ms: t.craftMs, commit: () => {
+          for (const [item, n] of Object.entries(r.from)) this.give(item, -n * times);
+          this.give(a.item, r.makes * times);
+          return { ok: true, message: `you crafted ${r.makes * times} ${a.item}` };
         } };
       }
       case "note":

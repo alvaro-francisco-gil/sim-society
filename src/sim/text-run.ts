@@ -138,6 +138,12 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
     control, wrapBackend,
     zones, buildings: scenario.buildings?.describe ? buildings : undefined,
     moveTo: (name, p) => { const b = bodies.find((x) => x.name === name); if (b) b.pos = { x: p.x + 0.5, y: p.y, z: p.z + 0.5 }; },
+    hand: (name, give, take) => {
+      const b = bodies.find((x) => x.name === name);
+      if (!b) return;
+      for (const item of take) b.give(item, -b.count(item));
+      for (const [item, n] of Object.entries(give)) b.give(item, n);
+    },
     manifestExtra: br ? { branch: { parent: br.parent, atSeconds: br.atMs / 1000, change: br.change, salt: br.salt } } : undefined,
   });
   seasons?.end();

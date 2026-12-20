@@ -2,7 +2,7 @@
 
 **Priority:** high (Álvaro, 2026-12-20)
 **Gate:** none
-**Next:** step 1
+**Next:** Álvaro plays a campus run as POWERVARO; then get Qwen makers to their team room before they craft (2 of 6 rounds done in the last Qwen test)
 
 **Goal.** On the campus, students talk to each other and to a person playing among them, because the work needs
 it. Álvaro, 2026-12-20, playing a campus run: "it would be nice to force a bit the collaboration between
@@ -37,3 +37,39 @@ one, coins for the whole team, a project period, and his team and project shown 
    bot in the person's place). Tests only: no record, no finding.
 7. **Docs.** `docs/playing-the-features.md` (teams, the project page, giving items) and the docs describing
    institutions and the economy.
+
+## Done
+
+Steps 1–5 and 7 are built (`src/sim/project.ts`, docs/institutions.md "A team project"); step 6's unit tests and a
+text-twin campus day with the scripted policy (all three teams finished) pass. Choices made while building:
+
+- Teams are dealt from the students in order, people first; never a team of one (8 students: 3, 3, 2).
+- The pieces move round each day, so a person holds the recipe (and makes the pickaxe) on day 2.
+- The project replaces free time (90 s), right after class; its speech is flat, so anyone may talk.
+- Done any time of day: a member holding the pickaxe within 6 blocks of Tomas. Tomas waits in classroom 1.
+- Each team room gets a crafting table at setup (Minecraft); the text twin crafts without one.
+- The judge is unchanged: `project.json` and the `project` events count teams done.
+
+## Live checks (2026-12-20, tests, not experiments)
+
+Student lines that name or whisper to someone, from the logs (the judge is unchanged):
+
+| Run | Teams done | To Tomas | To another student | To the person |
+|---|---|---|---|---|
+| Before: 20261220-195005, Qwen, POWERVARO playing, 2.8 days | none (no project) | 78 | 3 | 0 |
+| After: 20261220-202153, Qwen, stand-in Ivo, 2 days | 1 of 6 rounds | 17 | 24 | 1 |
+| After: 20261220-204824, Qwen, stand-in Ivo, 2 days, craft walks to the table | 2 of 6 (team 1 both days) | 26 | 20 | 1 |
+
+- A scripted Minecraft day (20261220-204034): 2 of 3 teams; the third maker never got up into classroom 3
+  (the walking problem of campus-wayfinding step 8). The text twin: 3 of 3.
+- Found and fixed on the way: tossed pieces were picked up by the giver (now handed over at once), a maker 4.4
+  blocks from the table was told there was none (a craft now walks to a table within 8 blocks), and a craft
+  reported "0 crafted" before the inventory caught up.
+- What still fails with Qwen: makers craft from the wrong room ("no crafting_table within 8 blocks": Elena from
+  the lecture hall), and holders give pieces to the wrong teammate. The stand-in was named once in each run: the
+  agents ask their teammates in public more than by name.
+
+## Handoff
+
+The plugin changed (team line, My project, labels): the server's plugin mount must point at a jar built from main
+(`pnpm mc:up` from the main checkout rebuilds it).

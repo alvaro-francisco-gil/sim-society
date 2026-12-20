@@ -16,19 +16,24 @@
  *   see a zone otherwise; `!help` names each zone, its colour and the periods it is open in;
  * - on a server with our plugin, the student kit (src/sim/kit.ts): a book of menus whose clicks arrive here
  *   as the `!` lines they stand for, a compass to the period's room with a trail on the floor while it is held,
- *   signs at the turns of the daily walks, a sidebar, a schedule panel, the passing bell and room labels.
+ *   signs at the turns of the daily walks, a sidebar, a schedule panel, the passing bell and room labels;
+ * - a team project (src/sim/project.ts): their team on the sidebar, its page in the book (`!project`), and
+ *   `!give Ana` to hand their pieces to a teammate within reach; holding the finished item near the teacher
+ *   finishes the team, as it does for an agent.
  *
  * It reads the world as it happens (chat, positions), so later sources of a person's actions (a
  * long-lived host, a web page, voice) feed the same actions in.
  */
 import { Action, type ActionName } from "../agent/actions.js";
 import type { Bank } from "./economy.js";
-import type { InstitutionRules } from "./institution.js";
+import type { InstitutionRules, Period } from "./institution.js";
 import type { Zone } from "../world/beacons.js";
 import { type Box, zoneFence } from "../world/buildings.js";
 import type { RunEvent, RunLog } from "./log.js";
 import { type KitPlaces, bellCommand, kitAnswers, parseHolding, parsePoll, periodCommand, periodTitle, roomTitle, setupCommands, stateCommand, titleCommand, trailCommand, whereWords } from "./kit.js";
 import { listed } from "./presentation.js";
+import type { ProjectRules } from "./project.js";
+import { parseInventory } from "./humans.js";
 import type { ActionResult, PeopleSide } from "./run.js";
 
 /** What a person typed after "!". */
@@ -37,6 +42,8 @@ export type Command =
   | { kind: "money" } | { kind: "shop" } | { kind: "help" }
   | { kind: "role"; choice?: string }
   | { kind: "goto"; room: string }
+  | { kind: "give"; to: string; item?: string; count?: number }
+  | { kind: "project" }
   | { kind: "usage"; message: string };
 
 const USAGE = { pay: "!pay <name> <amount>, e.g. !pay Ana 3", buy: "!buy <item>, e.g. !buy hint" };
@@ -57,6 +64,13 @@ export function parseCommand(text: string): Command | undefined {
     case "money": case "balance": return { kind: "money" };
     case "shop": return { kind: "shop" };
     case "role": return { kind: "role", choice: args[0]?.toLowerCase() };
+    case "give": {
+      const n = args[2] === undefined ? undefined : Number(args[2]);
+      return args.length >= 1 && args.length <= 3 && (n === undefined || (Number.isInteger(n) && n > 0))
+        ? { kind: "give", to: args[0], ...(args[1] ? { item: args[1].toLowerCase() } : {}), ...(n ? { count: n } : {}) }
+        : { kind: "usage", message: "!give <name> [item] [count], e.g. !give Ana (your project pieces) or !give Ana cobblestone 3" };
+    }
+    case "project": return { kind: "project" };
     case "goto": return args.length === 1 ? { kind: "goto", room: args[0].toLowerCase() } : { kind: "usage", message: "!goto <room>, e.g. !goto library" };
     default: return { kind: "help" };
   }
@@ -113,6 +127,7 @@ export class PeopleRules implements PeopleSide {
   readonly names: string[];
   private bank?: Bank;
   private inst?: InstitutionRules;
+  private project?: ProjectRules;
   private timers: NodeJS.Timeout[] = [];
   private choosing?: { options: string[]; answers: Record<string, string> };
   /** Each person's last place outside any closed zone (or inside one they were in as it closed). */
@@ -142,9 +157,10 @@ export class PeopleRules implements PeopleSide {
 
   private isPerson = (n: string) => this.names.includes(n);
 
-  attach(bank: Bank | undefined, inst: InstitutionRules | undefined): void {
+  attach(bank: Bank | undefined, inst: InstitutionRules | undefined, project?: ProjectRules): void {
     this.bank = bank;
     this.inst = inst;
+    this.project = project;
     this.o.log.listen((ev) => this.onEvent(ev));
   }
 
@@ -220,6 +236,7 @@ export class PeopleRules implements PeopleSide {
     const cmds = setupCommands({
       people: this.names, currency: e?.currency, radius: e?.pay?.radius, shop: e?.shop,
       timetable: this.inst?.inst.timetable, places: this.places, travel: this.o.travel, tour: this.o.tour,
+      ...(this.project ? { projectPeriod: this.project.p.period } : {}),
     });
     for (const c of cmds) {
       const out = this.o.rcon(c);
@@ -237,10 +254,13 @@ export class PeopleRules implements PeopleSide {
     for (const { name, line } of parsePoll(out)) if (this.isPerson(name)) this.command(name, line);
   }
 
-  /** Where a person's compass points: home at night, the tour's stop, the next period's room once the bell rang, the period's, else home. */
+  /** Where a person's compass points: home at night, the tour's stop, the next period's room once the bell rang, the
+   *  period's (their team's room for the project), else home. */
   private target(p: string): string | undefined {
     const home = this.places?.homes[p];
-    return this.night ? home : this.picked.get(p) ?? this.touring ?? this.inst?.next?.room ?? this.inst?.period?.room ?? home;
+    const team = this.project?.teamOf(p)?.room;
+    const room = (q: Period | undefined) => (team && this.project!.isPeriod(q?.name) ? team : q?.room);
+    return this.night ? home : this.picked.get(p) ?? this.touring ?? room(this.inst?.next) ?? room(this.inst?.period) ?? home;
   }
 
   /** For an agent's ears: does it hear this line from this player? to: the agent, for a whisper. */
@@ -269,6 +289,11 @@ export class PeopleRules implements PeopleSide {
     if (c.kind === "help") return this.help(name);
     if (c.kind === "money") return this.notify(name, this.bank ? `You have ${this.bank.balance(name)} ${this.bank.e.currency}.` : "There is no money in this run.");
     if (c.kind === "goto") return this.goTo(name, c.room);
+    if (c.kind === "give") return this.give(name, c.to, c.item, c.count);
+    if (c.kind === "project") {
+      const page = this.project?.page(name, this.everyone()) ?? [];
+      return this.tell(name, page.length ? `Your project: ${page.join(" · ")}` : "You are in no team project.");
+    }
     if (c.kind === "shop") {
       const shop = this.bank?.e.shop ?? [];
       return this.tell(name, shop.length ? "The World sells (one click types the command):" : "Nothing is for sale here.",
@@ -343,6 +368,55 @@ export class PeopleRules implements PeopleSide {
     this.notify(name, `${result.ok ? "" : "No: "}${result.message[0].toUpperCase()}${result.message.slice(1)}.`);
   }
 
+  /** Everyone in the run, people first, as the project deals them. */
+  private everyone(): string[] { return [...this.names, ...this.o.agentsAt().map((a) => a.name)]; }
+
+  /** What a person holds, by item. */
+  private inventory(name: string): Record<string, number> {
+    try { return parseInventory(this.o.rcon(`data get entity ${name} Inventory`)); } catch { return {}; }
+  }
+
+  /**
+   * `!give Ana` (the project page's teammates in the book): every piece of the project the person holds, to a teammate
+   * within reach; `!give Ana cobblestone 3`, any item to anyone within reach. Logged as an agent's give.
+   */
+  private give(name: string, typed: string, item?: string, count?: number): void {
+    const to = [...this.o.agentsAt().map((a) => a.name), ...this.names].find((n) => n.toLowerCase() === typed.toLowerCase()) ?? typed;
+    const inv = this.inventory(name), reach = this.bank?.e.pay?.radius ?? 6;
+    const project = this.project ? [this.project.p.make, ...this.project.p.pieces.flatMap((x) => Object.keys(x.items))] : [];
+    const items = item ? [[item, Math.min(count ?? inv[item] ?? 0, inv[item] ?? 0)] as const] : Object.entries(inv).filter(([i]) => project.includes(i));
+    const tell = (r: ActionResult) => this.notify(name, `${r.ok ? "" : "No: "}${r.message[0].toUpperCase()}${r.message.slice(1)}.`);
+    if (!items.length || items.every(([, n]) => n <= 0)) {
+      const r = { ok: false, message: item ? `you have no ${item}` : "you hold no piece of the project" };
+      this.o.record(name, { action: "give", player: to, item: item ?? "-", count: count ?? 0 }, r);
+      return tell(r);
+    }
+    const near = this.nearby(name).find((p) => p.name === to);
+    for (const [it, n] of items) {
+      const action: Action = { action: "give", player: to, item: it, count: Math.max(1, n) };
+      const refusal = this.inst?.check(name, action, (who) => this.o.agentsAt().find((a) => a.name === who) ?? this.position(who));
+      let r: ActionResult;
+      if (refusal) { this.inst!.refused(name, action, refusal, { human: true }); r = { ok: false, message: refusal.message }; }
+      else if (!near) r = { ok: false, message: `${to} is not here` };
+      else if (near.distance > reach) r = { ok: false, message: `${to} is ${Math.round(near.distance)} blocks away; walk within ${reach} blocks first` };
+      else if (n < 1 || (count !== undefined && count > n)) r = { ok: false, message: `you have only ${inv[it] ?? 0} ${it}` };
+      else {
+        this.o.rcon(`clear ${name} ${it} ${n}`);
+        this.o.rcon(`give ${to} ${it} ${n}`);
+        r = { ok: true, message: `you gave ${to} ${n} ${it}` };
+      }
+      this.o.record(name, action, r);
+      tell(r);
+      if (!r.ok) return;
+    }
+  }
+
+  /** A person holding the project's item near the teacher finishes their team, as an agent does (src/sim/project.ts). */
+  private checkProject(p: string): void {
+    if (!this.project?.teamOf(p)) return;
+    this.project.observed(p, this.inventory(p), this.nearby(p));
+  }
+
   private position(name: string): Pos | undefined {
     try { return parsePos(this.o.rcon(`data get entity ${name} Pos`)); } catch { return undefined; }
   }
@@ -394,8 +468,11 @@ export class PeopleRules implements PeopleSide {
     let holding: string[] = [];
     if (this.o.pathFor) try { holding = parseHolding(this.o.rcon("simkit holding")); } catch { /* busy */ }
     for (const p of this.names) {
+      this.checkProject(p);
       const at = this.position(p);
+      const team = this.project?.teamOf(p);
       const cmd = stateCommand(p, {
+        ...(team ? { team: `${team.name[0].toUpperCase()}${team.name.slice(1)}, ${roomTitle(team.room)}`, teamRoom: team.room, project: this.project!.page(p, this.everyone()), mates: team.members.filter((m) => m !== p) } : {}),
         ...(this.bank ? { coins: this.bank.balance(p) } : {}),
         ...(this.inst ? { role: this.inst.roleOf(p) } : {}),
         period: this.night ? "night" : this.inst?.period?.name ?? "-",
@@ -470,6 +547,17 @@ export class PeopleRules implements PeopleSide {
         try { this.o.rcon(periodCommand(period.name, period.seconds, title, subtitle, this.day)); } catch { /* busy */ }
         this.sidebar();
       }
+      return;
+    }
+    if (ev.type === "world" && ev.project === "deal" && this.project) {
+      for (const p of Object.keys(ev.holds as Record<string, unknown>)) if (this.isPerson(p)) {
+        this.tell(p, `Project: ${this.project.page(p, this.everyone()).join(" · ")}. Give your pieces from the book (My project), or type !give <name>.`);
+        if (this.kit) this.sidebar();
+      }
+      return;
+    }
+    if (ev.type === "world" && ev.project === "done") {
+      for (const p of (ev.members as string[]) ?? []) if (this.isPerson(p)) this.tell(p, `Your team is done: ${ev.agent} showed the ${String(ev.make).replace(/_/g, " ")} to ${ev.to}.`);
       return;
     }
     if (ev.type !== "world" || !this.bank) return;

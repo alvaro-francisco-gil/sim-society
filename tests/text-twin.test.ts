@@ -188,7 +188,8 @@ describe("a body in the text world", () => {
     const t = clock.now();
     expect(await act(clock, ana, { action: "wait", seconds: 10 }, 4000)).toEqual({ ok: false, message: "wait took too long (over 4 s) and was stopped" });
     expect(clock.now() - t).toBe(4000);
-    expect((await act(clock, ana, { action: "craft", item: "stick", count: 1 })).message).toBe("craft is not possible in the text world");
+    expect((await act(clock, ana, { action: "craft", item: "stick", count: 1 })).message).toBe("you cannot craft stick with what you have: it takes 2 oak_planks");
+    expect((await act(clock, ana, { action: "place", block: "stone" })).message).toBe("place is not possible in the text world");
   });
 });
 

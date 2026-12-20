@@ -14,6 +14,8 @@ import { Pad } from "./pad.js";
 const { pathfinder, Movements, goals } = pathfinderPkg;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 
+/** How far a craft looks for a crafting table to walk to. */
+export const TABLE_BLOCKS = 8;
 const NOTABLE = /(_log|_ore|crafting_table|chest|furnace|water|lava|wheat|carrots|potatoes|_bed|sugar_cane|pumpkin|melon)$/;
 
 /** A packet Mineflayer could read only in part: harmless here. */
@@ -78,6 +80,9 @@ export class MinecraftBody {
   hearing?: Hearing;
   /** Whether a line reaches this body at all (people's commands and refused speech do not; src/sim/people.ts). */
   hears?: (from: string, text: string, to?: string) => boolean;
+  /** Hands items over at once (the server's clear and give) instead of tossing them: in a team room a toss was picked
+   *  up by whoever stood nearest, the giver too, and a maker waited for pieces that never came (2026-12-20). */
+  handOver?: (to: string, item: string, n: number) => void;
   /** Pads this body can lay blocks on with place_at; the nearest within reach is used. */
   pads: Pad[] = [];
   private mc: ReturnType<typeof minecraftData>;
@@ -459,6 +464,10 @@ export class MinecraftBody {
         const p = this.player(a.player).position;
         if (!(await this.walk(new goals.GoalNear(p.x, p.y, p.z, 2), this.walkMs))) throw new Error(`you could not get within reach of ${a.player}`);
         await b.lookAt(this.player(a.player).position.offset(0, 1.6, 0));
+        if (this.handOver) {
+          this.handOver(a.player, a.item, a.count);
+          return { ok: true, message: `you handed ${a.count} ${a.item} to ${a.player}` };
+        }
         await b.toss(item.id, null, a.count);
         return { ok: true, message: `you threw ${a.count} ${a.item} to ${a.player}` };
       }
@@ -549,13 +558,21 @@ export class MinecraftBody {
       case "craft": {
         const item = this.mc.itemsByName[a.item];
         if (!item) throw new Error(`there is no item called ${a.item}`);
-        const tableAt = this.scan((n) => n === "crafting_table", 4, 3)[0];
+        // A recipe that needs a table is crafted at the nearest one within TABLE_BLOCKS, walked to: a maker standing in its
+        // team room 4.4 blocks from the table was told there was none near (campus project, 2026-12-20).
+        const me = b.entity.position;
+        const tableAt = b.recipesFor(item.id, null, 1, null)[0] ? undefined
+          : this.scan((n) => n === "crafting_table", TABLE_BLOCKS, 2).sort((p, q) => p.distanceTo(me) - q.distanceTo(me))[0];
         const table = tableAt ? b.blockAt(tableAt) : null;
+        if (table && me.distanceTo(table.position) > 3.5 && !(await this.walk(new goals.GoalNear(table.position.x, table.position.y, table.position.z, 2), this.walkMs)))
+          throw new Error("you could not get within reach of the crafting_table");
         const recipe = b.recipesFor(item.id, null, 1, table ?? null)[0];
-        if (!recipe) throw new Error(`you cannot craft ${a.item} with what you have${table ? "" : " (no crafting_table near)"}`);
+        if (!recipe) throw new Error(`you cannot craft ${a.item} with what you have${table ? "" : ` (no crafting_table within ${TABLE_BLOCKS} blocks)`}`);
         const times = Math.ceil(a.count / recipe.result.count);
         const before = this.count(a.item);
         await b.craft(recipe, times, table ?? undefined);
+        // The crafted items reach the inventory a moment later: "you crafted 0" sent a Qwen maker crafting again (2026-12-20).
+        for (let i = 0; i < 20 && this.count(a.item) === before; i++) await new Promise((r) => setTimeout(r, 100));
         return { ok: true, message: `you crafted ${this.count(a.item) - before} ${a.item}` };
       }
     }

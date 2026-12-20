@@ -32,6 +32,13 @@ describe("the kit's protocol", () => {
     expect(roomLabels([room("library", [])])).toEqual([{ at: { x: 12.5, y: 66.2, z: 1.5 }, text: "Library" }]);
   });
 
+  it("keeps one label for a room's doorways close together, and raises a neighbour's label over one it would overlap", () => {
+    expect(roomLabels([room("hall", [{ x: 12, y: 64, z: -1 }, { x: 14, y: 64, z: -1 }, { x: 30, y: 64, z: -1 }])]).map((l) => l.at.x)).toEqual([12.5, 30.5]);
+    const [a, b] = roomLabels([room("classroom-1"), room("classroom-2", [{ x: 13, y: 64, z: -1 }])]);
+    expect(b.at.y - a.at.y).toBe(0.5);
+    expect(roomLabels([room("classroom-1"), room("classroom-2", [{ x: 20, y: 64, z: -1 }])]).map((l) => l.at.y)).toEqual([66.15, 66.15]);
+  });
+
   it("titles a period with its room, else the first words of its brief", () => {
     expect(periodTitle(Period.parse({ name: "lunch", seconds: 45, room: "canteen" }))).toEqual({ title: "Lunch", subtitle: "Go to the canteen" });
     expect(periodTitle(Period.parse({ name: "class", seconds: 75, room: "classroom-1" })).subtitle).toBe("Go to classroom 1");

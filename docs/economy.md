@@ -17,7 +17,8 @@ Code: `src/sim/economy.ts`. The economy lives in the engine, not in the world, s
   "earn": [
     { "kind": "wage", "agents": ["Tomas"], "phases": ["lesson"], "amount": 5, "perMinute": 0 },
     { "kind": "test", "agents": ["Ana", "Bruno"], "tests": ["post"], "perSlot": 1, "aboveChance": true, "exact": 5 },
-    { "kind": "gain", "perSlot": 2 }
+    { "kind": "gain", "perSlot": 2 },
+    { "kind": "project", "amount": 5 }
   ],
   "pay": { "radius": 6 },
   "shop": [{ "item": "hint", "price": 8, "text": "The village's rule: {skill}", "limit": 1 }]
@@ -31,6 +32,7 @@ Code: `src/sim/economy.ts`. The economy lives in the engine, not in the world, s
   - With `aboveChance`, it pays only for slots above what guessing gets: slots ÷ kinds.
   - `exact` is a bonus for a whole pattern right.
 - **`gain`** pays a teacher `perSlot` for every slot a student gained from pre- to post-test. Losses count as nothing. It pays the task's teacher, unless `agents` names others.
+- **`project`** pays `amount` to every member of a team when it finishes a round of a team project (src/sim/project.ts, docs/institutions.md "A team project"): the same coins to each, whoever made the item.
 - **`pay`** offers the `pay` action. With a `radius`, the payee must be within that many blocks; without one, at any distance.
 - **`shop`** offers the `buy` action.
   - What is bought goes into the buyer's notebook, or into the reply when the buyer has none.
@@ -55,6 +57,7 @@ Payouts are computed from the run's own events, never from what an agent says.
 
 - **Test payouts.** The bank listens to the log. When the world writes a test (`{"type":"world","teach":"test",...}`, the pad as the world read it), the bank scores it against the pattern in the task's setup event. It uses the judge's own `scoreTest`; the judge itself is untouched.
 - **Wages.** These follow the `phase` events.
+- **A project's reward.** It follows the `world` event `project: "done"` the project writes.
 - **What is logged.** Every change is logged as a `world` event with `economy` set to `start`, `earn`, `pay`, `buy` or `end`, with the balances it changed.
 - **At the end.** The run writes `economy.json`: the balances, the total, their Gini, and what was earned, paid and bought.
 

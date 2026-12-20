@@ -94,6 +94,47 @@ the next day starts the timetable from the top:
   night (`night-0`) follows, everyone is moved home, then day 1. The budget must hold the tour: 60 s for each
   room.
 
+## A team project
+
+A scenario's `project` (src/sim/project.ts) makes students need each other: the jigsaw classroom, where each
+member of a team holds one piece and the team succeeds only by putting the pieces together (Álvaro, 2026-12-20:
+"right now i think any ai has talked to me cause there is no incentive").
+
+```json
+"project": {
+  "make": "stone_pickaxe", "period": "project", "rooms": ["classroom-2", "classroom-3", "classroom-4"],
+  "pieces": [
+    { "name": "the cobblestone", "items": { "cobblestone": 3 } },
+    { "name": "the sticks", "items": { "stick": 2 } },
+    { "name": "the recipe", "maker": true, "know": "a stone pickaxe is 3 cobblestone and 2 sticks at a crafting table." }
+  ]
+}
+```
+
+- **Teams.** Everyone of the `role` (default `student`) is dealt into teams, one per room, in order: people
+  first, then agents as the scenario lists them, so a person joining campus-life is in team 1 with two agents.
+  Teams are of near-equal size and never of one (eight students make 3, 3 and 2; nine, three of 3). A `world`
+  event `project: "teams"` logs them.
+- **Pieces.** Each time the `period` starts, every member's pieces are taken back and dealt anew, each piece to
+  the next member of the team: in a team of three each member holds each piece once in three days. The holder of
+  the `maker` piece makes the item; the others hold `items`, handed to them by the world. A piece's `know` is
+  shown to its holder. A `world` event `project: "deal"` logs who holds what.
+- **The period.** As it starts each member is told where the team works ("Go to classroom-2 now"), and in
+  Minecraft each team room has a crafting table, put there at setup. Agents see a `Project:` line every step:
+  their team, who holds which piece, and the next thing to do ("Bruno needs your 3 cobblestone: give it to
+  Bruno", "You still need 2 stick from Ana: ask for them", "You have every piece: craft stone_pickaxe at the
+  crafting table in classroom-2"). The `showTo` role (default `teacher`) sees every team and whether it is done.
+- **Done.** A team is done for the round when one of its members holds the item within `showRadius` blocks
+  (default 6) of someone of the `showTo` role, at any time of the day: a `world` event `project: "done"`. An
+  economy's `project` rule pays every member then (docs/economy.md). `project.json` in the run folder counts
+  each team's rounds done.
+- **Giving.** In a scenario with a project, a Minecraft `give` hands the items over at once (the server's clear and
+  give, once the giver has walked within reach) instead of tossing them: in a team room a toss went to whoever
+  stood nearest, the giver too, and a maker waited for pieces that never came (scripted campus day, 2026-12-20).
+- **People** in a team see it on the kit and give their pieces from the book (docs/playing-the-features.md).
+
+The text twin crafts the item without a crafting table (docs/text-twin.md). The judge does not read the project.
+
 ## What a refusal does
 
 The action does not happen; the agent is told why ("only the teacher speaks to everyone now; nobody
@@ -128,4 +169,4 @@ its roles.
 
 `scenarios/institution-lecture.json`: a teacher and three students; a lecture in the hall under a
 hierarchy, then free time in the yard with the hall closed. `scenarios/campus-life.json`: a timetable within
-three days on the campus, with homes in the dorms (docs/playing-the-features.md, "Live on the campus").
+three days on the campus, with homes in the dorms and a team project each day (docs/playing-the-features.md, "Live on the campus").

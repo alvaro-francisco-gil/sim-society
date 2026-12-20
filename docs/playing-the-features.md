@@ -19,9 +19,18 @@ campus (docs/buildings.md, "Rooms as places"; the file `campus.schem` must be in
 It opens with a **presentation day**: Tomas leads everyone to each room of the day in turn (classroom 1, the
 canteen, the hall, the library; a minute each), and at each a title names it, its floor and what it is next
 to or above. Then a night, and day 1. A day is 6¾ minutes: class in classroom 1 (90 s, only the teacher
-speaks to everyone; 3 coins of wage), lunch in the canteen beside it (45 s), the assembly in the hall above
-them (90 s, the teacher speaks), study in the library above the hall (90 s, whispers only) and free time
-(90 s, every room open). **The passing bell** rings 25 s before each period ends: you hear a bell, a title
+speaks to everyone; 3 coins of wage), the **project** (90 s, below), lunch in the canteen (45 s), the assembly
+in the hall above them (90 s, the teacher speaks) and study in the library above the hall (90 s, whispers
+only).
+
+**The project** (docs/institutions.md, "A team project"). The eight agent students and you are three teams of
+three, each in its own room (classroom 2, 3 and 4); you are in team 1 with Ana and Bruno. At each project
+period every member is handed one piece of a stone pickaxe: 3 cobblestone, 2 sticks, or the recipe. Whoever
+holds the recipe makes the pickaxe at the crafting table in the team's room, from what the other two bring. Once
+it is made, its maker walks up to Tomas (in classroom 1) holding it, and every member of the team gets 5 coins.
+The pieces move round each day: you hold the cobblestone on day 1, the recipe on day 2 (you make it: the agents
+must bring you their pieces), the sticks on day 3. To make it yourself: open the crafting table (right-click),
+put 3 cobblestone across the top row and 2 sticks down the middle column, and take the pickaxe. **The passing bell** rings 25 s before each period ends: you hear a bell, a title
 says what is next and where, and the next room is already open, so you can walk there in time. Then night
 falls and everyone is moved into their dorm. You join as a student, with dorm 5 as your home. About 26
 minutes in all, building included.
@@ -57,13 +66,13 @@ Step by step, from a terminal (each command is one line; press Enter after it):
 
 | What | Where | What it shows |
 |---|---|---|
-| **Your profile** (the sidebar) | right edge, under your name | Your coins, your role, the room you are in, where your compass points |
+| **Your profile** (the sidebar) | right edge, under your name | Your coins, your role, your team and its room (`Team: Team 1, Classroom 2`), the room you are in, where your compass points |
 | **The schedule** | left side, under the top bars | The day (`Day 2`, or `Presentation day`), each period and its room, the one now marked `>` in yellow, those past in grey; at the bottom `Next: Lunch in 0:42`, and after the bell `Bell: Study in Library, 0:18` in red |
 | **Boss bar** | top of the screen | The period's name and the time left; it turns red in the last 10 seconds |
 | **Title** | middle of the screen, a few seconds | Each period as it starts ("Lunch / Go to the canteen"), the bell ("Next: Study / Library in 0:25"), each stop of the presentation day |
 | **Action bar** | just above the hotbar | Short replies and news: "You paid Tomas 3 coins", "You earned 3 coins", "Library: 34 blocks away, floor 4". Chat stays for people talking, the World's announcements and anything long |
-| **Labels** | floating over each named room's door | "Classroom 1", "Canteen", "Dorm 5"... |
-| **Signs on the way** | floating at the turns of your daily walk | "Library: turn left, upstairs": one where the way from your dorm through the day's rooms turns or changes floor, facing you as you come |
+| **Labels** | floating over each named room's door | "Classroom 1", "Canteen", "Dorm 5"...: large white bold letters on a dark panel, always fully lit, turning to face you and staying upright. A room's doorways close together share one label, and a label that would overlap a neighbouring room's floats half a block above it |
+| **Signs on the way** | floating at the turns of your daily walk | "← Library, upstairs", "Hall →": one where the way from your dorm through the day's rooms turns or changes floor, facing you as you come, lit like the labels |
 
 Type `/hud` (press `T`, type it, Enter) to hide the schedule and your profile, and again to show them; the
 book has the same button. If the schedule sits too far left or right on your screen, `/hud left 180` moves
@@ -84,6 +93,7 @@ The book's menu is a chest-like window: hover over an icon to read it, click it 
 | gold nugget | **Pay someone** | the people within the pay radius (6 blocks on the campus), nearest first; click one, then an amount (1, 2, 3, 5 or 10 coins). Quicker: hold the book and right-click the person |
 | emerald | **Shop** | what the World sells and its price; click to buy. What you bought (its text) is told to you in chat |
 | compass | **Where is…** | every named room, how far and which way, and its floor; click one and your compass (and its trail) points there until the next period. In a run with `"travel": "teleport"`, a click moves you into the room at once instead, if it is open |
+| crafting table | **My project** (top middle, with a team project) | your team's page: who holds which piece, who makes it, and what to do next; below it a head for each teammate: click one to give them every project piece you hold (they must be within 6 blocks) |
 | book and quill | **Help** | the rules and the fenced places, in chat |
 | spyglass | **Hide or show the screen** | the same as `/hud` |
 
@@ -112,6 +122,8 @@ prefer, the same things are chat commands. Agents never hear a line that starts 
 | `!pay Tomas 3` | pays 3 coins, if Tomas is within the scenario's radius |
 | `!role` | your role and what it may do now |
 | `!role teacher` | your answer, when the scenario lets people choose a role (60 s, buttons offered) |
+| `!project` | your team's page, in chat |
+| `!give Ana` | every project piece you hold, to Ana, if she is within 6 blocks; `!give Ana cobblestone 3` gives any item |
 | `!goto library` | "Where is…": your compass to the library until the next period, or, with travel by teleport, into it at once |
 
 ## A smaller try: the village
@@ -175,6 +187,8 @@ the sidebar, the bar and the labels away. A run killed outright leaves them unti
 people, or `docker exec sim-society-mc rcon-cli simkit clear`; labels a server restart finds are removed
 as their chunk loads.
 
-A period is held in a room when the scenario says so (`"room": "canteen"` on a timetable period); the
+During a team project the compass, the trail and the schedule panel point to your team's room; holding the
+finished item near the teacher finishes your team, as for an agent (the engine reads your inventory every 2
+seconds). A period is held in a room when the scenario says so (`"room": "canteen"` on a timetable period); the
 compass and the title use it. To change the kit, edit `infra/minecraft/plugin` (Java 21, Maven, both from
 `mise install`); `pnpm mc:up` rebuilds the jar when its sources are newer.

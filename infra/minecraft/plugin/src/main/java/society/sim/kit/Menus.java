@@ -30,8 +30,8 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
 
 /**
- * The student book's chest menus: actions only (pay, shop, where is…, help, and hiding the screen); what a person
- * needs to know now is on the screen (Hud). A click that acts sends the `!` line a person could type; the engine
+ * The student book's chest menus: actions (pay, shop, where is…, help, hiding the screen) and, with a team project,
+ * its page and giving pieces to a teammate; what a person needs to know now is on the screen (Hud). A click that acts sends the `!` line a person could type; the engine
  * answers on the action bar, or in chat when it is long.
  */
 final class Menus implements Listener {
@@ -97,6 +97,9 @@ final class Menus implements Listener {
       List.of(t(kit.teleport ? "Go to a room at once" : "Point your compass to a room"))), this::whereIs);
     put(m, 16, icon(Material.WRITABLE_BOOK, title("Help", NamedTextColor.WHITE),
       List.of(t("The rules and the places, in chat"))), send("!help"));
+    SimKit.State s = kit.state(p.getName());
+    if (s.team != null) put(m, 4, icon(Material.CRAFTING_TABLE, title("My project", NamedTextColor.GREEN),
+      List.of(t(s.team), t("Who holds which piece, what is next;"), t("give your pieces to a teammate"))), this::project);
     put(m, 22, icon(Material.SPYGLASS, title("Hide or show the screen", NamedTextColor.GRAY),
       List.of(t("The schedule on the left and your profile"), t("on the right; typing /hud does the same"))), x -> { x.closeInventory(); kit.hud.toggle(x); });
     p.openInventory(m.inv);
@@ -123,6 +126,38 @@ final class Menus implements Listener {
     }
     back(m);
     p.openInventory(m.inv);
+  }
+
+  /** The team project's page, and a teammate's head to click to give them your pieces. */
+  void project(Player p) {
+    SimKit.State s = kit.state(p.getName());
+    Menu m = open(p, 3, "My project");
+    List<Component> page = new ArrayList<>();
+    for (String line : s.project) for (String part : wrap(line, 40)) page.add(t(part));
+    put(m, 4, icon(Material.WRITABLE_BOOK, title(s.team == null ? "No team" : s.team, NamedTextColor.GREEN), page), null);
+    for (int i = 0; i < Math.min(s.mates.size(), 7); i++) {
+      String mate = s.mates.get(i);
+      ItemStack head = icon(Material.PLAYER_HEAD, title("Give your pieces to " + mate, NamedTextColor.GOLD),
+        List.of(t("Every piece of the project you hold,"), t("if " + mate + " is within " + (int) kit.radius + " blocks")));
+      Player o = Bukkit.getPlayerExact(mate);
+      if (o != null) { SkullMeta sm = (SkullMeta) head.getItemMeta(); sm.setOwningPlayer(o); head.setItemMeta(sm); }
+      put(m, 10 + i, head, send("!give " + mate));
+    }
+    back(m);
+    p.openInventory(m.inv);
+  }
+
+  /** A line cut at spaces into pieces of at most `width` characters, for an icon's lore. */
+  static List<String> wrap(String line, int width) {
+    List<String> out = new ArrayList<>();
+    StringBuilder cur = new StringBuilder();
+    for (String w : line.split(" ")) {
+      if (cur.length() > 0 && cur.length() + 1 + w.length() > width) { out.add(cur.toString()); cur.setLength(0); }
+      if (cur.length() > 0) cur.append(' ');
+      cur.append(w);
+    }
+    if (cur.length() > 0) out.add(cur.toString());
+    return out;
   }
 
   void amount(Player p, String to) {

@@ -37,16 +37,32 @@ export function labelSpot(room: PlacedRoom, door: Pos): Pos {
   return { x: door.x + 0.5 + ox, y: door.y + 2.15, z: door.z + 0.5 + oz };
 }
 
-/** The labels of every named room: one over each doorway, or one above its entry when it has none. */
+/** One room's doorways closer than this keep one label: a corridor of doors read as a row of the same name. */
+export const LABEL_SAME_ROOM_BLOCKS = 6;
+/** Labels of different rooms closer than this (sideways, at one height) would overlap at the kit's scale (Hud.java). */
+export const LABEL_APART_BLOCKS = 3;
+/** How far a label is raised over another it would overlap: one line of text at the kit's scale, and a gap. */
+export const LABEL_STACK_BLOCKS = 0.5;
+
+/**
+ * The labels of every named room: one over each doorway, or one above its entry when it has none. A room's doorways
+ * close together share one label, and the label of a room whose doorway sits beside another room's is raised over it,
+ * so no two overlap (Álvaro, 2026-12-20: the names in the middle of the university were hard to read).
+ */
 export function roomLabels(rooms: Iterable<PlacedRoom>): { at: Pos; text: string }[] {
   const out: { at: Pos; text: string }[] = [];
   for (const r of rooms) {
     if (!r.name) continue;
     const text = roomTitle(r.name);
-    // One label per doorway: the second cell of a double door is skipped.
-    const doors = r.doorCells.filter((d, i) => !r.doorCells.slice(0, i).some((e) => e.y === d.y && Math.abs(e.x - d.x) + Math.abs(e.z - d.z) === 1));
-    if (doors.length) for (const d of doors) out.push({ at: labelSpot(r, d), text });
-    else out.push({ at: { x: r.entry.x + 0.5, y: r.entry.y + 2.2, z: r.entry.z + 0.5 }, text });
+    const mine: Pos[] = [];
+    const spots = r.doorCells.length ? r.doorCells.map((d) => labelSpot(r, d)) : [{ x: r.entry.x + 0.5, y: r.entry.y + 2.2, z: r.entry.z + 0.5 }];
+    for (const at of spots) {
+      if (mine.some((m) => Math.abs(m.y - at.y) < 2 && Math.hypot(m.x - at.x, m.z - at.z) < LABEL_SAME_ROOM_BLOCKS)) continue;
+      mine.push(at);
+      const spot = { ...at };
+      while (out.some((o) => Math.abs(o.at.y - spot.y) < LABEL_STACK_BLOCKS && Math.hypot(o.at.x - spot.x, o.at.z - spot.z) < LABEL_APART_BLOCKS)) spot.y += LABEL_STACK_BLOCKS;
+      out.push({ at: spot, text });
+    }
   }
   return out;
 }
@@ -101,9 +117,9 @@ export function signsAlong(path: readonly Pos[], label: string, o: { look?: numb
   let was = ahead(0), last = -gap, climbing = false;
   for (let i = 2; i < path.length - look; i++) {
     const h = ahead(i), dy = path[i + 2] ? path[i + 2].y - path[i].y : 0;
-    const sign = (text: string, facing: Heading) => {
+    const sign = (turn: string | undefined, stairs: string | undefined, facing: Heading) => {
       if (i - last < gap) return;
-      out.push({ at: { x: path[i].x + 0.5, y: path[i].y + 2, z: path[i].z + 0.5 }, yaw: yawFacing([-facing[0], -facing[1]] as Heading), lines: [`${label}: ${text}`] });
+      out.push({ at: { x: path[i].x + 0.5, y: path[i].y + 2, z: path[i].z + 0.5 }, yaw: yawFacing([-facing[0], -facing[1]] as Heading), lines: [signText(label, turn, stairs)] });
       last = i;
     };
     const turn = (to: Heading | undefined) => {
@@ -113,16 +129,22 @@ export function signsAlong(path: readonly Pos[], label: string, o: { look?: numb
     };
     if (!climbing && Math.abs(dy) >= 1 && was) {
       const t = turn(h);
-      sign(`${t ? `${t}, ` : ""}${dy > 0 ? "upstairs" : "downstairs"}`, was);
+      sign(t, dy > 0 ? "upstairs" : "downstairs", was);
       climbing = true;
       if (h) was = h;
     } else if (climbing && dy === 0 && path[i + 1].y === path[i].y) climbing = false;
     if (h && was && !same(h, was) && same(h, ahead(i + 1))) {
-      if (!climbing) sign(turn(h)!, was);
+      if (!climbing) sign(turn(h), undefined, was);
       was = h;
     } else if (!was) was = h;
   }
   return out;
+}
+
+/** A sign's line, short enough to read at a glance: "← Library", "Hall →", "← Library, upstairs", "Canteen: turn back". */
+export function signText(label: string, turn?: string, stairs?: string): string {
+  const way = turn === "turn left" ? `← ${label}` : turn === "turn right" ? `${label} →` : turn ? `${label}: ${turn}` : label;
+  return stairs ? `${way}, ${stairs}` : way;
 }
 
 /** Signs of several walks, those at one spot facing one way merged into one with every line. */
@@ -142,13 +164,15 @@ export function setupCommands(o: {
   timetable?: readonly Period[]; places?: KitPlaces; travel?: "walk" | "teleport";
   /** The presentation day's stops, in order (src/sim/presentation.ts). */
   tour?: readonly string[];
+  /** A team project's period: held in each person's team room, which the panel shows (src/sim/project.ts). */
+  projectPeriod?: string;
 }): string[] {
   return [
     "simkit clear",
     ...(o.currency ? [`simkit currency ${o.currency}`] : []),
     ...(o.radius ? [`simkit radius ${o.radius}`] : []),
     ...(o.shop ?? []).map((s) => `simkit shop ${s.item} ${s.price}`),
-    ...(o.timetable ?? []).map((p) => `simkit timetable ${p.name} ${p.seconds} ${p.room ?? "-"}`),
+    ...(o.timetable ?? []).map((p) => `simkit timetable ${p.name} ${p.seconds} ${p.name === o.projectPeriod ? "@team" : p.room ?? "-"}`),
     ...[...(o.places?.rooms.values() ?? [])].map((r) => `simkit room ${r.name} ${r.entry.x} ${r.entry.y} ${r.entry.z} ${r.storey ?? "-"}`),
     ...roomLabels(o.places?.rooms.values() ?? []).map((l) => `simkit label ${round(l.at.x)} ${round(l.at.y)} ${round(l.at.z)} ${l.text}`),
     ...(o.places?.signs ?? []).map((g) => `simkit sign ${round(g.at.x)} ${round(g.at.y)} ${round(g.at.z)} ${g.yaw} ${g.lines.join("|")}`),
@@ -160,8 +184,11 @@ export function setupCommands(o: {
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
-/** One person's sidebar and compass. */
-export function stateCommand(name: string, s: { coins?: number; role?: string; period?: string; room?: string; target?: string }): string {
+/** One person's sidebar and compass; with a team project, their team, its page in the book and their teammates. */
+export function stateCommand(name: string, s: {
+  coins?: number; role?: string; period?: string; room?: string; target?: string;
+  team?: string; teamRoom?: string; project?: string[]; mates?: string[];
+}): string {
   return `simkit state ${name} ${JSON.stringify(s)}`;
 }
 
