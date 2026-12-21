@@ -30,6 +30,14 @@ One remembered step halves a call and lost nothing on two seeds: quests as many,
 answer sooner, so the same three days hold a third more turns. memorySteps 3 sat between and looked worst, within
 two seeds' noise.
 
+## How to read this plan
+
+This is learning, not settling (Álvaro, 2026-12-21: "i want to learn, i dont want to take definitive decisions, maybe
+at some point we use bigger models and we decide we want to keep more of the history"). Every result here is for
+Qwen3-4B-AWQ on campus-life and holds for that model only. Each lever stays a scenario setting (`mind.memorySteps`,
+`mind.history`, `mind.promptChars`) and nothing is removed; a scenario's values are a working default for tests on
+this GPU, chosen again when the model changes. The measurements are kept here as a table per model.
+
 ## Steps
 
 1. **History as changes.** `mind.history: "whole" | "changes"` (default `"whole"`, so earlier scenarios and runs keep
@@ -37,8 +45,8 @@ two seeds' noise.
    before it, and always the last result, Heard and Seen; a line left out is said once ("unchanged: Rooms, Money,
    ..."). The current observation stays whole. campus-life uses `"changes"`. Unit tests on the rendering.
 2. **The check (tests only).** A text-twin probe, history whole/changes × seeds 0, 1: input tokens a call and a
-   run, quests per team, wasted turns, meals and class arrivals. Then one Qwen Minecraft run. Keep `"changes"` for
-   campus-life if quests and arrivals hold within the seeds' spread.
+   run, quests per team, wasted turns, meals and class arrivals. Then one Qwen Minecraft run. campus-life's working
+   default is the cheapest setting whose quests and arrivals hold within the seeds' spread, for this model.
 3. **Repeated notes.** 100 of 136 wasted turns in run 170102 were notes already written (the notebook also fills with
    near-duplicates). Measure how many notes restate the Project line or another note, then decide between a stricter
    near-duplicate check and fewer reasons to note (what the Project line already carries).
