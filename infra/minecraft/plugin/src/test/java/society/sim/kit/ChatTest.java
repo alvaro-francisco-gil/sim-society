@@ -61,4 +61,11 @@ class ChatTest {
     assertEquals("Prof.", Chat.nameTag("teacher"));
     assertEquals("Mayor", Chat.nameTag("mayor"));
   }
+
+  @Test
+  void minecraftsTeamMessageCommandsAreTeamTalk() {
+    org.junit.jupiter.api.Assertions.assertTrue(Chat.isTeamCommand("teammsg"));
+    org.junit.jupiter.api.Assertions.assertTrue(Chat.isTeamCommand("minecraft:tm"));
+    org.junit.jupiter.api.Assertions.assertFalse(Chat.isTeamCommand("msg"));
+  }
 }
