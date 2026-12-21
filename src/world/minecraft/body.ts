@@ -148,6 +148,7 @@ export class MinecraftBody {
   forget(): void { this.inbox = []; this.seen = []; }
   where(): { x: number; y: number; z: number } { const p = this.bot.entity.position; return { x: p.x, y: p.y, z: p.z }; }
   ground(): string { return this.bot.blockAt(this.bot.entity.position.offset(0, -0.5, 0))?.name ?? "unknown"; }
+  food(): number { return this.bot.food; }
 
   /** Whether a public message from this player reaches this body: within the radius and, with
    *  wallsBlock, nothing solid on the line between their eyes. A speaker out of sight is not heard. */
@@ -556,7 +557,10 @@ export class MinecraftBody {
         if (!item || this.count(a.item) < 1) throw new Error(`you have no ${a.item}`);
         if (b.food >= 20) throw new Error("you are not hungry");
         await b.equip(item.id, "hand");
+        const before = b.food;
         await b.consume();
+        // The server tells the new bar a moment after the eating ends.
+        for (let i = 0; i < 20 && b.food === before; i++) await new Promise((r) => setTimeout(r, 50));
         return { ok: true, message: `you ate ${a.item}; food is now ${b.food}/20` };
       }
       case "store":

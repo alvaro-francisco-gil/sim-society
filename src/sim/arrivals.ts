@@ -2,7 +2,7 @@
  * Who reached each period's room (`pnpm sim arrivals <run>`): an agent counts for a period if any of its
  * observations during it places it in that period's room, and its arrival is the first such one, in seconds
  * from the period's start. People are left out. A check of the campus's wayfinding, not the judge; with hunger, the
- * meals taken and the time each was hungry follow, and with a team project, how far each team climbed its quests.
+ * meals handed out, the food eaten and the time each was hungry follow, and with a team project, how far each team climbed its quests.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -47,21 +47,28 @@ export function byRoom(periods: readonly PeriodArrivals[]): Map<string, { arrive
   return m;
 }
 
-/** With hunger (src/sim/hunger.ts): meals taken in each meal period, and each one's meals, snacks and minutes hungry. */
+/** With hunger (src/sim/hunger.ts): meals handed out and food eaten in each meal period, and each one's meals, food eaten,
+ *  snacks and minutes hungry. Runs from before eating as Minecraft eats have no `eaten`. */
 export function hungerLines(events: readonly RunEvent[], runDir: string): string[] {
   const path = join(runDir, "hunger.json");
   if (!existsSync(path)) return [];
-  const h = JSON.parse(readFileSync(path, "utf8")) as { meal: string; meals: Record<string, number>; snacks: Record<string, number>; hungryMinutes: Record<string, number> };
-  const perPhase = new Map<string, number>();
+  const h = JSON.parse(readFileSync(path, "utf8")) as { meal: string; meals: Record<string, number>; snacks: Record<string, number>; eaten?: Record<string, Record<string, number>>; hungryMinutes: Record<string, number> };
+  const perPhase = new Map<string, { taken: number; eaten: number }>();
   let phase = "";
   for (const e of events) {
     if (e.type === "phase" && typeof e.name === "string") phase = e.name;
-    else if (e.type === "world" && e.hunger === "meal") perPhase.set(phase, (perPhase.get(phase) ?? 0) + 1);
+    else if (e.type === "world" && (e.hunger === "meal" || e.hunger === "ate") && (phase === h.meal || phase.startsWith(`${h.meal}-`))) {
+      const c = perPhase.get(phase) ?? { taken: 0, eaten: 0 };
+      if (e.hunger === "meal") c.taken++; else c.eaten++;
+      perPhase.set(phase, c);
+    }
   }
   const names = Object.keys(h.meals), total = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0);
+  const ate = (n: string) => Object.entries(h.eaten?.[n] ?? {}).map(([i, k]) => `${k} ${i}`).join(", ") || "nothing";
   return [
-    "", `meals         ${[...perPhase].map(([p, n]) => `${p} ${n}`).join(", ") || "none"}; ${total(h.meals)} in all, ${total(h.snacks)} snacks`,
-    ...names.map((n) => `${n.padEnd(12)}  ${h.meals[n]} meals, ${h.snacks[n]} snacks, ${h.hungryMinutes[n]} min hungry`),
+    "", `meals         ${[...perPhase].map(([p, c]) => `${p} ${c.taken} handed, ${c.eaten} eaten`).join("; ") || "none"}`,
+    `              ${total(h.meals)} handed in all; food eaten ${names.reduce((a, n) => a + total(h.eaten?.[n] ?? {}), 0)} in all; ${total(h.snacks)} snacks`,
+    ...names.map((n) => `${n.padEnd(12)}  ${h.meals[n]} meals, ate ${ate(n)}, ${h.snacks[n]} snacks, ${h.hungryMinutes[n]} min hungry`),
   ];
 }
 

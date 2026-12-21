@@ -1,6 +1,6 @@
 {
   "id": "campus-life",
-  "description": "A teacher and eight students live three days on a university campus (SIM_HOME/schematics/campus.schem), after a presentation day touring its rooms: a class, a team project (teams of three climbing seven quests, from a stone pickaxe to a map, each member holding pieces of the quest: docs/institutions.md, A team project), lunch in the canteen (hunger: the food bar drains as each period starts and the meal fills it, src/sim/hunger.ts), an assembly in the hall and quiet study in the library above it, then a night in their dorms. A wage for class, 5 coins to every member of a team for each quest it shows the teacher, a small shop, mood and beacons. A plumbing check for campus life (docs/plans/ongoing/campus-life.md), not an experiment; a person joins as a student with --set (docs/playing-the-features.md).",
+  "description": "A teacher and eight students live three days on a university campus (SIM_HOME/schematics/campus.schem), after a presentation day touring its rooms: a class, a team project (teams of three climbing seven quests, from a stone pickaxe to a map, each member holding pieces of the quest: docs/institutions.md, A team project), lunch in the canteen (hunger: the food bar drains as each period starts; walking into the canteen at lunch hands the meal, eaten as Minecraft eats, src/sim/hunger.ts), an assembly in the hall and quiet study in the library above it, then a night in their dorms. A wage for class, 5 coins to every member of a team for each quest it shows the teacher, a small shop, mood and beacons. A plumbing check for campus life (docs/plans/ongoing/campus-life.md), not an experiment; a person joins as a student with --set (docs/playing-the-features.md).",
   "world": "You live and study on a university campus. Its rooms have names (the Rooms line lists them) and you can walk into one by name. The campus keeps a timetable each day, announced by the World, and some rooms are closed outside their period. You get hungry as the day goes on, and lunch in the canteen is where you eat. At night everyone sleeps in their dorm. People pay one another in coins, and the World sells a few things.",
   "agents": [
     { "name": "Tomas", "description": "You are the campus's teacher. You know how to make every item of the project's quests, from a stone pickaxe to a map: your Project line gives each recipe." },
@@ -40,7 +40,7 @@
     "earn": [{ "kind": "wage", "phases": ["class-1", "class-2", "class-3"], "amount": 3 }, { "kind": "project", "amount": 5 }],
     "pay": { "radius": 6 },
     "shop": [
-      { "item": "snack", "price": 1, "limit": 3, "food": 4, "text": "You ate a snack from the canteen counter." },
+      { "item": "snack", "price": 1, "limit": 3, "food": "apple", "text": "An apple from the canteen counter: eat it when you are hungry." },
       { "item": "notes", "price": 4, "text": "Last year's class notes: a stone pickaxe takes 3 cobblestone and 2 sticks at a crafting table; 2 planks make 4 sticks." }
     ]
   },

@@ -25,6 +25,14 @@ export function parsePoll(out: string): { name: string; line: string }[] {
   });
 }
 
+/** What people ate, from `simkit poll`'s output: one `<name> ate <item> <food bar after>` per line (Food.java). */
+export function parseEaten(out: string): { name: string; item: string; level: number }[] {
+  return out.split("\n").flatMap((l) => {
+    const m = /^(\S+) ate ([a-z_]+) (\d+)\s*$/.exec(l);
+    return m ? [{ name: m[1], item: m[2], level: Number(m[3]) }] : [];
+  });
+}
+
 /**
  * Where a label over a doorway floats: above its opening, half a block out on the side away from the
  * room, so a person walking the corridor reads it before going in. A doorway with the room on no side

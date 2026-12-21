@@ -171,29 +171,39 @@ A scenario's `hunger` (src/sim/hunger.ts) makes a meal period matter: Álvaro, 2
 hunger so they eat", after a Qwen campus run in which 16 of 27 lunch periods found the agent in the canteen.
 
 ```json
-"hunger": { "drain": 3, "meal": "lunch" }
+"hunger": { "drain": 3, "meal": "lunch", "dish": { "cooked_beef": 2 } }
 ```
 
-- **The bar** is Minecraft's food bar, 0 to 20, held by the engine for agents and people alike (`start`, default
-  20). It drops `drain` (default 3) as each period of the timetable starts, the meal period too; a night drains
-  nothing. On the campus a student who eats every lunch goes about 20 → 8 by the next lunch, and one who skips
-  it is hungry by the afternoon study and at 0 the next morning. It never drops below 0, and 0 does no harm.
-- **The meal.** During the `meal` period, in that period's room (the scenario check wants it to have one), each
-  one may take one free meal, which fills the bar: an agent's `{"action":"eat","item":"meal"}` (any `eat` of
-  something it does not hold), a person's "Take a meal" in the book or `!eat`. Out of the period, out of the
-  room or a second time, it is refused with the reason. A shop item with `food` tops the bar up anywhere
-  (docs/economy.md).
+- **The bar** is Minecraft's food bar, 0 to 20, for agents and people alike (`start`, default 20). It drops
+  `drain` (default 3) as each period of the timetable starts, the meal period too; a night drains nothing. On the
+  campus a student who eats every lunch is at about 5 when the next lunch starts, and one who skips it is hungry by
+  the afternoon study and at 0 the next morning. It never drops below 0, and 0 does no harm.
+- **The meal.** Walking into the `meal` period's room during that period (the scenario check wants it to have
+  one) hands each one the meal once: the `dish`'s food items (default two steaks, 8 points each) into the
+  inventory, with nothing to type (Álvaro, 2026-12-21: "if you simply enter the canteen you get food directly
+  without typing"). A person sees "Lunch tray" as a title; an agent's Hunger line says it holds food and to eat it.
+  `!eat`, "Take a meal" in the book and an agent's `{"action":"eat","item":"meal"}` take it too, should the walk in
+  have missed it. A shop item with `food` hands that food item, anywhere (docs/economy.md).
+- **Eating is Minecraft's** (Álvaro, 2026-12-21: "I would prefer that I need to eat it as in Minecraft happens"):
+  a person holds the food and keeps the right button down, an agent's `eat` consumes a food item it holds (refused
+  when it holds none, or is full), and the bar rises by Minecraft's own value (src/world/food.ts, which the text
+  twin eats by). `eat meal` eats the meal's food when the agent holds some, else takes the meal and eats one. Food
+  not eaten stays in the inventory.
 - **Hungry** is `hungryAt` (default 6, where vanilla stops sprinting) or less: one walks slowly, Slowness I in
   Minecraft (15% slower) and the same in the text twin's walks.
 - **What agents see.** `eat` is offered in every period. Every step a `Hunger:` line: `peckish (food 11/20); you
   eat at the canteen at lunch.`, or `You are hungry (food 5/20): you walk slowly. Eat at the canteen at lunch.`,
-  and in the room at the meal `Your meal is ready here: {"action":"eat","item":"meal"}.` The meal period's brief
-  says where the meal is and what skipping it costs; `food` in the observation is the engine's level.
-- **In Minecraft** the plugin holds each bar where the engine puts it (`simkit food <name> <level>`, every tick:
-  the research server is peaceful, which would refill it) and lets it go when the run ends or the player leaves.
-- **In the log**: `world` events `hunger: "drain"` (every level, at each period), `"meal"` and `"snack"`.
-  `hunger.json` in the run folder: meals and snacks per person, minutes spent hungry, the levels at the end.
-  `pnpm sim arrivals <run>` prints the meals per lunch and each one's minutes hungry.
+  and with food in hand `You hold food (2 cooked_beef): eat it now, {"action":"eat","item":"cooked_beef"}.` The meal
+  period's brief says where the meal is, how to eat it and what skipping it costs; `food` in the observation is the
+  body's own bar.
+- **In Minecraft** the plugin keeps each bar where it is but for eating (`simkit food <name> <level>`): it cancels
+  the peaceful server's free refill and walking's drain, lets eating through, and lowers the bar by the drain
+  (`simkit food <name> drain <n>`, answering the new level). What a person eats is queued on the poll channel as
+  `<name> ate <item> <level>`; an agent's body reports its own. It lets go when the run ends or the player leaves.
+- **In the log**: `world` events `hunger: "drain"` (every level, at each period), `"meal"` (handed out), `"ate"`
+  (item and the bar after) and `"snack"`. `hunger.json` in the run folder: meals handed and food eaten per person,
+  snacks, minutes spent hungry, the levels at the end. `pnpm sim arrivals <run>` prints meals handed and food
+  eaten per lunch and each one's minutes hungry.
 
 ## What a refusal does
 

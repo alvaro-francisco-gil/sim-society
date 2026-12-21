@@ -6,35 +6,77 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 /**
- * Food bars the engine holds (src/sim/hunger.ts): `/simkit food <name> <level>` puts a player's bar, an agent's or a
- * person's, at that level and keeps it there every tick, since peaceful refills it and walking drains it; `-` lets it
- * go. A player who leaves is let go too, so a later run without hunger finds the bar as Minecraft keeps it.
+ * Food bars in a run with hunger (src/sim/hunger.ts), eaten as Minecraft eats. `/simkit food <name> <level>` puts a
+ * player's bar, an agent's or a person's, at that level and keeps it there: only eating raises it (the research server
+ * is peaceful, which refills it) and only the engine's drain lowers it (walking would). `/simkit food <name> drain <n>`
+ * lowers it and answers `food=<level>`; `-` lets it go. Eating goes through, and what a person ate is queued for the
+ * engine as `<name> ate <item> <level>` (`/simkit poll`). A player who leaves is let go too, so a later run without
+ * hunger finds the bar as Minecraft keeps it.
  */
 final class Food implements Listener {
+  private final SimKit kit;
+  /** Where each held bar stays until its holder eats or the engine drains it. */
   private final Map<String, Integer> held = new ConcurrentHashMap<>();
+  /** Who has just eaten, and what: their bar is read as it is at the next tick. */
+  private final Map<String, String> ate = new ConcurrentHashMap<>();
 
-  void hold(String name, String level) {
-    if (level.equals("-")) { held.remove(name); return; }
-    int n = Integer.parseInt(level);
+  Food(SimKit kit) { this.kit = kit; }
+
+  /** The `food` subcommand; its answer for the engine. */
+  String command(String name, String[] args) {
+    if (args[0].equals("-")) { held.remove(name); ate.remove(name); return "ok"; }
+    if (args[0].equals("drain")) {
+      int n = Integer.parseInt(args[1]);
+      Integer was = held.get(name);
+      if (was == null) {
+        Player p = Bukkit.getPlayerExact(name);
+        if (p == null) throw new IllegalArgumentException(name + " is not online and holds no bar");
+        was = p.getFoodLevel();
+      }
+      int now = drained(was, n);
+      held.put(name, now);
+      tick();
+      return "food=" + now;
+    }
+    int n = Integer.parseInt(args[0]);
     if (n < 0 || n > 20) throw new IllegalArgumentException("a food level is 0 to 20, not " + n);
     held.put(name, n);
     tick();
+    return "ok";
   }
 
+  static int drained(int level, int n) { return Math.max(0, level - n); }
+
+  /** Peaceful's refill and walking's drain are cancelled for a held bar; eating (an item) goes through. */
+  @EventHandler(ignoreCancelled = true)
+  public void onFood(FoodLevelChangeEvent e) {
+    if (!(e.getEntity() instanceof Player p) || !held.containsKey(p.getName())) return;
+    if (e.getItem() == null) { e.setCancelled(true); return; }
+    ate.put(p.getName(), e.getItem().getType().getKey().getKey());
+  }
+
+  /** Every tick: a bar that moved without eating is put back; one that moved by eating is kept, and reported. */
   void tick() {
     held.forEach((name, n) -> {
       Player p = Bukkit.getPlayerExact(name);
       if (p == null) return;
+      String item = ate.remove(name);
+      if (item != null) {
+        int now = p.getFoodLevel();
+        held.put(name, now);
+        if (kit.isPerson(p)) kit.outbox.add(name + " ate " + item + " " + now);
+        return;
+      }
       if (p.getFoodLevel() != n) p.setFoodLevel(n);
-      if (p.getSaturation() != 0) p.setSaturation(0);
     });
   }
 
-  void clear() { held.clear(); }
+  void clear() { held.clear(); ate.clear(); }
 
   @EventHandler
-  public void onQuit(PlayerQuitEvent e) { held.remove(e.getPlayer().getName()); }
+  public void onQuit(PlayerQuitEvent e) { held.remove(e.getPlayer().getName()); ate.remove(e.getPlayer().getName()); }
 }

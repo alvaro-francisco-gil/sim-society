@@ -19,7 +19,8 @@ import { SkillGrades } from "./skill-grades.js";
 import { InstitutionRules, type Outfit, timetablePhases } from "./institution.js";
 import { type Hand, ProjectRules } from "./project.js";
 import { SMELT_SECONDS } from "../world/recipes.js";
-import { EAT_MS, type Feed, HungerRules } from "./hunger.js";
+import { type FoodBars, HungerRules, listFood } from "./hunger.js";
+import { FOOD_POINTS, FULL, foodIn } from "../world/food.js";
 import { LifeState, RunLives } from "./lives.js";
 import type { Zone } from "../world/beacons.js";
 import { PlacedBuilding, describePlace, namedRoomsOf, roomAt, roomNameAt, roomWords, roomsLine } from "../world/buildings.js";
@@ -45,6 +46,8 @@ export interface Body {
   where?(): { x: number; y: number; z: number };
   /** The block under its feet (a Place line's ground). */
   ground?(): string;
+  /** Its food bar as the world has it now (hunger: src/sim/hunger.ts). */
+  food?(): number;
 }
 
 /**
@@ -117,8 +120,8 @@ export interface RunOptions {
   hand?: Hand;
   /** Dresses an agent or a person in their role's outfit (the institution's outfits), once every role is set. */
   dress?: (name: string, outfit: Outfit) => void;
-  /** Sets a food bar in the world, and whether its holder walks slowly: hunger (src/sim/hunger.ts). */
-  feed?: Feed;
+  /** The food bars and food of the world: hunger (src/sim/hunger.ts). */
+  foodBars?: FoodBars;
 }
 
 /** What the runner needs from the people in a run: who they are, and where to hand its bank and rules. */
@@ -267,10 +270,10 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   const project = s.project && inst ? new ProjectRules(s.project, log, o.hand!, (n) => inst.roleOf(n), () => clock.now() - o.t0) : undefined;
   // People first: they are dealt into teams first, so each person is in a team of agents.
   const peopleFirst = [...people, ...o.bodies.map((b) => b.name)];
-  // Hunger: every food bar drained as a period starts, filled by the meal (src/sim/hunger.ts).
-  if (s.hunger && !o.feed) throw new Error("this world cannot set a food bar");
+  // Hunger: every food bar drained as a period starts, filled by eating the meal handed out in its room (src/sim/hunger.ts).
+  if (s.hunger && !o.foodBars) throw new Error("this world cannot hold a food bar");
   const mealRoom = s.hunger && s.institution?.timetable.find((p) => p.name === s.hunger!.meal)?.room;
-  const hunger = s.hunger && mealRoom ? new HungerRules(s.hunger, mealRoom, peopleFirst, log, o.feed!,
+  const hunger = s.hunger && mealRoom ? new HungerRules(s.hunger, mealRoom, peopleFirst, log, o.foodBars!,
     Object.fromEntries((s.economy?.shop ?? []).flatMap((x) => (x.food ? [[x.item, x.food]] : []))), () => clock.now() - o.t0) : undefined;
   const roomOf = (p: { x: number; y?: number; z: number } | undefined) => roomNameAt(o.buildings ?? [], p);
   o.people?.attach(bank, inst, project, hunger);
@@ -339,11 +342,26 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     return { ...r, message: `${r.message}: ${text}` };
   };
 
-  /** eat, with hunger and nothing of that name to eat: the free meal, in its room and period. Eating takes a moment. */
-  const meal = async (a: Agent, until: number): Promise<ActionResult> => {
-    const r = hunger!.eat(a.body.name, roomOf(a.body.where?.()));
-    if (r.ok) await clock.sleep(Math.max(0, Math.min(EAT_MS, until - clock.now())));
-    return r;
+  /**
+   * eat, with hunger: the body eats a food item it holds, as Minecraft eats, and the bar rises by Minecraft's value.
+   * "meal" (or food it does not hold) eats the meal's food when it holds some, else takes the meal if it is there.
+   */
+  const eat = async (a: Agent, item: string, inventory: Record<string, number>, until: number): Promise<ActionResult> => {
+    const name = a.body.name;
+    let what = item, handed: ActionResult | undefined;
+    if (!(inventory[item] > 0)) {
+      const held = foodIn(inventory), dish = hunger!.dishItems.find((i) => held[i]);
+      if (dish && (item === "meal" || FOOD_POINTS[item] === undefined)) what = dish;
+      else {
+        handed = await hunger!.take(name, roomOf(a.body.where?.()));
+        if (!handed.ok) return { ok: false, message: `you have no ${item}${Object.keys(held).length ? `; you hold ${listFood(held)}` : ""}. ${handed.message}` };
+        what = hunger!.dishItems[0];
+      }
+    }
+    const before = hunger!.level(name);
+    const r = await act(a.body, { action: "eat", item: what }, until);
+    if (r.ok) hunger!.ate(name, what, a.body.food?.() ?? Math.min(FULL, before + (FOOD_POINTS[what] ?? 0)));
+    return handed ? { ...r, message: `${handed.message}; ${r.message}` } : r;
   };
 
   const reports: SelfReport[] = [];
@@ -472,6 +490,8 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
         await askDue(a);
         await tend(a);
         sum.steps++;
+        // Walking into the meal's room at the meal hands the meal over, nothing to ask for (src/sim/hunger.ts).
+        if (hunger?.canTake(body.name, roomOf(body.where?.()))) await hunger.take(body.name, roomOf(body.where?.()));
         const obs = body.observe(a.last);
         if (s.mind.seenChars === null && obs.seen) obs.seen = obs.seen.slice(0, SEEN_BEFORE_CAP);
         if (o.buildings) obs.place = describePlace(o.buildings, { ...obs.position, ...body.where?.(), ground: body.ground?.() }, agents.filter((x) => x !== a && !removed.has(x.body.name)).flatMap((x) => x.body.where?.() ?? []));
@@ -484,10 +504,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
           const line = project.line(body.name, peopleFirst);
           if (line) obs.project = line;
         }
-        if (hunger) {
-          obs.food = hunger.level(body.name);
-          obs.hunger = hunger.line(body.name, roomOf(body.where?.()));
-        }
+        if (hunger) obs.hunger = hunger.line(body.name, roomOf(body.where?.()), obs.inventory);
         if (s.mood?.visible) for (const p of obs.nearbyPlayers) { const look = looks.look(p.name, clock.now()); if (look) p.look = look; }
         log.event({ type: "observation", agent: body.name, step: sum.steps, observation: obs });
         let decided;
@@ -522,7 +539,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
           ? await write(notebook, action.text, until, clock, a.notes)
           : action.action === "pay" || action.action === "buy"
             ? await trade(a, action, obs, until)
-            : action.action === "eat" && hunger && !(obs.inventory[action.item] > 0) ? await meal(a, until)
+            : action.action === "eat" && hunger ? await eat(a, action.item, obs.inventory, until)
             : action.action === "save_skill" ? await saveSkill(a, action, until)
               : action.action === "use_skill" ? await useSkill(a, action.name, until)
                 : await act(body, action, until);

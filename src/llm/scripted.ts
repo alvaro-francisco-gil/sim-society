@@ -17,7 +17,7 @@ export class ScriptedBackend implements LlmBackend {
  * e2e test. In a world of named rooms it first walks into the room its brief names ("Go to the canteen")
  * unless it is there or its last walk failed; a survey question gets a middling answer. With a team project
  * (src/sim/project.ts) it does what its Project line says next: give its piece to the maker, ask the teacher, craft or smelt, show it. With
- * hunger (src/sim/hunger.ts) it eats the meal when its Hunger line says the meal is ready where it stands.
+ * hunger (src/sim/hunger.ts) it eats the food its Hunger line says to eat now.
  * As a stand-in for a person (`--stand-in`, a test of how agents treat a person in a team) it never speaks, and
  * gives its piece only after a teammate has spoken to it.
  */
@@ -38,7 +38,8 @@ export function helloPolicy(o: { standIn?: boolean } = {}): ScriptedBackend {
     const room = /\bGo to (?:the )?([a-z]+(?:-\d+)?)\b/.exec(req.system)?.[1];
     const here = /^Place: You are in (?:the )?([a-z]+(?: \d+)?)[,.]/m.exec(last)?.[1].replace(" ", "-");
     if (room && /^Rooms: /m.test(last) && here !== room && !/did not get into|closed now/.test(last)) return JSON.stringify({ action: "go_to_room", room });
-    if (/^Hunger: .*Your meal is ready here/m.test(last)) return '{"action":"eat","item":"meal"}';
+    const food = /^Hunger: .*eat it now, (\{"action":"eat","item":"[a-z_]+"\})/m.exec(last)?.[1];
+    if (food) return food;
     const project = /^Project: (.*)$/m.exec(last)?.[1];
     const mates = /you are in team \d+ with (.+?); your team/.exec(project ?? "")?.[1].split(/, | and /) ?? [];
     const heard = (/^Heard:\n((?: {2}.*\n?)*)/m.exec(last)?.[1] ?? "").split("\n").map((l) => /^ {2}(\w+)/.exec(l)?.[1]);
