@@ -4,7 +4,7 @@
  * timing.ts. What the twin keeps from the world: who is where (coarsely), what is in whose hands,
  * the grove's trees and logs, the pads' slots, chat and whispers, what others are seen doing. What
  * it drops: terrain, walls, the walk itself, digging, items on the ground, light, and the food bar's own drain
- * (a scenario's hunger is the engine's, src/sim/hunger.ts: a hungry body here walks slower).
+ * (a scenario's hunger drains it, src/sim/hunger.ts: a hungry body here walks slower; eating fills it as in Minecraft).
  * What each scenario loses is in docs/text-twin.md.
  */
 import type { Action } from "../../agent/actions.js";
@@ -12,6 +12,7 @@ import type { ChatLine, Observation } from "../../agent/observation.js";
 import type { Clock } from "../../sim/clock.js";
 import type { ActionResult, Body } from "../../sim/run.js";
 import { TEXT_TIMING, TextTiming, walkMs } from "./timing.js";
+import { EAT_MS, FOOD_POINTS, FULL } from "../food.js";
 import { addressee, yawToward } from "../../analysis/look.js";
 import { type Hearing, heardMessage } from "../hearing.js";
 import { slotAlreadyHolds } from "../pad-rules.js";
@@ -156,6 +157,8 @@ export class TextBody implements Body {
   facing?: Point;
   /** How fast it walks, as a share of a walk's usual pace: below 1 when hungry (src/sim/hunger.ts). */
   speed = 1;
+  /** Its food bar, as Minecraft's: drained by a scenario's hunger, filled by eating. */
+  bar = FULL;
   private inbox: ChatLine[] = [];
   private seen: string[] = [];
 
@@ -167,7 +170,7 @@ export class TextBody implements Body {
 
   hear(line: ChatLine): void { this.inbox.push(line); }
   state(): unknown {
-    return { name: this.name, pos: { ...this.pos }, inventory: { ...this.inventory }, facing: this.facing && { ...this.facing },
+    return { name: this.name, pos: { ...this.pos }, inventory: { ...this.inventory }, food: this.bar, facing: this.facing && { ...this.facing },
       pads: this.pads.map((p) => p.name), inbox: this.inbox.map((l) => ({ ...l })), seen: [...this.seen], status: this.worldStatus?.() };
   }
   noteSeen(what: string): void { this.seen.push(what); }
@@ -175,6 +178,7 @@ export class TextBody implements Body {
   where(): { x: number; y: number; z: number } { return { x: this.pos.x, y: this.feet, z: this.pos.z }; }
   private get feet(): number { return this.pos.y ?? GROUND_Y + 1; }
   ground(): string { return GROUND_BLOCK; }
+  food(): number { return this.bar; }
   quit(): void {}
 
   give(item: string, n: number): void { this.inventory[item] = (this.inventory[item] ?? 0) + n; if (this.inventory[item] <= 0) delete this.inventory[item]; }
@@ -201,7 +205,7 @@ export class TextBody implements Body {
     return {
       t: w.now(),
       position: { x: this.pos.x, y: this.feet, z: this.pos.z },
-      health: 20, food: 20, timeOfDay: 6000,
+      health: 20, food: this.bar, timeOfDay: 6000,
       inventory: { ...this.inventory }, nearbyBlocks: logs ? { oak_log: logs } : {}, nearbyPlayers,
       chat: this.inbox.splice(0), seen: this.seen.splice(0), lastResult,
       ...(this.worldStatus ? { world: this.worldStatus() } : {}),
@@ -359,6 +363,17 @@ export class TextBody implements Body {
           for (const [item, n] of Object.entries(need.from)) this.give(item, -n);
           this.give(a.item, r.makes * need.times);
           return { ok: true, message: `you ${smelt ? "smelted" : "crafted"} ${r.makes * need.times} ${a.item}` };
+        } };
+      }
+      case "eat": {
+        const points = FOOD_POINTS[a.item];
+        if (this.count(a.item) < 1) throw new Error(`you have no ${a.item}`);
+        if (points === undefined) throw new Error(`${a.item} is not something you can eat`);
+        if (this.bar >= FULL) throw new Error("you are not hungry");
+        return { ms: EAT_MS, commit: () => {
+          this.give(a.item, -1);
+          this.bar = Math.min(FULL, this.bar + points);
+          return { ok: true, message: `you ate ${a.item}; food is now ${this.bar}/${FULL}` };
         } };
       }
       case "note":

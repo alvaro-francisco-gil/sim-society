@@ -101,7 +101,7 @@ public final class SimKit extends JavaPlugin {
         if (id != null) e.setPlayerProfile(Bukkit.createProfile(id, e.getName()));
       }
     }, this);
-    food = new Food();
+    food = new Food(this);
     getServer().getPluginManager().registerEvents(food, this);
     getServer().getScheduler().runTaskTimer(this, food::tick, 1, 1);
     getServer().getScheduler().runTaskTimer(this, hud::tick, 20, 20);
@@ -247,7 +247,10 @@ public final class SimKit extends JavaPlugin {
           for (int i = 2; i < args.length; i++) cells.add(Arrays.stream(args[i].split(",")).mapToInt(Integer::parseInt).toArray());
           trails.put(args[1], cells);
         }
-        case "food" -> food.hold(args[1], args[2]);
+        case "food" -> {
+          sender.sendMessage(food.command(args[1], Arrays.copyOfRange(args, 2, args.length)));
+          return true;
+        }
         case "holding" -> {
           sender.sendMessage("holding=" + String.join(",", hud.holding()));
           return true;

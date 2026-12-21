@@ -151,11 +151,25 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
         for (const item of take) rcon(`clear ${name} ${item}`);
         for (const [item, n] of Object.entries(give)) rcon(`give ${name} ${item} ${n}`);
       },
-      // The plugin holds the food bar where the engine puts it (peaceful would refill it); hungry, one walks slowly.
-      feed: (name, level, hungry) => {
-        const out = rcon(`simkit food ${name} ${level ?? "-"}`);
-        if (out !== "ok") log.event({ type: "error", agent: name, where: "hunger", message: `simkit food: ${out}` });
-        rcon(hungry ? `effect give ${name} minecraft:slowness infinite 0 true` : `effect clear ${name} minecraft:slowness`);
+      // The plugin keeps each food bar where it is but for eating and drains (peaceful would refill it); hungry, one walks slowly.
+      foodBars: {
+        hold: (name, level) => {
+          const out = rcon(`simkit food ${name} ${level ?? "-"}`);
+          if (out !== "ok") log.event({ type: "error", agent: name, where: "hunger", message: `simkit food: ${out}` });
+        },
+        drain: (name, n) => {
+          const out = rcon(`simkit food ${name} drain ${n}`), m = /^food=(\d+)$/.exec(out.trim());
+          if (!m) log.event({ type: "error", agent: name, where: "hunger", message: `simkit food drain: ${out}` });
+          return m ? Number(m[1]) : undefined;
+        },
+        give: async (name, items) => {
+          const body = bodies.find((b) => b.name === name);
+          const has = () => body?.bot.inventory.items().reduce((n, i) => n + (i.name in items ? i.count : 0), 0) ?? 0, had = has();
+          for (const [item, n] of Object.entries(items)) rcon(`give ${name} minecraft:${item} ${n}`);
+          // An agent's next look must see the food: wait for its client to hear of it.
+          for (let i = 0; body && i < 30 && has() === had; i++) await sleep(100);
+        },
+        slow: (name, slow) => { rcon(slow ? `effect give ${name} minecraft:slowness infinite 0 true` : `effect clear ${name} minecraft:slowness`); },
       },
     })]);
     seasons?.end();

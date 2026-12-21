@@ -20,8 +20,8 @@
  * - a team project (src/sim/project.ts): their team on the sidebar, its page in the book (`!project`), and
  *   `!give Ana` to hand their pieces to a teammate within reach; holding the finished item near the teacher
  *   finishes the team, as it does for an agent;
- * - hunger (src/sim/hunger.ts): their food bar over the hotbar, held by the plugin, and the meal at lunch in the
- *   canteen ("Take a meal" in the book, or `!eat`), as an agent's eat.
+ * - hunger (src/sim/hunger.ts): their food bar over the hotbar, kept by the plugin; walking into the canteen at
+ *   lunch hands them the meal (nothing to type; `!eat` and "Take a meal" are fallbacks), eaten as Minecraft eats.
  *
  * It reads the world as it happens (chat, positions), so later sources of a person's actions (a
  * long-lived host, a web page, voice) feed the same actions in.
@@ -32,7 +32,7 @@ import type { InstitutionRules, Period } from "./institution.js";
 import type { Zone } from "../world/beacons.js";
 import { type Box, roomNameAt, zoneFence } from "../world/buildings.js";
 import type { RunEvent, RunLog } from "./log.js";
-import { type KitPlaces, bellCommand, kitAnswers, parseHolding, parsePoll, periodCommand, periodTitle, roomTitle, setupCommands, stateCommand, titleCommand, trailCommand, unpackedCommand, whereWords } from "./kit.js";
+import { type KitPlaces, bellCommand, kitAnswers, parseEaten, parseHolding, parsePoll, periodCommand, periodTitle, roomTitle, setupCommands, stateCommand, titleCommand, trailCommand, unpackedCommand, whereWords } from "./kit.js";
 import { listed } from "./presentation.js";
 import type { ProjectRules } from "./project.js";
 import type { HungerRules } from "./hunger.js";
@@ -100,6 +100,8 @@ export function parsePos(out: string): { x: number; y: number; z: number } | und
 
 /** The longest reply shown on the action bar; longer ones go to chat. */
 const NOTIFY_CHARS = 70;
+/** How often a person in the meal's room at the meal is looked for, to hand them the meal. */
+const MEAL_MS = 1000;
 
 /** Corner colours of the zones, in the order of the scenario. */
 const ZONE_COLOURS = ["red", "lime", "light_blue", "yellow", "magenta", "orange"];
@@ -179,6 +181,7 @@ export class PeopleRules implements PeopleSide {
     this.inst = inst;
     this.project = project;
     this.hunger = hunger;
+    if (hunger) this.timers.push(setInterval(() => { for (const p of this.names) if (hunger.canTake(p, this.roomOf(this.position(p)))) void this.meal(p); }, MEAL_MS));
     this.o.log.listen((ev) => this.onEvent(ev));
   }
 
@@ -273,6 +276,10 @@ export class PeopleRules implements PeopleSide {
     let out: string;
     try { out = this.o.rcon("simkit poll"); } catch { return; }
     for (const { name, line } of parsePoll(out)) if (this.isPerson(name)) this.command(name, line);
+    for (const { name, item, level } of parseEaten(out)) if (this.isPerson(name) && this.hunger) {
+      this.hunger.ate(name, item, level);
+      this.o.record(name, { action: "eat", item }, { ok: true, message: `you ate ${item}; food is now ${level}/20` });
+    }
   }
 
   /** Where a person's compass points: home at night, the tour's stop, the next period's room once the bell rang, the
@@ -311,7 +318,7 @@ export class PeopleRules implements PeopleSide {
     if (c.kind === "money") return this.notify(name, this.bank ? `You have ${this.bank.balance(name)} ${this.bank.e.currency}.` : "There is no money in this run.");
     if (c.kind === "goto") return this.goTo(name, c.room);
     if (c.kind === "give") return this.give(name, c.to, c.item, c.count);
-    if (c.kind === "eat") return this.eat(name);
+    if (c.kind === "eat") return void this.meal(name, true);
     if (c.kind === "project") {
       const page = this.project?.page(name, this.everyone()) ?? [];
       return this.tell(name, page.length ? `Your project: ${page.join(" · ")}` : "You are in no team project.");
@@ -434,11 +441,17 @@ export class PeopleRules implements PeopleSide {
     this.notify(name, `${result.ok ? "" : "No: "}${result.message[0].toUpperCase()}${result.message.slice(1)}.`);
   }
 
-  /** `!eat` ("Take a meal" in the book): the free meal, as an agent's eat (src/sim/hunger.ts). */
-  private eat(name: string): void {
-    const r: ActionResult = this.hunger ? this.hunger.eat(name, this.roomOf(this.position(name))) : { ok: false, message: "nobody gets hungry in this run" };
-    this.o.record(name, { action: "eat", item: "meal" }, r);
-    this.notify(name, `${r.ok ? "" : "No: "}${r.message[0].toUpperCase()}${r.message.slice(1)}.`);
+  /** The meal into a person's inventory: on walking into its room at the meal, or asked for (`!eat`, "Take a meal"). */
+  private async meal(name: string, asked = false): Promise<void> {
+    const r: ActionResult = this.hunger ? await this.hunger.take(name, this.roomOf(this.position(name))) : { ok: false, message: "nobody gets hungry in this run" };
+    if (asked) this.o.record(name, { action: "eat", item: "meal" }, r);
+    if (!r.ok) return asked ? this.notify(name, `No: ${r.message[0].toUpperCase()}${r.message.slice(1)}.`) : undefined;
+    try {
+      this.o.rcon(`title ${name} times 5 60 10`);
+      this.o.rcon(`title ${name} subtitle ${JSON.stringify({ text: "Hold it and keep the right button down to eat", color: "yellow" })}`);
+      this.o.rcon(`title ${name} title ${JSON.stringify({ text: "Lunch tray", color: "gold" })}`);
+    } catch { /* offline */ }
+    this.tell(name, `Lunch tray: ${r.message.replace(/^you were handed your meal in the [^:]+: /, "")}. Hold it and keep the right button down to eat.`);
     if (this.kit) this.sidebar();
   }
 
@@ -579,7 +592,7 @@ export class PeopleRules implements PeopleSide {
         period: this.night ? "night" : this.inst?.period?.name ?? "-",
         ...(at ? { room: whereWords(this.places?.buildings ?? [], at) } : {}),
         ...(this.target(p) ? { target: this.target(p) } : {}),
-        ...(this.hunger?.canEat(p, this.roomOf(at)) ? { meal: true } : {}),
+        ...(this.hunger?.canTake(p, this.roomOf(at)) ? { meal: true } : {}),
       });
       try { this.o.rcon(cmd); } catch { /* the server is busy for a moment */ }
       if (at && holding.includes(p)) this.trail(p, at);

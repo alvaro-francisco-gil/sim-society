@@ -145,7 +145,12 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
       for (const item of take) b.give(item, -b.count(item));
       for (const [item, n] of Object.entries(give)) b.give(item, n);
     },
-    feed: (name, level, hungry) => { const b = bodies.find((x) => x.name === name); if (b) b.speed = level !== undefined && hungry ? HUNGRY_SPEED : 1; },
+    foodBars: {
+      hold: (name, level) => { const b = bodies.find((x) => x.name === name); if (b && level !== undefined) b.bar = level; },
+      drain: (name, n) => { const b = bodies.find((x) => x.name === name); if (!b) return undefined; b.bar = Math.max(0, b.bar - n); return b.bar; },
+      give: (name, items) => { const b = bodies.find((x) => x.name === name); if (b) for (const [item, n] of Object.entries(items)) b.give(item, n); },
+      slow: (name, slow) => { const b = bodies.find((x) => x.name === name); if (b) b.speed = slow ? HUNGRY_SPEED : 1; },
+    },
     manifestExtra: br ? { branch: { parent: br.parent, atSeconds: br.atMs / 1000, change: br.change, salt: br.salt } } : undefined,
   });
   seasons?.end();

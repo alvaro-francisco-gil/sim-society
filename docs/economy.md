@@ -38,8 +38,8 @@ Code: `src/sim/economy.ts`. The economy lives in the engine, not in the world, s
   - What is bought goes into the buyer's notebook, or into the reply when the buyer has none.
   - `{skill}` stands for the run's skill in words: the rule of the teach task or of a diffusion.
   - `limit` is how many times each agent may buy the item (once by default).
-  - `food`: with hunger (docs/institutions.md, "Hunger"), eating it adds that much to the buyer's food bar, anywhere
-    (the campus's snack: 4, against the free meal's full bar).
+  - `food`: with hunger (docs/institutions.md, "Hunger"), the Minecraft food item it hands the buyer, eaten when they
+    like as Minecraft eats (the campus's snack: an apple, 4 points, against the free meal's two steaks).
 
 The scenario check refuses a block that cannot pay out: `gain` without a teach task, `test` without a pad, a rule that pays nothing, or an unknown agent.
 

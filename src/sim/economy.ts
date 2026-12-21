@@ -47,8 +47,8 @@ export const Economy = z.object({
     item: z.string().regex(/^[a-z][a-z-]{1,24}$/), price: z.number().int().min(1), text: z.string().min(1),
     /** Each agent may buy it this many times (once when absent). */
     limit: z.number().int().min(1).default(1),
-    /** With hunger, eating it adds this much to the buyer's food bar (src/sim/hunger.ts). */
-    food: z.number().int().min(1).max(20).optional(),
+    /** With hunger, the food item it hands the buyer, eaten as Minecraft eats (src/sim/hunger.ts). */
+    food: z.string().regex(/^[a-z_]{2,30}$/).optional(),
   })).default([]),
 });
 export type Economy = z.infer<typeof Economy>;

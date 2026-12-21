@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Bank, Economy } from "../src/sim/economy.js";
 import { Institution, InstitutionRules, Period } from "../src/sim/institution.js";
-import { labelSpot, parsePoll, periodTitle, roomLabels, setupCommands, whereWords } from "../src/sim/kit.js";
+import { labelSpot, parseEaten, parsePoll, periodTitle, roomLabels, setupCommands, whereWords } from "../src/sim/kit.js";
 import { RunLog, type RunEvent } from "../src/sim/log.js";
 import { PeopleRules } from "../src/sim/people.js";
 import type { ActionResult } from "../src/sim/run.js";
@@ -23,6 +23,9 @@ describe("the kit's protocol", () => {
   it("reads clicked lines from a poll, and nothing else", () => {
     expect(parsePoll("Me !pay Tea 3\nMe !buy hint\n")).toEqual([{ name: "Me", line: "!pay Tea 3" }, { name: "Me", line: "!buy hint" }]);
     expect(parsePoll("")).toEqual([]);
+    // What people ate comes on the same channel, and is never taken for a typed line.
+    expect(parsePoll("Me ate apple 14\nMe !money\n")).toEqual([{ name: "Me", line: "!money" }]);
+    expect(parseEaten("Me ate apple 14\nMe !money\nYou ate cooked_beef 20\n")).toEqual([{ name: "Me", item: "apple", level: 14 }, { name: "You", item: "cooked_beef", level: 20 }]);
     expect(parsePoll("ok\nMe hello\nUnknown or incomplete command")).toEqual([]);
   });
 

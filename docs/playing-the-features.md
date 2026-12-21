@@ -24,9 +24,10 @@ in the hall above them (90 s, the teacher speaks) and study in the library above
 only).
 
 **Hunger** (docs/institutions.md, "Hunger"). Your food bar (the drumsticks over your hotbar) drops 3 as each
-period starts, and only lunch fills it: in the canteen at lunch, open the book and click **Take a meal**, once
-each lunch. At 6 or less you are hungry: you walk slowly, and the action bar tells you so. The snack from the
-shop (1 coin) gives back 4, anywhere. Agents live by the same bar.
+period starts, and lunch is where you eat: walk into the canteen at lunch and you are handed your lunch tray (two
+steaks), once each lunch, with nothing to click or type. Eat as in Minecraft: hold the food and keep the right
+button down; each steak gives back 8, and what you do not eat stays in your inventory for later. At 6 or less you are hungry: you walk slowly, and the action bar tells you so. The snack from the
+shop (1 coin, the book's Shop) is an apple: eat it when you like, it gives back 4. Agents live by the same bar.
 
 **The project** (docs/institutions.md, "A team project"). The eight agent students and you are three teams of
 three, each in its own room (classroom 2, 3 and 4); you are in team 1 with Ana and Bruno. Each team climbs seven
@@ -142,7 +143,7 @@ book's, in order:
 | Icon | Menu | |
 |---|---|---|
 | crafting table | **My project** (with a team project) | your team's page: its quest (`Quest 3 of 7: a shield`), who holds which piece, who makes it, the recipe once your team knows it, and what to do next; then a head for each teammate: click one to give them every project piece you hold (they must be within 6 blocks) |
-| bread | **Take a meal** (right after My project; only at lunch, in the canteen, until you have eaten) | your free meal: your food bar fills |
+| bread | **Take a meal** (right after My project; only at lunch, in the canteen, if the tray did not reach you on walking in) | your free meal: two steaks in your inventory, to eat |
 | feather | **Talk to…** (**Talk to everyone** while you talk to one person or your team) | **My team** first (with a team project), then the people within 16 blocks, nearest first; click one to talk to them only (above) |
 | gold nugget | **Pay someone** | the people within the pay radius (6 blocks on the campus), nearest first; click one, then an amount (1, 2, 3, 5 or 10 coins). Quicker: hold the book and right-click the person |
 | emerald | **Shop** | what the World sells and its price; click to buy. What you bought (its text) is told to you in chat |
@@ -177,7 +178,7 @@ prefer, the same things are chat commands. Agents never hear a line that starts 
 | `!role teacher` | your answer, when the scenario lets people choose a role (60 s, buttons offered) |
 | `!project` | your team's page, in chat |
 | `!give Ana` | every project piece you hold, to Ana, if she is within 6 blocks; `!give Ana cobblestone 3` gives any item |
-| `!eat` | your free meal, at lunch in the canteen (with hunger) |
+| `!eat` | your free meal, at lunch in the canteen, if walking in did not hand it to you (with hunger) |
 | `!goto library` | "Where is…": your compass to the library until the next period, or, with travel by teleport, into it at once; `!goto` alone points it back to your period |
 | `!say hello` | says it to everyone, as typing `hello` does |
 
