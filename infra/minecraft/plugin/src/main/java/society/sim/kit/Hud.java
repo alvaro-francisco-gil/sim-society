@@ -146,10 +146,12 @@ final class Hud implements Listener {
     return out;
   }
 
+  /** Puts a kit item in its hotbar slot; whatever the person held there (seeds picked up on the way) moves aside, or drops at their feet. */
   private void give(Player p, int slot, ItemStack it) {
     ItemStack there = p.getInventory().getItem(slot);
-    if (there == null || there.getType().isAir()) p.getInventory().setItem(slot, it);
-    else p.getInventory().addItem(it);
+    p.getInventory().setItem(slot, it);
+    if (there == null || there.getType().isAir()) return;
+    for (ItemStack left : p.getInventory().addItem(there).values()) p.getWorld().dropItem(p.getLocation(), left);
   }
 
   /** A person is in the run (or came back): the kit, the sidebar, the labels, the bar. */
