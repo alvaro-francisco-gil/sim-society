@@ -3,10 +3,12 @@
 **Status:** ongoing (Álvaro, 2026-12-21: "gather only outside the buildings, and make study more useful"). Steps 4
 and 5 added from Álvaro's play, 2026-12-21 ("there should be a revert option", "an overlay explaining how to craft...
 in the blackboard of the class").
-**Next:** steps 1–5 merged (PR #87). Step 6: unit tests and a scripted text run pass; a Qwen text run (20261221-125750)
-reached 3, 6 and 2 quests, gathered 48 blocks (none on a building) and finished 6 of 11 quests with a gathered piece,
-but the wood ran out (32 logs) and 890 collects failed "no oak_log within 32 blocks", and 48 of 66 shelf reads taught
-nothing. To do: a refused collect counts as a wasted turn, patches refill each night, then the Qwen Minecraft run.
+**Next:** steps 1–5 merged (PR #87); nightly refill and "nothing to gather near" as a wasted turn merged (PR #91).
+Step 6 so far, text only: Qwen run 20261221-125750 (before the refill) reached 3, 6 and 2 quests, gathered 48 blocks and
+had 494 collects refused for nothing near; Qwen run 20261221-135057 (with it) reached 2, 3 and 6 quests, gathered 120
+blocks (none on a building), refilled 32 and 45 blocks on nights 1 and 2, finished 7 of 11 quests with a gathered piece,
+and had 174 refused (11% of turns wasted, against 23%). The wood (32 logs) is still cut bare within each day, and 58 of
+73 shelf reads taught nothing. To do: the Qwen Minecraft run.
 
 While playing he could not break a block: students' actions have no `collect`/`place`, so people are put in adventure
 mode (`PeopleRules.applyMode`) and agents cannot gather either. He chose gathering outside the buildings only. And study
