@@ -242,10 +242,19 @@ quest is made of (Álvaro, 2026-12-21: "gather only outside the buildings"):
   standing block was counted under someone (164 of 174 each night of run 20261221-151250). A run of 32 logs had
   all of them cut by day 2 and 494 collects refused after (run 20261221-125750).
 - **The smoke check.** Before a Minecraft run with grounds starts, its last agent is handed the meal (hunger's give)
-  and a piece of the first quest (the project's hand), then walks from where it stands to each patch's spot and
-  collects one block, an action's time each (src/sim/smoke.ts; 23 s on the campus, the longest walk 11 s). Each step is a
-  `setup` event `smoke …`; then the grounds are refilled and the body emptied and put back. Anything that failed is
-  named and the run does not start: a give the kit's `/give` shadowed (#88 until #93) or a patch no walk reaches.
+  and a piece of the first quest (the project's hand), walks from where it stands to each patch's spot and collects
+  one block, an action's time each; then it is put (`tp`) in the first team room with the inputs of the first quest
+  crafted both in the hand and at a table and smelting nothing (the campus's quest 2: two logs for a wooden pickaxe),
+  and makes it step by step (src/sim/smoke.ts; on the campus the longest walk 11 s, the pickaxe about 4 s). Each step is a `setup` event `smoke …`; then the
+  grounds are refilled and the body emptied and put back. Anything that failed is named and the run does not start:
+  a give the kit's `/give` shadowed (#88 until #93), a craft that never goes through (below) or a patch no walk reaches.
+- **Crafting in Minecraft.** A body crafts one click at a time, each waited on until the server has sent the window
+  back and gone quiet, and every click carries its own window's state id (src/world/minecraft/body.ts, `craftAt`,
+  `stateIdPerWindow`). Mineflayer's own craft clicked ahead of the server's answers on Paper: at a table it made
+  nothing, and in the hand it left the body's copy of its inventory out of step, so every team of run
+  20261221-170102 stopped at quest 2 with the planks and sticks in hand. A craft that makes nothing now says so
+  ("the craft of wooden_pickaxe did not go through"), never "you crafted 0". Every quest of campus-life was made
+  live from its pieces' inputs alone, smelting included (2026-12-21).
 - **By hand.** A grounds block breaks at the first hit and its item goes straight into the breaker's inventory
   (at their feet when it is full), tool or none, so no drop is chased: stone gives cobblestone, iron_ore raw_iron,
   coal_ore coal, redstone_ore redstone (the kit plugin's Grounds.java, for every player; without the plugin a run

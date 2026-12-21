@@ -1,9 +1,11 @@
 /**
  * The smoke check: two minutes in Minecraft before a long run with grounds, through the very paths the run uses.
- * One body is handed a meal (hunger's give), a quest piece (the project's hand), then walks from where it stands to
- * each patch's spot (the field guide's) and collects one block there, as an agent would. Anything that fails is
- * named and the run refuses to start (src/sim/minecraft-run.ts): a meal refused by a command the kit shadowed (#88,
- * #93) or a wood no walk reaches in time (run 20261221-151250) costs a 30-minute run otherwise.
+ * One body is handed a meal (hunger's give), a quest piece (the project's hand), walks from where it stands to each
+ * patch's spot (the field guide's) and collects one block there, as an agent would, and last is put in a team room
+ * and makes a quest's item there from the inputs it is handed, step by step. Anything that fails is named and the run refuses to start
+ * (src/sim/minecraft-run.ts): a meal refused by a command the kit shadowed (#88, #93), a wood no walk reaches in time
+ * (run 20261221-151250) or a craft at the table that never goes through (every team on quest 2, run 20261221-170102)
+ * costs a 30-minute run otherwise.
  * Afterwards the body holds nothing and stands where it was; the caller refills the grounds.
  */
 import type { Hand } from "./project.js";
@@ -27,6 +29,8 @@ export interface SmokeCheck {
   meal?: { give: (name: string, items: Record<string, number>) => Promise<void> | void; dish: Record<string, number> };
   /** The project's hand and a piece's items, when the run has a team project. */
   piece?: { hand: Hand; items: Record<string, number> };
+  /** A quest's item made in a team room: where its walk ends, the steps, and the inputs handed for them. */
+  make?: { room: string; at: { x: number; y: number; z: number }; steps: readonly { item: string; count: number }[]; items: Record<string, number> };
   /** An action's time, as the run gives agents. */
   timeoutMs: number;
   rcon: (cmd: string) => string;
@@ -67,6 +71,27 @@ export async function smokeCheck(o: SmokeCheck): Promise<string[]> {
       const got = await body.execute({ action: "collect", block: item, count: 1 }, o.timeoutMs);
       note(`collect in ${p.name}`, got.message);
       if (!got.ok) failed.push(`${p.name}: collecting ${item}: ${got.message}`);
+    }
+    rcon(`clear ${name}`);
+    if (o.make && o.piece) {
+      const { room, at, steps, items } = o.make, item = steps.at(-1)!.item;
+      o.piece.hand(name, items, {});
+      const short = await arrived(items);
+      // Put in the room, not walked there: the walks are the patches' to prove, and one from the pond to a classroom
+      // can outlast an action's time.
+      if (!short.length) {
+        rcon(`tp ${name} ${at.x + 0.5} ${at.y} ${at.z + 0.5}`);
+        const near = () => { const w = body.where(); return Math.hypot(w.x - at.x - 0.5, w.z - at.z - 0.5) < 1; };
+        for (let i = 0; i < 30 && !near(); i++) await sleep(100);
+      }
+      let made = short.length ? `not handed: ${short.join(", ")}` : "";
+      for (const s of made ? [] : steps) {
+        const r = await body.execute({ action: "craft", item: s.item, count: s.count }, o.timeoutMs);
+        note(`craft ${s.item}`, r.message);
+        if (!r.ok) { made = `crafting ${s.item}: ${r.message}`; break; }
+      }
+      if (!made && body.count(item) < 1) made = `${name} holds no ${item} after its steps`;
+      if (made) failed.push(`making ${item} in ${room}: ${made}`);
     }
   } finally {
     rcon(`clear ${name}`);

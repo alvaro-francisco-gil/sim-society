@@ -17,7 +17,11 @@ import { Pad } from "./pad.js";
 import type { Routes } from "./routes.js";
 
 const { pathfinder, Movements, goals } = pathfinderPkg;
+type CraftRecipe = ReturnType<Bot["recipesFor"]>[number];
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+
+/** How long a crafting window must stay quiet before a craft takes its contents as the server's, ms (two ticks). */
+const QUIET_MS = 100;
 
 /** How far a craft looks for a crafting table to walk to. */
 export const TABLE_BLOCKS = 8;
@@ -29,6 +33,31 @@ export function isPartialRead(err: unknown): boolean {
   return !!e && (e.partialReadError === true || e.name === "PartialReadError" || /PartialReadError/.test(String(e.message)));
 }
 
+/** The protocol client's two calls a window's state id passes through. */
+interface PacketClient {
+  on(event: string, listener: (packet: { windowId: number; stateId: number }) => void): unknown;
+  write(name: string, params: Record<string, unknown>): void;
+}
+
+/**
+ * Every window click carries the state id of the window it clicks. Mineflayer keeps one state id for all windows,
+ * taken from the last slot packet of any of them; Paper follows each click in a crafting table with a slot packet for
+ * the player's own inventory, and a give with one for no window at all, so the next click carried another window's
+ * id, the server took it as stale and sent the whole window back, over what the click had just changed. With this
+ * and craftAt's awaited clicks a craft goes through; without either it did not (probed live, 2026-12-21).
+ */
+export function stateIdPerWindow(client: PacketClient): void {
+  const ids = new Map<number, number>();
+  const keep = (p: { windowId: number; stateId: number }) => { ids.set(p.windowId, p.stateId); };
+  client.on("window_items", keep);
+  client.on("set_slot", keep);
+  const write = client.write.bind(client);
+  client.write = (name, params) => {
+    const id = ids.get(params.windowId as number);
+    // A state id of -1 is Mineflayer asking on purpose for the whole window (its syncWindow).
+    write(name, name === "window_click" && params.stateId !== -1 && id !== undefined ? { ...params, stateId: id } : params);
+  };
+}
 
 export interface ConnectOptions {
   username: string; host: string; port: number; version: string;
@@ -189,6 +218,7 @@ export class MinecraftBody {
       // part (PartialReadError) and are harmless, so those are dropped; every other error is printed.
       const bot = mineflayer.createBot({ host: o.host, port: o.port, username: o.username, version: o.version, auth: "offline", logErrors: false });
       bot.on("error", (err) => { if (!isPartialRead(err)) console.error(err); });
+      stateIdPerWindow(bot._client as unknown as PacketClient);
       // The packet parser prints partial reads itself, outside any event; its parser is rebuilt
       // at every protocol state change, so it is quietened after each one.
       const quiet = () => {
@@ -628,14 +658,64 @@ export class MinecraftBody {
           throw new Error("you could not get within reach of the crafting_table");
         const recipe = b.recipesFor(item.id, null, 1, table ?? null)[0];
         if (!recipe) throw new Error(`you cannot craft ${a.item} with what you have${table ? "" : ` (no crafting_table within ${TABLE_BLOCKS} blocks)`}`);
-        const times = Math.ceil(a.count / recipe.result.count);
         const before = this.count(a.item);
-        await b.craft(recipe, times, table ?? undefined);
-        // The crafted items reach the inventory a moment later: "you crafted 0" sent a Qwen maker crafting again (2026-12-20).
-        for (let i = 0; i < 20 && this.count(a.item) === before; i++) await new Promise((r) => setTimeout(r, 100));
-        return { ok: true, message: `you crafted ${this.count(a.item) - before} ${a.item}` };
+        await this.craftAt(recipe, Math.ceil(a.count / recipe.result.count), table);
+        const made = this.count(a.item) - before;
+        if (made < 1) throw new Error(`the craft of ${a.item} did not go through`);
+        return { ok: true, message: `you crafted ${made} ${a.item}` };
       }
       case "smelt": return this.smelt(a.item, a.count);
+    }
+  }
+
+  /**
+   * Crafts a recipe `times` over, in the inventory's own grid or at a table, one click at a time, each awaited until
+   * the window has settled. Mineflayer's own craft clicks before the server has answered the last click, and the
+   * server's answers overwrote the clicks it had already made in its copy: at a table it made nothing, and in the hand
+   * it left the copy out of step with the server ("you cannot craft wooden_pickaxe with what you have" on every
+   * team's quest 2, run 20261221-170102).
+   */
+  private async craftAt(recipe: CraftRecipe, times: number, table: ReturnType<Bot["blockAt"]>): Promise<void> {
+    const b = this.bot as Bot & { _syncWindow(w: unknown): Promise<void> };
+    let w = b.inventory;
+    if (table) {
+      const opened = new Promise<typeof w>((res) => b.once("windowOpen", res));
+      await b.activateBlock(table);
+      w = await opened;
+    }
+    const width = table ? 3 : 2, grid = width * width;
+    // Settled: the whole window asked for and nothing more heard of it for QUIET_MS, as Paper sends a grid's result
+    // again a tick after a click, and an answer to an earlier click can arrive after the request for the whole window.
+    let heard = 0;
+    const hear = (p: { windowId: number }) => { if (p.windowId === w.id) heard = Date.now(); };
+    b._client.on("window_items", hear);
+    b._client.on("set_slot", hear);
+    const settle = async () => {
+      await b._syncWindow(w);
+      while (Date.now() - heard < QUIET_MS) await new Promise((r) => setTimeout(r, 20));
+    };
+    const click = async (slot: number, button: number, mode: number) => { await b.clickWindow(slot, button, mode); await settle(); };
+    const cells: [number, number][] = recipe.inShape
+      ? recipe.inShape.flatMap((row, y) => row.map((ing, x): [number, number] => [1 + x + width * y, ing.id])).filter(([, id]) => id !== -1)
+      : (recipe.ingredients ?? []).map((ing, i): [number, number] => [1 + i, ing.id]);
+    try {
+      await settle();
+      for (let t = 0; t < times; t++) {
+        for (const [dest, id] of cells) {
+          const from = w.findInventoryItem(id, null, false);
+          if (!from) throw new Error(`you ran out of ${this.mc.items[id].name}`);
+          await click(from.slot, 0, 0);
+          await click(dest, 1, 0);
+          await click(from.slot, 0, 0);
+        }
+        if (w.slots[0]?.type !== recipe.result.id) throw new Error("the grid did not make it");
+        await click(0, 0, 1);
+      }
+    } finally {
+      for (let slot = 1; slot <= grid; slot++) if (w.slots[slot]) await click(slot, 0, 1).catch(() => {});
+      if (w !== b.inventory) b.closeWindow(w);
+      b._client.off("window_items", hear);
+      b._client.off("set_slot", hear);
     }
   }
 

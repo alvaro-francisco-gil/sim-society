@@ -15,8 +15,9 @@ const CAMPUS = JSON.parse(readFileSync(join(import.meta.dirname, "../scenarios/c
 
 /**
  * The campus's grounds on their pads, and the smoke check before the run (src/sim/smoke.ts): Hugo, the last agent, is
- * handed the meal and a quest piece and walks from inside the campus to each patch and collects a block, within an
- * action's 20 s each; the run then starts. A night falls with both asleep in their dorms, and the refill counts no
+ * handed the meal and a quest piece, walks from inside the campus to each patch and collects a block, within an
+ * action's 20 s each, and is put in classroom 2 to make quest 2's wooden pickaxe from two logs (planks and sticks in
+ * the hand, the pickaxe at the table); the run then starts. A night falls with both asleep in their dorms, and the refill counts no
  * one in the grounds.
  */
 const scenario = () => Scenario.parse({
@@ -37,7 +38,7 @@ const scenario = () => Scenario.parse({
       { name: "lunch", seconds: 30, room: "canteen" },
     ],
   },
-  project: { period: "project", rooms: ["classroom-2"], quests: [CAMPUS.project.quests[0]] },
+  project: { period: "project", rooms: ["classroom-2"], quests: CAMPUS.project.quests.slice(0, 2) },
   grounds: CAMPUS.grounds,
   hunger: { drain: 3 },
   budget: { seconds: 150, stepsPerAgent: 40 },
@@ -60,9 +61,12 @@ describe.skipIf(!present)("the grounds within reach in Minecraft", () => {
     expect(g[0].blocks).toEqual({ oak_log: 64 });
   });
 
-  it("passes the smoke check: a meal and a piece handed, each patch walked to and gathered from", () => {
+  it("passes the smoke check: a meal and a piece handed, quest 2 made at the table, each patch walked to and gathered from", () => {
     expect(setup("smoke meal")).toEqual(["handed"]);
     expect(setup("smoke quest piece")).toEqual(["handed"]);
+    expect(setup("smoke craft oak_planks")).toEqual(["you crafted 8 oak_planks"]);
+    expect(setup("smoke craft stick")).toEqual(["you crafted 4 stick"]);
+    expect(setup("smoke craft wooden_pickaxe")).toEqual(["you crafted 1 wooden_pickaxe"]);
     for (const p of ["the wood", "the quarry", "the pond"]) {
       expect(setup(`smoke walk to ${p}`)[0]).toMatch(/^you reached/);
       expect(setup(`smoke collect in ${p}`)[0]).toMatch(/^you collected [1-9]/);
