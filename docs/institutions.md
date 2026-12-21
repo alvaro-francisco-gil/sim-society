@@ -226,6 +226,11 @@ quest is made of (Álvaro, 2026-12-21: "gather only outside the buildings"):
   reeds a pond in a ring of sand with 30 sugar cane. In Minecraft they are raised with the campus and undone with
   it (their undo in `buildings-undo.txt`, so `pnpm sim unbuild` and `pnpm mc:restore base` clear them too); a
   `world` event `grounds` logs each patch and its blocks.
+- **Refilled each night.** As each night falls every patch is put back to its full contents: only blocks that are
+  gone, never one where someone stands (in Minecraft, `setblock … keep` unless a player's body is in that block,
+  with the patches' chunks held loaded). A `world` event `grounds: "refill"` logs the night, the blocks `placed`, by
+  block, and how many were left out `onPlayer`. A run of 32 logs had all of them cut by day 2 and 494 collects
+  refused after (run 20261221-125750).
 - **By hand.** A grounds block breaks at the first hit and drops its item, tool or none: stone gives
   cobblestone, iron_ore raw_iron, coal_ore coal, redstone_ore redstone (the kit plugin's Grounds.java, for every
   player; without the plugin a run with grounds stops). A tool would itself be a quest's item, so none is handed.
@@ -236,7 +241,9 @@ quest is made of (Álvaro, 2026-12-21: "gather only outside the buildings"):
 - **Who.** Gathering is an action like any: campus-life offers `collect` to students in the project and the free
   afternoon, and people are in survival mode exactly when their role may `collect` (adventure otherwise). An
   agent's `collect` names a block or the item it drops ("cobblestone" mines stone); each result lists the blocks
-  `gathered` and where, and `pnpm sim arrivals` sums them by block and patch, with how many stood on a building.
+  `gathered` and where, and `pnpm sim arrivals` sums them by block and patch, with how many stood on a building,
+  and each night's refill. A collect refused because none of what it names is within 32 blocks ("no oak_log within
+  32 blocks") is a wasted turn there, "nothing to gather near".
 - **Text twin.** The same patches, their gatherable blocks kept as cells; a collect takes the nearest within 32
   blocks, and Around you counts those within 16.
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { arrivals, byRoom, hitLines, questLines, turnLines } from "../src/sim/arrivals.js";
+import { arrivals, byRoom, groundsLines, hitLines, questLines, turnLines } from "../src/sim/arrivals.js";
 import type { RunEvent } from "../src/sim/log.js";
 
 const manifest = {
@@ -66,6 +66,8 @@ describe("arrivals: turns that changed nothing, and hits", () => {
     ev({ type: "result", agent: "Ana", ok: false, wasted: "already written" }),
     ev({ type: "action", agent: "Bruno", action: { action: "say", text: "hi" } }),
     ev({ type: "result", agent: "Bruno", ok: true }),
+    ev({ type: "action", agent: "Bruno", action: { action: "collect", block: "oak_log", count: 2 } }),
+    ev({ type: "result", agent: "Bruno", ok: false, message: "no oak_log within 32 blocks" }),
     ev({ type: "action", agent: "POWERVARO", human: true, action: { action: "say", text: "hi" } }),
     ev({ type: "hit", agent: "POWERVARO", victim: "Tomas", perceived: [{ name: "Tomas", how: "felt" }, { name: "Ana", how: "saw" }, { name: "Bruno", how: "saw" }] }),
     phase(1000, "free-afternoon-1"),
@@ -75,9 +77,9 @@ describe("arrivals: turns that changed nothing, and hits", () => {
   it("counts each agent's turns, walks into rooms and notes, and the wasted ones by why; people are left out", () => {
     expect(turnLines(events)).toEqual([
       "",
-      "turns         3 actions: go_to_room 1 (33%), note 1 (33%), wasted 2 (67%): 1 on the way, 1 already written",
+      "turns         4 actions: go_to_room 1 (25%), note 1 (25%), wasted 3 (75%): 1 on the way, 1 already written, 1 nothing to gather near",
       "Ana           2 actions, go_to_room 1, note 1, wasted 2 (1 on the way, 1 already written)",
-      "Bruno         1 actions, go_to_room 0, note 0, wasted 0",
+      "Bruno         2 actions, go_to_room 0, note 0, wasted 1 (1 nothing to gather near)",
     ]);
   });
 
@@ -87,5 +89,17 @@ describe("arrivals: turns that changed nothing, and hits", () => {
       "class-1       POWERVARO hit Tomas: felt Tomas; saw Ana, Bruno; heard -",
       "free-afternoon-1  POWERVARO hit Tomas: felt Tomas; saw -; heard Carla",
     ]);
+  });
+});
+
+describe("arrivals: the grounds", () => {
+  it("says how many blocks each night put back", () => {
+    const ev = (e: Record<string, unknown>) => e as unknown as RunEvent;
+    const lines = groundsLines([
+      ev({ type: "world", grounds: [{ name: "the wood", x: 60, z: 0 }] }),
+      ev({ type: "world", grounds: "refill", night: 1, placed: 12, blocks: { oak_log: 12 }, onPlayer: 0 }),
+      ev({ type: "world", grounds: "refill", night: 2, placed: 30, blocks: { oak_log: 29, stone: 1 }, onPlayer: 1 }),
+    ], { scenario: {} });
+    expect(lines).toContain("refilled      night 1 12, night 2 30 (1 under someone)");
   });
 });

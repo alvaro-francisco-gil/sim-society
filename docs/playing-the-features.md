@@ -55,7 +55,7 @@ teaches nothing new says "nothing new in the books for your team".
 **The grounds** (docs/institutions.md, "Gathering in the grounds"). Around the campus are a wood (east), a quarry
 (north) and a pond with sugar cane (west). In the project and the free afternoon you are in survival mode and can
 break their blocks by hand: each breaks at the first hit and drops its item (stone gives cobblestone, iron ore raw
-iron, coal ore coal). Nothing inside the campus breaks (the action bar says so), and you cannot place blocks. When
+iron, coal ore coal); every night the grounds grow back to full. Nothing inside the campus breaks (the action bar says so), and you cannot place blocks. When
 your team no longer holds a piece (it got lost, or went into a wasted craft), My project says what is missing and
 what to gather; or **Start this quest over** (My project, or `!restart`) takes back what your team made from the
 pieces and hands them out again, once per quest each period.

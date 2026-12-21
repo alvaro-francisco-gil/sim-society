@@ -20,12 +20,12 @@ import { HumanRecorder } from "./humans.js";
 import { PeopleRules } from "./people.js";
 import { needsFurnace } from "./project.js";
 import { type Sign, groundsCommands, kitAnswers, mergeSigns, roomTitle, signsAlong } from "./kit.js";
-import { groundsRecord, inBuilding, patchBoxes, placeGrounds } from "../world/grounds.js";
+import { gatherable, groundsRecord, inBuilding, patchBoxes, placeGrounds, refillCommand, refillTally } from "../world/grounds.js";
 import { tourStops } from "./presentation.js";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { diffusionBriefs, diffusionSetup, homes } from "./diffusion.js";
 import { type PlacedBuilding, type PlacedRoom, buildingRecord, namedRoomsOf, placeAll, planBoxes, planZones, standingSpot, worldZones } from "../world/buildings.js";
-import { forServer, putBack, raiseBoxes } from "../world/minecraft/buildings.js";
+import { forServer, putBack, raiseBoxes, withLoaded } from "../world/minecraft/buildings.js";
 import { routesFor } from "../world/minecraft/routes.js";
 import { watchHits } from "../world/minecraft/hits.js";
 import { outfitCommands } from "../world/minecraft/outfit.js";
@@ -147,6 +147,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       zones,
       buildings: scenario.buildings?.describe ? buildings?.placed : undefined,
       grounds: grounds?.placed,
+      refillGrounds: grounds?.refill,
       moveTo: async (name, p) => {
         const body = bodies.find((b) => b.name === name);
         body?.halt(); // a walk going on would take it back the way it came
@@ -395,7 +396,15 @@ async function raiseGrounds(scenario: Scenario, center: { x: number; z: number }
     const out = rcon(c);
     if (out !== "ok") { remove(); throw new Error(`the student kit refused ${c}: ${out}`); }
   }
-  return { placed, remove };
+  // Each night every gathered block is put back where it is gone and no player stands, with the patches' chunks loaded.
+  const cells = placed.flatMap(gatherable);
+  const xs = cells.map((c) => c.x), zs = cells.map((c) => c.z);
+  const refill = () => withLoaded({ x1: Math.min(...xs), z1: Math.min(...zs), x2: Math.max(...xs), z2: Math.max(...zs) }, rcon, () => {
+    const r = refillTally(cells, cells.map((c) => rcon(refillCommand(c))));
+    if (r.failed.length) log.event({ type: "setup", command: "grounds refill", output: `${r.failed.length} failed, the first: ${r.failed[0]}` });
+    return { blocks: r.blocks, onPlayer: r.onPlayer };
+  });
+  return { placed, remove, refill };
 }
 
 /**

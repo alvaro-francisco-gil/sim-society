@@ -10,7 +10,7 @@ import { type Hearing, heardMessage } from "../hearing.js";
 import type { HitNoticed } from "../hits.js";
 import { slotAlreadyHolds } from "../pad-rules.js";
 import { FUEL, RECIPES, SMELT_SECONDS } from "../recipes.js";
-import { blocksFor, dropOf } from "../grounds.js";
+import { blocksFor, dropOf, nothingNear } from "../grounds.js";
 import type { ActionResult } from "../../sim/run.js";
 import { groundY } from "./grove.js";
 import { Pad } from "./pad.js";
@@ -471,7 +471,7 @@ export class MinecraftBody {
           .sort((p, q) => Number(p.y > feet + 3) - Number(q.y > feet + 3) || taken(p) - taken(q) || flat(p) - flat(q) || p.x - q.x || p.z - q.z || p.y - q.y)
           .slice(0, a.count)
           .map((p) => b.blockAt(p)).filter((x): x is NonNullable<typeof x> => !!x);
-        if (!targets.length) throw new Error(`no ${a.block} within 32 blocks`);
+        if (!targets.length) throw new Error(nothingNear(a.block, 32));
         const items = [...new Set(kinds.map(dropOf))], held = () => Object.fromEntries(items.map((i) => [i, this.count(i)]));
         const mine = [...new Set(targets.map((t) => col(t.position)))].filter((k) => !claims.has(k));
         for (const k of mine) claims.set(k, b.username);

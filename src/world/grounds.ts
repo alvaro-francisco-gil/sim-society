@@ -3,7 +3,8 @@
  * (docs/institutions.md, "Gathering in the grounds"). A scenario names patches around the placement centre (a wood,
  * a quarry, reeds by a pond); each kind is laid out the same way in both settings, built in Minecraft beside the
  * campus and undone with it (src/sim/minecraft-run.ts), and kept as cells to collect in the text twin
- * (src/world/text/world.ts). Nothing of a building is ever broken: `inBuilding` says where that is.
+ * (src/world/text/world.ts). Each night every patch is refilled to its full contents, a block put back only where one
+ * is gone and nobody stands (`refillCells`, `refillCommand`). Nothing of a building is ever broken: `inBuilding` says where that is.
  * By hand a block of the grounds breaks at once and drops its item (stone: cobblestone), as the kit plugin makes
  * it in Minecraft (Grounds.java), so gathering needs no tool, which would itself be a quest's item.
  */
@@ -40,6 +41,10 @@ export function blocksFor(itemOrBlock: string): string[] {
   const all = Object.values(KIND_BLOCKS).flat();
   return all.filter((b) => b === itemOrBlock || dropOf(b) === itemOrBlock);
 }
+
+/** A collect refused because none of what was asked for is within reach: a wasted turn (`pnpm sim arrivals`). */
+export const nothingNear = (what: string, blocks: number): string => `no ${what} within ${blocks} blocks`;
+export const NOTHING_NEAR = /^no \S+ within \d+ blocks$/;
 
 /** A patch put at a place: its cells in world coordinates. */
 export interface PlacedPatch extends Patch { cx: number; cz: number; cells: Cell[] }
@@ -108,10 +113,48 @@ export function patchBoxes(p: PlacedPatch): Box[] {
 /** The cells one can gather: a patch's blocks of its kind (not leaves, not water). */
 export const gatherable = (p: PlacedPatch): Cell[] => p.cells.filter((c) => KIND_BLOCKS[p.kind].includes(c.block));
 
+/** A night's refill of the grounds: each block put back, by block, and those left out because someone stood there. */
+export interface Refill { blocks: Record<string, number>; onPlayer: number }
+
+const tally = (cells: readonly Cell[]) => cells.reduce<Record<string, number>>((m, c) => ({ ...m, [c.block]: (m[c.block] ?? 0) + 1 }), {});
+const at = (c: Pick<Cell, "x" | "y" | "z">) => `${c.x},${c.y},${c.z}`;
+
+/**
+ * The text twin's refill: every gatherable cell of the patches gone from `standing`, in the patches' order (a pond's
+ * sand before its cane, a trunk bottom up), but none where someone stands (`occupied`).
+ */
+export function refillCells(patches: readonly PlacedPatch[], standing: readonly Cell[], occupied: (c: Cell) => boolean): { put: Cell[]; refill: Refill } {
+  const there = new Set(standing.map(at));
+  const missing = patches.flatMap(gatherable).filter((c) => !there.has(at(c)));
+  const put = missing.filter((c) => !occupied(c));
+  return { put, refill: { blocks: tally(put), onPlayer: missing.length - put.length } };
+}
+
+/**
+ * Minecraft's refill, one command a cell: the block put back only where it is gone (`keep`: air) and no player's
+ * body is in that block.
+ */
+export const refillCommand = (c: Cell): string =>
+  `execute unless entity @a[x=${c.x},y=${c.y},z=${c.z},dx=0,dy=0,dz=0] run setblock ${c.x} ${c.y} ${c.z} ${c.block} keep`;
+
+/** What the server answered each refill command: "Changed the block" put it back, "Could not set" found it standing,
+ *  nothing at all a player in the way; anything else failed. */
+export function refillTally(cells: readonly Cell[], outputs: readonly string[]): Refill & { failed: string[] } {
+  const put: Cell[] = [], failed: string[] = [];
+  let onPlayer = 0;
+  cells.forEach((c, i) => {
+    const out = outputs[i]?.trim() ?? "";
+    if (/^Changed the block/.test(out)) put.push(c);
+    else if (!out) onPlayer++;
+    else if (!/^Could not set the block/.test(out)) failed.push(`${refillCommand(c)}: ${out}`);
+  });
+  return { blocks: tally(put), onPlayer, failed };
+}
+
 /** A run's log of its grounds: each patch, where, and how many of each block it holds. */
 export const groundsRecord = (patches: readonly PlacedPatch[]) => patches.map((p) => ({
   name: p.name, kind: p.kind, x: p.cx, z: p.cz,
-  blocks: gatherable(p).reduce<Record<string, number>>((m, c) => ({ ...m, [c.block]: (m[c.block] ?? 0) + 1 }), {}),
+  blocks: tally(gatherable(p)),
 }));
 
 /** On a building's footprint, walls, floors, furniture and roof included: nothing there is broken. */

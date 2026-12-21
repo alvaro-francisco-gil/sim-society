@@ -15,7 +15,7 @@ import { WOOL } from "../world/minecraft/pad.js";
 import { TEXT_TIMING, TextTiming } from "../world/text/timing.js";
 import { GROUND_Y, Point, TextBody, TextGrove, TextPad, TextWorld } from "../world/text/world.js";
 import { BeaconRecorder } from "./beacon-recorder.js";
-import { gatherable, groundsRecord, inBuilding, placeGrounds } from "../world/grounds.js";
+import { gatherable, groundsRecord, inBuilding, placeGrounds, refillCells } from "../world/grounds.js";
 import { buildingRecord, placeAll, planZones, roomAt, standingSpot, worldZones } from "../world/buildings.js";
 import { Clock, VirtualClock } from "./clock.js";
 import { RunLog } from "./log.js";
@@ -143,6 +143,11 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
     world: { kind: "text", timing, windowMs, places: world.places, ...(scenario.buildings ? { buildings: buildings.map((b) => buildingRecord(b, false)) } : {}) }, phases, clock, announce: (text) => world.announce(text),
     control, wrapBackend,
     zones, buildings: scenario.buildings?.describe ? buildings : undefined, grounds,
+    refillGrounds: grounds.length ? () => {
+      const { put, refill } = refillCells(grounds, world.deposits, (c) => bodies.some((b) => Math.floor(b.pos.x) === c.x && Math.floor(b.pos.z) === c.z));
+      world.deposits.push(...put);
+      return refill;
+    } : undefined,
     moveTo: (name, p) => { const b = bodies.find((x) => x.name === name); if (b) b.pos = { x: p.x + 0.5, y: p.y, z: p.z + 0.5 }; },
     hand: (name, give, take) => {
       const b = bodies.find((x) => x.name === name);
