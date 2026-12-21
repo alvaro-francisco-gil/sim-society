@@ -1,6 +1,6 @@
 import { ChatMessage, LlmBackend } from "../llm/backend.js";
 import { z } from "zod";
-import { ActionName, Decision, actionDocs, firstJsonObject, parseDecision } from "./actions.js";
+import { ActionName, Decision, NotesMode, actionDocs, firstJsonObject, parseDecision } from "./actions.js";
 import { Notebook } from "./notebook.js";
 import { HistoryMode, Observation, PromptCaps, observationChanges, renderObservation } from "./observation.js";
 
@@ -16,6 +16,8 @@ export interface MindConfig extends PromptCaps {
   memorySteps: number;
   /** How remembered steps are shown: whole, or only what changed since the step before (fitPrompt). */
   history?: HistoryMode;
+  /** A note as an action of its own, or beside any action (parseDecision). */
+  notes?: NotesMode;
   temperature: number;
   seed?: number;
   /** The actions on offer; all when absent. */
@@ -137,7 +139,7 @@ export class LlmMind {
       ...(this.c.notebook ? [this.c.notebook.render()] : []),
       ...this.recalled,
       `Each turn you see what you perceive and choose one action.`,
-      actionDocs(this.c.actions),
+      actionDocs(this.c.actions, this.c.notes),
     ].join("\n\n");
   }
 
@@ -215,9 +217,9 @@ export class LlmMind {
         seed: this.c.seed === undefined ? undefined : this.c.seed + attempt,
       });
       try {
-        step.decision = parseDecision(res.text, this.c.actions);
+        step.decision = parseDecision(res.text, this.c.actions, this.c.notes);
         step.attempts.push({ reply: res.text, latencyMs: res.latencyMs, inputTokens: res.inputTokens, outputTokens: res.outputTokens });
-        this.history.push(user, { role: "assistant", content: JSON.stringify({ ...step.decision.action }) });
+        this.history.push(user, { role: "assistant", content: JSON.stringify({ ...step.decision.action, ...(step.decision.note ? { note: step.decision.note } : {}) }) });
         for (const p of this.c.parts ?? []) p.decided?.(o, step.decision);
       } catch (e) {
         const error = (e as Error).message;
