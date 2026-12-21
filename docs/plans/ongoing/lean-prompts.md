@@ -18,8 +18,17 @@ proxy in front of vLLM (text twin, one day, memorySteps 8) showed one call's cha
 
 Most of a remembered observation repeats the one before it: Rooms, Money, Hunger, Project, Players and Inventory
 lines are the same from step to step. The probe `memory-grid.json` (memorySteps 8/3/1, text twin) measures what
-remembering fewer steps costs; memorySteps 3 cut tokens a call by only ~18% (3,045 against ~3,700), because
-`promptChars`, not memorySteps, was the limit.
+remembering fewer steps costs (Qwen, text twin, seeds 0 and 1, 2026-12-21):
+
+| memorySteps | Input tokens a call | Calls a run | Quests done (3 teams) | Wasted turns | Class / canteen arrivals of 27 |
+|---|---|---|---|---|---|
+| 8 | 3,770 / 3,661 | 2,792 / 2,951 | 16 / 17 | 13% / 18% | 26, 25 / 17, 21 |
+| 3 | 3,045 / 2,954 | 2,161 / 2,614 | 14 / 11 | 11% / 16% | 23, 24 / 19, 23 |
+| 1 | 1,987 / 2,102 | 3,525 / 3,882 | 19 / 15 | 13% / 15% | 27, 27 / 26, 27 |
+
+One remembered step halves a call and lost nothing on two seeds: quests as many, every arrival made. Shorter calls
+answer sooner, so the same three days hold a third more turns. memorySteps 3 sat between and looked worst, within
+two seeds' noise.
 
 ## Steps
 
