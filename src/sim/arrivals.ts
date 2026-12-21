@@ -1,9 +1,10 @@
 /**
  * Who reached each period's room (`pnpm sim arrivals <run>`): an agent counts for a period if any of its
  * observations during it places it in that period's room, and its arrival is the first such one, in seconds
- * from the period's start. People are left out. A check of the campus's wayfinding, not the judge.
+ * from the period's start. People are left out. A check of the campus's wayfinding, not the judge; with hunger, the
+ * meals taken and the time each was hungry follow.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { nameWords } from "../world/buildings.js";
 import type { RunEvent } from "./log.js";
@@ -46,6 +47,24 @@ export function byRoom(periods: readonly PeriodArrivals[]): Map<string, { arrive
   return m;
 }
 
+/** With hunger (src/sim/hunger.ts): meals taken in each meal period, and each one's meals, snacks and minutes hungry. */
+export function hungerLines(events: readonly RunEvent[], runDir: string): string[] {
+  const path = join(runDir, "hunger.json");
+  if (!existsSync(path)) return [];
+  const h = JSON.parse(readFileSync(path, "utf8")) as { meal: string; meals: Record<string, number>; snacks: Record<string, number>; hungryMinutes: Record<string, number> };
+  const perPhase = new Map<string, number>();
+  let phase = "";
+  for (const e of events) {
+    if (e.type === "phase" && typeof e.name === "string") phase = e.name;
+    else if (e.type === "world" && e.hunger === "meal") perPhase.set(phase, (perPhase.get(phase) ?? 0) + 1);
+  }
+  const names = Object.keys(h.meals), total = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0);
+  return [
+    "", `meals         ${[...perPhase].map(([p, n]) => `${p} ${n}`).join(", ") || "none"}; ${total(h.meals)} in all, ${total(h.snacks)} snacks`,
+    ...names.map((n) => `${n.padEnd(12)}  ${h.meals[n]} meals, ${h.snacks[n]} snacks, ${h.hungryMinutes[n]} min hungry`),
+  ];
+}
+
 export function arrivalsReport(runDir: string): string {
   const events = readFileSync(join(runDir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as RunEvent);
   const periods = arrivals(events, JSON.parse(readFileSync(join(runDir, "manifest.json"), "utf8")) as Manifest);
@@ -53,5 +72,6 @@ export function arrivalsReport(runDir: string): string {
     ...periods.map((p) => `${p.phase.padEnd(12)} ${p.room.padEnd(14)} ${p.arrived}/${p.agents}  arrived at s: ${p.seconds.join(" ")}`),
     "",
     ...[...byRoom(periods)].map(([room, r]) => `${room.padEnd(14)} ${r.arrived}/${r.agents}`),
+    ...hungerLines(events, runDir),
   ].join("\n");
 }

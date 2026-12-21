@@ -47,6 +47,7 @@ describe("people's commands", () => {
     expect(parseCommand("!buy HINT")).toEqual({ kind: "trade", action: { action: "buy", item: "hint" } });
     expect(parseCommand("!pay Ana lots")).toMatchObject({ kind: "usage" });
     expect(parseCommand("!money")).toEqual({ kind: "money" });
+    expect(parseCommand("!eat")).toEqual({ kind: "eat" });
     expect(parseCommand("!role student")).toEqual({ kind: "role", choice: "student" });
     expect(parseCommand("!whatever")).toEqual({ kind: "help" });
     expect(parseCommand("!give Ana")).toEqual({ kind: "give", to: "Ana" });

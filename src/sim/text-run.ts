@@ -26,6 +26,7 @@ import { chainBriefs, chainSetup } from "./chain.js";
 import { createHash } from "node:crypto";
 import { BranchBackend, CHECKPOINT_FILE, Change, Divergence, REPLIES_FILE, RecordedReply, RecordingBackend, applySet } from "./branch.js";
 import type { RunControl } from "./run.js";
+import { HUNGRY_SPEED } from "./hunger.js";
 
 export interface TextRunOptions {
   scenario: Scenario;
@@ -144,6 +145,7 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
       for (const item of take) b.give(item, -b.count(item));
       for (const [item, n] of Object.entries(give)) b.give(item, n);
     },
+    feed: (name, level, hungry) => { const b = bodies.find((x) => x.name === name); if (b) b.speed = level !== undefined && hungry ? HUNGRY_SPEED : 1; },
     manifestExtra: br ? { branch: { parent: br.parent, atSeconds: br.atMs / 1000, change: br.change, salt: br.salt } } : undefined,
   });
   seasons?.end();

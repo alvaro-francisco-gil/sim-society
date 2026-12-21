@@ -23,6 +23,11 @@ speaks to everyone; 3 coins of wage), the **project** (90 s, below), lunch in th
 in the hall above them (90 s, the teacher speaks) and study in the library above the hall (90 s, whispers
 only).
 
+**Hunger** (docs/institutions.md, "Hunger"). Your food bar (the drumsticks over your hotbar) drops 3 as each
+period starts, and only lunch fills it: in the canteen at lunch, open the book and click **Take a meal**, once
+each lunch. At 6 or less you are hungry: you walk slowly, and the action bar tells you so. The snack from the
+shop (1 coin) gives back 4, anywhere. Agents live by the same bar.
+
 **The project** (docs/institutions.md, "A team project"). The eight agent students and you are three teams of
 three, each in its own room (classroom 2, 3 and 4); you are in team 1 with Ana and Bruno. At each project
 period every member is handed one piece of a stone pickaxe: 3 cobblestone, 2 sticks, or the recipe. Whoever
@@ -123,6 +128,7 @@ book's, in order:
 | Icon | Menu | |
 |---|---|---|
 | crafting table | **My project** (with a team project) | your team's page: who holds which piece, who makes it, and what to do next; then a head for each teammate: click one to give them every project piece you hold (they must be within 6 blocks) |
+| bread | **Take a meal** (right after My project; only at lunch, in the canteen, until you have eaten) | your free meal: your food bar fills |
 | feather | **Talk to…** (**Talk to everyone** while you talk to one person) | the people within 16 blocks, nearest first; click one to talk to them only (above) |
 | gold nugget | **Pay someone** | the people within the pay radius (6 blocks on the campus), nearest first; click one, then an amount (1, 2, 3, 5 or 10 coins). Quicker: hold the book and right-click the person |
 | emerald | **Shop** | what the World sells and its price; click to buy. What you bought (its text) is told to you in chat |
@@ -157,6 +163,7 @@ prefer, the same things are chat commands. Agents never hear a line that starts 
 | `!role teacher` | your answer, when the scenario lets people choose a role (60 s, buttons offered) |
 | `!project` | your team's page, in chat |
 | `!give Ana` | every project piece you hold, to Ana, if she is within 6 blocks; `!give Ana cobblestone 3` gives any item |
+| `!eat` | your free meal, at lunch in the canteen (with hunger) |
 | `!goto library` | "Where is…": your compass to the library until the next period, or, with travel by teleport, into it at once; `!goto` alone points it back to your period |
 | `!say hello` | says it to everyone, as typing `hello` does |
 

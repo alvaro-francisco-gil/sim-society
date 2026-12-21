@@ -3,8 +3,9 @@
  * Agents stand at points on a flat plane; actions resolve at once and cost the virtual time in
  * timing.ts. What the twin keeps from the world: who is where (coarsely), what is in whose hands,
  * the grove's trees and logs, the pads' slots, chat and whispers, what others are seen doing. What
- * it drops: terrain, walls, the walk itself, digging, items on the ground, light and hunger.
- * Plan: docs/plans/ongoing/text-twin.md; what each scenario loses is in docs/text-twin.md.
+ * it drops: terrain, walls, the walk itself, digging, items on the ground, light, and the food bar's own drain
+ * (a scenario's hunger is the engine's, src/sim/hunger.ts: a hungry body here walks slower).
+ * What each scenario loses is in docs/text-twin.md.
  */
 import type { Action } from "../../agent/actions.js";
 import type { ChatLine, Observation } from "../../agent/observation.js";
@@ -162,6 +163,8 @@ export class TextBody implements Body {
   pads: TextPad[] = [];
   /** What the agent faces: the target of its last action (whom it spoke to, the slot it filled). */
   facing?: Point;
+  /** How fast it walks, as a share of a walk's usual pace: below 1 when hungry (src/sim/hunger.ts). */
+  speed = 1;
   private inbox: ChatLine[] = [];
   private seen: string[] = [];
 
@@ -246,6 +249,8 @@ export class TextBody implements Body {
     return { x: target.x + ((this.pos.x - target.x) / d) * 1.5, z: target.z + ((this.pos.z - target.z) / d) * 1.5 };
   }
 
+  private walk(blocks: number): number { return walkMs(blocks, this.world.timing) / this.speed; }
+
   private other(name: string): TextBody {
     const o = this.world.body(name);
     if (!o) throw new Error(`${name} is not in this world`);
@@ -279,20 +284,20 @@ export class TextBody implements Body {
         const floor = w.floorAt?.(a);
         const to: Spot = floor === undefined ? { x: a.x, z: a.z } : { x: a.x, y: floor, z: a.z };
         const note = floor === undefined && Math.abs(a.y - (GROUND_Y + 1)) > 2 ? ` (the ground there is at y ${GROUND_Y + 1}, not ${a.y})` : "";
-        return { ms: walkMs(dist(this.pos, to), t), commit: () => { this.pos = to; return { ok: true, message: `you reached ${a.x} ${note ? GROUND_Y + 1 : floor ?? a.y} ${a.z}${note}` }; } };
+        return { ms: this.walk(dist(this.pos, to)), commit: () => { this.pos = to; return { ok: true, message: `you reached ${a.x} ${note ? GROUND_Y + 1 : floor ?? a.y} ${a.z}${note}` }; } };
       }
       case "go_to_player": {
         const o = this.other(a.player);
         if (dist(o.pos, this.pos) > SIGHT_BLOCKS) throw new Error(`${a.player} is not in sight`);
         const to = { ...this.beside(o.pos), y: o.pos.y };
-        return { ms: walkMs(dist(this.pos, to), t), commit: () => { this.pos = to; this.face(a.player); return { ok: true, message: `you are next to ${a.player}` }; } };
+        return { ms: this.walk(dist(this.pos, to)), commit: () => { this.pos = to; this.face(a.player); return { ok: true, message: `you are next to ${a.player}` }; } };
       }
       case "give": {
         const have = this.count(a.item);
         if (have < a.count) throw new Error(`you have only ${have} ${a.item}`);
         const o = this.other(a.player);
         const to = { ...this.beside(o.pos), y: o.pos.y };
-        return { ms: walkMs(dist(this.pos, to), t) + t.giveMs, commit: () => {
+        return { ms: this.walk(dist(this.pos, to)) + t.giveMs, commit: () => {
           this.pos = to;
           this.face(a.player);
           this.give(a.item, -a.count);
@@ -314,7 +319,7 @@ export class TextBody implements Body {
         let left = a.count;
         for (const tree of trees) { if (!left) break; const n = Math.min(left, tree.logs); take.push({ tree, n }); left -= n; }
         const got = a.count - left, last = take.at(-1)!.tree;
-        const ms = walkMs(Math.max(0, dist(this.pos, take[0].tree) - 2), t) + t.perLogMs * got + t.pickUpMs;
+        const ms = this.walk(Math.max(0, dist(this.pos, take[0].tree) - 2)) + t.perLogMs * got + t.pickUpMs;
         return { ms, commit: () => {
           for (const { tree, n } of take) {
             tree.logs -= n;

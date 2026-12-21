@@ -449,6 +449,12 @@ export function roomAt(b: PlacedSchematic, p: { x: number; y?: number; z: number
   return b.rooms.find((r) => r.boxes.some(([x1, y1, z1, x2, y2, z2]) => x >= x1 && x <= x2 && y >= y1 && y <= y2 && z >= z1 && z <= z2));
 }
 
+/** The name of the named room a point is in, among the schematic buildings; undefined outside any. */
+export function roomNameAt(buildings: readonly PlacedBuilding[], p: { x: number; y?: number; z: number } | undefined): string | undefined {
+  for (const b of buildings) if (p && b.kind === "schematic") { const r = roomAt(b, p); if (r?.name) return r.name; }
+  return undefined;
+}
+
 /** Solid within ROOF_BLOCKS above a body's head at a point of a schematic: under a roof, not under the sky. */
 function roofed(b: PlacedSchematic, p: { x: number; y: number; z: number }): boolean {
   const s = b.schematic, x = Math.floor(p.x) - b.x1, z = Math.floor(p.z) - b.z1, y0 = Math.floor(p.y) - (b.floorY - b.ground);

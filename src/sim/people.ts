@@ -19,7 +19,9 @@
  *   signs at the turns of the daily walks, a sidebar, a schedule panel, the passing bell and room labels;
  * - a team project (src/sim/project.ts): their team on the sidebar, its page in the book (`!project`), and
  *   `!give Ana` to hand their pieces to a teammate within reach; holding the finished item near the teacher
- *   finishes the team, as it does for an agent.
+ *   finishes the team, as it does for an agent;
+ * - hunger (src/sim/hunger.ts): their food bar over the hotbar, held by the plugin, and the meal at lunch in the
+ *   canteen ("Take a meal" in the book, or `!eat`), as an agent's eat.
  *
  * It reads the world as it happens (chat, positions), so later sources of a person's actions (a
  * long-lived host, a web page, voice) feed the same actions in.
@@ -28,11 +30,12 @@ import { Action, type ActionName } from "../agent/actions.js";
 import type { Bank } from "./economy.js";
 import type { InstitutionRules, Period } from "./institution.js";
 import type { Zone } from "../world/beacons.js";
-import { type Box, zoneFence } from "../world/buildings.js";
+import { type Box, roomNameAt, zoneFence } from "../world/buildings.js";
 import type { RunEvent, RunLog } from "./log.js";
 import { type KitPlaces, bellCommand, kitAnswers, parseHolding, parsePoll, periodCommand, periodTitle, roomTitle, setupCommands, stateCommand, titleCommand, trailCommand, unpackedCommand, whereWords } from "./kit.js";
 import { listed } from "./presentation.js";
 import type { ProjectRules } from "./project.js";
+import type { HungerRules } from "./hunger.js";
 import { readInventory } from "./humans.js";
 import type { ActionResult, PeopleSide } from "./run.js";
 
@@ -45,6 +48,7 @@ export type Command =
   | { kind: "give"; to: string; item?: string; count?: number }
   | { kind: "project" }
   | { kind: "say"; text: string }
+  | { kind: "eat" }
   | { kind: "usage"; message: string };
 
 const USAGE = { pay: "!pay <name> <amount>, e.g. !pay Ana 3", buy: "!buy <item>, e.g. !buy hint" };
@@ -72,6 +76,7 @@ export function parseCommand(text: string): Command | undefined {
         : { kind: "usage", message: "!give <name> [item] [count], e.g. !give Ana (your project pieces) or !give Ana cobblestone 3" };
     }
     case "project": return { kind: "project" };
+    case "eat": return { kind: "eat" };
     case "say": {
       const said = text.trim().slice(4).trim();
       return said ? { kind: "say", text: said } : { kind: "usage", message: "!say <text>, or just type it" };
@@ -133,6 +138,7 @@ export class PeopleRules implements PeopleSide {
   private bank?: Bank;
   private inst?: InstitutionRules;
   private project?: ProjectRules;
+  private hunger?: HungerRules;
   private timers: NodeJS.Timeout[] = [];
   private choosing?: { options: string[]; answers: Record<string, string> };
   /** Each person's last place outside any closed zone (or inside one they were in as it closed). */
@@ -162,10 +168,11 @@ export class PeopleRules implements PeopleSide {
 
   private isPerson = (n: string) => this.names.includes(n);
 
-  attach(bank: Bank | undefined, inst: InstitutionRules | undefined, project?: ProjectRules): void {
+  attach(bank: Bank | undefined, inst: InstitutionRules | undefined, project?: ProjectRules, hunger?: HungerRules): void {
     this.bank = bank;
     this.inst = inst;
     this.project = project;
+    this.hunger = hunger;
     this.o.log.listen((ev) => this.onEvent(ev));
   }
 
@@ -298,6 +305,7 @@ export class PeopleRules implements PeopleSide {
     if (c.kind === "money") return this.notify(name, this.bank ? `You have ${this.bank.balance(name)} ${this.bank.e.currency}.` : "There is no money in this run.");
     if (c.kind === "goto") return this.goTo(name, c.room);
     if (c.kind === "give") return this.give(name, c.to, c.item, c.count);
+    if (c.kind === "eat") return this.eat(name);
     if (c.kind === "project") {
       const page = this.project?.page(name, this.everyone()) ?? [];
       return this.tell(name, page.length ? `Your project: ${page.join(" · ")}` : "You are in no team project.");
@@ -395,6 +403,16 @@ export class PeopleRules implements PeopleSide {
     this.o.record(name, action, result);
     this.notify(name, `${result.ok ? "" : "No: "}${result.message[0].toUpperCase()}${result.message.slice(1)}.`);
   }
+
+  /** `!eat` ("Take a meal" in the book): the free meal, as an agent's eat (src/sim/hunger.ts). */
+  private eat(name: string): void {
+    const r: ActionResult = this.hunger ? this.hunger.eat(name, this.roomOf(this.position(name))) : { ok: false, message: "nobody gets hungry in this run" };
+    this.o.record(name, { action: "eat", item: "meal" }, r);
+    this.notify(name, `${r.ok ? "" : "No: "}${r.message[0].toUpperCase()}${r.message.slice(1)}.`);
+    if (this.kit) this.sidebar();
+  }
+
+  private roomOf(at: Pos | undefined): string | undefined { return roomNameAt(this.places?.buildings ?? [], at); }
 
   /** Everyone in the run, people first, as the project deals them. */
   private everyone(): string[] { return [...this.names, ...this.o.agentsAt().map((a) => a.name)]; }
@@ -506,6 +524,7 @@ export class PeopleRules implements PeopleSide {
         period: this.night ? "night" : this.inst?.period?.name ?? "-",
         ...(at ? { room: whereWords(this.places?.buildings ?? [], at) } : {}),
         ...(this.target(p) ? { target: this.target(p) } : {}),
+        ...(this.hunger?.canEat(p, this.roomOf(at)) ? { meal: true } : {}),
       });
       try { this.o.rcon(cmd); } catch { /* the server is busy for a moment */ }
       if (at && holding.includes(p)) this.trail(p, at);
@@ -582,6 +601,10 @@ export class PeopleRules implements PeopleSide {
         this.tellUnlessShown(p, `Project: ${this.project.page(p, this.everyone()).join(" · ")}. Give your pieces from the book (My project), or type !give <name>.`);
         if (this.kit) { this.notify(p, "Project: see My project in the book"); this.sidebar(); }
       }
+      return;
+    }
+    if (ev.type === "world" && ev.hunger === "drain" && this.hunger) {
+      for (const p of this.names) if (this.hunger.hungry(p)) this.notify(p, `You are hungry: you walk slowly. Eat at the ${this.hunger.room} at ${this.hunger.h.meal}.`);
       return;
     }
     if (ev.type === "world" && ev.project === "done") {

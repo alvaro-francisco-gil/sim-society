@@ -2,7 +2,8 @@
 
 **Priority:** high (Álvaro, 2026-12-21)
 **Gate:** none
-**Next:** step 1
+**Next:** Álvaro plays a campus day with hunger (the drumsticks, "Take a meal" in the book) and says whether it
+feels right; then this plan is retired. Steps 1 to 6 are built (PR #75).
 
 **Goal.** Students eat at lunch because they get hungry, and being hungry costs them something. Álvaro,
 2026-12-21: "make lunch matter, add hunger so they eat". In his run that day (Qwen, a test), only 16 of 27 lunch
@@ -32,3 +33,19 @@ the run drains it.
    canteen arrivals against 16 of 27 (run of 2026-12-21), meals taken, time spent hungry, and whether the project
    still finishes as often. Tests only: no record, no finding.
 6. **Docs.** `docs/playing-the-features.md` (the food bar, the meal), and the docs on institutions and the economy.
+
+## Check (step 5), 2026-12-21
+
+Qwen3-4B on this machine, campus-life, agents only (the baseline had Álvaro in team 1), vLLM shared with GPU
+capacity tests, so model calls were slow and the runs got fewer steps than the baseline's.
+
+| | baseline 20261220-233746 | after, run A (cut by a restart in project-3) | after, run B 20261221-093145 (budget ended in lunch-3) |
+|---|---|---|---|
+| canteen arrivals | 16/27 (3, 5, 8) | 17/18 (8, 9) | 18/27 (2, 9, 7) |
+| meals taken | none to take | 8, 8 | 1, 9, 5 (+8 snacks) |
+| minutes hungry per agent | - | - | 0.6 to 6, most about 5 |
+| project rounds done | 4 of 9 team-days | 6 in 2⅓ days | 3 of 9 team-days (none on day 1) |
+
+Run B's lunch-1: each agent got one step in 45 s (slow calls); five of them tried `eat` at once, outside the canteen.
+Agents understand the meal; day 1 they are only peckish, so the pull is from day 2 on.
+
