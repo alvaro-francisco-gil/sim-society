@@ -498,7 +498,27 @@ final class Hud implements Listener {
     display(at, Component.text(text, NamedTextColor.AQUA), Display.Billboard.FIXED, SIGN_SCALE, 200);
   }
 
-  private void display(Location at, Component text, Display.Billboard billboard, float scale, int backgroundAlpha) {
+  /** A blackboard's size: several lines over a crafting table, read from across a team room. */
+  static final float BOARD_SCALE = 0.55f;
+  /** Each team room's blackboard, by room. */
+  private final Map<String, UUID> blackboards = new HashMap<>();
+
+  /**
+   * A team room's blackboard (src/sim/project.ts, board): its quest, next step and that step's crafting grid in words,
+   * over the crafting table, shown to people only, dark green, left-aligned; written over when the engine sends it again.
+   */
+  void blackboard(String room, Location at, String text) {
+    Component c = Component.text(text, NamedTextColor.WHITE);
+    UUID id = blackboards.get(room);
+    if (id != null && Bukkit.getEntity(id) instanceof TextDisplay d) { d.text(c); return; }
+    TextDisplay d = display(at, c, Display.Billboard.VERTICAL, BOARD_SCALE, 220);
+    d.setBackgroundColor(Color.fromARGB(225, 24, 52, 36));
+    d.setAlignment(TextDisplay.TextAlignment.LEFT);
+    d.setLineWidth(320);
+    blackboards.put(room, d.getUniqueId());
+  }
+
+  private TextDisplay display(Location at, Component text, Display.Billboard billboard, float scale, int backgroundAlpha) {
     TextDisplay d = at.getWorld().spawn(at, TextDisplay.class, t -> {
       t.text(text);
       t.setBillboard(billboard);
@@ -512,6 +532,7 @@ final class Hud implements Listener {
     });
     labels.add(d.getUniqueId());
     for (Player p : people()) p.showEntity(kit, d);
+    return d;
   }
 
   /** A label left over from a run the server never saw end. */
@@ -551,5 +572,6 @@ final class Hud implements Listener {
       if (e != null) e.remove();
     }
     labels.clear();
+    blackboards.clear();
   }
 }

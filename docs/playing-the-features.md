@@ -20,7 +20,8 @@ It opens with a **presentation day**: Tomas leads everyone to each room of the d
 canteen, then the library with its shelf of recipe books; a minute each), and at each a title names it, its floor
 and what it is next to or above. Then a night, and day 1. A day is 7¼ minutes: class in classroom 1 (90 s, only the
 teacher speaks to everyone; 3 coins of wage), the **project** (120 s, below), lunch in the canteen (75 s), and a
-**free afternoon** (150 s) that is yours: read the next recipe on the library's shelf, keep working with your team,
+**free afternoon** (150 s) that is yours: read your quest's and the next quest's recipe and the field guide on the
+library's shelf, gather in the grounds, keep working with your team,
 talk with anyone anywhere, or rest in your dorm. The timetable suggests and closes nothing: every room is open all
 day, and the compass, trail, panels and bell are guides, not walls. What you miss is natural: class is where Tomas
 tells the next recipe, lunch is where the tray is.
@@ -45,7 +46,22 @@ the others bring, sometimes in several steps (logs into planks, planks into stic
 furnace beside the table). From quest 4 on only Tomas and the library's shelf know the recipe: the team learns it
 when Tomas tells one of you how it is made (naming what goes into it), or when one of you reads it on the shelf:
 in the library, the book's **Study at the shelf**, a right-click on a bookshelf or lectern, or `!study`. The whole
-team then sees it. Once the item is made, its maker walks up to Tomas (in classroom 1)
+team then sees it. A read gives your quest's recipe and the next one's (read ahead, the next is known the moment
+it is dealt) and the **field guide**: where the wood, the quarry and the pond are, around which spot. A read that
+teaches nothing new says "nothing new in the books for your team".
+
+**The grounds** (docs/institutions.md, "Gathering in the grounds"). Around the campus are a wood (east), a quarry
+(north) and a pond with sugar cane (west). In the project and the free afternoon you are in survival mode and can
+break their blocks by hand: each breaks at the first hit and drops its item (stone gives cobblestone, iron ore raw
+iron, coal ore coal). Nothing inside the campus breaks (the action bar says so), and you cannot place blocks. When
+your team no longer holds a piece (it got lost, or went into a wasted craft), My project says what is missing and
+what to gather; or **Start this quest over** (My project, or `!restart`) takes back what your team made from the
+pieces and hands them out again, once per quest each period.
+
+**The blackboard.** Over your team room's crafting table floats a dark-green board: your quest, the next step, and
+that step's crafting grid in letters (`[C][C][C]` over `[ ][S][ ]` twice, `C = cobblestone, S = stick`). Every recipe
+your team knows is unlocked in your own recipe book (the green book in the crafting table's screen): click it and
+the grid fills itself from what you hold. Once the item is made, its maker walks up to Tomas (in classroom 1)
 holding it, every member of the team gets 5 coins and the team's next quest is handed out at once. A quest goes
 on from one day to the next; the project period is the team's working time, but any time of day counts. Each new
 quest moves the pieces on: you hold the cobblestone of quest 1 and the recipe of quest 2 (you make it: the agents
@@ -249,8 +265,9 @@ the compass, the boss bar and titles come through Geyser. The Switch likely need
   when the run ends; they are put up and taken down with the buildings' code (`zoneFence`,
   docs/buildings.md), so a run killed outright is cleaned up by `pnpm sim unbuild <run>`.
 - **What your role may do.** Pay, buy, speak and whisper are checked as an agent's. In a period where
-  your role may neither mine nor place (the lecture, class), you are in adventure mode: you cannot break or
-  place blocks. Walking, crafting and the kit are not restricted.
+  your role may neither mine nor place (the lecture, class, lunch), you are in adventure mode: you cannot break or
+  place blocks. Where it may gather (campus-life's project and free afternoon), survival mode, but nothing inside a
+  building breaks and no block is placed. Walking, crafting and the kit are not restricted.
 - **Money.** You earn as an agent does (a wage, a test), are told when you earn or are paid, and agents
   can pay you.
 

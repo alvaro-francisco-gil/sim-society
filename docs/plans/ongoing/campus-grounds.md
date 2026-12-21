@@ -1,7 +1,9 @@
 # Campus grounds: gathering outside, and a library worth visiting
 
-**Status:** ready (Álvaro, 2026-12-21: "gather only outside the buildings, and make study more useful").
-**Next:** step 1. Steps 4 and 5 added from Álvaro's play, 2026-12-21 ("there should be a revert option", "an overlay explaining how to craft... in the blackboard of the class").
+**Status:** ongoing (Álvaro, 2026-12-21: "gather only outside the buildings, and make study more useful"). Steps 4
+and 5 added from Álvaro's play, 2026-12-21 ("there should be a revert option", "an overlay explaining how to craft...
+in the blackboard of the class").
+**Next:** steps 1–5 built (branch `campus-grounds`); step 6, the Qwen Minecraft run, then Álvaro plays it.
 
 While playing he could not break a block: students' actions have no `collect`/`place`, so people are put in adventure
 mode (`PeopleRules.applyMode`) and agents cannot gather either. He chose gathering outside the buildings only. And study

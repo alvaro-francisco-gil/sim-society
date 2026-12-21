@@ -78,6 +78,7 @@ public final class SimKit extends JavaPlugin {
   Hud hud;
   Menus menus;
   Food food;
+  Grounds grounds;
   Pack pack;
   /** The pack is served: people are asked to take it, and the panel is drawn for those who did. */
   boolean packServed;
@@ -100,6 +101,8 @@ public final class SimKit extends JavaPlugin {
         if (id != null) e.setPlayerProfile(Bukkit.createProfile(id, e.getName()));
       }
     }, this);
+    grounds = new Grounds();
+    getServer().getPluginManager().registerEvents(grounds, this);
     food = new Food(this);
     getServer().getPluginManager().registerEvents(food, this);
     getServer().getScheduler().runTaskTimer(this, food::tick, 1, 1);
@@ -198,6 +201,7 @@ public final class SimKit extends JavaPlugin {
           if (p != null) hud.join(p);
         }
         case "room" -> rooms.put(args[1], new Room(args[1], new Location(world(), d(args[2]) + 0.5, d(args[3]), d(args[4]) + 0.5), args[5]));
+        case "board" -> hud.blackboard(args[1], new Location(world(), d(args[2]), d(args[3]), d(args[4])), String.join(" ", Arrays.copyOfRange(args, 5, args.length)).replace("|", "\n"));
         case "label" -> hud.label(new Location(world(), d(args[1]), d(args[2]), d(args[3])), String.join(" ", Arrays.copyOfRange(args, 4, args.length)));
         case "shop" -> shop.put(args[1], Integer.parseInt(args[2]));
         case "currency" -> currency = rest;
@@ -245,6 +249,10 @@ public final class SimKit extends JavaPlugin {
           List<int[]> cells = new ArrayList<>();
           for (int i = 2; i < args.length; i++) cells.add(Arrays.stream(args[i].split(",")).mapToInt(Integer::parseInt).toArray());
           trails.put(args[1], cells);
+        }
+        case "grounds" -> {
+          sender.sendMessage(grounds.command(Arrays.copyOfRange(args, 1, args.length)));
+          return true;
         }
         case "food" -> {
           sender.sendMessage(food.command(args[1], Arrays.copyOfRange(args, 2, args.length)));

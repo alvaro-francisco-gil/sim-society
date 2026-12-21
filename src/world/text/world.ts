@@ -17,6 +17,8 @@ import { addressee, yawToward } from "../../analysis/look.js";
 import { type Hearing, heardMessage } from "../hearing.js";
 import { slotAlreadyHolds } from "../pad-rules.js";
 import { inputsFor, RECIPES, SMELT_SECONDS } from "../recipes.js";
+import type { Cell } from "../buildings.js";
+import { blocksFor, dropOf } from "../grounds.js";
 
 /** The plane's ground level: agents' feet are one above it, as on flat Minecraft ground. */
 export const GROUND_Y = 64;
@@ -95,6 +97,8 @@ export class TextWorld {
   readonly bodies: TextBody[] = [];
   readonly places: Place[] = [];
   grove?: TextGrove;
+  /** The grounds' blocks still standing, to collect (src/world/grounds.ts); a collected one is gone. */
+  deposits: Cell[] = [];
   /** Hearing by distance (the scenario's `hearing`); absent, a public message reaches everyone. The
    *  text plane has no walls, so wallsBlock changes nothing here. */
   hearing?: Hearing;
@@ -199,6 +203,8 @@ export class TextBody implements Body {
   observe(lastResult?: ActionResult): Observation {
     const w = this.world;
     const logs = w.grove?.logsWithin(this.pos, AROUND_BLOCKS) ?? 0;
+    const around: Record<string, number> = logs ? { oak_log: logs } : {};
+    for (const c of w.deposits) if (dist(c, this.pos) <= AROUND_BLOCKS) around[c.block] = (around[c.block] ?? 0) + 1;
     const nearbyPlayers = w.bodies.filter((b) => b !== this && dist(b.pos, this.pos) <= SIGHT_BLOCKS)
       .map((b) => ({ name: b.name, distance: dist(b.pos, this.pos) }))
       .sort((a, b) => a.distance - b.distance);
@@ -206,7 +212,7 @@ export class TextBody implements Body {
       t: w.now(),
       position: { x: this.pos.x, y: this.feet, z: this.pos.z },
       health: 20, food: this.bar, timeOfDay: 6000,
-      inventory: { ...this.inventory }, nearbyBlocks: logs ? { oak_log: logs } : {}, nearbyPlayers,
+      inventory: { ...this.inventory }, nearbyBlocks: around, nearbyPlayers,
       chat: this.inbox.splice(0), seen: this.seen.splice(0), lastResult,
       ...(this.worldStatus ? { world: this.worldStatus() } : {}),
       // Before its first action an agent faces north (yaw 0), as a Minecraft bot faces wherever it spawned.
@@ -250,6 +256,29 @@ export class TextBody implements Body {
     const o = this.world.body(name);
     if (!o) throw new Error(`${name} is not in this world`);
     return o;
+  }
+
+  /** collect in the grounds: the nearest of the blocks that give the item, each one's drop picked up, as Minecraft's collect. */
+  private gather(what: string, count: number): { ms: number; commit: () => ActionResult } {
+    const w = this.world, blocks = blocksFor(what);
+    const cells = w.deposits.filter((c) => blocks.includes(c.block) && dist(c, this.pos) <= COLLECT_BLOCKS)
+      .sort((p, q) => Math.round(dist(p, this.pos)) - Math.round(dist(q, this.pos)) || p.x - q.x || p.z - q.z || p.y - q.y).slice(0, count);
+    if (!cells.length) throw new Error(`no ${what} within ${COLLECT_BLOCKS} blocks`);
+    const ms = this.walk(Math.max(0, dist(this.pos, cells[0]) - 2)) + w.timing.perLogMs * cells.length + w.timing.pickUpMs;
+    return { ms, commit: () => {
+      const got: Record<string, number> = {};
+      for (const c of cells) {
+        w.deposits.splice(w.deposits.indexOf(c), 1);
+        got[dropOf(c.block)] = (got[dropOf(c.block)] ?? 0) + 1;
+        w.see(c, `a ${c.block} was broken near ${this.name}`, this.name);
+      }
+      for (const [item, n] of Object.entries(got)) this.give(item, n);
+      const last = cells.at(-1)!;
+      this.pos = { x: last.x, z: last.z + 1.5 };
+      this.facing = { x: last.x, z: last.z };
+      w.see(this.pos, `${this.name} picked up ${listItems(got)}`, this.name);
+      return { ok: true, message: `you collected ${listItems(got)}`, gathered: cells.map((c) => ({ block: c.block, x: c.x, y: c.y, z: c.z })) };
+    } };
   }
 
   private plan(a: Action): { ms: number; commit: () => ActionResult } {
@@ -302,6 +331,7 @@ export class TextBody implements Body {
         } };
       }
       case "collect": {
+        if (!(a.block === "oak_log" && w.grove)) return this.gather(a.block, a.count);
         const g = w.grove;
         // A trunk another agent is felling is theirs: take a free one first (the Minecraft body's claims).
         const now = w.clock.now();

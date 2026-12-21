@@ -3,12 +3,14 @@
  * observations during it places it in that period's room, and its arrival is the first such one, in seconds
  * from the period's start. People are left out. A check of the campus's wayfinding, not the judge; with hunger, the
  * meals handed out, the food eaten and the time each was hungry follow, and with a team project, how far each team climbed its quests.
+ * With grounds, what agents gathered and where, the shelf's reads and quests finished with a gathered piece.
  * Then each agent's turns: how many went to walking into rooms and to notes, and how many changed nothing (a walk already
  * under way or into the room one is in, a note already written: ActionResult.wasted); and every hit, with who noticed it.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { nameWords } from "../world/buildings.js";
+import { dropOf } from "../world/grounds.js";
 import type { RunEvent } from "./log.js";
 
 export interface PeriodArrivals { phase: string; room: string; agents: number; arrived: number; seconds: number[] }
@@ -128,6 +130,57 @@ export function turnLines(events: readonly RunEvent[]): string[] {
     ...[...per].map(([n, t]) => `${n.padEnd(12)}  ${t.all} actions, go_to_room ${t.room}, note ${t.note}, wasted ${wasted(t.wasted)}${wasted(t.wasted) ? ` (${words(t.wasted)})` : ""}`)];
 }
 
+/** Within this many blocks of a patch's middle, one has walked to it. */
+const AT_PATCH_BLOCKS = 16;
+
+/**
+ * With grounds (src/world/grounds.ts): the blocks agents gathered, by block and by patch, and how many stood on a
+ * building's footprint (none should); the shelf's reads that taught something and those that taught nothing; who read
+ * the field guide and then walked to a patch; restarts; and the quests a team finished with a gathered piece (a member
+ * gathered, between the quest's deal and its finish, an item the quest is made of).
+ */
+export function groundsLines(events: readonly RunEvent[], manifest: { scenario: { project?: { quests: { make: string; steps: { item: string }[]; pieces: { items?: Record<string, number> }[] }[] } } }): string[] {
+  const patches = (events.find((e) => e.type === "world" && Array.isArray(e.grounds))?.grounds ?? []) as { name: string; x: number; z: number }[];
+  if (!patches.length) return [];
+  const boxes = ((events.find((e) => e.type === "world" && Array.isArray(e.buildings))?.buildings ?? []) as { bounds: { x1: number; z1: number; x2: number; z2: number } }[]).map((b) => b.bounds);
+  const teams = ((events.find((e) => e.type === "world" && e.project === "teams")?.teams ?? []) as { name: string; members: string[] }[]);
+  const teamOf = (n: string) => teams.find((t) => t.members.includes(n))?.name;
+  const nearest = (p: { x: number; z: number }) => patches.map((q) => ({ q, d: Math.hypot(q.x - p.x, q.z - p.z) })).sort((a, b) => a.d - b.d)[0];
+  const byBlock: Record<string, number> = {}, byPatch: Record<string, number> = {};
+  let inside = 0, taught = 0, nothing = 0, restarts = 0;
+  const guided = new Map<string, number>(), walked = new Set<string>();
+  const quests = manifest.scenario.project?.quests ?? [];
+  const questItems = (k: number) => new Set([...(quests[k]?.pieces ?? []).flatMap((x) => Object.keys(x.items ?? {})), ...(quests[k]?.steps ?? []).map((st) => st.item)]);
+  const since = new Map<string, number>(), gathered: { team?: string; item: string; t: number }[] = [];
+  let withGathered = 0, done = 0;
+  for (const e of events) {
+    const t = Number(e.t);
+    if (e.type === "result" && !e.human && Array.isArray(e.gathered)) for (const c of e.gathered as { block: string; x: number; z: number }[]) {
+      byBlock[c.block] = (byBlock[c.block] ?? 0) + 1;
+      const n = nearest(c);
+      byPatch[n.d <= AT_PATCH_BLOCKS ? n.q.name : "elsewhere"] = (byPatch[n.d <= AT_PATCH_BLOCKS ? n.q.name : "elsewhere"] ?? 0) + 1;
+      if (boxes.some((b) => c.x >= b.x1 && c.x <= b.x2 && c.z >= b.z1 && c.z <= b.z2)) inside++;
+      gathered.push({ team: teamOf(String(e.agent)), item: dropOf(c.block), t });
+    } else if (e.type === "world" && e.project === "read") {
+      if ((e.taught as string[] | undefined)?.length) taught++; else nothing++;
+      if ((e.taught as string[] | undefined)?.includes("guide") && !guided.has(String(e.agent))) guided.set(String(e.agent), t);
+    } else if (e.type === "world" && e.project === "restart") restarts++;
+    else if (e.type === "world" && e.project === "deal") since.set(`${e.team}:${e.quest}`, t);
+    else if (e.type === "world" && e.project === "done") {
+      done++;
+      const from = since.get(`${e.team}:${e.quest}`) ?? 0, items = questItems(Number(e.quest) - 1);
+      if (gathered.some((g) => g.team === e.team && g.t >= from && items.has(g.item))) withGathered++;
+    } else if (e.type === "observation" && guided.has(String(e.agent)) && Number(e.t) > guided.get(String(e.agent))!) {
+      const p = (e.observation as { position?: { x: number; z: number } } | undefined)?.position;
+      if (p && nearest(p).d <= AT_PATCH_BLOCKS) walked.add(String(e.agent));
+    }
+  }
+  const words = (r: Record<string, number>) => Object.entries(r).map(([k, n]) => `${k} ${n}`).join(", ") || "none";
+  return ["", `gathered      ${Object.values(byBlock).reduce((a, b) => a + b, 0)} blocks by agents: ${words(byBlock)}; where: ${words(byPatch)}; on a building: ${inside}`,
+    `shelf         ${taught} reads taught something, ${nothing} nothing new; ${guided.size} read the field guide, ${walked.size} of them then walked to a patch`,
+    `quests        ${withGathered} of ${done} finished with a gathered piece; ${restarts} started over`];
+}
+
 /** Every hit (src/world/hits.ts): who hit whom, in which period, and who felt, saw or heard it. */
 export function hitLines(events: readonly RunEvent[]): string[] {
   let phase = "";
@@ -145,13 +198,15 @@ export function hitLines(events: readonly RunEvent[]): string[] {
 
 export function arrivalsReport(runDir: string): string {
   const events = readFileSync(join(runDir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as RunEvent);
-  const periods = arrivals(events, JSON.parse(readFileSync(join(runDir, "manifest.json"), "utf8")) as Manifest);
+  const manifest = JSON.parse(readFileSync(join(runDir, "manifest.json"), "utf8"));
+  const periods = arrivals(events, manifest as Manifest);
   return [
     ...periods.map((p) => `${p.phase.padEnd(12)} ${p.room.padEnd(14)} ${p.arrived}/${p.agents}  arrived at s: ${p.seconds.join(" ")}`),
     "",
     ...[...byRoom(periods)].map(([room, r]) => `${room.padEnd(14)} ${r.arrived}/${r.agents}`),
     ...hungerLines(events, runDir),
     ...questLines(events, runDir),
+    ...groundsLines(events, manifest),
     ...turnLines(events),
     ...hitLines(events),
   ].join("\n");

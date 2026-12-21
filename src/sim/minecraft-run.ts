@@ -19,11 +19,12 @@ import { briefs, padView, skillFor } from "./teach.js";
 import { HumanRecorder } from "./humans.js";
 import { PeopleRules } from "./people.js";
 import { needsFurnace } from "./project.js";
-import { type Sign, mergeSigns, roomTitle, signsAlong } from "./kit.js";
+import { type Sign, groundsCommands, kitAnswers, mergeSigns, roomTitle, signsAlong } from "./kit.js";
+import { groundsRecord, inBuilding, patchBoxes, placeGrounds } from "../world/grounds.js";
 import { tourStops } from "./presentation.js";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { diffusionBriefs, diffusionSetup, homes } from "./diffusion.js";
-import { type PlacedRoom, buildingRecord, namedRoomsOf, placeAll, planBoxes, planZones, standingSpot, worldZones } from "../world/buildings.js";
+import { type PlacedBuilding, type PlacedRoom, buildingRecord, namedRoomsOf, placeAll, planBoxes, planZones, standingSpot, worldZones } from "../world/buildings.js";
 import { forServer, putBack, raiseBoxes } from "../world/minecraft/buildings.js";
 import { routesFor } from "../world/minecraft/routes.js";
 import { watchHits } from "../world/minecraft/hits.js";
@@ -70,6 +71,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   let lost: Error | undefined, leaving = false, onLost = (_: Error) => {};
   const alive = () => { if (lost) throw lost; };
   let buildings: Awaited<ReturnType<typeof raise>> | undefined;
+  let grounds: Awaited<ReturnType<typeof raiseGrounds>> | undefined;
   const switchPeople = scenario.humans.filter(isBedrock);
   const dressed = new Set<string>();
   try {
@@ -112,18 +114,19 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     if (staged) log.event({ type: "setup", command: `staged snapshot ${o.snapshot}: agents rejoin where it left them` });
     const center = staged ? staged.center : await place(scenario, log);
     buildings = scenario.buildings ? await raise(scenario, center, bodies, log, version) : undefined;
+    grounds = scenario.grounds ? await raiseGrounds(scenario, center, bodies, buildings?.placed ?? [], log) : undefined;
     const routes = buildings && routesFor(buildings.placed, version, (line) => log.event({ type: "setup", command: "routes", output: line }));
     for (const b of bodies) b.routes = routes;
     const zones = center ? worldZones(scenario.zones, center, (x, z) => groundY(bodies[0].bot, x, z), buildings?.placed ?? []) : [];
     // A building's walls mark its zone, and rooms are within walls: the rest are fenced for people to see.
     if (people) await markZones(people, zones.filter((z) => !z.boxes && !buildings?.placed.some((b) => b.name === z.name)), bodies[0].bot, log);
+    const tables = scenario.project ? projectTables(scenario.project.rooms, needsFurnace(scenario.project), new Map([...namedRoomsOf(buildings?.placed ?? [])].map(([n, { room }]) => [n, room])), log) : undefined;
     if (people) {
       const placed = buildings?.placed ?? [];
       const rooms = new Map([...namedRoomsOf(placed)].map(([n, { room }]) => [n, room]));
       const signs = await waySigns(scenario, rooms, bodies[0], log);
-      people.setPlaces({ buildings: placed, homes: scenario.days?.homes ?? {}, rooms, signs });
+      people.setPlaces({ buildings: placed, homes: scenario.days?.homes ?? {}, rooms, signs, tables });
     }
-    if (scenario.project) projectTables(scenario.project.rooms, needsFurnace(scenario.project), new Map([...namedRoomsOf(buildings?.placed ?? [])].map(([n, { room }]) => [n, room])), log);
     const seasons = scenario.commons ? await startSeasons(scenario, center, bodies, log) : undefined;
     const phases = scenario.teach ? await teachPhases(scenario, center, bodies, log) : scenario.diffusion ? await diffusionPhases(scenario, center, bodies, log) : undefined;
     alive();
@@ -143,6 +146,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       dress: (name, outfit) => { for (const c of outfitCommands(name, outfit)) rcon(c); dressed.add(name); },
       zones,
       buildings: scenario.buildings?.describe ? buildings?.placed : undefined,
+      grounds: grounds?.placed,
       moveTo: async (name, p) => {
         const body = bodies.find((b) => b.name === name);
         body?.halt(); // a walk going on would take it back the way it came
@@ -151,7 +155,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
         for (let i = 0; body && i < 30 && body.bot.entity.position.distanceTo(new Vec3(p.x + 0.5, p.y, p.z + 0.5)) > 1; i++) await sleep(100);
       },
       hand: (name, give, take) => {
-        for (const item of take) rcon(`clear ${name} ${item}`);
+        for (const [item, n] of Object.entries(take)) rcon(Number.isFinite(n) ? `clear ${name} ${item} ${n}` : `clear ${name} ${item}`);
         for (const [item, n] of Object.entries(give)) rcon(`give ${name} ${item} ${n}`);
       },
       // The plugin keeps each food bar where it is but for eating and drains (peaceful would refill it); hungry, one walks slowly.
@@ -194,6 +198,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     for (const n of dressed) for (const c of outfitCommands(n)) try { rcon(c); } catch { /* gone */ }
     humans?.end();
     for (const b of bodies) b.quit();
+    grounds?.remove();
     buildings?.remove();
     if (switchPeople.length) closeGateway(log);
   }
@@ -257,7 +262,8 @@ async function waySigns(scenario: Scenario, rooms: Map<string, PlacedRoom>, eye:
  * floor two or three steps from where walks into the room end, away from its doors, on cells that are air. Inside
  * the building, so they go when the building is put back.
  */
-function projectTables(teamRooms: readonly string[], furnace: boolean, rooms: Map<string, PlacedRoom>, log: RunLog): void {
+function projectTables(teamRooms: readonly string[], furnace: boolean, rooms: Map<string, PlacedRoom>, log: RunLog): Map<string, { x: number; y: number; z: number }> {
+  const tables = new Map<string, { x: number; y: number; z: number }>();
   for (const name of teamRooms) {
     const room = rooms.get(name);
     if (!room) continue;
@@ -266,11 +272,15 @@ function projectTables(teamRooms: readonly string[], furnace: boolean, rooms: Ma
       let placed: string | undefined;
       while (spots.length && !placed) {
         const c = spots.shift()!;
-        if (/changed/i.test(rcon(`setblock ${c.x} ${c.y} ${c.z} ${block} keep`))) placed = `${c.x} ${c.y} ${c.z}`;
+        if (/changed/i.test(rcon(`setblock ${c.x} ${c.y} ${c.z} ${block} keep`))) {
+          placed = `${c.x} ${c.y} ${c.z}`;
+          if (block === "crafting_table") tables.set(name, c);
+        }
       }
       log.event({ type: "setup", command: `${block.replace("_", " ")} in ${name}`, output: placed ? `at ${placed}, the entry at ${e.x} ${e.y} ${e.z}` : "no free cell near the entry" });
     }
   }
+  return tables;
 }
 
 /** Where a team room's crafting table may stand, best first: its own floor cells 2 to 3 steps from the entry, none beside a door. */
@@ -352,6 +362,40 @@ async function raise(scenario: Scenario, center: { x: number; z: number } | unde
     if (extra > 0) log.event({ type: "setup", command: `clear ${body.name} ${item} ${extra}`, output: rcon(`clear ${body.name} ${item} ${extra}`) });
   }
   return { placed, records, remove };
+}
+
+/**
+ * The grounds (src/world/grounds.ts): their patches raised beside the campus like a building, undone with it (and by
+ * `pnpm mc:restore base`), their undo added to UNDO_FILE. The kit plugin then keeps every building whole, breaks a
+ * grounds block by hand at once with its drop, and refuses placing (Grounds.java); without the kit the run stops, as
+ * agents could gather nothing by hand. Every body is told where the buildings stand, so its collect leaves them be.
+ */
+async function raiseGrounds(scenario: Scenario, center: { x: number; z: number } | undefined, bodies: MinecraftBody[], buildings: readonly PlacedBuilding[], log: RunLog) {
+  if (!center) throw new Error("grounds need a placement centre: the scenario's spread");
+  const eye = bodies[0].bot;
+  const placed = placeGrounds(scenario.grounds, center, (x, z) => groundY(eye, x, z));
+  log.event({ type: "world", grounds: groundsRecord(placed) });
+  const { built, undo } = await raiseBoxes(placed.flatMap(patchBoxes), eye, rcon);
+  const file = join(log.dir, UNDO_FILE);
+  writeFileSync(file, [...undo, ...(existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : [])].join("\n") + "\n");
+  log.event({ type: "setup", command: `grounds ${placed.map((p) => p.name).join(", ")}`, output: `${built.length} fill commands; ${undo.length} to undo` });
+  for (const b of bodies) b.inBuilding = (p) => inBuilding(buildings, p);
+  let removed = false;
+  const remove = () => {
+    if (removed) return;
+    removed = true;
+    try { rcon("simkit grounds off"); } catch { /* the server is gone */ }
+    putBack(undo, rcon);
+    log.event({ type: "world", grounds: "removed", commands: undo.length });
+  };
+  let status: string;
+  try { status = rcon("simkit status"); } catch (e) { status = (e as Error).message; }
+  if (!kitAnswers(status)) { remove(); throw new Error(`the grounds need the student kit plugin (pnpm mc:up builds it): ${status}`); }
+  for (const c of groundsCommands(buildings)) {
+    const out = rcon(c);
+    if (out !== "ok") { remove(); throw new Error(`the student kit refused ${c}: ${out}`); }
+  }
+  return { placed, remove };
 }
 
 /**

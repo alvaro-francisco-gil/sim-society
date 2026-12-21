@@ -15,6 +15,7 @@ import { WOOL } from "../world/minecraft/pad.js";
 import { TEXT_TIMING, TextTiming } from "../world/text/timing.js";
 import { GROUND_Y, Point, TextBody, TextGrove, TextPad, TextWorld } from "../world/text/world.js";
 import { BeaconRecorder } from "./beacon-recorder.js";
+import { gatherable, groundsRecord, inBuilding, placeGrounds } from "../world/grounds.js";
 import { buildingRecord, placeAll, planZones, roomAt, standingSpot, worldZones } from "../world/buildings.js";
 import { Clock, VirtualClock } from "./clock.js";
 import { RunLog } from "./log.js";
@@ -91,6 +92,10 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
   for (const z of zones) world.addPlace(z.name, { x: (z.x1 + z.x2) / 2, z: (z.z1 + z.z2) / 2 });
   const beacons = scenario.beacons ? startBeacons(scenario, zones, bodies, log, o.seed, t0, clock) : undefined;
   if (scenario.buildings) log.event({ type: "world", buildings: buildings.map((b) => buildingRecord(b, false)) });
+  // The grounds, as in Minecraft: the same patches, their blocks kept as cells to collect, none on a building.
+  const grounds = placeGrounds(scenario.grounds, CENTER, () => GROUND_Y);
+  world.deposits = grounds.flatMap(gatherable).filter((c) => !inBuilding(buildings, c));
+  if (grounds.length) log.event({ type: "world", grounds: groundsRecord(grounds) });
   const schematics = buildings.filter((b) => b.kind === "schematic");
   if (schematics.length) {
     world.floorAt = (p) => schematics.map((b) => roomAt(b, p)).find((r) => r)?.y;
@@ -137,12 +142,12 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
     scenario, scenarioSha256: o.scenarioSha256, backend: o.backend, agentBackends: o.agentBackends, bodies, log, runId, seed: o.seed, t0,
     world: { kind: "text", timing, windowMs, places: world.places, ...(scenario.buildings ? { buildings: buildings.map((b) => buildingRecord(b, false)) } : {}) }, phases, clock, announce: (text) => world.announce(text),
     control, wrapBackend,
-    zones, buildings: scenario.buildings?.describe ? buildings : undefined,
+    zones, buildings: scenario.buildings?.describe ? buildings : undefined, grounds,
     moveTo: (name, p) => { const b = bodies.find((x) => x.name === name); if (b) b.pos = { x: p.x + 0.5, y: p.y, z: p.z + 0.5 }; },
     hand: (name, give, take) => {
       const b = bodies.find((x) => x.name === name);
       if (!b) return;
-      for (const item of take) b.give(item, -b.count(item));
+      for (const [item, n] of Object.entries(take)) b.give(item, -Math.min(n, b.count(item)));
       for (const [item, n] of Object.entries(give)) b.give(item, n);
     },
     foodBars: {

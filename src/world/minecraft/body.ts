@@ -9,6 +9,8 @@ import { solidBlocksOnLine } from "../beacons.js";
 import { type Hearing, heardMessage } from "../hearing.js";
 import { slotAlreadyHolds } from "../pad-rules.js";
 import { FUEL, RECIPES, SMELT_SECONDS } from "../recipes.js";
+import { blocksFor, dropOf } from "../grounds.js";
+import type { ActionResult } from "../../sim/run.js";
 import { groundY } from "./grove.js";
 import { Pad } from "./pad.js";
 import type { Routes } from "./routes.js";
@@ -26,12 +28,6 @@ export function isPartialRead(err: unknown): boolean {
   return !!e && (e.partialReadError === true || e.name === "PartialReadError" || /PartialReadError/.test(String(e.message)));
 }
 
-export interface ActionResult {
-  ok: boolean;
-  message: string;
-  /** For a public message under hearing by distance: the agents it reached. */
-  heard?: string[];
-}
 
 export interface ConnectOptions {
   username: string; host: string; port: number; version: string;
@@ -102,6 +98,8 @@ export class MinecraftBody {
   /** Hands items over at once (the server's clear and give) instead of tossing them: in a team room a toss was picked
    *  up by whoever stood nearest, the giver too, and a maker waited for pieces that never came (2026-12-20). */
   handOver?: (to: string, item: string, n: number) => void;
+  /** Whether a block stands on a building's footprint, where nothing is broken (src/world/grounds.ts); absent, nowhere. */
+  inBuilding?: (p: { x: number; z: number }) => boolean;
   /** Pads this body can lay blocks on with place_at; the nearest within reach is used. */
   pads: Pad[] = [];
   /** The building's walking routes (src/world/minecraft/routes.ts): a walk to a room's entry follows them. */
@@ -450,8 +448,9 @@ export class MinecraftBody {
         return { ok: true, message: `you are next to ${a.player}` };
       }
       case "collect": {
-        const type = this.mc.blocksByName[a.block];
-        if (!type) throw new Error(`there is no block called ${a.block}`);
+        // An item names the blocks that drop it (cobblestone: stone); a block names itself (src/world/grounds.ts).
+        const kinds = [...new Set([...(this.mc.blocksByName[a.block] ? [a.block] : []), ...blocksFor(a.block)])];
+        if (!kinds.length) throw new Error(`there is no block called ${a.block}`);
         // As a person fells a tree: within reach of the ground first (top logs cost a long climb
         // through leaves), then the nearest column to the end, bottom up, before the next one.
         const me = b.entity.position, feet = me.y;
@@ -461,15 +460,20 @@ export class MinecraftBody {
         // in this process, so the claims are shared.
         const col = (p: Vec3) => `${p.x},${p.z}`;
         const taken = (p: Vec3) => Number((claims.get(col(p)) ?? b.username) !== b.username);
-        const targets = this.scan((n) => n === a.block, 32, 12)
+        const found = this.scan((n) => kinds.includes(n), 32, 12);
+        // Nothing of a building is broken: walls, floors, furniture and roof stay (Álvaro, 2026-12-21).
+        const outside = found.filter((p) => !this.inBuilding?.(p));
+        if (found.length && !outside.length) throw new Error(`every ${a.block} within 32 blocks is part of a building, and nothing of a building is broken: gather in the grounds outside`);
+        const targets = outside
           .sort((p, q) => Number(p.y > feet + 3) - Number(q.y > feet + 3) || taken(p) - taken(q) || flat(p) - flat(q) || p.x - q.x || p.z - q.z || p.y - q.y)
           .slice(0, a.count)
           .map((p) => b.blockAt(p)).filter((x): x is NonNullable<typeof x> => !!x);
         if (!targets.length) throw new Error(`no ${a.block} within 32 blocks`);
+        const items = [...new Set(kinds.map(dropOf))], held = () => Object.fromEntries(items.map((i) => [i, this.count(i)]));
         const mine = [...new Set(targets.map((t) => col(t.position)))].filter((k) => !claims.has(k));
         for (const k of mine) claims.set(k, b.username);
         try {
-          const before = this.count(a.block), dug: Vec3[] = [];
+          const before = held(), dug: Vec3[] = [], broke: { block: string; x: number; y: number; z: number }[] = [];
           // Walk within reach, dig, then step to the drops. Not mineflayer-collectblock: it paths
           // onto each drop, and a drop under the rest of the trunk has no standing room, so its
           // search ran until the action timed out.
@@ -477,7 +481,7 @@ export class MinecraftBody {
             const block = b.blockAt(target.position);
             if (block?.name !== a.block) continue;
             if (!b.canDigBlock(block)) await this.walk(new goals.GoalNear(block.position.x, block.position.y, block.position.z, 2), 15_000);
-            if (b.canDigBlock(block)) { await b.dig(block, true); dug.push(block.position); }
+            if (b.canDigBlock(block)) { await b.dig(block, true); dug.push(block.position); broke.push({ block: block.name, x: block.position.x, y: block.position.y, z: block.position.z }); }
           }
           await new Promise((r) => setTimeout(r, 400)); // the drops land
           const drops = Object.values(b.entities)
@@ -486,8 +490,8 @@ export class MinecraftBody {
             .sort((p, q) => p.position.distanceTo(b.entity.position) - q.position.distanceTo(b.entity.position));
           for (const d of drops) if (d.isValid) await this.walk(new goals.GoalNear(d.position.x, d.position.y, d.position.z, 1), 3_000);
           await new Promise((r) => setTimeout(r, 300)); // the pickup arrives
-          const got = this.count(a.block) - before;
-          return { ok: got > 0, message: `you collected ${got} ${a.block}` };
+          const after = held(), got = items.map((i) => [i, after[i] - before[i]] as const).filter(([, n]) => n > 0);
+          return { ok: got.length > 0, message: `you collected ${got.length ? got.map(([i, n]) => `${n} ${i}`).join(" and ") : `0 ${a.block}`}`, gathered: broke };
         } finally { for (const k of mine) claims.delete(k); }
       }
       case "give": {
@@ -549,7 +553,8 @@ export class MinecraftBody {
       case "note":
         throw new Error("a notebook is kept by the runner, not the body");
       case "study":
-        throw new Error("the shelf of recipes is the runner's (src/sim/project.ts), not the body's");
+      case "restart_quest":
+        throw new Error("the team project is the runner's (src/sim/project.ts), not the body's");
       case "press": // the name tag records the press (src/world/beacons.ts reads it from the log)
         return { ok: true, message: "you pressed the button on your name tag" };
       case "pay":

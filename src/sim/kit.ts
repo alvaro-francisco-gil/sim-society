@@ -8,6 +8,7 @@
  */
 import type { Period } from "./institution.js";
 import { type PlacedBuilding, type PlacedRoom, roomAt, roomWords } from "../world/buildings.js";
+import { KIND_BLOCKS, dropOf } from "../world/grounds.js";
 
 type Pos = { x: number; y: number; z: number };
 
@@ -118,6 +119,8 @@ export interface KitPlaces {
   buildings: readonly PlacedBuilding[];
   homes: Record<string, string>;
   signs?: Sign[];
+  /** Each team room's crafting table, where its blackboard hangs (src/sim/project.ts, board). */
+  tables?: Map<string, Pos>;
 }
 
 /** A sign at a turn of the way to a room, facing whoever walks there: yaw as Minecraft's (0 faces south, +z). */
@@ -260,6 +263,24 @@ export function trailCommand(name: string, path: readonly Pos[]): string {
 
 /** Who holds the compass now, from `simkit holding`: `holding=Me,You`. */
 export const parseHolding = (out: string): string[] => /^holding=(.*)$/m.exec(out)?.[1].split(",").filter(Boolean) ?? [];
+
+/**
+ * The grounds' rules for the plugin (Grounds.java): each building's footprint, where no block breaks; the blocks that
+ * break at once by hand with their drop (src/world/grounds.ts); then on, which also stops any block being placed.
+ */
+export function groundsCommands(buildings: readonly { x1: number; z1: number; x2: number; z2: number }[]): string[] {
+  return [
+    "simkit grounds off",
+    ...buildings.map((b) => `simkit grounds building ${b.x1} ${b.z1} ${b.x2} ${b.z2}`),
+    ...Object.values(KIND_BLOCKS).flat().map((b) => `simkit grounds drop ${b} ${dropOf(b)}`),
+    "simkit grounds on",
+  ];
+}
+
+/** A team room's blackboard: the lines over its crafting table, for people only (Hud.java); `|` breaks a line. */
+export function boardCommand(room: string, table: Pos, lines: readonly string[]): string {
+  return `simkit board ${room} ${table.x + 0.5} ${table.y + 1.4} ${table.z + 0.5} ${lines.map((l) => l.replace(/\|/g, "/")).join("|")}`;
+}
 
 /** Is the plugin there? `simkit status` answers `people=...`; anything else means no kit. */
 export const kitAnswers = (statusOut: string): boolean => statusOut.startsWith("people=");

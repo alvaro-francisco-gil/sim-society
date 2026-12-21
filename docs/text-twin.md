@@ -57,6 +57,7 @@ What it leaves out is what D-embodiment measures. Per scenario:
 | hello-world | Chests, placing blocks freely, eating: `place`, `store`, `take`, `look_in_chest` and `eat` are refused ("not possible in the text world"). `craft` and `smelt` know the engine's recipes (src/world/recipes.ts: a team project's quests) and need no crafting table or furnace; a smelt takes 10 s an item |
 | beacons | Walls between people and rooms: the signal falls with distance only |
 | buildings | Walls, a roof and a door: the twin describes a building in the same words, but walking ignores it (docs/buildings.md) |
+| grounds | Blocks breaking in place and drops lying on the ground: a collect in the grounds takes the nearest blocks and their items at once, a sugar cane by the block, not the column (src/world/grounds.ts) |
 
 ## Scale
 

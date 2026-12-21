@@ -18,6 +18,7 @@ import { SEEN_BEFORE_CAP, Scenario, speakingMs } from "./scenario.js";
 import { SkillGrades } from "./skill-grades.js";
 import { InstitutionRules, type Outfit, timetablePhases } from "./institution.js";
 import { type Hand, ProjectRules } from "./project.js";
+import type { PlacedPatch } from "../world/grounds.js";
 import { SMELT_SECONDS } from "../world/recipes.js";
 import { type FoodBars, HungerRules, listFood } from "./hunger.js";
 import { FOOD_POINTS, FULL, foodIn } from "../world/food.js";
@@ -32,7 +33,9 @@ export interface ActionResult {
   /** For a public message under hearing by distance: the agents it reached. */
   heard?: string[];
   /** A turn that changed nothing (`pnpm sim arrivals` counts them): a walk already under way, a note already written. */
-  wasted?: "on the way" | "already there" | "already written";
+  wasted?: "on the way" | "already there" | "already written" | "nothing new";
+  /** A collect: each block broken and where (src/world/grounds.ts), so a run shows none was a building's. */
+  gathered?: { block: string; x: number; y: number; z: number }[];
 }
 
 /** What the runner needs from a world, per agent. Minecraft is one implementation. */
@@ -122,6 +125,8 @@ export interface RunOptions {
   moveTo?: (name: string, p: { x: number; y: number; z: number }) => void | Promise<void>;
   /** Hands items to an agent or a person and takes others back: a team project's pieces (src/sim/project.ts). */
   hand?: Hand;
+  /** The grounds' patches as placed (src/world/grounds.ts): where a team's missing piece is gathered, and the shelf's field guide. */
+  grounds?: PlacedPatch[];
   /** Dresses an agent or a person in their role's outfit (the institution's outfits), once every role is set. */
   dress?: (name: string, outfit: Outfit) => void;
   /** The food bars and food of the world: hunger (src/sim/hunger.ts). */
@@ -286,6 +291,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   // A team project: teams of the project's role, pieces dealt as its period starts, a reward when one is shown (src/sim/project.ts).
   if (s.project && !o.hand) throw new Error("this world cannot hand out a project's pieces");
   const project = s.project && inst ? new ProjectRules(s.project, log, o.hand!, (n) => inst.roleOf(n), () => clock.now() - o.t0) : undefined;
+  if (project) project.grounds = o.grounds ?? [];
   // People first: they are dealt into teams first, so each person is in a team of agents.
   const peopleFirst = [...people, ...o.bodies.map((b) => b.name)];
   // Hunger: every food bar drained as a period starts, filled by eating the meal handed out in its room (src/sim/hunger.ts).
@@ -568,6 +574,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
             ? await trade(a, action, obs, until)
             : action.action === "eat" && hunger ? await eat(a, action.item, obs.inventory, until)
             : action.action === "study" ? await study(a, until)
+            : action.action === "restart_quest" ? project?.restart(body.name) ?? { ok: false, message: "there is no team project here" }
             : action.action === "save_skill" ? await saveSkill(a, action, until)
               : action.action === "use_skill" ? await useSkill(a, action.name, until)
                 : await act(body, action, until);
