@@ -1,7 +1,7 @@
 # Campus grounds: gathering outside, and a library worth visiting
 
 **Status:** ready (Álvaro, 2026-12-21: "gather only outside the buildings, and make study more useful").
-**Next:** step 1.
+**Next:** step 1. Steps 4 and 5 added from Álvaro's play, 2026-12-21 ("there should be a revert option", "an overlay explaining how to craft... in the blackboard of the class").
 
 While playing he could not break a block: students' actions have no `collect`/`place`, so people are put in adventure
 mode (`PeopleRules.applyMode`) and agents cannot gather either. He chose gathering outside the buildings only. And study
@@ -25,6 +25,14 @@ already knows, so most of the 31 reads in run 20261221-114811 were wasted turns.
      which is the only place that says so; others learn it by being told or by walking;
    - quests 4–7 stay teacher-or-shelf only.
    A read that teaches nothing new is answered "nothing new in the books for your team" and counted as a wasted turn.
-4. **The check (tests only):** unit tests; a scripted text run; a Qwen Minecraft run. Report: blocks gathered by agents
+4. **Start the quest over.** A wasted craft (logs all turned into sticks) can block a team. Anyone on the team, person
+   (My project > "Start this quest over") or agent (`restart_quest`), takes back what the team made from the quest's
+   pieces and hands the dealt pieces out again as at the deal; logged as `project: "restart"`, at most once per quest
+   per period so it is not a loop. Gathered materials are not touched.
+5. **Seeing how to craft.** In each team's room a blackboard (a text display on a wall, people only) shows the team's
+   quest, the next step and that step's crafting grid as a 3 by 3 picture in words; and once the team knows a recipe,
+   the person's own Minecraft recipe book has it unlocked (`recipe give`), so a click fills the crafting grid. Agents
+   keep their Project line, which already says the next step.
+6. **The check (tests only):** unit tests; a scripted text run; a Qwen Minecraft run. Report: blocks gathered by agents
    and where (none inside a building), quests finished with a gathered piece, shelf reads that taught something vs
    nothing, field-guide reads followed by a walk to that material, quests per team against run 20261221-114811.
