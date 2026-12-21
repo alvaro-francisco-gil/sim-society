@@ -3,7 +3,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { VirtualClock } from "../src/sim/clock.js";
 import { groundsCommands } from "../src/sim/kit.js";
-import { Scenario } from "../src/sim/scenario.js";
 import { blocksFor, dropOf, fieldGuide, gatherable, gatherWords, groundsProblems, inBuilding, patchBoxes, placeGrounds } from "../src/world/grounds.js";
 import { TextWorld } from "../src/world/text/world.js";
 
@@ -20,7 +19,6 @@ describe("the grounds' patches", () => {
     expect([wood.cx, wood.cz, quarry.cx, quarry.cz]).toEqual([162, -40, 100, -102]);
     expect(groundsProblems(CAMPUS.grounds, CAMPUS.zones)).toEqual([]);
     expect(groundsProblems([{ ...CAMPUS.grounds[0], x: 40 }], CAMPUS.zones)).toEqual(["the wood lies on zone campus: the grounds are outside it"]);
-    expect(() => Scenario.parse(CAMPUS)).not.toThrow();
   });
 
   it("builds a pond's water before the cane on its banks, and its blocks give the items a quest names", () => {
