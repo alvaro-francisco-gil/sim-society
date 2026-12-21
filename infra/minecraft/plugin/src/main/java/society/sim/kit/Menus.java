@@ -323,14 +323,21 @@ final class Menus implements Listener {
       }
       return;
     }
-    // The kit stays with its person: not into a chest, not onto the ground.
-    if (kit.isPerson(p) && (kit.hud.kindOf(e.getCurrentItem()) != null || kit.hud.kindOf(e.getCursor()) != null)
-      && e.getView().getTopInventory().getType() != org.bukkit.event.inventory.InventoryType.CRAFTING) e.setCancelled(true);
+    // The kit stays with its person: not into a chest, not onto the ground, not into the crafting grid (where the
+    // inventory no longer holds it and the kit would hand out another).
+    if (!kit.isPerson(p)) return;
+    boolean kitItem = kit.hud.kindOf(e.getCurrentItem()) != null || kit.hud.kindOf(e.getCursor()) != null
+      || (e.getClick() == org.bukkit.event.inventory.ClickType.NUMBER_KEY
+          && kit.hud.kindOf(p.getInventory().getItem(e.getHotbarButton())) != null);
+    boolean ownInventory = e.getView().getTopInventory().getType() == org.bukkit.event.inventory.InventoryType.CRAFTING;
+    if (kitItem && (!ownInventory || e.getRawSlot() < e.getView().getTopInventory().getSize())) e.setCancelled(true);
   }
 
   @EventHandler
   public void onDrag(InventoryDragEvent e) {
     if (e.getView().getTopInventory().getHolder() instanceof Menu) e.setCancelled(true);
+    else if (kit.hud.kindOf(e.getOldCursor()) != null
+      && e.getRawSlots().stream().anyMatch(s -> s < e.getView().getTopInventory().getSize())) e.setCancelled(true);
   }
 
   @EventHandler

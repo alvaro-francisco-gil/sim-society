@@ -106,6 +106,7 @@ final class Hud implements Listener {
     meta.displayName(name.decoration(TextDecoration.ITALIC, false));
     meta.lore(lore.stream().map(c -> c.decoration(TextDecoration.ITALIC, false)).toList());
     meta.getPersistentDataContainer().set(kitKey, PersistentDataType.STRING, kind);
+    meta.setMaxStackSize(1);
     it.setItemMeta(meta);
     return it;
   }
@@ -116,16 +117,33 @@ final class Hud implements Listener {
     return it.getItemMeta().getPersistentDataContainer().get(kitKey, PersistentDataType.STRING);
   }
 
-  /** The book in the first hotbar slot and the compass in the second, unless the person has them already. */
+  /**
+   * The book in the first hotbar slot and the compass in the second, and never more than one of each: a kit item on the
+   * cursor or in the 2x2 crafting grid counts as held, and any extra copy in the inventory is taken away.
+   */
   private void handOut(Player p) {
-    boolean book = false, compass = false;
-    for (ItemStack it : p.getInventory().getContents()) {
-      String k = kindOf(it);
-      book |= "book".equals(k);
-      compass |= "compass".equals(k);
+    ItemStack[] contents = p.getInventory().getContents();
+    List<String> kinds = new ArrayList<>();
+    for (ItemStack it : contents) kinds.add(kindOf(it));
+    List<String> elsewhere = new ArrayList<>();
+    elsewhere.add(kindOf(p.getItemOnCursor()));
+    if (p.getOpenInventory().getTopInventory().getType() == org.bukkit.event.inventory.InventoryType.CRAFTING)
+      for (ItemStack it : p.getOpenInventory().getTopInventory().getContents()) elsewhere.add(kindOf(it));
+    for (int i : extras(kinds, elsewhere)) p.getInventory().setItem(i, null);
+    if (!kinds.contains("book") && !elsewhere.contains("book")) give(p, 0, book());
+    if (!kinds.contains("compass") && !elsewhere.contains("compass")) give(p, 1, compass());
+  }
+
+  /** Inventory slots holding a kit item already held once (earlier in the inventory, or on the cursor or crafting grid). */
+  static List<Integer> extras(List<String> inventory, List<String> elsewhere) {
+    Set<String> seen = new HashSet<>();
+    for (String k : elsewhere) if (k != null) seen.add(k);
+    List<Integer> out = new ArrayList<>();
+    for (int i = 0; i < inventory.size(); i++) {
+      String k = inventory.get(i);
+      if (k != null && !seen.add(k)) out.add(i);
     }
-    if (!book) give(p, 0, book());
-    if (!compass) give(p, 1, compass());
+    return out;
   }
 
   private void give(Player p, int slot, ItemStack it) {
