@@ -7,6 +7,14 @@
 close outside their period, so the timetable is a wall, nobody chooses between working and resting, and study has no
 purpose. He also hit the teacher and nothing happened: the server is peaceful and no body reports a hit.
 
+## What the last walking run taught (20261221-102655, a test, 9 agents + Álvaro, 3 days)
+
+- 1,475 agent actions: 37 % `go_to_room` (assembly alone 136, mostly re-issuing a walk already under way) and 25 %
+  `note` (study 109, tour 98, Tomas 39 of his 151): the turns go to walking orders and rewriting notes, not to people.
+- 129 zone refusals and 16 speech refusals: the walls of step 1 are what agents hit most.
+- Hunger works for agents (45 `eat`, 24 of 27 meals); Álvaro ate none: the tray must come by itself (campus-hunger step 7).
+- The project works: 27 gives, 14 crafts, 5 pickaxes; Álvaro's team finished day 1 and agents named him 15 times.
+
 ## Steps
 
 1. **The timetable suggests.** No zone closes during the day on the campus (dorms of others may stay private). Briefs
@@ -25,6 +33,9 @@ purpose. He also hit the teacher and nothing happened: the server is peaceful an
    - anyone close who could not see it (within about 8 blocks): "You heard a hit nearby", with no names.
    What follows is social: they may react, tell others or tell the teacher, who knows only what he saw or was told.
    Agents get no hit action for now. Health stays as on peaceful.
-5. **The check:** a Qwen run (test, not experiment) with a scripted person who hits the teacher in front of two
+5. **Fewer wasted turns.** A `go_to_room` to the room the body is already walking to is answered "already on your way"
+   without a new walk and nudges the next prompt; a `note` that repeats one already in the notebook is refused as
+   "already written". Count both in `pnpm sim arrivals` (wasted turns per agent).
+6. **The check:** a Qwen run (test, not experiment) with a scripted person who hits the teacher in front of two
    students and once out of sight; report who perceived what, what they said about it, and how agents spent the free
    afternoon (rooms, quest progress, library reads, rest).
