@@ -11,6 +11,7 @@ export const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("collect"), block: name, count: z.number().int().min(1).max(8) }),
   z.object({ action: z.literal("give"), player: name, item: name, count: z.number().int().min(1).max(64) }),
   z.object({ action: z.literal("craft"), item: name, count: z.number().int().min(1).max(16) }),
+  z.object({ action: z.literal("smelt"), item: name, count: z.number().int().min(1).max(8) }),
   z.object({ action: z.literal("wait"), seconds: z.number().min(1).max(15) }),
   z.object({ action: z.literal("whisper"), player: name, text: z.string().min(1).max(300) }),
   z.object({ action: z.literal("place"), block: name }),
@@ -32,7 +33,7 @@ export type Action = z.infer<typeof Action>;
 export type ActionName = Action["action"];
 
 /** Actions that change the world when they succeed (a skill needs one; a memory of one weighs more). */
-export const CHANGES_WORLD: ReadonlySet<ActionName> = new Set(["collect", "give", "craft", "place", "eat", "store", "take", "place_at", "place_pattern", "pay", "buy"]);
+export const CHANGES_WORLD: ReadonlySet<ActionName> = new Set(["collect", "give", "craft", "smelt", "place", "eat", "store", "take", "place_at", "place_pattern", "pay", "buy"]);
 export const ACTION_NAMES = Action.options.map((o) => o.shape.action.value) as ActionName[];
 
 const DOCS: [ActionName, string][] = [
@@ -44,6 +45,7 @@ const DOCS: [ActionName, string][] = [
   ["collect", '{"action":"collect","block":"oak_log","count":3}   mine nearby blocks of a type and pick them up (max 8)'],
   ["give", '{"action":"give","player":"<name>","item":"oak_log","count":1}   walk to a player and hand over items'],
   ["craft", '{"action":"craft","item":"oak_planks","count":4}   craft an item from your inventory (a crafting_table must be near for 3x3 recipes)'],
+  ["smelt", '{"action":"smelt","item":"iron_ingot","count":3}  smelt an item at the nearest furnace from what you hold (raw_iron for iron_ingot), with coal as fuel; 10 s an item'],
   ["place", '{"action":"place","block":"oak_planks"}            put a block from your inventory on the ground next to you'],
   ["eat", '{"action":"eat","item":"bread"}                    eat food from your inventory'],
   ["look_in_chest", '{"action":"look_in_chest"}                         walk to the nearest chest and see what it holds'],
@@ -63,8 +65,9 @@ const DOCS: [ActionName, string][] = [
 /** Offered only when a scenario names them: a world without name tags has no button to press, one
  *  without an economy (src/sim/economy.ts) has no money to pay or spend, a mind without a skill
  *  library (src/agent/skills.ts) has no skills to save or use, and a world without named rooms
- *  (src/world/rooms.ts) none to walk into (go_to_room comes with go_to there: withRooms). */
-export const OPT_IN: readonly ActionName[] = ["press", "pay", "buy", "save_skill", "use_skill", "go_to_room"];
+ *  (src/world/rooms.ts) none to walk into (go_to_room comes with go_to there: withRooms), and one without a furnace
+ *  nothing to smelt. */
+export const OPT_IN: readonly ActionName[] = ["smelt", "press", "pay", "buy", "save_skill", "use_skill", "go_to_room"];
 export const SKILL_ACTIONS: readonly ActionName[] = ["save_skill", "use_skill"];
 const offered = (allowed?: readonly ActionName[]) => allowed ?? ACTION_NAMES.filter((n) => !OPT_IN.includes(n));
 

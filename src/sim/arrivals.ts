@@ -2,7 +2,7 @@
  * Who reached each period's room (`pnpm sim arrivals <run>`): an agent counts for a period if any of its
  * observations during it places it in that period's room, and its arrival is the first such one, in seconds
  * from the period's start. People are left out. A check of the campus's wayfinding, not the judge; with hunger, the
- * meals taken and the time each was hungry follow.
+ * meals taken and the time each was hungry follow, and with a team project, how far each team climbed its quests.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -65,6 +65,31 @@ export function hungerLines(events: readonly RunEvent[], runDir: string): string
   ];
 }
 
+/**
+ * With a team project (src/sim/project.ts): each team's highest quest reached, and each quest it finished, in which
+ * period and how many seconds into it.
+ */
+export function questLines(events: readonly RunEvent[], runDir: string): string[] {
+  const path = join(runDir, "project.json");
+  if (!existsSync(path)) return [];
+  const pj = JSON.parse(readFileSync(path, "utf8")) as { quests?: unknown[]; teams: { name: string }[]; reached?: Record<string, number>; done: Record<string, number> };
+  const of = pj.quests?.length;
+  const done = new Map<string, string[]>();
+  let phase = "", start = 0;
+  for (const e of events) {
+    if (e.type === "phase" && typeof e.name === "string") { phase = e.name; start = Number(e.t); }
+    else if (e.type === "world" && e.project === "done") {
+      const team = String(e.team);
+      done.set(team, [...(done.get(team) ?? []), `${e.quest ?? (done.get(team)?.length ?? 0) + 1} ${phase} +${Math.round((Number(e.t) - start) / 1000)} s`]);
+    }
+  }
+  return ["", ...pj.teams.map((t) => {
+    const reached = pj.reached?.[t.name], n = pj.done[t.name] ?? 0;
+    const head = of && reached ? `${n >= of ? `all ${of} quests done` : `on quest ${reached} of ${of}`}, ${n} done` : `${n} done`;
+    return `${t.name.padEnd(12)}  ${head}${done.get(t.name)?.length ? `: ${done.get(t.name)!.join(", ")}` : ""}`;
+  })];
+}
+
 export function arrivalsReport(runDir: string): string {
   const events = readFileSync(join(runDir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as RunEvent);
   const periods = arrivals(events, JSON.parse(readFileSync(join(runDir, "manifest.json"), "utf8")) as Manifest);
@@ -73,5 +98,6 @@ export function arrivalsReport(runDir: string): string {
     "",
     ...[...byRoom(periods)].map(([room, r]) => `${room.padEnd(14)} ${r.arrived}/${r.agents}`),
     ...hungerLines(events, runDir),
+    ...questLines(events, runDir),
   ].join("\n");
 }

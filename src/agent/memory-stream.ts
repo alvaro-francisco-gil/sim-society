@@ -63,6 +63,7 @@ export function describeAction(a: Action): string {
     case "collect": return `I collected ${a.count} ${a.block}`;
     case "give": return `I gave ${a.count} ${a.item} to ${a.player}`;
     case "craft": return `I crafted ${a.count} ${a.item}`;
+    case "smelt": return `I smelted ${a.count} ${a.item}`;
     case "place": return `I placed ${a.block}`;
     case "place_at": return `I put ${a.block} in slot ${a.slot}`;
     case "place_pattern": return `I laid the pattern ${a.blocks.join(", ")}`;

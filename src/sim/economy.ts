@@ -28,7 +28,7 @@ export const EarnRule = z.discriminatedUnion("kind", [
   /** For a teacher: perSlot for every slot a student gained from pre- to post-test (losses count
    *  nothing), summed over the students. agents: the teachers paid (the task's teacher when absent). */
   z.object({ kind: z.literal("gain"), agents: names, perSlot: z.number().int().min(1) }),
-  /** For a team project done (src/sim/project.ts): amount to every member of the team, each round it finishes. */
+  /** For a team project done (src/sim/project.ts): amount to every member of the team, each quest it finishes. */
   z.object({ kind: z.literal("project"), agents: names, amount: z.number().int().min(1) }),
 ]);
 export type EarnRule = z.infer<typeof EarnRule>;
@@ -137,7 +137,7 @@ export class Bank {
     if (ev.type !== "world") return;
     if (ev.project === "done" && Array.isArray(ev.members)) {
       for (const r of this.e.earn) if (r.kind === "project")
-        for (const a of ev.members as string[]) if (this.applies(r, a)) this.credit(a, r.amount, `because ${ev.team} showed its ${String(ev.make ?? "work").replace(/_/g, " ")} to ${ev.to}`, { rule: "project", team: ev.team, round: ev.round });
+        for (const a of ev.members as string[]) if (this.applies(r, a)) this.credit(a, r.amount, `because ${ev.team} showed its ${String(ev.make ?? "work").replace(/_/g, " ")} to ${ev.to}`, { rule: "project", team: ev.team, quest: ev.quest });
       return;
     }
     if ((ev.teach === "setup" || ev.diffusion === "setup") && Array.isArray(ev.pattern)) {

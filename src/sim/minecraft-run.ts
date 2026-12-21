@@ -18,6 +18,7 @@ import { Pad, WOOL } from "../world/minecraft/pad.js";
 import { briefs, padView, skillFor } from "./teach.js";
 import { HumanRecorder } from "./humans.js";
 import { PeopleRules } from "./people.js";
+import { needsFurnace } from "./project.js";
 import { type Sign, mergeSigns, roomTitle, signsAlong } from "./kit.js";
 import { tourStops } from "./presentation.js";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -121,7 +122,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       const signs = await waySigns(scenario, rooms, bodies[0], log);
       people.setPlaces({ buildings: placed, homes: scenario.days?.homes ?? {}, rooms, signs });
     }
-    if (scenario.project) projectTables(scenario.project.rooms, new Map([...namedRoomsOf(buildings?.placed ?? [])].map(([n, { room }]) => [n, room])), log);
+    if (scenario.project) projectTables(scenario.project.rooms, needsFurnace(scenario.project), new Map([...namedRoomsOf(buildings?.placed ?? [])].map(([n, { room }]) => [n, room])), log);
     const seasons = scenario.commons ? await startSeasons(scenario, center, bodies, log) : undefined;
     const phases = scenario.teach ? await teachPhases(scenario, center, bodies, log) : scenario.diffusion ? await diffusionPhases(scenario, center, bodies, log) : undefined;
     alive();
@@ -234,21 +235,23 @@ async function waySigns(scenario: Scenario, rooms: Map<string, PlacedRoom>, eye:
 }
 
 /**
- * A crafting table in each team room of a project (src/sim/project.ts), on the floor two or three steps from where
- * walks into the room end, away from its doors, on a cell that is air. Inside the building, so it goes when the
- * building is put back.
+ * A crafting table in each team room of a project (src/sim/project.ts), and a furnace when a quest smelts, on the
+ * floor two or three steps from where walks into the room end, away from its doors, on cells that are air. Inside
+ * the building, so they go when the building is put back.
  */
-function projectTables(teamRooms: readonly string[], rooms: Map<string, PlacedRoom>, log: RunLog): void {
+function projectTables(teamRooms: readonly string[], furnace: boolean, rooms: Map<string, PlacedRoom>, log: RunLog): void {
   for (const name of teamRooms) {
     const room = rooms.get(name);
     if (!room) continue;
-    const e = room.entry;
-    let placed: string | undefined;
-    for (const c of tableSpots(room)) {
-      const out = rcon(`setblock ${c.x} ${c.y} ${c.z} crafting_table keep`);
-      if (/changed/i.test(out)) { placed = `${c.x} ${c.y} ${c.z}`; break; }
+    const e = room.entry, spots = tableSpots(room);
+    for (const block of furnace ? ["crafting_table", "furnace"] : ["crafting_table"]) {
+      let placed: string | undefined;
+      while (spots.length && !placed) {
+        const c = spots.shift()!;
+        if (/changed/i.test(rcon(`setblock ${c.x} ${c.y} ${c.z} ${block} keep`))) placed = `${c.x} ${c.y} ${c.z}`;
+      }
+      log.event({ type: "setup", command: `${block.replace("_", " ")} in ${name}`, output: placed ? `at ${placed}, the entry at ${e.x} ${e.y} ${e.z}` : "no free cell near the entry" });
     }
-    log.event({ type: "setup", command: `crafting table in ${name}`, output: placed ? `at ${placed}, the entry at ${e.x} ${e.y} ${e.z}` : "no free cell near the entry" });
   }
 }
 

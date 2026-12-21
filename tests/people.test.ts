@@ -6,6 +6,7 @@ import { Bank, Economy } from "../src/sim/economy.js";
 import { Institution, InstitutionRules } from "../src/sim/institution.js";
 import { RunLog, type RunEvent } from "../src/sim/log.js";
 import { PeopleRules, parseCommand, parsePos } from "../src/sim/people.js";
+import { Project, ProjectRules } from "../src/sim/project.js";
 import type { ActionResult } from "../src/sim/run.js";
 import { Scenario } from "../src/sim/scenario.js";
 import type { Box } from "../src/world/buildings.js";
@@ -102,6 +103,28 @@ describe("a person under the run's bank and rules", () => {
     expect(s.people.spoke("Me", { action: "say", text: "hello all" })).toMatchObject({ ok: false });
     expect(s.told().at(-1)).toMatch(/Not heard: only the teacher speaks to everyone/);
     expect(s.events().find((e) => e.kind === "refused")).toMatchObject({ agent: "Me", human: true, rule: "speech" });
+  });
+
+  it("talks to the whole team: a whisper to each teammate that is an agent, and one line for those the rules refuse", () => {
+    for (const [speech, heard] of [["flat", true], ["hierarchical", false]] as const) {
+      const s = setup({ speech });
+      const project = new ProjectRules(Project.parse({ period: "project", rooms: ["hall"], quests: [{ name: "a stone pickaxe", make: "stone_pickaxe", steps: [{ item: "stone_pickaxe", count: 1 }],
+        pieces: [{ name: "the cobblestone", items: { cobblestone: 3 } }, { name: "the sticks", items: { stick: 2 } }, { name: "the recipe", maker: true }] }] }),
+        s.log, () => {}, (n) => s.rules.roleOf(n));
+      project.form(["Me", "Tea", "Ana"]);
+      s.people.attach(s.bank, s.rules, project);
+      s.people.command("Me", "!team who has the sticks?");
+      expect(s.sent.filter((c) => c.startsWith("execute as"))).toEqual(heard ? ["execute as Me run msg Ana who has the sticks?"] : []);
+      if (!heard) {
+        expect(s.told().at(-1)).toMatch(/Not heard by: Ana \(a student/);
+        expect(s.events().find((e) => e.kind === "refused")).toMatchObject({ agent: "Me", human: true, rule: "speech" });
+        expect(s.records.at(-1)).toMatchObject({ name: "Me", action: { action: "whisper", player: "Ana" }, result: { ok: false } });
+      }
+    }
+    const lone = setup();
+    lone.people.command("Me", "!team hello");
+    expect(lone.sent.some((c) => c.startsWith("execute as"))).toBe(false);
+    expect(parseCommand("!team")).toMatchObject({ kind: "usage" });
   });
 
   it("is moved back out of a closed zone, but not out of one they were in as it closed", () => {

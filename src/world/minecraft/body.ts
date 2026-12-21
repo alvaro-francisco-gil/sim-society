@@ -8,6 +8,7 @@ import { addressee } from "../../analysis/look.js";
 import { solidBlocksOnLine } from "../beacons.js";
 import { type Hearing, heardMessage } from "../hearing.js";
 import { slotAlreadyHolds } from "../pad-rules.js";
+import { FUEL, RECIPES, SMELT_SECONDS } from "../recipes.js";
 import { groundY } from "./grove.js";
 import { Pad } from "./pad.js";
 import type { Routes } from "./routes.js";
@@ -86,6 +87,8 @@ export class MinecraftBody {
   private inbox: ChatLine[] = [];
   private seen: string[] = [];
   private walkMs = 20_000;
+  /** When the action now running must have answered by (ms since the epoch). */
+  private endsAt = 0;
   /** Why the last walk ended short of its goal, in the words an agent is told. */
   private walkEnd = "stopped";
   /** A walk out of time goes on (toward the next period's room once the bell rang): it reports, and the body keeps walking. */
@@ -254,6 +257,7 @@ export class MinecraftBody {
    *  keeps moving the body while the next action runs. */
   async execute(a: Action, timeoutMs = 60_000, o: { keepWalking?: boolean } = {}): Promise<ActionResult> {
     this.walkMs = Math.max(1000, timeoutMs - 3000); // a bounded walk ends, and reports, before the action times out
+    this.endsAt = Date.now() + this.walkMs;
     this.keepWalking = !!o.keepWalking;
     const running = this.run(a).catch((e: Error): ActionResult => ({ ok: false, message: e.message }));
     let timer: NodeJS.Timeout | undefined;
@@ -598,7 +602,43 @@ export class MinecraftBody {
         for (let i = 0; i < 20 && this.count(a.item) === before; i++) await new Promise((r) => setTimeout(r, 100));
         return { ok: true, message: `you crafted ${this.count(a.item) - before} ${a.item}` };
       }
+      case "smelt": return this.smelt(a.item, a.count);
     }
+  }
+
+  /**
+   * Smelts at the nearest furnace within TABLE_BLOCKS, walked to: takes out what is done, puts in up to `n` of the
+   * input with fuel enough, and waits by it until they are done or the action's time runs out; what is still in it
+   * waits for the next smelt, which takes it out.
+   */
+  private async smelt(item: string, n: number): Promise<ActionResult> {
+    const b = this.bot, r = RECIPES[item];
+    if (r?.at !== "furnace") throw new Error(`${item} is not made in a furnace (it makes ${Object.keys(RECIPES).filter((k) => RECIPES[k].at === "furnace").join(", ")})`);
+    const input = Object.keys(r.from)[0];
+    const at = this.scan((x) => x === "furnace", TABLE_BLOCKS, 2)[0];
+    if (!at) throw new Error(`there is no furnace within ${TABLE_BLOCKS} blocks`);
+    if (b.entity.position.distanceTo(at) > 3.5 && !(await this.walk(new goals.GoalNear(at.x, at.y, at.z, 2), this.walkMs)))
+      throw new Error("you could not get within reach of the furnace");
+    const f = await b.openFurnace(b.blockAt(at)!);
+    try {
+      await new Promise((res) => setTimeout(res, 300)); // the furnace's slots arrive just after it opens
+      const before = this.count(item);
+      const takeOut = async () => { if (f.outputItem()) await f.takeOutput(); };
+      await takeOut();
+      const put = Math.min(this.count(input), n);
+      if (put > 0) {
+        const fuel = Math.max(0, Math.ceil(put / FUEL.smelts) - (f.fuelItem()?.count ?? 0));
+        if (fuel > this.count(FUEL.item)) throw new Error(`smelting ${put} ${input} takes ${fuel} ${FUEL.item} as fuel, and you have ${this.count(FUEL.item)}`);
+        if (fuel > 0) await f.putFuel(this.mc.itemsByName[FUEL.item].id, null, fuel);
+        await f.putInput(this.mc.itemsByName[input].id, null, put);
+      } else if (!f.inputItem() && this.count(item) === before) throw new Error(`you have no ${input} to smelt, and the furnace holds none`);
+      const until = Math.min(this.endsAt, Date.now() + ((f.inputItem()?.count ?? 0) * SMELT_SECONDS + 2) * 1000);
+      while (Date.now() < until && (f.inputItem() || f.outputItem())) { await takeOut(); await new Promise((res) => setTimeout(res, 500)); }
+      await takeOut();
+      for (let i = 0; i < 10 && this.count(item) === before && !f.inputItem(); i++) await new Promise((res) => setTimeout(res, 100));
+      const made = this.count(item) - before, left = f.inputItem()?.count ?? 0;
+      return { ok: true, message: `you smelted ${made} ${item}${left ? `; ${left} ${input} still in the furnace: smelt again later to take it out` : ""}` };
+    } finally { f.close(); }
   }
 
   /**

@@ -63,10 +63,11 @@ final class Chat implements Listener {
   }
 
   /** What happens to a person's chat line: it goes to everyone, as a whisper to whom they talk to, or is held back. */
-  enum Route { PUBLIC, WHISPER, HELD }
+  enum Route { PUBLIC, WHISPER, TEAM, HELD }
 
   static Route route(String text, String talkingTo, boolean mayAddressAll) {
     if (text.startsWith("!")) return Route.PUBLIC; // a command, for the engine (src/sim/people.ts)
+    if (SimKit.TEAM.equals(talkingTo)) return Route.TEAM;
     if (talkingTo != null) return Route.WHISPER;
     return mayAddressAll ? Route.PUBLIC : Route.HELD;
   }
@@ -85,7 +86,26 @@ final class Chat implements Listener {
     if (r == Route.PUBLIC) return;
     e.setCancelled(true);
     if (r == Route.HELD) { kit.outbox.add(p.getName() + " !say " + text); return; }
+    if (r == Route.TEAM) { Bukkit.getScheduler().runTask(kit, () -> toTeam(p, text)); return; }
     Bukkit.getScheduler().runTask(kit, () -> whisperTo(p, to, text));
+  }
+
+  /** A team line as its reader sees it, or (from = null) as the person who sent it sees it. */
+  static Component team(String from, String text) {
+    return Component.text("[Team] " + (from == null ? "you" : from) + ": " + text, NamedTextColor.GREEN);
+  }
+
+  /**
+   * A line to one's whole team: teammates who are people read it here; the engine whispers it to each teammate that is
+   * an agent, through the rules as any whisper (`!team`, src/sim/people.ts), and says who did not hear it.
+   */
+  private void toTeam(Player p, String text) {
+    p.sendMessage(team(null, text));
+    for (String m : kit.state(p.getName()).mates) {
+      Player o = Bukkit.getPlayerExact(m);
+      if (o != null && kit.isPerson(o)) o.sendMessage(team(p.getName(), text));
+    }
+    kit.outbox.add(p.getName() + " !team " + text);
   }
 
   /** A whisper from a person: to another person, coloured for both; to an agent, the server's /msg, as typed. */

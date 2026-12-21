@@ -39,6 +39,24 @@ class ChatTest {
   }
 
   @Test
+  void routesALineByWhomThePersonTalksTo() {
+    assertEquals(Chat.Route.PUBLIC, Chat.route("hi", null, true));
+    assertEquals(Chat.Route.HELD, Chat.route("hi", null, false), "a public line the rules refuse is held back");
+    assertEquals(Chat.Route.WHISPER, Chat.route("hi", "Ana", false));
+    assertEquals(Chat.Route.TEAM, Chat.route("hi", SimKit.TEAM, false), "to the team, even when a public line would not be heard");
+    assertEquals(Chat.Route.PUBLIC, Chat.route("!money", SimKit.TEAM, true), "a command still goes to the engine");
+    assertEquals("my team", SimKit.talkWords(SimKit.TEAM));
+    assertEquals("Ana", SimKit.talkWords("Ana"));
+  }
+
+  @Test
+  void showsATeamLineInTheTeamGreen() {
+    assertEquals("[Team] you: on my way", plain(Chat.team(null, "on my way")));
+    assertEquals("[Team] POWERVARO: on my way", plain(Chat.team("POWERVARO", "on my way")));
+    assertEquals(NamedTextColor.GREEN, Chat.team(null, "x").color());
+  }
+
+  @Test
   void namesTheLeadOverTheirHead() {
     assertEquals("Prof.", Chat.nameTag("teacher"));
     assertEquals("Mayor", Chat.nameTag("mayor"));
