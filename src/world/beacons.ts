@@ -54,10 +54,15 @@ export interface Zone {
 
 /** Whether a point is in a zone, by the block it is in. A height range or boxes need its y; without one it is not in boxes, and a range does not bind. */
 export function zoneContains(z: Zone, p: { x: number; y?: number; z: number }): boolean {
-  const x = Math.floor(p.x), zz = Math.floor(p.z), y = p.y === undefined ? undefined : Math.floor(p.y);
-  if (z.boxes) return y !== undefined && z.boxes.some(([x1, y1, z1, x2, y2, z2]) => x >= x1 && x <= x2 && y >= y1 && y <= y2 && zz >= z1 && zz <= z2);
-  if (x < Math.min(z.x1, z.x2) || x > Math.max(z.x1, z.x2) || zz < Math.min(z.z1, z.z2) || zz > Math.max(z.z1, z.z2)) return false;
-  return y === undefined || ((z.y1 === undefined || y >= z.y1) && (z.y2 === undefined || y <= z.y2));
+  return zoneNear(z, p, 0);
+}
+
+/** Whether a point is in a zone or within `margin` blocks of it (each way, height too), by the block it is in. */
+export function zoneNear(z: Zone, p: { x: number; y?: number; z: number }, margin: number): boolean {
+  const x = Math.floor(p.x), zz = Math.floor(p.z), y = p.y === undefined ? undefined : Math.floor(p.y), m = margin;
+  if (z.boxes) return y !== undefined && z.boxes.some(([x1, y1, z1, x2, y2, z2]) => x >= x1 - m && x <= x2 + m && y >= y1 - m && y <= y2 + m && zz >= z1 - m && zz <= z2 + m);
+  if (x < Math.min(z.x1, z.x2) - m || x > Math.max(z.x1, z.x2) + m || zz < Math.min(z.z1, z.z2) - m || zz > Math.max(z.z1, z.z2) + m) return false;
+  return y === undefined || ((z.y1 === undefined || y >= z.y1 - m) && (z.y2 === undefined || y <= z.y2 + m));
 }
 
 export interface ContactRecord { t: number; observer: string; observerId: number; observed: string; observedId: number; kind: "person" | "room"; rssi: number }

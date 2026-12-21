@@ -222,17 +222,23 @@ export class InstitutionRules {
     return `now ${where(p)}, ${left} s left${next ? `; next: ${where(next)}` : ""}`;
   }
 
-  private closedAt(p: { x: number; y?: number; z: number }): Zone | undefined {
+  /** The zones closed now: open in neither this period nor, once the bell rang, the next. */
+  closedZones(): Zone[] {
     const now = this.period?.open, then = this.next ? this.next.open : [];
-    if (!now || !then) return undefined;
+    if (!now || !then) return [];
     const open = [...now, ...then];
-    return this.zones.find((z) => !open.includes(z.name) && zoneContains(z, p));
+    return this.zones.filter((z) => !open.includes(z.name));
   }
 
-  /** Why a place may not be entered now, or undefined when it is open. */
-  zoneRefusal(p: { x: number; y?: number; z: number }): Refusal | undefined {
-    const closed = this.closedAt(p);
-    return closed && { rule: "zone", message: `${closed.name} is closed now${this.period ? ` (${this.period.name})` : ""}; you cannot go in` };
+  /** Why a place may not be entered now, or undefined when it is open. except: closed zones this one may still be in (one they stand in). */
+  zoneRefusal(p: { x: number; y?: number; z: number }, except: readonly string[] = []): Refusal | undefined {
+    const closed = this.closedZones().find((z) => !except.includes(z.name) && zoneContains(z, p));
+    return closed && this.closedRefusal(closed);
+  }
+
+  /** The refusal of walking into a closed zone. */
+  closedRefusal(z: Zone): Refusal {
+    return { rule: "zone", message: `${z.name} is closed now${this.period ? ` (${this.period.name})` : ""}; you cannot go in` };
   }
 
   /** Why an action is refused, or undefined when the rules allow it. where: an agent's position. */
@@ -258,7 +264,9 @@ export class InstitutionRules {
     }
     const dest = a.action === "go_to" ? { x: a.x, y: a.y, z: a.z } : a.action === "go_to_room" ? this.roomEntry?.(a.room)
       : a.action === "go_to_player" || a.action === "give" ? where(a.player) : undefined;
-    return dest && this.zoneRefusal(dest);
+    // Inside a closed zone, moving within it or out is never refused: only walking in from outside is.
+    const from = dest && where(agent);
+    return dest && this.zoneRefusal(dest, from ? this.zones.filter((z) => zoneContains(z, from)).map((z) => z.name) : []);
   }
 
   /** Logs a refusal and counts it. */

@@ -72,7 +72,11 @@ describe("institution rules", () => {
     r.startPeriod(r.inst.timetable[0]);
     expect(r.check("Ana", inHall, nowhere)).toMatchObject({ rule: "zone", message: "hall is closed now (night); you cannot go in" });
     expect(r.check("Ana", { action: "go_to", x: 0, y: 64, z: 0 }, nowhere)).toBeUndefined();
-    expect(r.check("Ana", { action: "go_to_player", player: "Bob" }, () => ({ x: 22, z: 28 }))).toMatchObject({ rule: "zone" });
+    expect(r.check("Ana", { action: "go_to_player", player: "Bob" }, (n) => (n === "Bob" ? { x: 22, z: 28 } : undefined))).toMatchObject({ rule: "zone" });
+    // Inside the hall as it closed: walking within it or out is never refused.
+    const inside = () => ({ x: 25, y: 64, z: 25 });
+    expect(r.check("Ana", { action: "go_to", x: 21, y: 64, z: 29 }, inside)).toBeUndefined();
+    expect(r.check("Ana", { action: "go_to", x: 0, y: 64, z: 0 }, inside)).toBeUndefined();
     expect(r.announcement(r.inst.timetable[0])).toBe("Now: night, for 10 seconds. Every place is closed. Anyone may speak to anyone.");
     r.startPeriod(r.inst.timetable[1]);
     expect(r.check("Ana", inHall, nowhere)).toBeUndefined();

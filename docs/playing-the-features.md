@@ -216,7 +216,11 @@ the compass, the boss bar and titles come through Geyser. The Switch likely need
   red, yard lime; the order is the scenario's). `!help` repeats it with the periods each zone is open in,
   so you know when its fence means closed: `hall (red corners, open in lecture), yard (lime corners, open
   in market)` (Álvaro, 2026-12-09). Walk into a closed zone and you are moved back to where you stood a
-  second before. If you were inside when it closed, you may stay, as an agent may. The fences come down
+  second before. If you were in it, or within 3 blocks of it, when it closed, you may stay and walk out (a
+  room's cells leave gaps, such as a raised back row), and you are told once where to head. Pushed back 3
+  times within 10 seconds, or with nowhere allowed to go back to, you are moved to the period's room
+  instead and the run logs a `zone_pinned` warning (`src/sim/zone-guard.ts`; Álvaro was pinned on a
+  classroom's back row at lunch, 2026-12-21). The fences come down
   when the run ends; they are put up and taken down with the buildings' code (`zoneFence`,
   docs/buildings.md), so a run killed outright is cleaned up by `pnpm sim unbuild <run>`.
 - **What your role may do.** Pay, buy, speak and whisper are checked as an agent's. In a period where
