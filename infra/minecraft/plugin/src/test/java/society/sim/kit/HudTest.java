@@ -21,4 +21,17 @@ class HudTest {
   void oneOfEachIsNoExtra() {
     assertEquals(List.of(), Hud.extras(Arrays.asList("book", "compass", null), Arrays.asList((String) null)));
   }
+
+  @Test
+  void aPeriodWithNoRoomShowsNoRoom() {
+    assertEquals("", Hud.roomWords(null, null));
+  }
+
+  @Test
+  void theRoomColumnStartsPastTheLongestPeriodName() {
+    List<String[]> rows = List.of(new String[] {"Class", "Classroom 1"}, new String[] {"Free afternoon", ""});
+    int col = Hud.roomColumn(rows);
+    org.junit.jupiter.api.Assertions.assertTrue(col > 8 + Panel.width("Free afternoon"));
+    assertEquals(62, Hud.roomColumn(List.<String[]>of(new String[] {"Class", "Classroom 1"})));
+  }
 }
