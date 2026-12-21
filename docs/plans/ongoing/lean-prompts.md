@@ -2,7 +2,7 @@
 
 **Status:** ongoing (Álvaro, 2026-12-21: "keep iterating this experiment until we understand how to make the best use
 of the model tokens and also we make it easier for humans ... feel free to keep running experiments").
-**Next:** step 2, the text-twin check (step 1, `mind.history`, is built).
+**Next:** step 2's Qwen Minecraft run; the text-twin check is done (below, `history-grid.json`).
 
 ## Where the tokens go
 
@@ -29,6 +29,19 @@ remembering fewer steps costs (Qwen, text twin, seeds 0 and 1, 2026-12-21):
 One remembered step halves a call and lost nothing on two seeds: quests as many, every arrival made. Shorter calls
 answer sooner, so the same three days hold a third more turns. memorySteps 3 sat between and looked worst, within
 two seeds' noise.
+
+`mind.history` whole against changes (`history-grid.json`, memorySteps 8, Qwen3-4B-AWQ, text twin, seeds 0 and 1,
+2026-12-21, PR #96; the two "whole" runs shared vLLM with the memory-grid probe for most of their time):
+
+| history | Input tokens a call | Input tokens a run | Calls a run | Quests done (3 teams) | Gathered | Wasted turns | Meals handed of 27 | Class arrivals of 27 |
+|---|---|---|---|---|---|---|---|---|
+| whole | 3,998 / 4,006 | 13.4 M / 13.5 M | 3,360 / 3,358 | 15 (6, 6, 3) / 19 (7, 5, 7) | 306 / 165 | 14% / 15% | 23 / 26 | 24 / 25 |
+| changes | 3,123 / 3,366 | 9.8 M / 9.8 M | 3,140 / 2,909 | 21 (7, 7, 7) / 21 (7, 7, 7) | 169 / 165 | 12% / 12% | 25 / 25 | 27 / 26 |
+
+Changes cut a call by about a fifth (16-22%) and a run by 27%, and lost nothing on two seeds: every team finished
+all seven quests, arrivals and meals as many or more, fewer wasted turns. The prompt still fills toward
+`promptChars`, now with more of the eight remembered steps in it. For this model on campus-life, `"changes"` is the
+working default; `"whole"` stays a setting, chosen again when the model changes.
 
 ## How to read this plan
 
