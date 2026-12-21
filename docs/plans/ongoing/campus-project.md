@@ -2,7 +2,7 @@
 
 **Priority:** high (Álvaro, 2026-12-20)
 **Gate:** none
-**Next:** Álvaro plays a campus run as POWERVARO; then get Qwen makers to their team room before they craft (2 of 6 rounds done in the last Qwen test)
+**Next:** step 8, a ladder of quests (Álvaro, 2026-12-21)
 
 **Goal.** On the campus, students talk to each other and to a person playing among them, because the work needs
 it. Álvaro, 2026-12-20, playing a campus run: "it would be nice to force a bit the collaboration between
@@ -73,3 +73,16 @@ Student lines that name or whisper to someone, from the logs (the judge is uncha
 
 The plugin changed (team line, My project, labels): the server's plugin mount must point at a jar built from main
 (`pnpm mc:up` from the main checkout rebuilds it).
+8. **A ladder of quests** (Álvaro, 2026-12-21: "I would prefer that there are more than [one] ... so we don't stop
+   at the first quest but see how far they can progress ... each quest should be more complex"). The project
+   becomes a list of quests, each harder than the last, and a team climbs it at its own pace: when a team shows
+   its result to the teacher, its next quest's pieces are dealt to it at once, not the next day. Harder means more
+   pieces than members (pieces held twice, or fetched), crafts in two or more steps where one result feeds the next
+   (planks → sticks → a tool; cobblestone → furnace → smelting), and know-how only the teacher has, so the team must
+   ask him. Six to eight quests, from the stone pickaxe up to something no team is expected to finish in three
+   days, all made from items the campus can hand out and the crafting tables and furnaces it has. The teacher
+   knows every quest's recipe and teaches the one most teams are on. Each team's highest quest is logged
+   (`project.json`) and shown in its page, on the person's profile ("Quest 3 of 8") and by `pnpm sim arrivals`.
+   Check: a scripted day where teams climb several quests; a Qwen day: how far each team gets, against one quest per
+   day before.
+

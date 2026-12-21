@@ -2,8 +2,7 @@
 
 **Priority:** high (Álvaro, 2026-12-21)
 **Gate:** none
-**Next:** Álvaro plays a campus day with hunger (the drumsticks, "Take a meal" in the book) and says whether it
-feels right; then this plan is retired. Steps 1 to 6 are built (PR #75).
+**Next:** step 7, eating as Minecraft eats (Álvaro, 2026-12-21)
 
 **Goal.** Students eat at lunch because they get hungry, and being hungry costs them something. Álvaro,
 2026-12-21: "make lunch matter, add hunger so they eat". In his run that day (Qwen, a test), only 16 of 27 lunch
@@ -48,4 +47,13 @@ capacity tests, so model calls were slow and the runs got fewer steps than the b
 
 Run B's lunch-1: each agent got one step in 45 s (slow calls); five of them tried `eat` at once, outside the canteen.
 Agents understand the meal; day 1 they are only peckish, so the pull is from day 2 on.
+7. **Eating as Minecraft eats** (Álvaro, 2026-12-21: "I just bought a snack and then I think I ate it directly. But
+   I would prefer that I need to eat it as in Minecraft happens"). The meal and the snack become food items in the
+   inventory (the canteen's meal, e.g. a cooked dish or bread; the snack, e.g. a cookie), eaten the Minecraft way:
+   hold it and keep the right button down. The bar rises by Minecraft's own food value, not by the engine. So the
+   plugin stops holding the bar at a set level: it lets eating raise it, cancels only the peaceful server's free
+   refill, and applies the drain per period as a decrease of the real bar; the engine reads the real bar. Agents
+   eat the same way (Mineflayer's consume on the held item) through the existing `eat` action, which now needs food
+   in the inventory. Food not eaten stays in the inventory for later. Check: unit tests, the kit e2e (a test bot
+   buys a snack, holds it, eats it, the bar rises), and a Qwen day: meals eaten against meals taken.
 
