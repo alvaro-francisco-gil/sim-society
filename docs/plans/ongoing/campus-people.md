@@ -50,4 +50,4 @@ could not tell where his chat line was going (he typed Minecraft's `/teammsg`, t
   run; `/pay ` and `/chat ` complete nearby names; `/gamemode` is refused as unknown; `/chat` shows the clickable line;
   the action-bar label and the engine's notices alternate as designed (without the pack). `tests/kit.e2e.test.ts`
   fails on main for a reason outside this plan: its Mineflayer tester never sees the kit in hand (a PartialReadError
-  at join), and two of its assertions (`Compass:`, `Talk:`) predate #86.
+  at join), and its `Compass:` sidebar assertion predates #86.
