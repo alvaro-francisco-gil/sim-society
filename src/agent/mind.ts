@@ -4,7 +4,7 @@ import { ActionName, Decision, actionDocs, firstJsonObject, parseDecision } from
 import { Notebook } from "./notebook.js";
 import { Observation, PromptCaps, renderObservation } from "./observation.js";
 
-export interface Persona { name: string; description: string }
+export interface Persona { name: string; description: string; temperament?: string }
 
 /** heardChars, seenChars: how much of what was heard and seen one observation shows (renderObservation). */
 export interface MindConfig extends PromptCaps {
@@ -123,6 +123,7 @@ export class LlmMind {
     return [
       `You are ${this.c.persona.name}, a person living in a Minecraft world with other people.`,
       this.c.persona.description,
+      ...(this.c.persona.temperament ? [`Your temperament: ${this.c.persona.temperament}`] : []),
       `The situation: ${this.c.world}`,
       ...(this.brief ? [this.brief] : []),
       ...(this.c.notebook ? [this.c.notebook.render()] : []),

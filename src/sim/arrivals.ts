@@ -5,7 +5,7 @@
  * meals handed out, the food eaten and the time each was hungry follow, and with a team project, how far each team climbed its quests.
  * With grounds, what agents gathered and where, the shelf's reads and quests finished with a gathered piece.
  * Then each agent's turns: how many went to walking into rooms and to notes, and how many changed nothing (a walk already
- * under way or into the room one is in, a note already written: ActionResult.wasted); and every hit, with who noticed it.
+ * under way or into the room one is in, a note already written or restating a line shown every turn: ActionResult.wasted); and every hit, with who noticed it.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";

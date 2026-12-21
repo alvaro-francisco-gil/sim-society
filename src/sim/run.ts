@@ -5,6 +5,7 @@ import { LlmMind, MindPart } from "../agent/mind.js";
 import { MemoryStream, StreamState } from "../agent/memory-stream.js";
 import { Done, SkillLibrary, SkillsState } from "../agent/skills.js";
 import { Notebook } from "../agent/notebook.js";
+import { PeopleMemory, PeopleState, whenWords } from "../agent/people-memory.js";
 import { Observation } from "../agent/observation.js";
 import { LlmBackend } from "../llm/backend.js";
 import { Clock, realClock } from "./clock.js";
@@ -33,7 +34,7 @@ export interface ActionResult {
   /** For a public message under hearing by distance: the agents it reached. */
   heard?: string[];
   /** A turn that changed nothing (`pnpm sim arrivals` counts them): a walk already under way, a note already written. */
-  wasted?: "on the way" | "already there" | "already written" | "nothing new";
+  wasted?: "on the way" | "already there" | "already written" | "nothing new" | "restates";
   /** A collect: each block broken and where (src/world/grounds.ts), so a run shows none was a building's. */
   gathered?: { block: string; x: number; y: number; z: number }[];
 }
@@ -194,11 +195,38 @@ const sameNote = (a: string, b: string) => { const k = (x: string) => x.trim().t
  *  2026-12-05), and refusing a repeat alone did not stop them: each refusal still cost a turn and
  *  the note's time. So a note already in the notebook is refused after its time is spent, and a second
  *  in a row puts the notebook away for a while, which the agent is told. */
-async function write(notebook: Notebook | undefined, text: string, until: number, clock: Clock, st: NoteState): Promise<ActionResult> {
+/** Words a note's sense does not hang on. */
+const FILLER = new Set("the and for with our your you are was were has have had will should need needs must can get got then next first here there now when what which who that this they them him her his its from into onto about also just all".split(" "));
+const contentWords = (s: string) => (s.toLowerCase().match(/[a-z0-9_-]+/g) ?? []).filter((w) => w.length >= 3 && !FILLER.has(w));
+/** At least this share of a note's words found in a line shown every turn, and the note says nothing new. */
+export const RESTATES_SHARE = 0.75;
+
+/**
+ * Which line shown every turn a note only restates ("We need to go to classroom-3 for our project" beside "your team
+ * works in classroom-3"), or undefined. Of 282 notes in a campus run (20261221-121946), 17 were such.
+ */
+export function restates(text: string, shown: { project?: string; schedule?: string }): "Project" | "Timetable" | undefined {
+  const words = contentWords(text);
+  if (words.length < 2) return undefined;
+  for (const [name, line] of [["Project", shown.project], ["Timetable", shown.schedule]] as const) {
+    if (!line) continue;
+    const there = new Set(contentWords(line));
+    if (words.filter((w) => there.has(w)).length / words.length >= RESTATES_SHARE) return name;
+  }
+  return undefined;
+}
+
+async function write(notebook: Notebook | undefined, text: string, until: number, clock: Clock, st: NoteState, shown: { project?: string; schedule?: string } = {}): Promise<ActionResult> {
   if (!notebook) return { ok: false, message: "you have no notebook" };
   if (clock.now() < st.awayUntil)
     return { ok: false, message: `your notebook is put away for ${Math.ceil((st.awayUntil - clock.now()) / 1000)} more seconds, because you kept writing what it already says; talk, act or wait instead` };
   await clock.sleep(Math.max(0, Math.min(NOTE_MS, until - clock.now())));
+  const line = restates(text, shown);
+  if (line) {
+    const away = ++st.repeats >= REPEATS_BEFORE_AWAY;
+    if (away) { st.repeats = 0; st.awayUntil = clock.now() + NOTES_AWAY_MS; }
+    return { ok: false, wasted: "restates", message: `not written: your ${line} line is shown every turn, so you need not note it${away ? `; you put the notebook away for ${NOTES_AWAY_MS / 1000} seconds` : "; talk, act or wait instead"}` };
+  }
   if (notebook.entries.some((e) => sameNote(e, text))) {
     if (++st.repeats >= REPEATS_BEFORE_AWAY) {
       st.repeats = 0;
@@ -328,7 +356,9 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const own = o.agentBackends?.[body.name] ?? o.backend;
     const kept = returning ? life?.mind ?? {} : {};
     const skills = s.mind.skills ? new SkillLibrary(s.mind.skills, kept.skills as SkillsState | undefined) : undefined;
-    const parts: MindPart[] = [...(s.mind.stream ? [new MemoryStream(s.mind.stream, kept.stream as StreamState | undefined)] : []), ...(skills ? [skills] : [])];
+    const known = s.mind.people ? new PeopleMemory(body.name, s.mind.people, kept.people as PeopleState | undefined) : undefined;
+    if (known) known.when = () => whenWords(phase?.name);
+    const parts: MindPart[] = [...(s.mind.stream ? [new MemoryStream(s.mind.stream, kept.stream as StreamState | undefined)] : []), ...(skills ? [skills] : []), ...(known ? [known] : [])];
     const mind = new LlmMind(o.wrapBackend ? o.wrapBackend(body.name, own) : own, {
       persona, world: s.world, memorySteps: s.mind.memorySteps, heardChars: s.mind.heardChars, seenChars: s.mind.seenChars, promptChars: s.mind.promptChars, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: offer(s.actions), notebook, parts,
     });
@@ -569,7 +599,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
           await clock.sleep(Math.max(0, Math.min(REFUSED_MS, until - clock.now()))); // being told no takes a moment
         }
         a.last = refusal ? { ok: false, message: refusal.message } : action.action === "note"
-          ? await write(notebook, action.text, until, clock, a.notes)
+          ? await write(notebook, action.text, until, clock, a.notes, obs)
           : action.action === "pay" || action.action === "buy"
             ? await trade(a, action, obs, until)
             : action.action === "eat" && hunger ? await eat(a, action.item, obs.inventory, until)

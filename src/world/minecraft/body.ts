@@ -7,6 +7,7 @@ import { ChatLine, Observation } from "../../agent/observation.js";
 import { addressee } from "../../analysis/look.js";
 import { solidBlocksOnLine } from "../beacons.js";
 import { type Hearing, heardMessage } from "../hearing.js";
+import type { HitNoticed } from "../hits.js";
 import { slotAlreadyHolds } from "../pad-rules.js";
 import { FUEL, RECIPES, SMELT_SECONDS } from "../recipes.js";
 import { blocksFor, dropOf } from "../grounds.js";
@@ -82,6 +83,7 @@ const claims = new Map<string, string>();
 export class MinecraftBody {
   private inbox: ChatLine[] = [];
   private seen: string[] = [];
+  private hits: HitNoticed[] = [];
   private walkMs = 20_000;
   /** When the action now running must have answered by (ms since the epoch). */
   private endsAt = 0;
@@ -143,7 +145,7 @@ export class MinecraftBody {
   }
 
   /** Drops what was heard and seen but not yet observed: a new phase starts with a clean slate. */
-  forget(): void { this.inbox = []; this.seen = []; }
+  forget(): void { this.inbox = []; this.seen = []; this.hits = []; }
   where(): { x: number; y: number; z: number } { const p = this.bot.entity.position; return { x: p.x, y: p.y, z: p.z }; }
   ground(): string { return this.bot.blockAt(this.bot.entity.position.offset(0, -0.5, 0))?.name ?? "unknown"; }
   food(): number { return this.bot.food; }
@@ -151,8 +153,8 @@ export class MinecraftBody {
     const g = this.bot.pathfinder.goal as { x?: number; y?: number; z?: number } | null;
     return g && g.x !== undefined && g.y !== undefined && g.z !== undefined ? { x: g.x, y: g.y, z: g.z } : undefined;
   }
-  /** Something the world shows this body (a hit it saw or felt: src/world/hits.ts), in its next Seen. */
-  perceive(what: string): void { this.note(what); }
+  /** A hit this body felt, saw or heard (src/world/hits.ts), in its next observation. */
+  feel(h: HitNoticed): void { this.hits.push(h); }
 
   /** Whether a public message from this player reaches this body: within the radius and, with
    *  wallsBlock, nothing solid on the line between their eyes. A speaker out of sight is not heard. */
@@ -232,13 +234,14 @@ export class MinecraftBody {
       .map((p) => ({ name: p.username, distance: p.entity!.position.distanceTo(b.entity.position) }))
       .sort((a, c) => a.distance - c.distance);
     const chat = this.inbox.splice(0);
-    const seen = this.seen.splice(0);
+    const seen = this.seen.splice(0), hits = this.hits.splice(0);
     const pos = b.entity.position;
     return {
       t: Date.now() - this.t0,
       position: { x: pos.x, y: pos.y, z: pos.z },
       health: b.health, food: b.food, timeOfDay: b.time.timeOfDay,
       inventory, nearbyBlocks, nearbyPlayers, chat, seen, lastResult,
+      ...(hits.length ? { hits } : {}),
       ...(this.worldStatus ? { world: this.worldStatus() } : {}),
       look: { yaw: b.entity.yaw, pitch: b.entity.pitch },
     };

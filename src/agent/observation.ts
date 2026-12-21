@@ -1,3 +1,5 @@
+import type { HitNoticed } from "../world/hits.js";
+
 export interface ChatLine { from: string; text: string; t: number; private?: boolean }
 
 /** What one agent perceives at one step. Plain data, so it is logged as-is and testable. */
@@ -23,6 +25,8 @@ export interface Observation {
   nearbyPlayers: { name: string; distance: number; look?: string }[];
   chat: ChatLine[];                // heard since the last step
   seen?: string[];                 // what others did nearby since the last step
+  /** Hits felt, seen or heard since the last step (src/world/hits.ts): they head the prompt as "Just now:" lines. */
+  hits?: HitNoticed[];
   world?: string[];                // what the world states about itself (a commons), every step
   lastResult?: { ok: boolean; message: string };
   /** What the agent holds of the run's currency, what it was paid since, what is for sale (src/sim/economy.ts). */
@@ -61,6 +65,21 @@ export interface PromptCaps { heardChars?: number | null; seenChars?: number | n
 
 const earlier = (n: number, what: string) => (n ? [`  (${n} earlier ${what}${n === 1 ? "" : "s"} not shown)`] : []);
 
+/**
+ * The hits since the last step, one line each, the same hit again counted: "Just now: POWERVARO hit you twice. It
+ * hurt: your health is 19 of 20." A hit is felt in the body (a fist costs half a heart, and the peaceful server heals
+ * it back), so the one hit is told its health; a witness is told who hit whom; one who only heard it, nothing more.
+ */
+export function justNowLines(hits: readonly HitNoticed[], health: number): string[] {
+  const counts = new Map<string, number>();
+  for (const h of hits) {
+    const line = h.how === "felt" ? `${h.by} hit you` : h.how === "saw" ? `you saw ${h.by} hit ${h.victim}` : "you heard a hit nearby";
+    counts.set(line, (counts.get(line) ?? 0) + 1);
+  }
+  const times = (n: number) => (n === 1 ? "" : n === 2 ? " twice" : ` ${n} times`);
+  return [...counts].map(([line, n]) => `Just now: ${line}${times(n)}.${line.endsWith(" hit you") ? ` It hurt: your health is ${r(health)} of 20.` : ""}`);
+}
+
 export function renderObservation(o: Observation, caps: PromptCaps = {}): string {
   const inv = Object.entries(o.inventory).map(([k, v]) => `${k} x${v}`).join(", ") || "empty";
   const blocks = Object.entries(o.nearbyBlocks).map(([k, v]) => `${k} x${v}`).join(", ") || "nothing notable";
@@ -85,5 +104,6 @@ export function renderObservation(o: Observation, caps: PromptCaps = {}): string
   ];
   if (seen.shown.length) lines.push(`Seen:\n${[...earlier(seen.dropped, "sighting"), ...seen.shown].join("\n")}`);
   if (o.lastResult) lines.unshift(`Your last action ${o.lastResult.ok ? "succeeded" : "failed"}: ${o.lastResult.message}`);
+  if (o.hits?.length) lines.unshift(...justNowLines(o.hits, o.health));
   return lines.join("\n");
 }

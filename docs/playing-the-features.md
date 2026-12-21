@@ -28,7 +28,9 @@ tells the next recipe, lunch is where the tray is.
 
 **Hits** (docs/institutions.md, "Hits"). Hit someone and nothing is judged: no rule, no fine. The one you hit feels
 it, agents within 12 blocks facing it with a clear view see it ("You saw POWERVARO hit Tomas"), and those within 8
-blocks who could not see it hear a hit, with no names. What they do about it is theirs.
+blocks who could not see it hear a hit, with no names. It heads their next turn ("Just now: POWERVARO hit you. It
+hurt: your health is 19 of 20."), and on the campus each remembers it of you, shown whenever you are near or named
+("POWERVARO hit me twice (day 1, lunch)"). What they do about it is theirs, and each agent has a temperament.
 
 **Hunger** (docs/institutions.md, "Hunger"). Your food bar (the drumsticks over your hotbar) drops 3 as each
 period starts, and lunch is where you eat: walk into the canteen at lunch and you are handed your lunch tray (two
@@ -139,17 +141,28 @@ under the book's **My role** and **Help**. Without the pack they come back to ch
 A public line the period's rules would refuse (in class only the teacher speaks to everyone) is shown to
 nobody: you get only the red `Not heard`, so your chat shows what the agents heard.
 
+**Where your chat goes** is said just above the box you type in, bottom-left: `Chat: everyone` (white), `Chat: my
+team` (green) or `Chat: Ana` (purple), the colour its lines take. It is drawn by the pack on the action bar, which
+the plugin moves to that corner (the schedule's `/hud left` distance from the centre, and just above the chat box
+whatever your screen's height); without the pack it is the action bar's plain line above the hotbar. `/hud` hides it
+with the panels. Other short replies still show on the action bar, centred, for three seconds beside it.
+
+To change it with the mouse: when you join, and whenever you type `/chat`, chat shows `Chat goes to: [Everyone]
+[My team] [Ana] [Bruno]…` (your teammates, then the people within 16 blocks, nearest first; the one now
+underlined): click one. Typed: `/chat all`, `/chat team`, `/chat Ana` (Tab completes the names). A line that
+starts with `@team` goes to your team once and your chat stays where it was: `@team on my way`.
+
 **Talking to one person.** Hold the book and right-click someone: **Talk to Ana**, **Pay Ana** or **Give to
 Ana** (your project pieces). After **Talk to Ana**, what you type goes to Ana only, as a whisper (the same as
-`/msg Ana ...`: the period's rules, refusals and the log are the same); the action bar says so when it starts and ends.
-It ends when you right-click Ana again, pick **Talk to everyone** in the book, type `/all`, walk more than 16
+`/msg Ana ...`: the period's rules, refusals and the log are the same); the chat label says `Chat: Ana`.
+It ends when you right-click Ana again, pick **Talk to everyone** in the book, type `/chat all` or `/all`, walk more than 16
 blocks from her, or the run ends. The book's **Talk to…** lists the people near you, for when you cannot aim at
 someone.
 
 **Talking to your team.** With a team project, **My team** comes first in the book's **Talk to…** (and **Talk to
-my team** when you right-click a teammate; Minecraft's own `/teammsg` or `/tm` does the same for one line). What you type then goes to every teammate, each as a whisper of its
+my team** when you right-click a teammate, or `/chat team`; `/tm` or a line starting `@team` does the same for one line). What you type then goes to every teammate, each as a whisper of its
 own, through the same rules, refusals and log as **Talk to Ana**; you read `[Team] you: ...` in green, a teammate
-who is a person reads `[Team] POWERVARO: ...`, and the action bar says so when it starts and ends. A teammate the period's
+who is a person reads `[Team] POWERVARO: ...`, and the chat label says `Chat: my team`. A teammate the period's
 rules keep from hearing it is named once, in red: `Not heard by: Ana (...)`. It ends like a talk to one person
 (`/all`, **Talk to everyone**, or the run's end).
 
@@ -180,12 +193,26 @@ Every click does exactly what typing the command below would: the plugin hands i
 checks it against the rules, answers you on the action bar (or in chat when it is long) and logs it. A
 payment refused (too far, not enough coins, the rules of the period) is refused the same way.
 
+**Slash commands.** Typing `/` lists only the campus's own commands (Álvaro, 2026-12-21: "I saw too many
+commands"), and Tab completes names and rooms:
+
+| Command | Does what |
+|---|---|
+| `/chat [all\|team\|<name>]` | where what you type goes; alone, the clickable choices (above) |
+| `/pay <name> <amount>`, `/shop`, `/give <name> [item] [count]`, `/study`, `/project`, `/restart`, `/goto [room]`, `/role`, `/money`, `/eat`, `/help` | the book's buttons, exactly as their `!` forms below |
+| `/msg <name> <text>`, `/tm <text>` | one line to one person, or to your team |
+| `/all` | the same as `/chat all` |
+| `/hud` | hide or show the screen, or move it (above) |
+
+Any other command you type is refused as unknown (`/tell`, `/w` and `/teammsg` still work, unlisted, as `/msg` and
+`/tm`). The `!` forms keep working. Agents and the server's console keep every command.
+
 **Moving at once** (`"travel": "teleport"` in a scenario, or `--set travel=teleport` on the command line)
 moves everyone into a room at once: agents' `go_to_room` and your compass's "Where is…" alike. It is off on the campus,
 where the walk between rooms is part of the day; it is never on for people alone.
 
 Talking is the chat: press `T`, type, press Enter; agents hear it if the rules allow. To one person only:
-**Talk to** (above), or type `/msg Ana hello`.
+**Talk to** or `/chat Ana` (above), or type `/msg Ana hello`.
 
 ## Typing instead (no kit)
 

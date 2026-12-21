@@ -77,6 +77,8 @@ public final class SimKit extends JavaPlugin {
 
   Hud hud;
   Menus menus;
+  ChatBar chat;
+  Commands commands;
   Food food;
   Grounds grounds;
   Pack pack;
@@ -93,6 +95,14 @@ public final class SimKit extends JavaPlugin {
     getServer().getPluginManager().registerEvents(menus, this);
     getServer().getPluginManager().registerEvents(hud, this);
     getServer().getPluginManager().registerEvents(new Chat(this), this);
+    chat = new ChatBar(this);
+    commands = new Commands(this);
+    getServer().getPluginManager().registerEvents(chat, this);
+    getServer().getPluginManager().registerEvents(commands, this);
+    for (String c : List.of("chat", "pay", "shop", "give", "study", "project", "restart", "goto", "role", "money", "eat")) {
+      org.bukkit.command.PluginCommand pc = getCommand(c);
+      if (pc != null) pc.setTabCompleter(commands);
+    }
     getServer().getPluginManager().registerEvents(new org.bukkit.event.Listener() {
       /** A role's skin: its holder logs in under the UUID that draws the default skin the pack replaced. */
       @org.bukkit.event.EventHandler
@@ -101,12 +111,13 @@ public final class SimKit extends JavaPlugin {
         if (id != null) e.setPlayerProfile(Bukkit.createProfile(id, e.getName()));
       }
     }, this);
-    grounds = new Grounds();
+    grounds = new Grounds((p, c) -> chat.notice(p, c));
     getServer().getPluginManager().registerEvents(grounds, this);
     food = new Food(this);
     getServer().getPluginManager().registerEvents(food, this);
     getServer().getScheduler().runTaskTimer(this, food::tick, 1, 1);
     getServer().getScheduler().runTaskTimer(this, hud::tick, 20, 20);
+    getServer().getScheduler().runTaskTimer(this, chat::tick, 20, 20);
     getServer().getScheduler().runTaskTimer(this, hud::drawTrails, 5, 5);
   }
 
@@ -146,18 +157,17 @@ public final class SimKit extends JavaPlugin {
   /** Who a person talks to, in words: a name, or "my team". */
   static String talkWords(String to) { return TEAM.equals(to) ? "my team" : to; }
 
-  /** From now on what the person types goes to `to` only (a name, or TEAM: every teammate), as a whisper. */
+  /** From now on what the person types goes to `to` only (a name, or TEAM: every teammate), as a whisper; the chat label says so. */
   void talk(Player p, String to) {
     talkingTo.put(p.getName(), to);
-    String w = talkWords(to);
-    p.sendActionBar(net.kyori.adventure.text.Component.text("Talking to " + w + ": what you type goes to " + (TEAM.equals(to) ? "your team" : w) + " only. /all talks to everyone", net.kyori.adventure.text.format.NamedTextColor.LIGHT_PURPLE));
+    chat.notice(p, net.kyori.adventure.text.Component.text("What you type goes to " + (TEAM.equals(to) ? "your team" : to) + " only; /chat all for everyone", ChatBar.colour(to)));
     hud.update(p);
   }
 
   /** Back to talking to everyone; why, on the action bar. */
   void endTalk(Player p, String why) {
     if (talkingTo.remove(p.getName()) == null) return;
-    p.sendActionBar(net.kyori.adventure.text.Component.text(why + ": you talk to everyone again", net.kyori.adventure.text.format.NamedTextColor.YELLOW));
+    chat.notice(p, net.kyori.adventure.text.Component.text(why + ": you talk to everyone again", net.kyori.adventure.text.format.NamedTextColor.YELLOW));
     hud.update(p);
   }
 
@@ -181,9 +191,17 @@ public final class SimKit extends JavaPlugin {
   public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
     if (command.getName().equals("hud")) return hudCommand(sender, args);
     if (command.getName().equals("all")) {
-      if (sender instanceof Player p && isPerson(p)) {
-        if (talkingTo.containsKey(p.getName())) endTalk(p, "/all"); else p.sendActionBar(net.kyori.adventure.text.Component.text("You talk to everyone already"));
-      }
+      if (sender instanceof Player p && isPerson(p)) commands.chat(p, new String[] {"all"});
+      return true;
+    }
+    if (command.getName().equals("chat")) {
+      if (sender instanceof Player p && isPerson(p)) commands.chat(p, args);
+      else sender.sendMessage("/chat is for the people in a run");
+      return true;
+    }
+    if (!command.getName().equals("simkit")) {
+      // A menu action's command: a person's goes to the engine before it gets here (Commands.onCommand).
+      sender.sendMessage("/" + command.getName() + " is for the people in a run");
       return true;
     }
     // Only the engine, over RCON (or the server console): never a player, operator or not.
@@ -198,7 +216,7 @@ public final class SimKit extends JavaPlugin {
         case "person" -> {
           people.add(args[1]);
           Player p = Bukkit.getPlayerExact(args[1]);
-          if (p != null) hud.join(p);
+          if (p != null) { hud.join(p); p.updateCommands(); }
         }
         case "room" -> rooms.put(args[1], new Room(args[1], new Location(world(), d(args[2]) + 0.5, d(args[3]), d(args[4]) + 0.5), args[5]));
         case "board" -> hud.blackboard(args[1], new Location(world(), d(args[2]), d(args[3]), d(args[4])), String.join(" ", Arrays.copyOfRange(args, 5, args.length)).replace("|", "\n"));
@@ -312,6 +330,7 @@ public final class SimKit extends JavaPlugin {
 
   /** The run is over: every kit, label, sidebar and bar taken away, and the people forgotten. */
   void clear() {
+    List<Player> were = hud == null ? List.of() : hud.people();
     if (hud != null) hud.clear();
     if (food != null) food.clear();
     people.clear();
@@ -330,5 +349,6 @@ public final class SimKit extends JavaPlugin {
     leadRole = "teacher";
     period = null;
     bell = null;
+    for (Player p : were) p.updateCommands(); // every command again, now they are in no run
   }
 }

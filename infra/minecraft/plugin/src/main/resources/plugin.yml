@@ -11,5 +11,38 @@ commands:
     description: Hide or show your screen (the schedule and your profile), or move them with /hud left|right <pixels>.
     usage: /hud, /hud left <pixels from the centre to the schedule's left edge>, or /hud right <pixels from the centre to the profile's right edge>
   all:
-    description: Talk to everyone again, after talking to one person (Talk to, in the student book).
+    description: Talk to everyone again (the same as /chat all).
     usage: /all
+  chat:
+    description: Where what you type goes. /chat alone shows clickable choices.
+    usage: /chat [all|team|<name>]
+  pay:
+    description: Pay someone near you, as the book's Pay someone.
+    usage: /pay <name> <amount>
+  shop:
+    description: What the World sells.
+    usage: /shop
+  give:
+    description: Give your project pieces (or an item) to someone near you.
+    usage: /give <name> [item] [count]
+  study:
+    description: Read the library shelf's recipe for your team's quest.
+    usage: /study
+  project:
+    description: Your team project's page.
+    usage: /project
+  restart:
+    description: Start your team's quest over (once each period), as My project's button.
+    usage: /restart
+  goto:
+    description: Point the compass to a room; alone, back to your period's room.
+    usage: /goto [room]
+  role:
+    description: Your role and what it may do now.
+    usage: /role
+  money:
+    description: How much money you have.
+    usage: /money
+  eat:
+    description: Take the meal where it is served.
+    usage: /eat
