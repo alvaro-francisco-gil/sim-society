@@ -41,6 +41,9 @@ same in the text twin and in Minecraft. The judge does not read it.
   Those `assigned` the role log in under a UUID whose default skin no one else in the run has, and the kit's pack
   draws that default as the picture (`src/world/minecraft/skins.ts`); nothing is uploaded or signed elsewhere. A
   client without the pack sees a default skin. A missing picture leaves a default skin and a line in the log.
+  Campus-life's `teacher.png` is "Old Professor in Brown Suit Jacket", picked by Álvaro on 2026-12-21: on a new
+  machine, `curl -L -o "$SIM_HOME/skins/teacher.png" https://skinsmc.s3.us-east-2.amazonaws.com/be77bcdd8b20469085b62ece0202d799`
+  (the picture at skinsmc.org/skin/587569; sha256 `72e850c74ed66cc7b766f03f2c52bee480fccbd795c29a987024d989efd1bdd0`).
 - **Actions by role.** `actions` maps a role (or `"*"` for the others) to the actions it is offered.
   A period's own `actions` win while it lasts; a period without them goes back to the institution's,
   then to the scenario's. An action outside the list is refused if the model answers with it anyway.
