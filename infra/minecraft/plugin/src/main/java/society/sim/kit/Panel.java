@@ -8,22 +8,32 @@ import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.format.NamedTextColor;
 
 /**
- * The schedule panel on the left of the screen, drawn as the title of a boss bar nobody sees (Pack makes white
- * bars see-through). A boss bar's title is centred at the top of the screen; the panel moves the pen left of
- * the centre by `left` GUI pixels with space glyphs, writes each line in a font whose glyphs sit lower (line i
- * in font hud{i}), and moves the pen back, so the whole title is 0 pixels wide and stays where it is put. The
- * pen is moved by each glyph's width in the client's font: WIDTHS below.
+ * The screen's two panels, the schedule in the top-left corner and the profile in the top-right one, drawn as the
+ * title of a boss bar nobody sees (Pack makes white bars see-through). A boss bar's title is centred at the top of
+ * the screen; the pen moves from the centre with space glyphs to where a line starts, writes it in a font whose
+ * glyphs sit lower (line i in font hud{i}), and moves on, then back to the centre, so the whole title is 0 pixels
+ * wide and stays where it is put. The server cannot know how wide a person's screen is, so each corner is a
+ * distance from the centre that the person sets (/hud left, /hud right). The pen is moved by each glyph's width in
+ * the client's font: width() below.
  */
 final class Panel {
   static final int LINES = 10;
-  /** The first line's top, below the period's countdown bar, in GUI pixels from the top of the screen. */
-  static final int TOP = 36;
+  /** The first line's top, in GUI pixels from the top of the screen: the panels sit at the sides, clear of the centred bars. */
+  static final int TOP = 2;
   static final int LINE = 10;
-  /** How far left of the screen's centre the panel starts, unless a person moves it (/hud left). */
-  static final int LEFT = 230;
+  /**
+   * How far from the screen's centre the schedule's left edge and the profile's right edge are, unless a person moves
+   * them (/hud left, /hud right). Half the GUI's width is 213 to 240 pixels on common screens with the GUI scale on
+   * auto (1280x720, 1920x1080, 2560x1440, 3840x2160), so 205 keeps both panels on every one of them, near the edge.
+   */
+  static final int LEFT = 205;
+  static final int RIGHT = 205;
 
-  /** A piece of a line: its x from the panel's left, its text (ASCII only), its colour. */
+  /** A piece of a line: its x from the line's start, its text (ASCII only), its colour. */
   record Seg(int x, String text, NamedTextColor colour) {}
+
+  /** Lines in a corner: left-aligned from x (pixels from the centre, negative to the left), or right-aligned to it. */
+  record Block(List<List<Seg>> lines, int x, boolean right) {}
 
   static String font(int line) { return "hud" + line; }
 
@@ -95,22 +105,32 @@ final class Panel {
     return Component.text(s.toString()).font(font);
   }
 
-  /** The panel's lines as one boss bar title, `left` pixels left of the centre, 0 pixels wide in all. */
-  static Component render(List<List<Seg>> lines, int left) {
-    Key first = Key.key("simkit", font(0));
-    TextComponent.Builder out = Component.text().append(move(-left, first));
-    for (int i = 0; i < Math.min(lines.size(), LINES); i++) {
-      Key font = Key.key("simkit", font(i));
-      int pen = 0;
-      for (Seg s : lines.get(i)) {
-        String text = ascii(s.text());
-        if (s.x() != pen) out.append(move(s.x() - pen, font));
-        out.append(Component.text(text, s.colour()).font(font));
-        pen = s.x() + width(text);
+  /** How wide a line is drawn: from its start to the end of its last piece. */
+  static int width(List<Seg> line) {
+    int w = 0;
+    for (Seg s : line) w = Math.max(w, s.x() + width(ascii(s.text())));
+    return w;
+  }
+
+  /** The blocks' lines as one boss bar title, 0 pixels wide in all. */
+  static Component render(Block... blocks) {
+    TextComponent.Builder out = Component.text();
+    int pen = 0;
+    for (Block b : blocks)
+      for (int i = 0; i < Math.min(b.lines().size(), LINES); i++) {
+        Key font = Key.key("simkit", font(i));
+        List<Seg> line = b.lines().get(i);
+        int start = b.right() ? b.x() - width(line) : b.x();
+        for (Seg s : line) {
+          String text = ascii(s.text());
+          if (text.isEmpty()) continue;
+          if (start + s.x() != pen) out.append(move(start + s.x() - pen, font));
+          out.append(Component.text(text, s.colour()).font(font));
+          pen = start + s.x() + width(text);
+        }
       }
-      if (pen != 0) out.append(move(-pen, font));
-    }
-    return out.append(move(left, first)).build();
+    if (pen != 0) out.append(move(-pen, Key.key("simkit", font(0))));
+    return out.build();
   }
 
   static List<Seg> line(Seg... segs) { return new ArrayList<>(List.of(segs)); }

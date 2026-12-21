@@ -37,6 +37,9 @@ public final class SimKit extends JavaPlugin {
   /** What the engine last said about a person. */
   static final class State {
     String coins = "-", role = "-", period = "-", room = "-", target;
+    /** Who they may talk to now, in a few words, and whether a public line of theirs would be heard. */
+    String talk;
+    boolean say = true;
     /** A team project (src/sim/project.ts): the team, its room, the book's page, the teammates. */
     String team, teamRoom;
     List<String> project = List.of(), mates = List.of();
@@ -59,6 +62,17 @@ public final class SimKit extends JavaPlugin {
   boolean teleport;
   Period period;
   Bell bell;
+  /** Who holds the run's lead role, and its name: their name tag and their lines in chat, for people (Chat). */
+  final Set<String> leads = java.util.concurrent.ConcurrentHashMap.newKeySet();
+  String leadRole = "teacher";
+  /** Each person talking to one other only: what they type goes to them as a whisper (Chat). */
+  final Map<String, String> talkingTo = new java.util.concurrent.ConcurrentHashMap<>();
+  /** Who logs in under which UUID, for a role's skin (src/world/minecraft/skins.ts). */
+  final Map<String, java.util.UUID> profiles = new java.util.concurrent.ConcurrentHashMap<>();
+  /** Where the run's skin pictures are: SIM_HOME/skins, mounted by compose.yml. */
+  static final java.nio.file.Path SKINS = java.nio.file.Path.of(System.getenv().getOrDefault("SIMKIT_SKINS", "/skins"));
+  /** Farther than this, a talk to one person ends. */
+  static final double TALK_BLOCKS = 16;
 
   Hud hud;
   Menus menus;
@@ -75,6 +89,15 @@ public final class SimKit extends JavaPlugin {
     menus = new Menus(this);
     getServer().getPluginManager().registerEvents(menus, this);
     getServer().getPluginManager().registerEvents(hud, this);
+    getServer().getPluginManager().registerEvents(new Chat(this), this);
+    getServer().getPluginManager().registerEvents(new org.bukkit.event.Listener() {
+      /** A role's skin: its holder logs in under the UUID that draws the default skin the pack replaced. */
+      @org.bukkit.event.EventHandler
+      public void onLogin(org.bukkit.event.player.AsyncPlayerPreLoginEvent e) {
+        java.util.UUID id = profiles.get(e.getName());
+        if (id != null) e.setPlayerProfile(Bukkit.createProfile(id, e.getName()));
+      }
+    }, this);
     getServer().getScheduler().runTaskTimer(this, hud::tick, 20, 20);
     getServer().getScheduler().runTaskTimer(this, hud::drawTrails, 5, 5);
   }
@@ -94,19 +117,42 @@ public final class SimKit extends JavaPlugin {
 
   State state(String name) { return states.computeIfAbsent(name, n -> new State()); }
 
-  /** A person's own command, /hud: hide or show the screen, or move the panel. */
+  /** A person's own command, /hud: hide or show the screen, or move the schedule (left) or the profile (right). */
   private boolean hudCommand(CommandSender sender, String[] args) {
     if (!(sender instanceof Player p) || !isPerson(p)) {
       sender.sendMessage("/hud is for the people in a run");
       return true;
     }
-    if (args.length == 2 && args[0].equals("left")) {
-      try { hud.moveLeft(p, Integer.parseInt(args[1])); } catch (NumberFormatException e) { return false; }
+    if (args.length == 2 && (args[0].equals("left") || args[0].equals("right"))) {
+      try { hud.move(p, args[0].equals("right"), Integer.parseInt(args[1])); } catch (NumberFormatException e) { return false; }
       return true;
     }
     if (args.length > 0) return false;
     hud.toggle(p);
     return true;
+  }
+
+  /** From now on what the person types goes to `to` only, as a whisper. */
+  void talk(Player p, String to) {
+    talkingTo.put(p.getName(), to);
+    p.sendActionBar(net.kyori.adventure.text.Component.text("Talking to " + to + ": what you type goes to " + to + " only. /all talks to everyone", net.kyori.adventure.text.format.NamedTextColor.LIGHT_PURPLE));
+    hud.update(p);
+  }
+
+  /** Back to talking to everyone; why, on the action bar. */
+  void endTalk(Player p, String why) {
+    if (talkingTo.remove(p.getName()) == null) return;
+    p.sendActionBar(net.kyori.adventure.text.Component.text(why + ": you talk to everyone again", net.kyori.adventure.text.format.NamedTextColor.YELLOW));
+    hud.update(p);
+  }
+
+  /** A talk ends when the other is gone or too far. */
+  void checkTalk(Player p) {
+    String to = talkingTo.get(p.getName());
+    if (to == null) return;
+    Player o = Bukkit.getPlayerExact(to);
+    if (o == null) endTalk(p, to + " left");
+    else if (o.getWorld() != p.getWorld() || o.getLocation().distance(p.getLocation()) > TALK_BLOCKS) endTalk(p, to + " is too far away");
   }
 
   /** Where the compass points for a person: the engine's target (a room they picked under "Where is…" among them). */
@@ -118,6 +164,12 @@ public final class SimKit extends JavaPlugin {
   @Override
   public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
     if (command.getName().equals("hud")) return hudCommand(sender, args);
+    if (command.getName().equals("all")) {
+      if (sender instanceof Player p && isPerson(p)) {
+        if (talkingTo.containsKey(p.getName())) endTalk(p, "/all"); else p.sendActionBar(net.kyori.adventure.text.Component.text("You talk to everyone already"));
+      }
+      return true;
+    }
     // Only the engine, over RCON (or the server console): never a player, operator or not.
     if (!(sender instanceof ConsoleCommandSender || sender instanceof RemoteConsoleCommandSender)) {
       sender.sendMessage("simkit is the engine's: run it over RCON");
@@ -154,6 +206,24 @@ public final class SimKit extends JavaPlugin {
           JsonObject j = JsonParser.parseString(rest).getAsJsonObject();
           hud.title(j.get("title").getAsString(), j.get("subtitle").getAsString());
         }
+        case "lead" -> {
+          leadRole = args[1];
+          leads.clear();
+          leads.addAll(Arrays.asList(args).subList(2, args.length));
+          hud.leadTags();
+        }
+        case "unpacked" -> {
+          // A line for those who do not see the panels: every agent, and people whose client has no pack.
+          net.kyori.adventure.text.Component line = net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson().deserialize(rest.substring(rest.indexOf(' ') + 1));
+          for (Player p : args[1].equals("*") ? List.copyOf(Bukkit.getOnlinePlayers()) : java.util.stream.Stream.ofNullable(Bukkit.getPlayerExact(args[1])).toList())
+            hud.unpacked(p, line);
+        }
+        case "noskins" -> { profiles.clear(); pack.clearSkins(); }
+        case "skin" -> {
+          if (!args[3].matches("(slim|wide)/[a-z]+") || !args[4].matches("[A-Za-z0-9._-]+\\.png")) throw new IllegalArgumentException("skin <name> <uuid> <slim|wide/default> <file.png>");
+          pack.skin(args[3], java.nio.file.Files.readAllBytes(SKINS.resolve(args[4])));
+          profiles.put(args[1], java.util.UUID.fromString(args[2]));
+        }
         case "tour" -> { tour.clear(); tour.addAll(Arrays.asList(args).subList(1, args.length)); }
         case "travel" -> teleport = args[1].equals("teleport");
         case "sign" -> hud.sign(new Location(world(), d(args[1]), d(args[2]), d(args[3])), (float) d(args[4]),
@@ -174,6 +244,8 @@ public final class SimKit extends JavaPlugin {
           if (j.has("role")) s.role = j.get("role").getAsString();
           if (j.has("period")) s.period = j.get("period").getAsString();
           if (j.has("room")) s.room = j.get("room").getAsString();
+          if (j.has("talk")) s.talk = j.get("talk").getAsString();
+          if (j.has("say")) s.say = j.get("say").getAsBoolean();
           s.target = j.has("target") && !j.get("target").isJsonNull() ? j.get("target").getAsString() : null;
           s.team = j.has("team") ? j.get("team").getAsString() : null;
           s.teamRoom = j.has("teamRoom") ? j.get("teamRoom").getAsString() : null;
@@ -196,7 +268,7 @@ public final class SimKit extends JavaPlugin {
         }
         default -> { return false; }
       }
-    } catch (RuntimeException e) {
+    } catch (RuntimeException | java.io.IOException e) {
       sender.sendMessage("simkit " + args[0] + ": " + e);
       return true;
     }
@@ -226,6 +298,9 @@ public final class SimKit extends JavaPlugin {
     currency = "coins";
     radius = 6;
     teleport = false;
+    talkingTo.clear();
+    leads.clear();
+    leadRole = "teacher";
     period = null;
     bell = null;
   }

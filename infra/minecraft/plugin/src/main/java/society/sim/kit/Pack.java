@@ -10,6 +10,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import javax.imageio.ImageIO;
@@ -19,7 +21,8 @@ import javax.imageio.ImageIO;
  * panel is drawn in (Panel) and a see-through white boss bar, so the panel's bar carries text and shows no bar.
  * Every glyph comes from the client's own font texture (minecraft:font/ascii.png); a font only moves it down the
  * screen (its ascent) or moves the pen sideways (space advances), the trick big servers draw their screens with.
- * The client is asked once to accept it as a person joins (Hud.join).
+ * It may also replace default player skins with a role's picture (skin()). The client is asked once to accept it
+ * as a person joins (Hud.join).
  */
 final class Pack {
   /** Inside the container; compose.yml maps it to 127.0.0.1 on the host. */
@@ -27,13 +30,31 @@ final class Pack {
   /** Where the client fetches it: the client runs on the same machine as the server. */
   static final String URL = env("SIMKIT_PACK_URL", "http://localhost:" + PORT + "/simkit-pack.zip");
 
-  final byte[] zip;
-  final String sha1;
+  /** The pack as served now: rebuilt when a role's skin is added (SimKit "skin"), so a new hash. */
+  volatile byte[] zip;
+  volatile String sha1;
+  /** Default skins replaced, by texture ("wide/noor"): the picture of a role's skin (src/world/minecraft/skins.ts). */
+  private final Map<String, byte[]> skins = new TreeMap<>();
   private HttpServer server;
 
-  Pack() {
-    zip = build();
-    sha1 = sha1(zip);
+  Pack() { rebuild(); }
+
+  /** A default skin drawn as this picture from now on. */
+  synchronized void skin(String texture, byte[] png) {
+    skins.put(texture, png);
+    rebuild();
+  }
+
+  synchronized void clearSkins() {
+    if (skins.isEmpty()) return;
+    skins.clear();
+    rebuild();
+  }
+
+  private void rebuild() {
+    byte[] z = build(skins);
+    sha1 = sha1(z);
+    zip = z;
   }
 
   /** Serves the pack; false when the port is taken (the panel then stays off and the sidebar shows the period). */
@@ -41,9 +62,10 @@ final class Pack {
     try {
       server = HttpServer.create(new InetSocketAddress(PORT), 0);
       server.createContext("/simkit-pack.zip", ex -> {
+        byte[] z = zip;
         ex.getResponseHeaders().set("Content-Type", "application/zip");
-        ex.sendResponseHeaders(200, zip.length);
-        try (OutputStream out = ex.getResponseBody()) { out.write(zip); }
+        ex.sendResponseHeaders(200, z.length);
+        try (OutputStream out = ex.getResponseBody()) { out.write(z); }
       });
       server.start();
       return true;
@@ -54,7 +76,7 @@ final class Pack {
 
   void stop() { if (server != null) server.stop(0); }
 
-  private static byte[] build() {
+  static byte[] build(Map<String, byte[]> skins) {
     try {
       ByteArrayOutputStream bytes = new ByteArrayOutputStream();
       try (ZipOutputStream z = new ZipOutputStream(bytes)) {
@@ -64,6 +86,7 @@ final class Pack {
         byte[] clear = clearPng(182, 5);
         put(z, "assets/minecraft/textures/gui/sprites/boss_bar/white_background.png", clear);
         put(z, "assets/minecraft/textures/gui/sprites/boss_bar/white_progress.png", clear);
+        for (var s : skins.entrySet()) put(z, "assets/minecraft/textures/entity/player/" + s.getKey() + ".png", s.getValue());
       }
       return bytes.toByteArray();
     } catch (IOException e) {

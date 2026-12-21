@@ -16,7 +16,7 @@ import { SelfReport, probeTimes, writeSelfReports } from "./probes.js";
 import { Demeanours, MOOD_PROBE_ID, moodProbe } from "./mood.js";
 import { SEEN_BEFORE_CAP, Scenario, speakingMs } from "./scenario.js";
 import { SkillGrades } from "./skill-grades.js";
-import { InstitutionRules, timetablePhases } from "./institution.js";
+import { InstitutionRules, type Outfit, timetablePhases } from "./institution.js";
 import { type Hand, ProjectRules } from "./project.js";
 import { LifeState, RunLives } from "./lives.js";
 import type { Zone } from "../world/beacons.js";
@@ -93,7 +93,9 @@ export interface RunOptions {
   /** The run's clock: the wall clock (Minecraft) unless given (the text twin's virtual clock). */
   clock?: Clock;
   /** The world says something every agent hears, from "World" (days, nights). */
-  announce?: (text: string) => void;
+  /** What the World says to everyone. kind "schedule": a period begins, the bell, the night, which people with the
+   *  kit's panels already see on screen (src/sim/minecraft-run.ts). */
+  announce?: (text: string, kind?: "schedule") => void;
   /** Steers a run from outside its loops: agents removed part way (a counterfactual branch,
    *  src/sim/branch.ts), and a hook the runner fills to read every agent's state (a checkpoint). */
   control?: RunControl;
@@ -111,6 +113,8 @@ export interface RunOptions {
   moveTo?: (name: string, p: { x: number; y: number; z: number }) => void | Promise<void>;
   /** Hands items to an agent or a person and takes others back: a team project's pieces (src/sim/project.ts). */
   hand?: Hand;
+  /** Dresses an agent or a person in their role's outfit (the institution's outfits), once every role is set. */
+  dress?: (name: string, outfit: Outfit) => void;
 }
 
 /** What the runner needs from the people in a run: who they are, and where to hand its bank and rules. */
@@ -424,7 +428,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   };
   /** Night: the world says so, each agent may rewrite its notebook, and notebooks are wiped for a control. */
   const night = async (n: { day: number; of: number }): Promise<void> => {
-    announce(`Night falls: day ${n.day} of ${n.of} is over.${homes.length ? " Everyone goes home to sleep." : ""}`);
+    announce(`Night falls: day ${n.day} of ${n.of} is over.${homes.length ? " Everyone goes home to sleep." : ""}`, "schedule");
     await goHome(`night-${n.day}`);
     await Promise.all(agents.map(async (a) => {
       if (s.days?.reflection && a.notebook) {
@@ -533,6 +537,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     for (const n of everyone) inst.roles.set(n, inst.roleOf(n)); // the default, written down
     log.event({ type: "institution", kind: "roles", roles: Object.fromEntries(everyone.map((n) => [n, inst.roleOf(n)])) });
     project?.form(peopleFirst);
+    for (const n of everyone) { const outfit = s.institution!.outfits[inst.roleOf(n)]; if (outfit) o.dress?.(n, outfit); }
     // Without a timetable the rules hold the whole run: each agent is told its role once.
     if (!s.institution!.timetable.length) for (const a of agents)
       a.mind.setPhase({ brief: inst.briefFor(a.body.name), actions: inst.actionsFor(a.body.name) && offer(inst.actionsFor(a.body.name)), keepMemory: true });
@@ -563,12 +568,12 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     }
     log.event({ type: "phase", name: ph.name, agents: ph.agents, seconds: ph.seconds });
     phase = ph;
-    if (ph.opening) announce(ph.opening);
+    if (ph.opening) announce(ph.opening, "schedule");
     const full = clock.now() + ph.seconds * 1000, until = Math.min(deadline, full);
     // A phase the budget cuts short has no next to ring for.
     const bell = ph.bell, rings = bell && until === full ? until - bell.seconds * 1000 : undefined;
     let rung = false;
-    const stopBell = rings === undefined ? () => {} : clock.every(250, () => { if (!rung && clock.now() >= rings) { rung = true; announce(bell!.ring()); } });
+    const stopBell = rings === undefined ? () => {} : clock.every(250, () => { if (!rung && clock.now() >= rings) { rung = true; announce(bell!.ring(), "schedule"); } });
     await Promise.all(on.map((a) => loop(a, until)));
     stopBell();
     phase = undefined;

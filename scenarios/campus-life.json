@@ -54,6 +54,7 @@
       }
     },
     "lead": "teacher",
+    "skins": { "teacher": "teacher.png" },
     "passing": 25,
     "speech": "flat",
     "timetable": [

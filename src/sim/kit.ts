@@ -166,6 +166,8 @@ export function setupCommands(o: {
   tour?: readonly string[];
   /** A team project's period: held in each person's team room, which the panel shows (src/sim/project.ts). */
   projectPeriod?: string;
+  /** The run's lead role and who holds it: gold in people's chat, "Prof." over their head. */
+  lead?: { role: string; names: string[] };
 }): string[] {
   return [
     "simkit clear",
@@ -178,6 +180,7 @@ export function setupCommands(o: {
     ...(o.places?.signs ?? []).map((g) => `simkit sign ${round(g.at.x)} ${round(g.at.y)} ${round(g.at.z)} ${g.yaw} ${g.lines.join("|")}`),
     ...(o.travel === "teleport" ? ["simkit travel teleport"] : []),
     ...(o.tour?.length ? [`simkit tour ${o.tour.join(" ")}`] : []),
+    ...(o.lead?.names.length ? [`simkit lead ${o.lead.role} ${o.lead.names.join(" ")}`] : []),
     ...o.people.map((p) => `simkit person ${p}`),
   ];
 }
@@ -187,6 +190,9 @@ const round = (n: number) => Math.round(n * 100) / 100;
 /** One person's sidebar and compass; with a team project, their team, its page in the book and their teammates. */
 export function stateCommand(name: string, s: {
   coins?: number; role?: string; period?: string; room?: string; target?: string;
+  /** Who they may speak to now ("free", "whisper to teacher only"), and whether a public line would be heard: the
+   *  plugin holds back one that would not, so nobody's chat shows what the agents never heard. */
+  talk?: string; say?: boolean;
   team?: string; teamRoom?: string; project?: string[]; mates?: string[];
 }): string {
   return `simkit state ${name} ${JSON.stringify(s)}`;
@@ -200,6 +206,15 @@ export function periodCommand(name: string, seconds: number, title: string, subt
 /** The passing bell: a sound and a title for the next period, which the schedule panel counts down to. */
 export function bellCommand(next: string, seconds: number, room?: string): string {
   return `simkit bell ${JSON.stringify({ next, seconds, title: `Next: ${roomTitle(next)}`, subtitle: `${room ? `${roomTitle(room)} ` : ""}in 0:${String(seconds).padStart(2, "0")}` })}`;
+}
+
+/**
+ * A line of the schedule (a period begins, the bell, the night) for whoever does not see it on the panels: every
+ * agent, and people whose client has no pack. to: a name, or "*" for everyone online. The line is a chat
+ * component, as tellraw takes it.
+ */
+export function unpackedCommand(to: string, line: unknown): string {
+  return `simkit unpacked ${to} ${JSON.stringify(line)}`;
 }
 
 /** A title on every person's screen (a tour stop's room). */

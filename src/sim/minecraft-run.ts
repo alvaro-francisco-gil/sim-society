@@ -8,7 +8,7 @@ import { env, simHome } from "../env.js";
 import { LlmBackend } from "../llm/backend.js";
 import { MinecraftBody } from "../world/minecraft/body.js";
 import { Grove, groundY } from "../world/minecraft/grove.js";
-import { health, rcon, reset, restore, snapshot, stagedFor } from "../world/minecraft/server.js";
+import { health, rcon, reset, restore, skinsDir, snapshot, stagedFor } from "../world/minecraft/server.js";
 import { RunLog } from "./log.js";
 import { judgeRun } from "../judge/metrics.js";
 import { analyzeRun } from "../analysis/index.js";
@@ -25,6 +25,8 @@ import { diffusionBriefs, diffusionSetup, homes } from "./diffusion.js";
 import { type PlacedRoom, buildingRecord, namedRoomsOf, placeAll, planBoxes, planZones, standingSpot, worldZones } from "../world/buildings.js";
 import { forServer, putBack, raiseBoxes } from "../world/minecraft/buildings.js";
 import { routesFor } from "../world/minecraft/routes.js";
+import { outfitCommands } from "../world/minecraft/outfit.js";
+import { skinCommands, skinProfiles } from "../world/minecraft/skins.js";
 import { allowListCommands, gatewayDown, gatewayUp, isBedrock, parseAllowList, xboxSignIn } from "../world/minecraft/gateway.js";
 
 export interface MinecraftRunOptions {
@@ -67,8 +69,10 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   const alive = () => { if (lost) throw lost; };
   let buildings: Awaited<ReturnType<typeof raise>> | undefined;
   const switchPeople = scenario.humans.filter(isBedrock);
+  const dressed = new Set<string>();
   try {
     await openGateway(scenario, switchPeople, log);
+    wearSkins(scenario, log);
     for (const a of scenario.agents) {
       bodies.push(await MinecraftBody.connect({ username: a.name, host: "127.0.0.1", port: Number(env("MINECRAFT_PORT", "25565")), version, t0 }));
       bodies.at(-1)!.hearing = scenario.hearing;
@@ -129,7 +133,10 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       scenario, scenarioSha256: o.scenarioSha256, backend: o.backend, agentBackends: o.agentBackends, bodies, log, runId, seed: o.seed, t0,
       world: { kind: "minecraft", version, worldSeed: env("MINECRAFT_SEED", "sim-society-0"), freshWorld: o.freshWorld, snapshot: o.snapshot, snapshotHash,
         ...(buildings ? { buildings: buildings.records } : {}) },
-      phases, announce, people,
+      phases, people,
+      // The schedule's lines reach everyone but people who see it on the kit's panels (Álvaro, 2026-12-21).
+      announce: (text, kind) => { if (!(kind === "schedule" && people?.announceSchedule(worldText(text)))) announce(text); },
+      dress: (name, outfit) => { for (const c of outfitCommands(name, outfit)) rcon(c); dressed.add(name); },
       zones,
       buildings: scenario.buildings?.describe ? buildings?.placed : undefined,
       moveTo: async (name, p) => {
@@ -159,6 +166,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     return { runId, dir: log.dir, summaries };
   } finally {
     leaving = true;
+    for (const n of dressed) for (const c of outfitCommands(n)) try { rcon(c); } catch { /* gone */ }
     humans?.end();
     for (const b of bodies) b.quit();
     buildings?.remove();
@@ -319,8 +327,38 @@ async function raise(scenario: Scenario, center: { x: number; z: number } | unde
   return { placed, records, remove };
 }
 
+/**
+ * The roles' skins, for the people in the run to see, set before anyone logs in (src/world/minecraft/skins.ts).
+ * Every run with the kit starts from no skins, so one run's never reaches the next.
+ */
+function wearSkins(scenario: Scenario, log: RunLog): void {
+  let status: string;
+  try { status = rcon("simkit status"); } catch { return; }
+  if (!status.startsWith("people=")) return;
+  const skins = scenario.humans.length ? scenario.institution?.skins ?? {} : {};
+  const wearers = Object.entries(scenario.institution?.roles.assigned ?? {}).flatMap(([name, role]) => {
+    const file = skins[role];
+    if (!file) return [];
+    if (existsSync(join(skinsDir(), file))) return [{ name, file }];
+    // A skin is how a person sees the teacher, nothing a run depends on: without its picture, the run goes on and says so.
+    const missing = `${name}'s skin ${file} is not in ${skinsDir()} (downloaded by hand: docs/playing-the-features.md); ${name} keeps a default skin`;
+    console.log(missing);
+    log.event({ type: "setup", command: "skins", output: missing });
+    return [];
+  });
+  const everyone = [...scenario.agents.map((a) => a.name), ...scenario.humans];
+  const cmds = skinCommands(skinProfiles(everyone, wearers));
+  for (const c of cmds) {
+    const out = rcon(c);
+    if (out !== "ok") throw new Error(`the student kit refused ${c}: ${out}`);
+  }
+  if (wearers.length) log.event({ type: "setup", command: "skins", output: cmds.slice(1).join("; ") });
+}
+
+/** A World line as tellraw carries it: double quotes become single ones. */
+const worldText = (text: string): string => text.replace(/"/g, "'");
 /** The world says something in chat; agents hear it as from "World". */
-const announce = (text: string): void => { rcon(`tellraw @a {"text":"[World] ${text.replace(/"/g, "'")}"}`); };
+const announce = (text: string): void => { rcon(`tellraw @a {"text":"[World] ${worldText(text)}"}`); };
 
 /** Builds the grove and runs its seasons: regrowth and an announcement at each boundary. */
 async function startSeasons(scenario: Scenario, center: { x: number; z: number } | undefined, bodies: MinecraftBody[], log: RunLog) {

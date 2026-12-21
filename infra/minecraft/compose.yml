@@ -35,4 +35,6 @@ services:
       - ${SIM_MINECRAFT_DATA:?run through pnpm mc:up}:/data
       # The student kit, built by `pnpm mc:up`; the image copies /plugins into /data/plugins at each start.
       - ${SIM_KIT_JAR:?run through pnpm mc:up}:/plugins/sim-kit.jar:ro
+      # The pictures of the roles' skins (SIM_HOME/skins), which the kit's pack draws (src/world/minecraft/skins.ts).
+      - ${SIM_SKINS:?run through pnpm mc:up}:/skins:ro
     restart: "no"

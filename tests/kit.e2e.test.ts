@@ -10,9 +10,12 @@ import { runInMinecraft } from "../src/sim/minecraft-run.js";
 import { Scenario } from "../src/sim/scenario.js";
 import { rcon, restore } from "../src/world/minecraft/server.js";
 import { baseSnapshot } from "./e2e-world.js";
+import { defaultSkin, skinProfiles } from "../src/world/minecraft/skins.js";
 
 loadEnv();
 const present = existsSync(join(simHome(), "schematics", "campus.schem"));
+/** The teacher's skin, when this machine has its picture (downloaded by hand, never committed). */
+const skin = existsSync(join(simHome(), "skins", "teacher.png"));
 
 /**
  * A person on the campus with the student kit: a plain Mineflayer bot (Tester) stands in for a real client,
@@ -35,6 +38,8 @@ const scenario = () => Scenario.parse({
   economy: { start: 10, pay: { radius: 200 }, shop: [{ item: "notes", price: 4, text: "a stone pickaxe takes 3 cobblestone" }] },
   institution: {
     roles: { assigned: { Tomas: "teacher" }, default: "student" },
+    outfits: { teacher: { chest: 5978665, legs: 3026486, feet: 1973019 } },
+    ...(skin ? { skins: { teacher: "teacher.png" } } : {}),
     passing: 10,
     timetable: [
       { name: "class", seconds: 40, room: "classroom-1", brief: { "*": "Go to classroom-1." } },
@@ -56,6 +61,8 @@ describe.skipIf(!present)("the student kit on the campus", () => {
   const titles: string[] = [];
   const scores: string[] = [];
   const chat: string[] = [];
+  const onlookerChat: string[] = [];
+  const teams: string[] = [];
   const windows: string[] = [];
   const seen: Record<string, unknown> = {};
   const packets: Record<string, number> = {};
@@ -95,9 +102,11 @@ describe.skipIf(!present)("the student kit on the campus", () => {
       packets[meta.name] = (packets[meta.name] ?? 0) + 1;
       if (meta.name === "add_resource_pack") packUrl = data.url;
       if (meta.name === "action_bar") chat.push(text(data.text));
+      if (meta.name === "teams") teams.push(JSON.stringify(data));
     });
     onlooker = mineflayer.createBot({ username: "Onlooker", host: "127.0.0.1", port: 25565, version: "1.21.1", auth: "offline" });
     await new Promise<void>((r) => onlooker.once("spawn", () => r()));
+    onlooker.on("messagestr", (m) => { onlookerChat.push(m); });
 
     void (async () => {
       // The kit comes once the campus is built and the run begins.
@@ -105,19 +114,39 @@ describe.skipIf(!present)("the student kit on the campus", () => {
       await sleep(3000);
       seen.kit = kitIn(tester);
       seen.slot0 = tester.inventory.slots[36]?.name;
+      // The pack taken, as a person's client does: the panels replace the sidebar, the schedule leaves chat.
+      tester.acceptResourcePack();
       rcon("tp Onlooker Tester");
       await sleep(3000);
       seen.labels = labels(tester);
       seen.onlookerLabels = labels(onlooker);
       seen.bossBars = Object.values((tester as unknown as { bossBars?: Record<string, { title: unknown }> }).bossBars ?? {}).map((b) => text(b.title));
+      seen.tomasWears = Object.values(tester.players.Tomas?.entity?.equipment ?? {}).filter(Boolean).map((i) => (i as { name: string }).name);
       seen.compassBefore = tester.spawnPoint?.clone();
-      await clickThrough(12, 10);            // Shop → notes
-      rcon("gamemode spectator Onlooker");   // left out of the pay menu: only Tomas is near enough
-      await clickThrough(10, 0, 13);         // Pay → Tomas → 3
+      onlooker.chat("hi all");
+      // The book, its buttons from the top-left: Talk to…, Pay someone, Shop, My role, Help, Hide (no project here).
+      await clickThrough(2, 0);              // Shop → notes
+      rcon("gamemode spectator Onlooker");   // left out of the people menus: only Tomas is near enough
+      await clickThrough(1, 0, 2);           // Pay → Tomas → 3
       tester.chat("!role");
+      rcon("tp Tester Tomas");
+      await sleep(1500);
+      await clickThrough(0, 0);              // Talk to… → Tomas
+      seen.talking = chat.filter((m) => /Talking to Tomas/.test(m)).length;
+      tester.chat("hello teacher");          // a whisper to Tomas, as /msg Tomas would
+      await sleep(1500);
+      tester.chat("/all");
+      await sleep(1000);
+      seen.allReply = chat.filter((m) => /talk to everyone again/.test(m)).at(-1);
       const rooms = Object.values(JSON.parse(readFileSync(join(import.meta.dirname, "../scenarios/rooms/campus.names.json"), "utf8")).rooms as Record<string, { name: string }>).map((r) => r.name).sort();
-      await clickThrough(14, rooms.indexOf("library")); // Where is… → library
+      tester.setQuickBarSlot(1);             // the compass, right-clicked: Where is… → library
+      let open = nextWindow();
+      tester.activateItem();
+      await open;
+      open = nextWindow();
+      await tester.clickWindow(rooms.indexOf("library"), 0, 0);
       await sleep(2500);
+      tester.setQuickBarSlot(0);
       seen.compassAfter = tester.spawnPoint?.clone();
       const dust = () => packets.world_particles ?? 0;
       const before = dust();
@@ -129,11 +158,22 @@ describe.skipIf(!present)("the student kit on the campus", () => {
       const after = dust();
       await sleep(3000);
       seen.dustWithoutCompass = dust() - after;
+      seen.panel = Object.values((tester as unknown as { bossBars?: Record<string, { title: unknown }> }).bossBars ?? {}).map((b) => text(b.title)).join(" | ");
+      tester.chat("/hud right 300");
+      await sleep(1000);
+      seen.rightReply = chat.filter((m) => /Profile's right edge/.test(m)).at(-1);
+      seen.saved = JSON.parse(readFileSync(join(simHome(), "minecraft", "plugins", "SimKit", "hud.json"), "utf8")).Tester;
+      tester.chat(`/hud right ${205}`);
       tester.chat("/hud");
       await sleep(1000);
       seen.hudReply = chat.filter((m) => /Screen/.test(m)).at(-1);
       tester.chat("/hud");
-      if (packUrl) seen.pack = (await fetch(packUrl)).status;
+      if (packUrl) {
+        const res = await fetch(packUrl);
+        seen.pack = res.status;
+        seen.packEntries = Buffer.from(await res.arrayBuffer()).toString("latin1").match(/assets\/minecraft\/textures\/entity\/player\/[a-z]+\/[a-z]+\.png/g) ?? [];
+      }
+      seen.tomasUuid = tester.players.Tomas?.uuid;
     })();
 
     const run = await runInMinecraft({ scenario: scenario(), scenarioSha256: "e2e", backend: new ScriptedBackend("tomas", () => '{"action":"wait","seconds":10}'), label: "e2e", seed: 0, freshWorld: false });
@@ -158,6 +198,40 @@ describe.skipIf(!present)("the student kit on the campus", () => {
     expect(seen.labelsAfter).toBe(0);
   });
 
+  it("dresses the teacher, and names him Prof. to the person only", () => {
+    expect(seen.tomasWears).toEqual(expect.arrayContaining(["leather_chestplate", "leather_leggings", "leather_boots"]));
+    expect(teams.join("\n")).toMatch(/simkit_lead.*Prof\./);
+    const tomasInventory = events.filter((e) => e.type === "observation" && e.agent === "Tomas").flatMap((e) => Object.keys((e.observation as { inventory?: object })?.inventory ?? {}));
+    expect(tomasInventory.filter((i) => i.startsWith("leather"))).toEqual([]);
+  });
+
+  it.skipIf(!skin)("shows the teacher in his skin: a default skin the pack replaces, his alone in the run", () => {
+    const [p] = skinProfiles(["Tomas", "Tester"], [{ name: "Tomas", file: "teacher.png" }]);
+    expect(seen.tomasUuid).toBe(p.uuid);
+    expect(defaultSkin(String(seen.tomasUuid))).toBe(p.texture);
+    expect(seen.packEntries).toContain(`assets/minecraft/textures/entity/player/${p.texture}.png`);
+  });
+
+  it("colours chat by who speaks, for the person only", () => {
+    expect(chat).toContain("Onlooker: hi all");
+    expect(onlookerChat.some((m) => /<Onlooker> hi all/.test(m))).toBe(true);
+  });
+
+  it("talks to one person: what is typed goes as a whisper, logged as one, until /all", () => {
+    expect(seen.talking).toBeGreaterThan(0);
+    const acts = events.filter((e) => e.agent === "Tester" && e.type === "action").map((e) => e.action as Record<string, unknown>);
+    expect(acts).toContainEqual({ action: "whisper", player: "Tomas", text: "hello teacher" });
+    expect(String(seen.allReply)).toMatch(/you talk to everyone again/);
+  });
+
+  it("draws the schedule and the profile in the top corners once the pack is taken, and keeps where the person put them", () => {
+    expect(String(seen.panel)).toMatch(/Coins: /);
+    expect(String(seen.panel)).toMatch(/Talk: /);
+    expect(String(seen.panel)).toMatch(/Classroom 1/);
+    expect(String(seen.rightReply)).toMatch(/Profile's right edge 300 px right of the centre \(205 at first\), saved/);
+    expect(seen.saved).toEqual({ left: 205, right: 300 });
+  });
+
   it("titles each period, counts it down in a boss bar and keeps a sidebar", () => {
     expect(titles.join(" | ")).toMatch(/Class/);
     expect(titles.join(" | ")).toMatch(/Go to classroom 1/);
@@ -172,7 +246,9 @@ describe.skipIf(!present)("the student kit on the campus", () => {
     const bell = events.find((e) => e.type === "institution" && e.kind === "bell");
     expect(bell?.next).toBe("free");
     expect(titles.join(" | ")).toMatch(/Next: Free/);
-    expect(chat.some((m) => /The bell rings: free starts in 10 seconds/.test(m))).toBe(true);
+    // Agents hear it; a person whose screen shows the panels does not get it in chat too.
+    expect(onlookerChat.some((m) => /The bell rings: free starts in 10 seconds/.test(m))).toBe(true);
+    expect(chat.some((m) => /The bell rings/.test(m))).toBe(false);
   });
 
   it("offers the schedule panel's pack, served by the plugin, and /hud hides the screen", () => {

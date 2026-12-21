@@ -30,7 +30,7 @@ import type { InstitutionRules, Period } from "./institution.js";
 import type { Zone } from "../world/beacons.js";
 import { type Box, zoneFence } from "../world/buildings.js";
 import type { RunEvent, RunLog } from "./log.js";
-import { type KitPlaces, bellCommand, kitAnswers, parseHolding, parsePoll, periodCommand, periodTitle, roomTitle, setupCommands, stateCommand, titleCommand, trailCommand, whereWords } from "./kit.js";
+import { type KitPlaces, bellCommand, kitAnswers, parseHolding, parsePoll, periodCommand, periodTitle, roomTitle, setupCommands, stateCommand, titleCommand, trailCommand, unpackedCommand, whereWords } from "./kit.js";
 import { listed } from "./presentation.js";
 import type { ProjectRules } from "./project.js";
 import { readInventory } from "./humans.js";
@@ -41,9 +41,10 @@ export type Command =
   | { kind: "trade"; action: Extract<Action, { action: "pay" | "buy" }> }
   | { kind: "money" } | { kind: "shop" } | { kind: "help" }
   | { kind: "role"; choice?: string }
-  | { kind: "goto"; room: string }
+  | { kind: "goto"; room?: string }
   | { kind: "give"; to: string; item?: string; count?: number }
   | { kind: "project" }
+  | { kind: "say"; text: string }
   | { kind: "usage"; message: string };
 
 const USAGE = { pay: "!pay <name> <amount>, e.g. !pay Ana 3", buy: "!buy <item>, e.g. !buy hint" };
@@ -71,7 +72,11 @@ export function parseCommand(text: string): Command | undefined {
         : { kind: "usage", message: "!give <name> [item] [count], e.g. !give Ana (your project pieces) or !give Ana cobblestone 3" };
     }
     case "project": return { kind: "project" };
-    case "goto": return args.length === 1 ? { kind: "goto", room: args[0].toLowerCase() } : { kind: "usage", message: "!goto <room>, e.g. !goto library" };
+    case "say": {
+      const said = text.trim().slice(4).trim();
+      return said ? { kind: "say", text: said } : { kind: "usage", message: "!say <text>, or just type it" };
+    }
+    case "goto": return args.length === 1 ? { kind: "goto", room: args[0].toLowerCase() } : args.length === 0 ? { kind: "goto" } : { kind: "usage", message: "!goto <room>, e.g. !goto library; !goto alone points back to your period" };
     default: return { kind: "help" };
   }
 }
@@ -210,13 +215,15 @@ export class PeopleRules implements PeopleSide {
   get unmarkCommands(): readonly string[] { return this.unmark; }
 
   ready(): void {
+    this.startKit();
     for (const p of this.names) {
-      this.tell(p, "You play by the same rules as the agents. Type !help for what you can do.", [button("help", "!help")]);
-      if (this.marked.length) this.tell(p, `Places: ${this.legend()}.`);
-      if (this.inst) this.tell(p, this.inst.briefFor(p));
+      this.tell(p, this.kit
+        ? "You play by the same rules as the agents. Your day is on the top left, you on the top right; the book (slot 1) pays, shops, talks to one person, and has the rules under Help."
+        : "You play by the same rules as the agents. Type !help for what you can do.", [button("help", "!help")]);
+      if (this.marked.length) this.tellUnlessShown(p, `Places: ${this.legend()}.`);
+      if (this.inst) this.tellUnlessShown(p, this.inst.briefFor(p));
       this.applyMode(p);
     }
-    this.startKit();
     if (this.bank || this.inst || this.kit) this.timers.push(setInterval(() => this.bar(), this.o.barMs ?? 2000));
     if (this.inst?.inst.timetable.some((p) => p.open)) this.timers.push(setInterval(() => this.watchZones(), this.o.zoneMs ?? 1000));
   }
@@ -237,6 +244,7 @@ export class PeopleRules implements PeopleSide {
       people: this.names, currency: e?.currency, radius: e?.pay?.radius, shop: e?.shop,
       timetable: this.inst?.inst.timetable, places: this.places, travel: this.o.travel, tour: this.o.tour,
       ...(this.project ? { projectPeriod: this.project.p.period } : {}),
+      ...(this.inst ? { lead: { role: this.inst.inst.lead, names: [...this.inst.roles].filter(([, r]) => r === this.inst!.inst.lead).map(([n]) => n) } } : {}),
     });
     for (const c of cmds) {
       const out = this.o.rcon(c);
@@ -275,7 +283,7 @@ export class PeopleRules implements PeopleSide {
     const r = this.inst?.check(name, action, () => undefined);
     if (r) {
       this.inst!.refused(name, action, r, { human: true });
-      this.tell(name, `Not heard: ${r.message}.`);
+      this.tell(name, `Not heard: ${r.message}.`, [], "red");
       return { ok: false, message: r.message };
     }
     return action.action === "say" ? { ok: true, message: `said "${action.text}"` } : { ok: true, message: `whispered to ${action.player}: "${action.text}"` };
@@ -300,12 +308,25 @@ export class PeopleRules implements PeopleSide {
         shop.map((s) => button(`${s.item}: ${s.price} ${this.bank!.e.currency}`, `!buy ${s.item}`)));
     }
     if (c.kind === "role") return this.role(name, c.choice);
+    if (c.kind === "say") return this.heldBack(name, c.text);
     this.trade(name, c.action);
+  }
+
+  /**
+   * A public line the kit held back, as the rules would refuse it (a person's chat only shows what the agents heard):
+   * refused and logged as a typed one. Allowed by now (the period changed as they spoke), it was still heard by no one.
+   */
+  private heldBack(name: string, text: string): void {
+    const action = { action: "say" as const, text };
+    const result = this.spoke(name, action);
+    if (result.ok) this.tell(name, "Not heard: the rules changed as you spoke; say it again.", [], "red");
+    this.o.record(name, action, result.ok ? { ok: false, message: "the rules changed as they spoke; nobody heard it" } : result);
   }
 
   private help(name: string): void {
     const parts = [button("my money", "!money"), button("shop", "!shop"), button("pay someone", "!pay "), button("my role", "!role")];
-    this.tell(name, "Talk in chat as usual, whisper with /msg <name> <text>. Commands:", parts);
+    this.tell(name, "Talk in chat as usual. To talk to one person only: right-click them with the book (Talk to), or the book's Talk to…; /all talks to everyone again. Commands:", parts);
+    if (this.inst) this.tell(name, this.inst.briefFor(name));
     if (this.marked.length) this.tell(name, `Places: ${this.legend()}.`);
   }
 
@@ -313,7 +334,7 @@ export class PeopleRules implements PeopleSide {
     if (this.choosing && choice) {
       if (!this.choosing.options.includes(choice)) return this.tell(name, `Choose one of: ${this.choosing.options.join(", ")}.`);
       this.choosing.answers[name] = choice;
-      return this.tell(name, `You chose ${choice}.`);
+      return this.notify(name, `You chose ${choice}.`);
     }
     this.tell(name, this.inst ? this.inst.briefFor(name) : "There are no roles in this run.");
   }
@@ -340,10 +361,17 @@ export class PeopleRules implements PeopleSide {
   }
 
   /**
-   * `!goto <room>` ("Where is…" in the book): with travel by teleport, into the room at once if it is open now, as
+   * `!goto <room>` ("Where is…", the compass's menu; `!goto` alone, "Back to my period", undoes a pick): with travel by teleport, into the room at once if it is open now, as
    * an agent's go_to_room; walking, the compass points there until the next period, and its trail shows the way.
    */
-  private goTo(name: string, room: string): void {
+  private goTo(name: string, room?: string): void {
+    if (room === undefined) {
+      this.picked.delete(name);
+      const t = this.target(name);
+      this.notify(name, t ? `Your compass points to ${roomTitle(t)} again.` : "Your compass points nowhere now: go where you like.");
+      if (this.kit) this.sidebar();
+      return;
+    }
     const r = this.places?.rooms.get(room);
     if (!r) return this.notify(name, `No: there is no room called ${room}.`);
     if (this.o.travel !== "teleport") {
@@ -474,7 +502,7 @@ export class PeopleRules implements PeopleSide {
       const cmd = stateCommand(p, {
         ...(team ? { team: `${team.name[0].toUpperCase()}${team.name.slice(1)}, ${roomTitle(team.room)}`, teamRoom: team.room, project: this.project!.page(p, this.everyone()), mates: team.members.filter((m) => m !== p) } : {}),
         ...(this.bank ? { coins: this.bank.balance(p) } : {}),
-        ...(this.inst ? { role: this.inst.roleOf(p) } : {}),
+        ...(this.inst ? { role: this.inst.roleOf(p), talk: this.inst.talkWords(p), say: !this.inst.check(p, { action: "say", text: "" }, () => undefined) } : {}),
         period: this.night ? "night" : this.inst?.period?.name ?? "-",
         ...(at ? { room: whereWords(this.places?.buildings ?? [], at) } : {}),
         ...(this.target(p) ? { target: this.target(p) } : {}),
@@ -515,7 +543,7 @@ export class PeopleRules implements PeopleSide {
         this.touring = room;
         if (this.kit) try { this.o.rcon(periodCommand(`tour-${room}`, Number(ev.seconds), "Presentation day", `Follow the tour to ${roomTitle(room)} (${ev.stop} of ${ev.of})`, 0)); } catch { /* busy */ }
       } else if (this.kit) try { this.o.rcon(titleCommand(roomTitle(room), String(ev.where))); } catch { /* busy */ }
-      for (const p of this.names) this.tell(p, String(ev.text ?? `Presentation day: follow the tour to ${roomTitle(room)}.`));
+      for (const p of this.names) this.tellUnlessShown(p, String(ev.text ?? `Presentation day: follow the tour to ${roomTitle(room)}.`));
       if (this.kit) this.sidebar();
       return;
     }
@@ -529,7 +557,7 @@ export class PeopleRules implements PeopleSide {
     if (ev.type === "home" && this.isPerson(String(ev.agent))) {
       const at = ev.at as { x: number; y: number; z: number }, p = String(ev.agent);
       this.last.set(p, { x: at.x + 0.5, y: at.y, z: at.z + 0.5 });
-      this.tell(p, `You are home, in ${ev.room}.`);
+      this.notify(p, `You are home, in ${ev.room}.`);
       if (this.kit && String(ev.when).startsWith("night") && !this.night) {
         this.night = true;
         try { this.o.rcon(periodCommand("night", 0, "Night", "Everyone sleeps in their dorm")); } catch { /* busy */ }
@@ -540,7 +568,7 @@ export class PeopleRules implements PeopleSide {
     if (ev.type === "institution" && ev.kind === "period") {
       this.night = false;
       this.touring = undefined;
-      for (const p of this.names) { this.tell(p, this.inst!.briefFor(p)); this.applyMode(p); }
+      for (const p of this.names) { this.tellUnlessShown(p, this.inst!.briefFor(p)); this.applyMode(p); }
       const period = this.inst?.period;
       if (this.kit && period) {
         const { title, subtitle } = periodTitle(period);
@@ -551,8 +579,8 @@ export class PeopleRules implements PeopleSide {
     }
     if (ev.type === "world" && ev.project === "deal" && this.project) {
       for (const p of Object.keys(ev.holds as Record<string, unknown>)) if (this.isPerson(p)) {
-        this.tell(p, `Project: ${this.project.page(p, this.everyone()).join(" · ")}. Give your pieces from the book (My project), or type !give <name>.`);
-        if (this.kit) this.sidebar();
+        this.tellUnlessShown(p, `Project: ${this.project.page(p, this.everyone()).join(" · ")}. Give your pieces from the book (My project), or type !give <name>.`);
+        if (this.kit) { this.notify(p, "Project: see My project in the book"); this.sidebar(); }
       }
       return;
     }
@@ -574,8 +602,28 @@ export class PeopleRules implements PeopleSide {
   }
 
   /** A line from the World to one person only (agents never receive it). */
-  private tell(name: string, text: string, parts: Part[] = []): void {
-    try { this.o.rcon(`tellraw ${name} ${JSON.stringify(["", { text: "[World] ", color: "gold" }, { text }, ...parts])}`); } catch { /* offline */ }
+  private tell(name: string, text: string, parts: Part[] = [], color?: "red"): void {
+    try { this.o.rcon(`tellraw ${name} ${JSON.stringify(["", { text: "[World] ", color: "gold" }, { text, ...(color ? { color } : {}) }, ...parts])}`); } catch { /* offline */ }
+  }
+
+  /**
+   * A line people with the kit's panels already have on screen or in the book (a period's brief, a tour stop, the
+   * places, the project page): in chat only for a person whose client has no pack (Álvaro, 2026-12-21: "world msgs
+   * are repetitive"). Without the kit, in chat as any line.
+   */
+  private tellUnlessShown(name: string, text: string): void {
+    if (!this.kit) return this.tell(name, text);
+    try { this.o.rcon(unpackedCommand(name, ["", { text: "[World] ", color: "gold" }, { text }])); } catch { /* offline */ }
+  }
+
+  /**
+   * A World announcement about the schedule (a period begins, the bell, the night), for everyone online but the
+   * people who see it on their panels; false without the kit, for the caller to announce it as before.
+   */
+  announceSchedule(text: string): boolean {
+    if (!this.kit) return false;
+    try { this.o.rcon(unpackedCommand("*", { text: `[World] ${text}` })); } catch { return false; }
+    return true;
   }
 
   /** Stops watching; everyone back in survival; the zone fences taken down. */

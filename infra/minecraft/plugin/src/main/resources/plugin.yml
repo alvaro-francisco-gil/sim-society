@@ -6,7 +6,10 @@ description: The student kit for people in a sim-society run; driven by the engi
 commands:
   simkit:
     description: The engine's channel to the kit (console and RCON only).
-    usage: /simkit <person|room|label|sign|shop|currency|radius|timetable|tour|travel|period|bell|title|state|trail|holding|poll|clear|status> ...
+    usage: /simkit <person|room|label|sign|shop|currency|radius|timetable|tour|travel|lead|unpacked|skin|noskins|period|bell|title|state|trail|holding|poll|clear|status> ...
   hud:
-    description: Hide or show your screen (the schedule panel and the sidebar), or move the panel with /hud left <pixels>.
-    usage: /hud, or /hud left <pixels from the centre>
+    description: Hide or show your screen (the schedule and your profile), or move them with /hud left|right <pixels>.
+    usage: /hud, /hud left <pixels from the centre to the schedule's left edge>, or /hud right <pixels from the centre to the profile's right edge>
+  all:
+    description: Talk to everyone again, after talking to one person (Talk to, in the student book).
+    usage: /all

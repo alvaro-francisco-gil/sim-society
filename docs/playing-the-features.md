@@ -55,8 +55,9 @@ Step by step, from a terminal (each command is one line; press Enter after it):
    Server.
 6. The campus goes up around you (about 10 seconds), you are moved into dorm 5 and the kit appears in
    your hotbar (the row of slots at the bottom of the screen). The game asks once whether to use the
-   server's resource pack: click **Yes** (it draws the schedule on the left of the screen; it is ours,
-   made by the plugin, about 6 KB). Without it the schedule is still on the sidebar, as the line `Now`.
+   server's resource pack: click **Yes** (it draws your schedule and your profile in the top corners of the
+   screen; it is ours, made by the plugin, about 6 KB). Without it your profile is the sidebar at the right
+   edge, with the period as the line `Now`, and chat carries the World's period announcements.
 7. When it ends (or press `Ctrl+C` in the terminal to stop it early) the campus is taken down and the kit
    taken back. Then `pnpm mc:down` stops the server. The replay: `pnpm sim view last`.
 
@@ -66,35 +67,67 @@ Step by step, from a terminal (each command is one line; press Enter after it):
 
 | What | Where | What it shows |
 |---|---|---|
-| **Your profile** (the sidebar) | right edge, under your name | Your coins, your role, your team and its room (`Team: Team 1, Classroom 2`), the room you are in, where your compass points |
-| **The schedule** | left side, under the top bars | The day (`Day 2`, or `Presentation day`), each period and its room, the one now marked `>` in yellow, those past in grey; at the bottom `Next: Lunch in 0:42`, and after the bell `Bell: Study in Library, 0:18` in red |
+| **Your profile** | top-right corner, right-aligned, under your name | Your coins, your role, your team and its room (`Team: Team 1, Classroom 2`), the room you are in, where your compass points, who you may talk to now (`Talk: free`, `Talk: whisper to teacher only`), and `Talking to: Ana` while you talk to one person |
+| **The schedule** | top-left corner | The day (`Day 2`, or `Presentation day`), each period and its room, the one now marked `>` in yellow, those past in grey; at the bottom `Next: Lunch in 0:42`, and after the bell `Bell: Study in Library, 0:18` in red |
 | **Boss bar** | top of the screen | The period's name and the time left; it turns red in the last 10 seconds |
 | **Title** | middle of the screen, a few seconds | Each period as it starts ("Lunch / Go to the canteen"), the bell ("Next: Study / Library in 0:25"), each stop of the presentation day |
-| **Action bar** | just above the hotbar | Short replies and news: "You paid Tomas 3 coins", "You earned 3 coins", "Library: 34 blocks away, floor 4". Chat stays for people talking, the World's announcements and anything long |
+| **Action bar** | just above the hotbar | Short replies and news: "You paid Tomas 3 coins", "You earned 3 coins", "Library: 34 blocks away, floor 4", "You are home, in dorm 5". Chat stays for people talking and what needs you (below) |
+| **The teacher** | in the world | Tomas looks like an old professor in a brown suit (the scenario's `institution.skins`: `SIM_HOME/skins/teacher.png`, from skinsmc.org/skin/587569, drawn by the pack) and his name floats as gold `Prof. Tomas`, for you only. A scenario can dress a role instead (`institution.outfits`, leather dyed per role) |
 | **Labels** | floating over each named room's door | "Classroom 1", "Canteen", "Dorm 5"...: large white bold letters on a dark panel, always fully lit, turning to face you and staying upright. A room's doorways close together share one label, and a label that would overlap a neighbouring room's floats half a block above it |
 | **Signs on the way** | floating at the turns of your daily walk | "← Library, upstairs", "Hall →": one where the way from your dorm through the day's rooms turns or changes floor, facing you as you come, lit like the labels |
 
 Type `/hud` (press `T`, type it, Enter) to hide the schedule and your profile, and again to show them; the
-book has the same button. If the schedule sits too far left or right on your screen, `/hud left 180` moves
-its left edge to 180 pixels left of the screen's centre (230 at first; your Minecraft GUI scale changes how
-far that is).
+book has the same button. The server cannot see how wide your screen is, so each corner is a distance from
+the screen's centre, in GUI pixels: `/hud left 335` puts the schedule's left edge 335 pixels left of the
+centre, `/hud right 335` the profile's right edge 335 pixels right of it. Both start at 205, near the edges on
+common screens (half the GUI is 213 to 240 pixels wide there with the GUI scale on auto); on a wider window
+use about half your GUI width minus 6 (a 3416x1390 window at GUI scale 5 is 683 wide: 335). They are kept for
+you across runs, in `SIM_HOME/minecraft/plugins/SimKit/hud.json`.
+
+**Chat** carries people talking and what needs you, and nothing the screen already shows. With the pack, the
+World's period announcements, the bell, the night, each period's brief, the tour's lines and the project page
+are not in chat (the panels, the titles, the bell's sound and the book have them); your role and the rules are
+under the book's **My role** and **Help**. Without the pack they come back to chat. Who speaks is coloured:
+
+| Line | Colour |
+|---|---|
+| `[Teacher] Tomas: ...` (the run's lead role) | gold |
+| `[Team] Ana: ...` (a teammate in a team project) | green |
+| `Carla: ...` (anyone else) | white |
+| `[Whisper] Bruno → you: ...` | light purple, italic |
+| `[World] ...` (replies you asked for, "your team is done") | gold tag |
+| `[World] Not heard: ...` (a line the rules refused) | red |
+| your own lines | grey |
+
+A public line the period's rules would refuse (in class only the teacher speaks to everyone) is shown to
+nobody: you get only the red `Not heard`, so your chat shows what the agents heard.
+
+**Talking to one person.** Hold the book and right-click someone: **Talk to Ana**, **Pay Ana** or **Give to
+Ana** (your project pieces). After **Talk to Ana**, what you type goes to Ana only, as a whisper (the same as
+`/msg Ana ...`: the period's rules, refusals and the log are the same), and your profile says `Talking to: Ana`.
+It ends when you right-click Ana again, pick **Talk to everyone** in the book, type `/all`, walk more than 16
+blocks from her, or the run ends. The book's **Talk to…** lists the people near you, for when you cannot aim at
+someone.
 
 **In the hotbar**, what you do:
 
 | What | Where | What it does |
 |---|---|---|
 | **Student book** | hotbar slot 1 (press `1`) | Right-click (hold it in your hand, then the right mouse button) opens its menu, below |
-| **Campus compass** | hotbar slot 2 (press `2`) | Its needle points to where your period is held (classroom 1 in class, the canteen at lunch; the next room once the bell rings; each stop on the presentation day), and to your dorm at night and in free time. **Hold it in your hand and a trail of blue dust on the floor shows the way**, the same way an agent's body would walk; put it away and the trail goes. Right-click: where it points and how far |
+| **Campus compass** | hotbar slot 2 (press `2`) | Its needle points to where your period is held (classroom 1 in class, the canteen at lunch; the next room once the bell rings; each stop on the presentation day), and to your dorm at night and in free time. **Hold it in your hand and a trail of blue dust on the floor shows the way**, the same way an agent's body would walk; put it away and the trail goes. Right-click: **Where is…**, every named room, how far and which way, and its floor; click one and the compass (and its trail) points there until the next period, or **Back to my period**; the action bar says where it points now. In a run with `"travel": "teleport"`, a click moves you into the room at once instead, if it is open |
 
 The book's menu is a chest-like window: hover over an icon to read it, click it to choose. `Esc` closes it.
+Every menu of the kit lists its buttons from the top-left corner, one after the other, with **Back** last. The
+book's, in order:
 
 | Icon | Menu | |
 |---|---|---|
+| crafting table | **My project** (with a team project) | your team's page: who holds which piece, who makes it, and what to do next; then a head for each teammate: click one to give them every project piece you hold (they must be within 6 blocks) |
+| feather | **Talk to…** (**Talk to everyone** while you talk to one person) | the people within 16 blocks, nearest first; click one to talk to them only (above) |
 | gold nugget | **Pay someone** | the people within the pay radius (6 blocks on the campus), nearest first; click one, then an amount (1, 2, 3, 5 or 10 coins). Quicker: hold the book and right-click the person |
 | emerald | **Shop** | what the World sells and its price; click to buy. What you bought (its text) is told to you in chat |
-| compass | **Where is…** | every named room, how far and which way, and its floor; click one and your compass (and its trail) points there until the next period. In a run with `"travel": "teleport"`, a click moves you into the room at once instead, if it is open |
-| crafting table | **My project** (top middle, with a team project) | your team's page: who holds which piece, who makes it, and what to do next; below it a head for each teammate: click one to give them every project piece you hold (they must be within 6 blocks) |
-| book and quill | **Help** | the rules and the fenced places, in chat |
+| name tag | **My role** | your role and what it may do now, in chat |
+| book and quill | **Help** | how to play, your role and the rules, and the fenced places, in chat |
 | spyglass | **Hide or show the screen** | the same as `/hud` |
 
 Every click does exactly what typing the command below would: the plugin hands it to the engine, which
@@ -102,11 +135,11 @@ checks it against the rules, answers you on the action bar (or in chat when it i
 payment refused (too far, not enough coins, the rules of the period) is refused the same way.
 
 **Moving at once** (`"travel": "teleport"` in a scenario, or `--set travel=teleport` on the command line)
-moves everyone into a room at once: agents' `go_to_room` and your "Where is…" alike. It is off on the campus,
+moves everyone into a room at once: agents' `go_to_room` and your compass's "Where is…" alike. It is off on the campus,
 where the walk between rooms is part of the day; it is never on for people alone.
 
-Talking is still the chat: press `T`, type, press Enter; agents hear it if the rules allow. A whisper to
-one person or agent: `/msg Ana hello`.
+Talking is the chat: press `T`, type, press Enter; agents hear it if the rules allow. To one person only:
+**Talk to** (above), or type `/msg Ana hello`.
 
 ## Typing instead (no kit)
 
@@ -124,7 +157,8 @@ prefer, the same things are chat commands. Agents never hear a line that starts 
 | `!role teacher` | your answer, when the scenario lets people choose a role (60 s, buttons offered) |
 | `!project` | your team's page, in chat |
 | `!give Ana` | every project piece you hold, to Ana, if she is within 6 blocks; `!give Ana cobblestone 3` gives any item |
-| `!goto library` | "Where is…": your compass to the library until the next period, or, with travel by teleport, into it at once |
+| `!goto library` | "Where is…": your compass to the library until the next period, or, with travel by teleport, into it at once; `!goto` alone points it back to your period |
+| `!say hello` | says it to everyone, as typing `hello` does |
 
 ## A smaller try: the village
 
@@ -201,11 +235,16 @@ changes or they stray 4 blocks from it. The signs come from the same pathfinder 
 person's home through the day's rooms and back, a sign where the way turns or starts up or down a floor
 (`signsAlong`).
 
-The schedule panel is the title of a second boss bar, drawn with the resource pack the plugin writes and
-serves itself (`Pack.java`, port 25580 on localhost; nothing downloaded): the client's own font glyphs in
-fonts that sit lower on the screen, and space glyphs that move the pen left of the centre, the trick big
-servers draw their screens with (`Panel.java`); the pack also makes white boss bars see-through, so that
-bar shows no bar. A client that declines the pack keeps the period on the sidebar. A click is queued in the
+The schedule and profile panels are the title of a second boss bar, drawn with the resource pack the plugin
+writes and serves itself (`Pack.java`, port 25580 on localhost; nothing downloaded): the client's own font
+glyphs in fonts that sit lower on the screen, and space glyphs that move the pen from the centre to each
+corner (the profile right-aligned with the glyphs' widths), the trick big servers draw their screens with
+(`Panel.java`); the pack also makes white boss bars see-through, so that bar shows no bar. A client that
+declines the pack keeps the sidebar. The World's schedule lines go through the plugin (`simkit unpacked`),
+which drops them for a person whose client took the pack and holds them for up to 30 s while it decides;
+agents get them as before. People's chat is recoloured by the plugin (`Chat.java`) for people only: agents'
+clients get the server's chat unchanged. A public line the rules would refuse is held back and handed to
+the engine as `!say`, refused and logged as a heard one would be. A click is queued in the
 plugin as the `!` line it stands for; the engine collects the queue four times a second (`simkit poll`)
 and hands each line to `PeopleRules.command`, as a typed one. At the end, `simkit clear` takes the kit,
 the sidebar, the bar and the labels away. A run killed outright leaves them until the next run with
