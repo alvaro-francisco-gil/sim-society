@@ -1,7 +1,7 @@
 # Campus people: a chat that says where it goes, and hits that matter
 
 **Status:** ongoing (Álvaro, 2026-12-21: "yes go ahead", "include all the feedback in the next iteration").
-**Next:** step 9, the live check (steps 1–8 built in the PR "campus people"). Runs beside `campus-grounds` (gathering, quest restart, blackboard), which edits the same kit files.
+**Next:** Álvaro on a real screen: where the chat label sits above the chat box (bottom-left, `Panel.CHAT_DROP`), and whether hits now draw a reaction; then retire this plan. Steps 1–9 built (#88, #89).
 
 From his run 20261221-121946 (a test): he hit agents dozens of times (Greta, Felix, Tomas, Hugo); the victims felt it
 ("POWERVARO hit you"), others saw or heard it, and nobody said, noted or did anything about it. The hit is one line in a
@@ -34,3 +34,20 @@ could not tell where his chat line was going (he typed Minecraft's `/teammsg`, t
 9. **The check (tests only):** unit tests; a Qwen Minecraft run with a scripted person who hits two students and the
    teacher, in sight of others and out of it. Report: what each victim and witness said, noted or did within a minute,
    whether anyone mentioned it later (memory), whether temperaments differ, wasted turns against 20261221-121946.
+
+## Step 9, 2026-12-21 (test run 20261221-131536, Qwen3-4B, two days, a scripted person "Hitter")
+
+- **Hits:** 4 registered (Carla twice alone in the free afternoon, Tomas twice in a team room); 2 aimed at Greta in
+  the canteen at lunch did not register (the script's aim, not the engine). Nobody saw them (Elena stood near Tomas,
+  facing away). Both victims got `Just now: Hitter hit you…` heading their next turn and did nothing about it: Carla
+  studied, Tomas went on teaching. Neither said, noted or whispered anything about it within a minute.
+- **Memory:** shown to Carla on 6 later steps and to Tomas on 16 (Hitter within 16 blocks); no one mentioned the hits
+  later. Tomas walked up to Hitter on day 2 to teach him the stone pickaxe, as to any student.
+- **Temperaments:** no reaction to compare; Qwen3-4B does not act on them in two days. A stronger model is the test.
+- **Wasted turns:** 83 of 689 (12 %), from 236 of 1,359 (17 %) in 20261221-121946; notes 17 % of turns (from 21 %);
+  17 notes refused as restating the Project or Timetable line.
+- **Kit, live:** as a person the client's command tree is exactly the campus's 16 (from 59), and 59 again after the
+  run; `/pay ` and `/chat ` complete nearby names; `/gamemode` is refused as unknown; `/chat` shows the clickable line;
+  the action-bar label and the engine's notices alternate as designed (without the pack). `tests/kit.e2e.test.ts`
+  fails on main for a reason outside this plan: its Mineflayer tester never sees the kit in hand (a PartialReadError
+  at join), and two of its assertions (`Compass:`, `Talk:`) predate #86.
