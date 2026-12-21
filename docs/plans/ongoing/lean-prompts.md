@@ -60,6 +60,11 @@ this GPU, chosen again when the model changes. The measurements are kept here as
 2. **The check (tests only).** A text-twin probe, history whole/changes × seeds 0, 1: input tokens a call and a
    run, quests per team, wasted turns, meals and class arrivals. Then one Qwen Minecraft run. campus-life's working
    default is the cheapest setting whose quests and arrivals hold within the seeds' spread, for this model.
-3. **Repeated notes.** 100 of 136 wasted turns in run 170102 were notes already written (the notebook also fills with
-   near-duplicates). Measure how many notes restate the Project line or another note, then decide between a stricter
-   near-duplicate check and fewer reasons to note (what the Project line already carries).
+3. **Notes beside an action.** A note is 14–17% of all turns, and its refusals ("already written", "restates") most
+   of the wasted ones (79 of 117 in Qwen Minecraft run 20261221-175824). Read, the notes are a diary: "we are in the
+   library for the presentation day, we need to follow Tomas" each stop of the tour, "maybe we can make some tools" four
+   times; the model narrates in them. A setting `mind.notes: "action" | "beside"` (default `"action"`): with
+   `"beside"`, any action may carry `"note": "..."`, written to the notebook under the same checks (already written,
+   restates), and the turn is spent on the action; the `note` action is not offered. Measured the same way, text twin,
+   seeds 0 and 1: notes written and kept, wasted turns, quests, arrivals, tokens. A learning probe for this model, not a
+   choice made for good.
