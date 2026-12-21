@@ -44,7 +44,7 @@ capacity tests, so model calls were slow and the runs got fewer steps than the b
 | canteen arrivals | 16/27 (3, 5, 8) | 17/18 (8, 9) | 18/27 (2, 9, 7) |
 | meals taken | none to take | 8, 8 | 1, 9, 5 (+8 snacks) |
 | minutes hungry per agent | - | - | 0.6 to 6, most about 5 |
-| project rounds done | 4 of 9 team-days | 6 in 2⅓ days | 3 of 7 team-days |
+| project rounds done | 4 of 9 team-days | 6 in 2⅓ days | 3 of 9 team-days (none on day 1) |
 
 Run B's lunch-1: each agent got one step in 45 s (slow calls); five of them tried `eat` at once, outside the canteen.
 Agents understand the meal; day 1 they are only peckish, so the pull is from day 2 on.
