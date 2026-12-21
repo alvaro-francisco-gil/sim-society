@@ -3,6 +3,8 @@ package society.sim.kit;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Bukkit;
+import org.bukkit.GameRule;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -61,6 +63,8 @@ final class Food implements Listener {
 
   /** Every tick: a bar that moved without eating is put back; one that moved by eating is kept, and reported. */
   void tick() {
+    regeneration(held.isEmpty());
+    boolean heal = ++ticks % 20 == 0;
     held.forEach((name, n) -> {
       Player p = Bukkit.getPlayerExact(name);
       if (p == null) return;
@@ -72,10 +76,43 @@ final class Food implements Listener {
         return;
       }
       if (p.getFoodLevel() != n) p.setFoodLevel(n);
+      steady(p, n);
+      if (heal) heal(p);
     });
   }
 
-  void clear() { held.clear(); ate.clear(); }
+  private long ticks;
+
+  /**
+   * Peaceful refills a bar by one every half second without a FoodLevelChangeEvent, so a held bar went up for one tick
+   * and back down: the drumsticks flickered. While any bar is held, the world's natural regeneration is off (it gates
+   * both of peaceful's refills) and {@link #heal} gives back peaceful's one heart-half a second; with none held it is on.
+   */
+  private static void regeneration(boolean on) {
+    for (World w : Bukkit.getWorlds())
+      if (!Boolean.valueOf(on).equals(w.getGameRuleValue(GameRule.NATURAL_REGENERATION))) w.setGameRule(GameRule.NATURAL_REGENERATION, on);
+  }
+
+  private static void heal(Player p) {
+    double max = p.getAttribute(org.bukkit.attribute.Attribute.GENERIC_MAX_HEALTH).getValue();
+    if (!p.isDead() && p.getHealth() < max) p.setHealth(Math.min(max, p.getHealth() + 1));
+  }
+
+  /**
+   * Walking and jumping still wear saturation down to 0 under a held bar, and the client shakes the drumsticks
+   * whenever saturation is 0: so exhaustion is cleared and saturation kept at {@link #saturation}, which leaves the
+   * shaking to a truly empty bar, as a cue.
+   */
+  private static void steady(Player p, int level) {
+    p.setExhaustion(0);
+    float s = saturation(level);
+    if (p.getSaturation() != s) p.setSaturation(s);
+  }
+
+  /** The saturation a held bar keeps: 5, never more than the bar itself (as in Minecraft), so 0 on an empty bar. */
+  static float saturation(int level) { return Math.min(5f, level); }
+
+  void clear() { held.clear(); ate.clear(); regeneration(true); }
 
   @EventHandler
   public void onQuit(PlayerQuitEvent e) { held.remove(e.getPlayer().getName()); ate.remove(e.getPlayer().getName()); }

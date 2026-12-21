@@ -218,7 +218,9 @@ hunger so they eat", after a Qwen campus run in which 16 of 27 lunch periods fou
   period's brief says where the meal is, how to eat it and what skipping it costs; `food` in the observation is the
   body's own bar.
 - **In Minecraft** the plugin keeps each bar where it is but for eating (`simkit food <name> <level>`): it cancels
-  the peaceful server's free refill and walking's drain, lets eating through, and lowers the bar by the drain
+  walking's drain, turns off natural regeneration while any bar is held (peaceful's refill fires no event, so the bar
+  flickered; the plugin heals one half-heart a second instead, as peaceful does), keeps saturation at 5 (no shaking
+  drumsticks but on an empty bar), lets eating through, and lowers the bar by the drain
   (`simkit food <name> drain <n>`, answering the new level). What a person eats is queued on the poll channel as
   `<name> ate <item> <level>`; an agent's body reports its own. It lets go when the run ends or the player leaves.
 - **In the log**: `world` events `hunger: "drain"` (every level, at each period), `"meal"` (handed out), `"ate"`
