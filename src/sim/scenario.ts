@@ -16,6 +16,7 @@ import { Project, projectProblems } from "./project.js";
 import { Hunger, hungerProblems } from "./hunger.js";
 import { Lives, livesProblems } from "./lives.js";
 import { StreamConfig } from "../agent/memory-stream.js";
+import { PeopleConfig } from "../agent/people-memory.js";
 import { SkillsConfig } from "../agent/skills.js";
 import { Grounds, groundsProblems } from "../world/grounds.js";
 import { Buildings, ZoneSpec, buildingsProblems, scenarioRoomNames, zoneProblems } from "../world/buildings.js";
@@ -78,6 +79,9 @@ export const Scenario = z.object({
   agents: z.array(z.object({
     name: z.string().regex(/^[A-Za-z0-9_]{3,16}$/, "a Minecraft username: 3-16 letters, digits or _"),
     description: z.string(),
+    /** One line of how the agent tends to meet others and what happens to it (confronts, lets it go, tells the
+     *  teacher…): shown in its system prompt as its temperament (src/agent/mind.ts). */
+    temperament: z.string().optional(),
     /** Lines in the agent's notebook when the run starts: prior knowledge it really has. */
     notes: z.array(z.string()).optional(),
     /** The traits drawn for it by the population; written by the engine, read by analyses. */
@@ -132,6 +136,8 @@ export const Scenario = z.object({
     stream: StreamConfig.optional(),
     /** A skill library: procedures that worked, saved and reused (src/agent/skills.ts, docs/memory.md). */
     skills: SkillsConfig.optional(),
+    /** What each agent keeps of each other person: hits felt and seen (src/agent/people-memory.ts, docs/memory.md). */
+    people: PeopleConfig.optional(),
   }).default({ memorySteps: 8, temperature: 0.7, heardChars: HEARD_CHARS, seenChars: SEEN_CHARS, promptChars: PROMPT_CHARS }),
   actionTimeoutSeconds: z.number().min(5).default(60),
   /** How fast agents speak: a say or whisper holds its speaker its length over this many characters a

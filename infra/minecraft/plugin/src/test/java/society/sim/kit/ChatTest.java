@@ -45,6 +45,9 @@ class ChatTest {
     assertEquals(Chat.Route.WHISPER, Chat.route("hi", "Ana", false));
     assertEquals(Chat.Route.TEAM, Chat.route("hi", SimKit.TEAM, false), "to the team, even when a public line would not be heard");
     assertEquals(Chat.Route.PUBLIC, Chat.route("!money", SimKit.TEAM, true), "a command still goes to the engine");
+    assertEquals(Chat.Route.TEAM, Chat.route("@team on my way", "Ana", true), "@team goes to the team once, wherever the chat goes");
+    assertEquals(Chat.Route.TEAM, Chat.route("@TEAM hi", null, false));
+    assertEquals(Chat.Route.PUBLIC, Chat.route("@team ", null, true), "nothing to say: an ordinary line");
     assertEquals("my team", SimKit.talkWords(SimKit.TEAM));
     assertEquals("Ana", SimKit.talkWords("Ana"));
   }

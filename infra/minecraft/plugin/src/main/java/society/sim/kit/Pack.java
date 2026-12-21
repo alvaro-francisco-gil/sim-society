@@ -83,6 +83,7 @@ final class Pack {
         put(z, "pack.mcmeta", "{\"pack\":{\"pack_format\":34,\"supported_formats\":{\"min_inclusive\":34,\"max_inclusive\":34},"
           + "\"description\":\"sim-society student kit: the schedule panel\"}}");
         for (int i = 0; i < Panel.LINES; i++) put(z, "assets/simkit/font/" + Panel.font(i) + ".json", Panel.fontJson(i));
+        put(z, "assets/simkit/font/" + Panel.CHAT_FONT + ".json", Panel.chatFontJson());
         byte[] clear = clearPng(182, 5);
         put(z, "assets/minecraft/textures/gui/sprites/boss_bar/white_background.png", clear);
         put(z, "assets/minecraft/textures/gui/sprites/boss_bar/white_progress.png", clear);

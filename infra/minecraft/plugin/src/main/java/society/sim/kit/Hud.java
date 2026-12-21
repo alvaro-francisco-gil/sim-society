@@ -180,9 +180,15 @@ final class Hud implements Listener {
         .prompt(Component.text("The student kit draws your day's schedule and your profile in the top corners with this pack.", NamedTextColor.YELLOW))
         .required(false).build());
     update(p);
+    p.sendMessage(kit.commands.switchLine(p));
   }
 
   boolean packed(Player p) { return packed.contains(p.getName()); }
+
+  boolean hidden(Player p) { return hidden.contains(p.getName()); }
+
+  /** How far left of the centre the person put the schedule's left edge (/hud left): the chat label starts there too. */
+  int left(Player p) { return placed.getOrDefault(p.getName(), new Offsets.Of(Panel.LEFT, Panel.RIGHT)).left(); }
 
   /** A line for those who do not see the panels: sent, held until the person's client answers the pack, or dropped. */
   void unpacked(Player p, Component line) {
@@ -228,7 +234,7 @@ final class Hud implements Listener {
   void toggle(Player p) {
     if (!hidden.remove(p.getName())) hidden.add(p.getName());
     show(p);
-    p.sendActionBar(Component.text(hidden.contains(p.getName()) ? "Screen hidden: /hud shows it again" : "Screen shown: /hud hides it", NamedTextColor.YELLOW));
+    kit.chat.notice(p, Component.text(hidden.contains(p.getName()) ? "Screen hidden: /hud shows it again" : "Screen shown: /hud hides it", NamedTextColor.YELLOW));
   }
 
   /** /hud left|right <pixels>: the schedule's left edge, or the profile's right edge, that far from the screen's centre; saved. */
@@ -239,7 +245,7 @@ final class Hud implements Listener {
     panel(p);
     String saved;
     try { offsets.put(p.getName(), now); saved = "saved for next time"; } catch (java.io.IOException e) { saved = "not saved: " + e.getMessage(); }
-    p.sendActionBar(Component.text((right ? "Profile's right edge " + now.right() + " px right" : "Schedule's left edge " + now.left() + " px left")
+    kit.chat.notice(p, Component.text((right ? "Profile's right edge " + now.right() + " px right" : "Schedule's left edge " + now.left() + " px left")
       + " of the centre (" + (right ? Panel.RIGHT : Panel.LEFT) + " at first), " + saved, NamedTextColor.YELLOW));
   }
 
@@ -273,6 +279,7 @@ final class Hud implements Listener {
     packed.remove(n);
     waiting.remove(n);
     kit.talkingTo.remove(n);
+    kit.chat.forget(n);
   }
 
   // --- what the engine pushes

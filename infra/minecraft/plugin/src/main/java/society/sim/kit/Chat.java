@@ -65,8 +65,14 @@ final class Chat implements Listener {
   /** What happens to a person's chat line: it goes to everyone, as a whisper to whom they talk to, or is held back. */
   enum Route { PUBLIC, WHISPER, TEAM, HELD }
 
+  /** A line starting "@team " goes to the team once, wherever the person's chat goes otherwise. */
+  static final String TEAM_ONCE = "@team ";
+
+  static boolean teamOnce(String text) { return text.regionMatches(true, 0, TEAM_ONCE, 0, TEAM_ONCE.length()) && !text.substring(TEAM_ONCE.length()).isBlank(); }
+
   static Route route(String text, String talkingTo, boolean mayAddressAll) {
     if (text.startsWith("!")) return Route.PUBLIC; // a command, for the engine (src/sim/people.ts)
+    if (teamOnce(text)) return Route.TEAM;
     if (SimKit.TEAM.equals(talkingTo)) return Route.TEAM;
     if (talkingTo != null) return Route.WHISPER;
     return mayAddressAll ? Route.PUBLIC : Route.HELD;
@@ -86,7 +92,12 @@ final class Chat implements Listener {
     if (r == Route.PUBLIC) return;
     e.setCancelled(true);
     if (r == Route.HELD) { kit.outbox.add(p.getName() + " !say " + text); return; }
-    if (r == Route.TEAM) { Bukkit.getScheduler().runTask(kit, () -> toTeam(p, text)); return; }
+    if (r == Route.TEAM) {
+      if (teamOnce(text) && kit.state(p.getName()).team == null) { kit.chat.notice(p, Component.text("You are in no team", NamedTextColor.RED)); return; }
+      String line = teamOnce(text) ? text.substring(TEAM_ONCE.length()).strip() : text;
+      Bukkit.getScheduler().runTask(kit, () -> toTeam(p, line));
+      return;
+    }
     Bukkit.getScheduler().runTask(kit, () -> whisperTo(p, to, text));
   }
 
@@ -130,7 +141,7 @@ final class Chat implements Listener {
     }
   }
 
-  /** Minecraft's own /teammsg (or /tm) goes to the person's project team, as Talk to… > My team does. */
+  /** Minecraft's own /tm (or /teammsg) goes to the person's project team, as /chat team does. */
   static boolean isTeamCommand(String word) {
     return List.of("teammsg", "tm").contains(word.replaceFirst("^minecraft:", "").toLowerCase(Locale.ROOT));
   }

@@ -7,6 +7,9 @@
  *   saw it: "You saw POWERVARO hit Tomas";
  * - anyone else within HEAR_BLOCKS heard it, with no names: "You heard a hit nearby".
  *
+ * Each heads the agent's next observation as a "Just now:" line (src/agent/observation.ts), apart from what it saw
+ * others do, and a mind with `mind.people` remembers it of the hitter (src/agent/people-memory.ts).
+ *
  * Agents have no hit action: the hits come from people (src/world/minecraft/hits.ts reads them off the server).
  */
 import type { Vec } from "./beacons.js";
@@ -20,7 +23,9 @@ export interface Hit { by: string; victim: string; at: Vec }
 /** One who may notice: where their eyes are and where they face (Mineflayer's yaw: 0 faces -z, growing toward -x). */
 export interface Onlooker { name: string; eye: Vec; yaw: number }
 export type Noticed = "felt" | "saw" | "heard";
-export interface Perceived { name: string; how: Noticed; distance: number; line: string }
+/** What one body noticed of a hit: who hit whom, unless only heard. */
+export interface HitNoticed { how: Noticed; by?: string; victim?: string }
+export interface Perceived extends HitNoticed { name: string; distance: number; line: string }
 
 /** Is a spot within FACING_DEGREES of where one faces, on the ground plane? */
 export function facing(o: Onlooker, at: Vec): boolean {
@@ -39,8 +44,8 @@ export function perceive(hit: Hit, onlookers: readonly Onlooker[], clear: (from:
   for (const o of onlookers) {
     if (o.name === hit.by) continue;
     const distance = Math.round(Math.hypot(hit.at.x - o.eye.x, hit.at.y - o.eye.y, hit.at.z - o.eye.z) * 10) / 10;
-    if (o.name === hit.victim) out.push({ name: o.name, how: "felt", distance, line: `${hit.by} hit you` });
-    else if (distance <= SEE_BLOCKS && facing(o, hit.at) && clear(o.eye, hit.at)) out.push({ name: o.name, how: "saw", distance, line: `You saw ${hit.by} hit ${hit.victim}` });
+    if (o.name === hit.victim) out.push({ name: o.name, how: "felt", by: hit.by, victim: hit.victim, distance, line: `${hit.by} hit you` });
+    else if (distance <= SEE_BLOCKS && facing(o, hit.at) && clear(o.eye, hit.at)) out.push({ name: o.name, how: "saw", by: hit.by, victim: hit.victim, distance, line: `You saw ${hit.by} hit ${hit.victim}` });
     else if (distance <= HEAR_BLOCKS) out.push({ name: o.name, how: "heard", distance, line: "You heard a hit nearby" });
   }
   return out;

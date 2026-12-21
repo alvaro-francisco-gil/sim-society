@@ -53,7 +53,7 @@ export const NAMES = [
   "Emilio", "Fina", "Gil", "Hada", "Ivan", "Julia", "Leo",
 ];
 
-export interface Agent { name: string; description: string; notes?: string[]; profile?: Record<string, string> }
+export interface Agent { name: string; description: string; temperament?: string; notes?: string[]; profile?: Record<string, string> }
 
 export function populationProblems(p: Population, listed: number): string[] {
   const out: string[] = [];

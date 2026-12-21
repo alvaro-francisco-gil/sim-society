@@ -286,17 +286,24 @@ hunger so they eat", after a Qwen campus run in which 16 of 27 lunch periods fou
 
 A hit is seen, not judged (src/world/hits.ts; Álvaro, 2026-12-21: "in reality you dont have a clear 100% verifier of
 whether something has really happened"). No rule, fine or verdict follows; who noticed it, and how, is all the world
-gives, in each one's next `Seen:` lines:
+gives, at the head of each one's next observation, apart from what it saw others do (the same hit again counted):
 
-- the one hit: `POWERVARO hit you`;
+- the one hit: `Just now: POWERVARO hit you. It hurt: your health is 19 of 20.` (a fist costs half a heart; the
+  peaceful server heals it);
 - anyone within 12 blocks (`SEE_BLOCKS`) facing within 60° of it (`FACING_DEGREES`) with nothing solid between
-  their eyes and it: `You saw POWERVARO hit Tomas`;
-- anyone else within 8 blocks (`HEAR_BLOCKS`): `You heard a hit nearby`, with no names.
+  their eyes and it: `Just now: you saw POWERVARO hit Tomas.`;
+- anyone else within 8 blocks (`HEAR_BLOCKS`): `Just now: you heard a hit nearby.`, with no names.
+
+With `mind.people` (on in campus-life) each agent also keeps it of the hitter, `POWERVARO hit me twice (day 1,
+lunch)`, `I saw POWERVARO hit Tomas (day 3, project)`, shown whenever one of them is near or named, through the nights
+(docs/memory.md, "Memories of people"). And each campus agent has a temperament of its own, one line in the scenario
+(`temperament`: confronts, avoids, tells the teacher, lets it go, jokes…), shown in its system prompt; it shapes
+more than hits.
 
 What follows is social: they may react, tell others or tell the teacher, who knows only what he saw or was told.
 Agents have no hit action; the hits are people's, read in Minecraft from the server's damage event that every body
 near it receives (src/world/minecraft/hits.ts; Mineflayer's `entityHurt` with its source), one hit however many
-bodies are told. The text twin has no people, so no hits. Health stays as on the peaceful server. A `hit` event logs
+bodies are told; each observation carries what its body noticed as `hits`. The text twin has no people, so no hits. A `hit` event logs
 who hit whom, where, and who felt, saw or heard it; `pnpm sim arrivals <run>` lists them.
 
 ## What a refusal does

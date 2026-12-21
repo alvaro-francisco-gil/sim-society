@@ -28,6 +28,10 @@ final class Grounds implements Listener {
   private final List<int[]> buildings = new CopyOnWriteArrayList<>();
   private final Map<Material, Material> drops = new ConcurrentHashMap<>();
   private volatile boolean on;
+  /** A short reply on the player's action bar, beside a person's chat label (ChatBar). */
+  private final java.util.function.BiConsumer<org.bukkit.entity.Player, Component> tell;
+
+  Grounds(java.util.function.BiConsumer<org.bukkit.entity.Player, Component> tell) { this.tell = tell; }
 
   String command(String[] args) {
     switch (args[0]) {
@@ -66,7 +70,7 @@ final class Grounds implements Listener {
     Block b = e.getBlock();
     if (protectedBlock(b)) {
       e.setCancelled(true);
-      e.getPlayer().sendActionBar(Component.text("Nothing in a building breaks: gather in the grounds outside", NamedTextColor.RED));
+      tell.accept(e.getPlayer(), Component.text("Nothing in a building breaks: gather in the grounds outside", NamedTextColor.RED));
       return;
     }
     Material item = drops.get(b.getType());
@@ -79,6 +83,6 @@ final class Grounds implements Listener {
   public void onPlace(BlockPlaceEvent e) {
     if (!on) return;
     e.setCancelled(true);
-    e.getPlayer().sendActionBar(Component.text("No placing blocks here: gather, craft and give instead", NamedTextColor.RED));
+    tell.accept(e.getPlayer(), Component.text("No placing blocks here: gather, craft and give instead", NamedTextColor.RED));
   }
 }

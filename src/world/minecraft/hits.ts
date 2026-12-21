@@ -1,7 +1,7 @@
 /**
  * Hits in the Minecraft world, as the server tells every client near them (the damage_event packet, Mineflayer's
  * entityHurt with its source): a player hit by a player is one hit, however many bodies were told of it. Each body
- * that noticed it is shown its line (src/world/hits.ts), and the hit is logged with who noticed what.
+ * that noticed it is told (src/world/hits.ts), and the hit is logged with who noticed what.
  */
 import { Vec3 } from "vec3";
 import { solidBlocksOnLine } from "../beacons.js";
@@ -30,7 +30,7 @@ export function watchHits(bodies: readonly MinecraftBody[], log: RunLog): () => 
       });
       const solid = (x: number, y: number, z: number) => told.bot.blockAt(new Vec3(x, y, z))?.boundingBox === "block";
       const seen = perceive(hit, onlookers, (from, to) => solidBlocksOnLine(from, to, solid) === 0);
-      for (const s of seen) bodies.find((b) => b.name === s.name)?.perceive(s.line);
+      for (const { name, how, by, victim } of seen) bodies.find((b) => b.name === name)?.feel({ how, ...(how === "heard" ? {} : { by, victim }) });
       log.event({ type: "hit", agent: hit.by, victim: hit.victim, at: hit.at, perceived: seen.map(({ name, how, distance }) => ({ name, how, distance })) });
     };
     told.bot.on("entityHurt", on as never);

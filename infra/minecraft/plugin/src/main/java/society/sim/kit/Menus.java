@@ -298,7 +298,7 @@ final class Menus implements Listener {
     else {
       SimKit.Room r = kit.target(e.getPlayer().getName());
       whereIs(e.getPlayer());
-      e.getPlayer().sendActionBar(Component.text(r == null
+      kit.chat.notice(e.getPlayer(), Component.text(r == null
         ? "Your compass points nowhere now: go where you like."
         : "Your compass points to " + words(r.name()) + ": " + directions(e.getPlayer(), r) + (r.storey().equals("-") ? "" : ", floor " + r.storey()) + ".", NamedTextColor.AQUA));
     }

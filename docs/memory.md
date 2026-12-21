@@ -2,7 +2,10 @@
 
 Without anything below, an agent remembers its last `mind.memorySteps` turns (8 by default) and what it wrote in
 its notebook (about 1,500 characters, the oldest notes dropped first); on a run with `days`, a night rewrites the
-notebook in at most `reflectionChars` (`src/sim/days.ts`). Nothing survives the run. Each feature here is opt-in
+notebook in at most `reflectionChars` (`src/sim/days.ts`). A note already in the notebook is refused ("already
+written"), and so is one that only restates the Project or Timetable line, which the prompt shows every turn
+(`restates` in `src/sim/run.ts`: three quarters of its words in that line); two refusals in a row put the notebook
+away for 30 s. `pnpm sim arrivals` counts both as wasted turns. Nothing survives the run. Each feature here is opt-in
 per scenario, and a scenario without it runs, and prompts, exactly as before.
 
 A presentation day (`days.presentation`, docs/institutions.md) writes each room of the tour in every agent's
@@ -173,3 +176,20 @@ laid successfully. There **a skill counts as working only if the test backs it u
 A program with parameters, as Voyager's are. **Skills stay fixed sequences of actions for now, with no parameters**
 (Álvaro, 2026-12-09): one that walks to coordinates or places in slot 3 does exactly that again. Outside a graded
 task, "worked" means the world accepted every action, not that a goal was met.
+
+## Memories of people
+
+    "mind": { "people": {} }
+
+Off by default; on in campus-life. Each agent keeps what it lived with each other person, in its own words, and is
+shown it whenever one of them is near (within `nearBlocks`, 16) or named in what it hears or sees: under "What you
+remember of people here", the most recent first, within `promptChars` (400). Code: `src/agent/people-memory.ts`;
+tests: `tests/people-memory.test.ts`.
+
+- **What it keeps, for now: hits** (docs/institutions.md, "Hits"). One felt: `POWERVARO hit me (day 1, lunch)`; one
+  seen: `I saw POWERVARO hit Tomas (day 3, project)`, about both of them. The same again is counted, with its first
+  and last time: `POWERVARO hit me 12 times (day 1, lunch to day 3, project)`. A hit only heard has no names, so
+  nothing is kept. When is the period and its day (`lunch-1` is "day 1, lunch"; a tour's stop "presentation day").
+- **No rule, fine or verdict.** It is a memory, not a record the world keeps: what the agent makes of it is its own.
+- **It outlasts the day.** The night rewrites the notebook, not this; with a life it is kept across runs.
+

@@ -132,11 +132,21 @@ describe.skipIf(!present)("the student kit on the campus", () => {
       rcon("tp Tester Tomas");
       await sleep(1500);
       await clickThrough(0, 0);              // Talk to… → Tomas
-      seen.talking = chat.filter((m) => /Talking to Tomas/.test(m)).length;
+      seen.talking = chat.filter((m) => /goes to Tomas only/.test(m)).length;
+      await sleep(1500);
+      seen.label = chat.filter((m) => /Chat: Tomas/.test(m)).length;
       tester.chat("hello teacher");          // a whisper to Tomas, as /msg Tomas would
       await sleep(1500);
       tester.chat("/all");
       await sleep(1000);
+      seen.commands = (await tester.tabComplete("/")).map((c) => (typeof c === "string" ? c : (c as { match: string }).match).replace(/^\//, ""));
+      seen.payNames = (await tester.tabComplete("/pay ")).map((c) => (typeof c === "string" ? c : (c as { match: string }).match));
+      tester.chat("/gamemode creative");
+      await sleep(1000);
+      seen.unknown = chat.filter((m) => /Unknown command\. Yours: \/chat/.test(m)).length;
+      tester.chat("/chat");
+      await sleep(1000);
+      seen.switchLine = chat.filter((m) => /^Chat goes to: \[Everyone\]/.test(m)).length;
       seen.allReply = chat.filter((m) => /talk to everyone again/.test(m)).at(-1);
       const rooms = Object.values(JSON.parse(readFileSync(join(import.meta.dirname, "../scenarios/rooms/campus.names.json"), "utf8")).rooms as Record<string, { name: string }>).map((r) => r.name).sort();
       tester.setQuickBarSlot(1);             // the compass, right-clicked: Where is… → library
@@ -222,11 +232,21 @@ describe.skipIf(!present)("the student kit on the campus", () => {
     const acts = events.filter((e) => e.agent === "Tester" && e.type === "action").map((e) => e.action as Record<string, unknown>);
     expect(acts).toContainEqual({ action: "whisper", player: "Tomas", text: "hello teacher" });
     expect(String(seen.allReply)).toMatch(/you talk to everyone again/);
+    expect(seen.label).toBeGreaterThan(0);
+  });
+
+  it("lists only the campus's slash commands to the person, completes names, refuses the rest, and offers where the chat goes", () => {
+    const shown = ["chat", "pay", "shop", "give", "study", "project", "restart", "goto", "role", "money", "eat", "msg", "tm", "all", "hud", "help"];
+    expect((seen.commands as string[]).length).toBeGreaterThan(5);
+    expect((seen.commands as string[]).filter((c) => !shown.includes(c))).toEqual([]);
+    expect(seen.commands).toEqual(expect.arrayContaining(["chat", "pay", "goto"]));
+    expect(seen.payNames).toContain("Tomas");
+    expect(seen.unknown).toBeGreaterThan(0);
+    expect(seen.switchLine).toBeGreaterThan(0);
   });
 
   it("draws the schedule and the profile in the top corners once the pack is taken, and keeps where the person put them", () => {
     expect(String(seen.panel)).toMatch(/Coins: /);
-    expect(String(seen.panel)).toMatch(/Talk: /);
     expect(String(seen.panel)).toMatch(/Classroom 1/);
     expect(String(seen.rightReply)).toMatch(/Profile's right edge 300 px right of the centre \(205 at first\), saved/);
     expect(seen.saved).toEqual({ left: 205, right: 300 });

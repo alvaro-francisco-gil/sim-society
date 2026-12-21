@@ -58,12 +58,12 @@ describe("a hit by a person", () => {
     expect(how).toEqual({ HitAna: "felt", HitBruno: "saw", HitCarla: "heard" });
   });
 
-  it("shows each its line in its next Seen, and judges nothing", () => {
-    const seen = (a: string) => events.filter((e) => e.type === "observation" && e.agent === a).flatMap((e) => (e.observation as { seen?: string[] }).seen ?? []);
-    expect(seen("HitAna")).toContain("Guest hit you");
-    expect(seen("HitBruno")).toContain("You saw Guest hit HitAna");
-    expect(seen("HitCarla")).toContain("You heard a hit nearby");
-    expect(seen("HitDiego").some((l) => /hit/.test(l))).toBe(false);
+  it("heads each one's next observation with what it noticed, and judges nothing", () => {
+    const hits = (a: string) => events.filter((e) => e.type === "observation" && e.agent === a).flatMap((e) => (e.observation as { hits?: unknown[] }).hits ?? []);
+    expect(hits("HitAna")).toContainEqual({ how: "felt", by: "Guest", victim: "HitAna" });
+    expect(hits("HitBruno")).toContainEqual({ how: "saw", by: "Guest", victim: "HitAna" });
+    expect(hits("HitCarla")).toContainEqual({ how: "heard" });
+    expect(hits("HitDiego")).toEqual([]);
     expect(events.some((e) => e.type === "institution" && e.kind === "refused")).toBe(false);
   });
 });

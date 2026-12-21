@@ -43,7 +43,19 @@ final class Panel {
   private static char pos(int k) { return (char) (0xF821 + k); }
 
   /** The font of line i: the client's ASCII glyphs, lower on the screen, and the pen moves. */
-  static String fontJson(int line) {
+  static String fontJson(int line) { return fontAt(7 - TOP - LINE * line); }
+
+  /**
+   * The chat label's font (ChatBar): drawn on the action bar, whose text the client puts 72 GUI pixels above the
+   * screen's bottom, it sits CHAT_DROP pixels lower, in the gap between the chat's lines (which end 40 pixels above the
+   * bottom) and the box one types in (14 pixels above it), whatever the screen's height.
+   */
+  static final String CHAT_FONT = "chat";
+  static final int CHAT_DROP = 42;
+  static String chatFontJson() { return fontAt(7 - CHAT_DROP); }
+
+  /** The client's ASCII glyphs `ascent` pixels above where a line's text is drawn (negative: below), and the pen moves. */
+  static String fontAt(int ascent) {
     StringBuilder adv = new StringBuilder("\" \":4");
     for (int k = 0; k < POWERS; k++) adv.append(String.format(",\"\\u%04X\":%d,\"\\u%04X\":%d", (int) neg(k), -(1 << k), (int) pos(k), 1 << k));
     StringBuilder rows = new StringBuilder();
@@ -58,7 +70,6 @@ final class Panel {
       }
       rows.append('"');
     }
-    int ascent = 7 - TOP - LINE * line;
     return "{\"providers\":[{\"type\":\"space\",\"advances\":{" + adv + "}},"
       + "{\"type\":\"bitmap\",\"file\":\"minecraft:font/ascii.png\",\"ascent\":" + ascent + ",\"height\":8,\"chars\":[" + rows + "]}]}";
   }
