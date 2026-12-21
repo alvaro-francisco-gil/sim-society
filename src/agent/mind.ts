@@ -2,7 +2,7 @@ import { ChatMessage, LlmBackend } from "../llm/backend.js";
 import { z } from "zod";
 import { ActionName, Decision, actionDocs, firstJsonObject, parseDecision } from "./actions.js";
 import { Notebook } from "./notebook.js";
-import { Observation, PromptCaps, renderObservation } from "./observation.js";
+import { HistoryMode, Observation, PromptCaps, observationChanges, renderObservation } from "./observation.js";
 
 export interface Persona { name: string; description: string; temperament?: string }
 
@@ -14,6 +14,8 @@ export interface MindConfig extends PromptCaps {
   /** The situation all agents share, from the scenario. */
   world: string;
   memorySteps: number;
+  /** How remembered steps are shown: whole, or only what changed since the step before (fitPrompt). */
+  history?: HistoryMode;
   temperature: number;
   seed?: number;
   /** The actions on offer; all when absent. */
@@ -58,15 +60,21 @@ const Rewrite = z.object({ notebook: z.array(z.string()).max(40) });
  * The messages one call sends: `tail` (the current step, and a retry's exchange) whole, and as many of
  * the most recent remembered steps as fit in `promptChars` beside the system prompt. How many earlier
  * steps are left out is said at the start. Without a budget (runs recorded before it) all are sent.
+ * With `history` "changes", the first remembered step sent is whole and each later one shows only what
+ * changed since the one before (observationChanges).
  */
-export function fitPrompt(system: string, history: readonly ChatMessage[], tail: readonly ChatMessage[], promptChars?: number | null): ChatMessage[] {
-  if (promptChars == null) return [...history, ...tail];
+export function fitPrompt(system: string, history: readonly ChatMessage[], tail: readonly ChatMessage[], promptChars?: number | null, mode: HistoryMode = "whole"): ChatMessage[] {
+  const changed = mode === "changes"
+    ? history.map((m, j) => (j >= 2 && m.role === "user" ? { ...m, content: observationChanges(history[j - 2].content, m.content) } : m))
+    : history;
+  const from = (i: number) => (i < history.length ? [history[i], ...changed.slice(i + 1)] : []);
+  if (promptChars == null) return [...from(0), ...tail];
   const chars = (ms: readonly ChatMessage[]) => ms.reduce((n, m) => n + m.content.length, 0);
   const note = (steps: number) => `(${steps} earlier step${steps === 1 ? "" : "s"} not shown)\n`;
   const room = promptChars - system.length - chars(tail);
   let i = 0; // remembered steps are user-assistant pairs: drop the oldest pair until the rest fit
-  while (i < history.length && chars(history.slice(i)) + note(history.length / 2).length > room) i += 2;
-  const kept = [...history.slice(i), ...tail];
+  while (i < history.length && chars(from(i)) + note(history.length / 2).length > room) i += 2;
+  const kept = [...from(i), ...tail];
   if (i) kept[0] = { ...kept[0], content: note(i / 2) + kept[0].content };
   return kept;
 }
@@ -142,7 +150,7 @@ export class LlmMind {
     for (let attempt = 0; attempt < 2 && out.value === undefined; attempt++) {
       const system = this.systemPrompt();
       const res = await this.llm.complete({
-        system, messages: fitPrompt(system, this.history, tail, this.c.promptChars), temperature: this.c.temperature,
+        system, messages: fitPrompt(system, this.history, tail, this.c.promptChars, this.c.history), temperature: this.c.temperature,
         seed: this.c.seed === undefined ? undefined : this.c.seed + 50 + attempt,
       });
       out.latencyMs += res.latencyMs; out.inputTokens += res.inputTokens ?? 0; out.outputTokens += res.outputTokens ?? 0;
@@ -203,7 +211,7 @@ export class LlmMind {
     for (let attempt = 0; attempt < 2 && !step.decision; attempt++) {
       const system = this.systemPrompt();
       const res = await this.llm.complete({
-        system, messages: fitPrompt(system, this.history, tail, this.c.promptChars), temperature: this.c.temperature,
+        system, messages: fitPrompt(system, this.history, tail, this.c.promptChars, this.c.history), temperature: this.c.temperature,
         seed: this.c.seed === undefined ? undefined : this.c.seed + attempt,
       });
       try {

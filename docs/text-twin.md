@@ -103,7 +103,8 @@ What it shows:
   simulated minute against the 15 measured. On a server whose prompts are cheap (a bigger GPU) each
   call's time is mostly its answer, which batches, and the window is what lets 100 agents use it.
 - **The levers, cheapest first:** fewer remembered steps (`mind.memorySteps`: prompt tokens fall
-  about 190 per step left out); a shorter protocol; a server with room to batch prompts (a larger
+  about 190 per step left out); remembered steps as changes (`mind.history: "changes"`,
+  `docs/memory.md`); a shorter protocol; a server with room to batch prompts (a larger
   `--max-num-batched-tokens`, a bigger GPU). The prefix cache does not help at this size: the KV
   cache holds 32,768 tokens, about sixteen agents' prompts, so an agent's last prompt is gone by its
   next turn (a layout for the cache was tried and dropped, 2026-12-07).

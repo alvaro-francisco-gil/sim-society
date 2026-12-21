@@ -2,7 +2,7 @@
 
 **Status:** ongoing (Álvaro, 2026-12-21: "keep iterating this experiment until we understand how to make the best use
 of the model tokens and also we make it easier for humans ... feel free to keep running experiments").
-**Next:** step 1.
+**Next:** step 2, the text-twin check (step 1, `mind.history`, is built).
 
 ## Where the tokens go
 

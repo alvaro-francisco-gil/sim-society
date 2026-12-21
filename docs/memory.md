@@ -8,6 +8,14 @@ written"), and so is one that only restates the Project or Timetable line, which
 away for 30 s. `pnpm sim arrivals` counts both as wasted turns. Nothing survives the run. Each feature here is opt-in
 per scenario, and a scenario without it runs, and prompts, exactly as before.
 
+How a remembered turn is shown is `mind.history`. `"whole"` (the default, and every run recorded before it): each
+remembered observation as it was. `"changes"`: the first remembered turn a prompt sends is whole, and each later one
+keeps only the lines that differ from the turn before it, plus always Position, the last action's result, hits,
+Heard and Seen; the lines left out are named once, `(unchanged: Rooms, Hunger, Money, Project)`. The current
+observation is always whole. Fewer characters a turn let `mind.promptChars` hold more of the `memorySteps` turns.
+Code: `observationChanges` in `src/agent/observation.ts`, `fitPrompt` in `src/agent/mind.ts`; tests:
+`tests/history-changes.test.ts`.
+
 A presentation day (`days.presentation`, docs/institutions.md) writes each room of the tour in every agent's
 notebook as the tour reaches it (`Presentation day: the library is on floor 4, above the hall; study is held
 here.`), so where the rooms are lasts as notes do, through the nights' rewrites.

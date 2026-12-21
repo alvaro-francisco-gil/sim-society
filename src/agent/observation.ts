@@ -107,3 +107,34 @@ export function renderObservation(o: Observation, caps: PromptCaps = {}): string
   if (o.hits?.length) lines.unshift(...justNowLines(o.hits, o.health));
   return lines.join("\n");
 }
+
+/** How a remembered step's observation is shown (mind.history): whole, or only what changed since the step before. */
+export type HistoryMode = "whole" | "changes";
+
+/** Blocks a remembered step always keeps, changed or not: what happened, heard, seen, and where one stands. */
+const ALWAYS = /^(Your last action|Just now|Heard|Seen|Position)\b/;
+
+/** A rendered observation's labelled blocks: a line that starts a label, with its indented lines under it. */
+function labelledBlocks(rendered: string): { label: string; text: string }[] {
+  const out: { label: string; text: string }[] = [];
+  for (const line of rendered.split("\n")) {
+    if (out.length && /^\s/.test(line)) out[out.length - 1].text += `\n${line}`;
+    else out.push({ label: line.split(":")[0], text: line });
+  }
+  return out;
+}
+
+/**
+ * A remembered observation as changes (mind.history "changes"): the blocks that differ from the observation
+ * before it, the last result, hits, Position, Heard and Seen always; the blocks left out named once at the end,
+ * "(unchanged: Rooms, Money)". Both are rendered observations (renderObservation).
+ */
+export function observationChanges(previous: string, now: string): string {
+  const before = new Set(labelledBlocks(previous).map((b) => b.text));
+  const kept: string[] = [], same: string[] = [];
+  for (const b of labelledBlocks(now)) {
+    if (ALWAYS.test(b.text) || !before.has(b.text)) kept.push(b.text);
+    else same.push(b.label);
+  }
+  return [...kept, ...(same.length ? [`(unchanged: ${same.join(", ")})`] : [])].join("\n");
+}
