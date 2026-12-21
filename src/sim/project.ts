@@ -294,13 +294,23 @@ export class ProjectRules {
     return listed(mine.map((x) => (Object.keys(x.items).length ? listed(Object.entries(x.items).map(([i, n]) => count(n, i))) : x.name))) || "nothing";
   }
 
-  /** The maker's next step of the quest, from what they hold: the last step they can make whose result is still wanted. */
+  /**
+   * The maker's next step of the quest, from what they hold: how many of each step's item are still wanted, worked
+   * back from the item (what is held counts), and of those the last step they can make at least once, as many times
+   * as they can. A step done short (4 planks where 8 were wanted) is topped up instead of blocking the rest.
+   */
   private nextStep(q: Quest, mine: Record<string, number>): { item: string; count: number; at: string } | undefined {
+    const demand: Record<string, number> = { [q.make]: 1 }, times: number[] = [];
     for (let i = q.steps.length - 1; i >= 0; i--) {
-      const s = q.steps[i], need = inputsFor(s.item, s.count)!;
-      if (Object.entries(need.from).some(([item, n]) => (mine[item] ?? 0) < n)) continue;
-      const later = q.steps.slice(i + 1).reduce((sum, l) => sum + (inputsFor(l.item, l.count)!.from[s.item] ?? 0), 0);
-      if ((mine[s.item] ?? 0) < (i === q.steps.length - 1 ? 1 : later)) return { ...s, at: RECIPES[s.item].at };
+      const r = RECIPES[q.steps[i].item];
+      times[i] = Math.ceil(Math.max(0, (demand[q.steps[i].item] ?? 0) - (mine[q.steps[i].item] ?? 0)) / r.makes);
+      for (const [item, n] of Object.entries(r.from)) demand[item] = (demand[item] ?? 0) + times[i] * n;
+    }
+    for (let i = q.steps.length - 1; i >= 0; i--) {
+      const s = q.steps[i], r = RECIPES[s.item];
+      const can = Math.min(times[i], ...Object.entries(r.from).map(([item, n]) => Math.floor((mine[item] ?? 0) / n)),
+        r.at === "furnace" ? (mine[FUEL.item] ?? 0) * FUEL.smelts : Infinity);
+      if (can > 0) return { item: s.item, count: can * r.makes, at: r.at };
     }
     return undefined;
   }
