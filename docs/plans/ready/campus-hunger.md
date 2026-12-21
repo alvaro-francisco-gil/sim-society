@@ -1,0 +1,34 @@
+# Campus hunger: lunch that matters
+
+**Priority:** high (Álvaro, 2026-12-21)
+**Gate:** none
+**Next:** step 1
+
+**Goal.** Students eat at lunch because they get hungry, and being hungry costs them something. Álvaro,
+2026-12-21: "make lunch matter, add hunger so they eat". In his run that day (Qwen, a test), only 16 of 27 lunch
+periods found the agent in the canteen: many skipped lunch to keep working on the project, and nothing happened to
+them.
+
+Hunger is Minecraft's own food bar, so a person sees it where they always do (the drumsticks over the hotbar), and
+agents already read it (`food` in the observation). In a run of a few minutes the bar hardly moves on its own, so
+the run drains it.
+
+## Steps
+
+1. **Hunger drains by the clock.** A scenario setting, `hunger`. The food bar drops a fixed amount at each period
+   change, so a student who skips lunch is hungry by the afternoon and very hungry the next morning. Campus-life:
+   about 20 → 8 between one lunch and the next. Night does not drain (sleep). The plugin sets the food level of
+   people and agents alike; the drain is logged.
+2. **Lunch feeds.** In the canteen during lunch, a student can take a free meal (the `eat` action, or for a person
+   a "Take a meal" button in the book or a right-click on a canteen counter), which fills the bar. The paid snack
+   from the shop stays as a smaller top-up anywhere. One meal per lunch per student.
+3. **Hunger costs.** When the bar is at or below 6 (the point where vanilla stops sprinting), the student is
+   "hungry": walking is slower (Slowness I, for people too), and the agent's observation says so plainly ("You
+   are hungry: you walk slowly. Eat at the canteen at lunch."). At 0 nothing worse happens (no damage), so no one
+   dies in a test.
+4. **Agents know.** Each agent's day plan and the lunch period's brief say that lunch is where you eat, and the
+   observation shows the food bar in words (full, peckish, hungry). The rest is the model's choice.
+5. **Check.** Unit tests (drain, meal, the hungry threshold, one meal per lunch). A Qwen campus day with the project:
+   canteen arrivals against 16 of 27 (run of 2026-12-21), meals taken, time spent hungry, and whether the project
+   still finishes as often. Tests only: no record, no finding.
+6. **Docs.** `docs/playing-the-features.md` (the food bar, the meal), and the docs on institutions and the economy.
