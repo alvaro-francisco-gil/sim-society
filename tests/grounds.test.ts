@@ -1,9 +1,14 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { helloPolicy } from "../src/llm/scripted.js";
 import { VirtualClock } from "../src/sim/clock.js";
+import type { RunEvent } from "../src/sim/log.js";
+import { Scenario } from "../src/sim/scenario.js";
+import { runInText } from "../src/sim/text-run.js";
 import { groundsCommands } from "../src/sim/kit.js";
-import { blocksFor, dropOf, fieldGuide, gatherable, gatherWords, groundsProblems, inBuilding, patchBoxes, placeGrounds } from "../src/world/grounds.js";
+import { NOTHING_NEAR, blocksFor, dropOf, fieldGuide, gatherable, gatherWords, groundsProblems, inBuilding, nothingNear, patchBoxes, placeGrounds, refillCells, refillCommand, refillTally } from "../src/world/grounds.js";
 import { TextWorld } from "../src/world/text/world.js";
 
 const CAMPUS = JSON.parse(readFileSync(join(import.meta.dirname, "../scenarios/campus-life.json"), "utf8"));
@@ -66,5 +71,43 @@ describe("gathering in the text twin", () => {
     expect(gatherable(quarry).filter((c) => c.block === "iron_ore").length - w.deposits.filter((c) => c.block === "iron_ore").length).toBe(3);
     expect((await run(ana, { action: "collect", block: "cobblestone", count: 2 })).message).toBe("you collected 2 cobblestone");
     expect((await run(far, { action: "collect", block: "coal", count: 1 })).message).toBe("no coal within 32 blocks");
+    expect(NOTHING_NEAR.test(nothingNear("raw_iron", 32))).toBe(true);
+  });
+});
+
+describe("the grounds refilled each night", () => {
+  const [wood, , pond] = placeGrounds(CAMPUS.grounds, { x: 0, z: 0 }, () => 64);
+
+  it("puts back only what is gone, in the patches' order, and nothing where someone stands", () => {
+    const logs = gatherable(wood), sand = gatherable(pond).filter((c) => c.block === "sand"), cane = gatherable(pond).filter((c) => c.block === "sugar_cane");
+    const standing = gatherable(wood).concat(gatherable(pond)).filter((c) => c !== logs[0] && c !== logs[1] && c !== sand[0] && c !== cane[0]);
+    const { put, refill } = refillCells([wood, pond], standing, (c) => c === logs[1]);
+    expect(put).toEqual([logs[0], sand[0], cane[0]]);
+    expect(refill).toEqual({ blocks: { oak_log: 1, sand: 1, sugar_cane: 1 }, onPlayer: 1 });
+    expect(refillCells([wood, pond], [...gatherable(wood), ...gatherable(pond)], () => false).put).toEqual([]);
+  });
+
+  it("asks Minecraft to set a block only on air with no player in it, and reads the answers", () => {
+    const [a, b, c, d] = gatherable(wood);
+    expect(refillCommand(a)).toBe(`execute unless entity @a[x=${a.x},y=${a.y},z=${a.z},dx=0,dy=0,dz=0] run setblock ${a.x} ${a.y} ${a.z} oak_log keep`);
+    const r = refillTally([a, b, c, d], [`Changed the block at ${a.x}, ${a.y}, ${a.z}`, "Could not set the block", "", "That position is not loaded"]);
+    expect(r).toEqual({ blocks: { oak_log: 1 }, onPlayer: 1, failed: [`${refillCommand(d)}: That position is not loaded`] });
+  });
+
+  it("refills the text twin's wood as the night falls, as many as were cut that day", async () => {
+    const scenario = Scenario.parse({
+      id: "refill", description: "", world: "A wood.", agents: [{ name: "Ana", description: "" }],
+      actions: ["say", "collect", "wait"],
+      grounds: [{ kind: "wood", name: "the wood", where: "east", x: 12, z: 0 }],
+      days: { count: 2, dayMinutes: 0.5, reflection: false },
+      budget: { seconds: 60, stepsPerAgent: 60 },
+    });
+    const r = await runInText({ scenario, scenarioSha256: "test", backend: helloPolicy(), label: "test", seed: 0, runsDir: mkdtempSync(join(tmpdir(), "sim-refill-")) });
+    const events: RunEvent[] = readFileSync(join(r.dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    const night = events.findIndex((e) => e.type === "phase" && e.night);
+    const cut = events.slice(0, night).flatMap((e) => (e.type === "result" && Array.isArray(e.gathered) ? e.gathered : [])).length;
+    const refill = events.find((e) => e.type === "world" && e.grounds === "refill");
+    expect(cut).toBeGreaterThan(0);
+    expect(refill).toMatchObject({ night: 1, placed: cut, blocks: { oak_log: cut }, onPlayer: 0 });
   });
 });

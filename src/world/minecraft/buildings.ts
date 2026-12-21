@@ -90,18 +90,26 @@ const LOAD_MS = 30_000;
 export function putBack(undo: readonly string[], rcon: (cmd: string) => string): void {
   const fills = undo.flatMap((c) => { const m = /^fill (-?\d+) -?\d+ (-?\d+) (-?\d+) -?\d+ (-?\d+) /.exec(c); return m ? [m.slice(1).map(Number)] : []; });
   const [x1, z1, x2, z2] = fills.reduce((a, f) => [Math.min(a[0], f[0]), Math.min(a[1], f[1]), Math.max(a[2], f[2]), Math.max(a[3], f[3])], [Infinity, Infinity, -Infinity, -Infinity]);
-  const area = `${x1} ${z1} ${x2} ${z2}`;
-  if (fills.length) rcon(`forceload add ${area}`);
+  const run = () => {
+    const failed = undo.filter((c) => FAILED.test(rcon(c)));
+    if (failed.length) throw new Error(`${failed.length} of ${undo.length} commands putting the blocks back failed, the first: ${failed[0]}`);
+  };
+  if (fills.length) withLoaded({ x1, z1, x2, z2 }, rcon, run); else run();
+}
+
+/** Runs `fn` with the chunks of an area held loaded (forceload), so its commands work with nobody near; released after. */
+export function withLoaded<T>(a: { x1: number; z1: number; x2: number; z2: number }, rcon: (cmd: string) => string, fn: () => T): T {
+  const area = `${a.x1} ${a.z1} ${a.x2} ${a.z2}`;
+  rcon(`forceload add ${area}`);
   try {
     const t0 = Date.now(), pause = new Int32Array(new SharedArrayBuffer(4));
-    for (let cx = Math.floor(x1 / 16); cx <= Math.floor(x2 / 16); cx++) for (let cz = Math.floor(z1 / 16); cz <= Math.floor(z2 / 16); cz++)
+    for (let cx = Math.floor(a.x1 / 16); cx <= Math.floor(a.x2 / 16); cx++) for (let cz = Math.floor(a.z1 / 16); cz <= Math.floor(a.z2 / 16); cz++)
       while (!/passed/.test(rcon(`execute if loaded ${cx * 16} 0 ${cz * 16}`))) {
         if (Date.now() - t0 > LOAD_MS) throw new Error(`the chunk at ${cx * 16} ${cz * 16} did not load in ${LOAD_MS / 1000} s`);
         Atomics.wait(pause, 0, 0, 200);
       }
-    const failed = undo.filter((c) => FAILED.test(rcon(c)));
-    if (failed.length) throw new Error(`${failed.length} of ${undo.length} commands putting the blocks back failed, the first: ${failed[0]}`);
+    return fn();
   } finally {
-    if (fills.length) rcon(`forceload remove ${area}`);
+    rcon(`forceload remove ${area}`);
   }
 }

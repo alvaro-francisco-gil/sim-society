@@ -18,7 +18,7 @@ import { type Hearing, heardMessage } from "../hearing.js";
 import { slotAlreadyHolds } from "../pad-rules.js";
 import { inputsFor, RECIPES, SMELT_SECONDS } from "../recipes.js";
 import type { Cell } from "../buildings.js";
-import { blocksFor, dropOf } from "../grounds.js";
+import { blocksFor, dropOf, nothingNear } from "../grounds.js";
 
 /** The plane's ground level: agents' feet are one above it, as on flat Minecraft ground. */
 export const GROUND_Y = 64;
@@ -263,7 +263,7 @@ export class TextBody implements Body {
     const w = this.world, blocks = blocksFor(what);
     const cells = w.deposits.filter((c) => blocks.includes(c.block) && dist(c, this.pos) <= COLLECT_BLOCKS)
       .sort((p, q) => Math.round(dist(p, this.pos)) - Math.round(dist(q, this.pos)) || p.x - q.x || p.z - q.z || p.y - q.y).slice(0, count);
-    if (!cells.length) throw new Error(`no ${what} within ${COLLECT_BLOCKS} blocks`);
+    if (!cells.length) throw new Error(nothingNear(what, COLLECT_BLOCKS));
     const ms = this.walk(Math.max(0, dist(this.pos, cells[0]) - 2)) + w.timing.perLogMs * cells.length + w.timing.pickUpMs;
     return { ms, commit: () => {
       const got: Record<string, number> = {};

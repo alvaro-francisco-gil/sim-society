@@ -19,7 +19,7 @@ import { SEEN_BEFORE_CAP, Scenario, speakingMs } from "./scenario.js";
 import { SkillGrades } from "./skill-grades.js";
 import { InstitutionRules, type Outfit, timetablePhases } from "./institution.js";
 import { type Hand, ProjectRules } from "./project.js";
-import type { PlacedPatch } from "../world/grounds.js";
+import type { PlacedPatch, Refill } from "../world/grounds.js";
 import { SMELT_SECONDS } from "../world/recipes.js";
 import { type FoodBars, HungerRules, listFood } from "./hunger.js";
 import { FOOD_POINTS, FULL, foodIn } from "../world/food.js";
@@ -128,6 +128,8 @@ export interface RunOptions {
   hand?: Hand;
   /** The grounds' patches as placed (src/world/grounds.ts): where a team's missing piece is gathered, and the shelf's field guide. */
   grounds?: PlacedPatch[];
+  /** Puts back every block of the grounds gathered since they were laid, as each night falls, never where someone stands. */
+  refillGrounds?: () => Refill | Promise<Refill>;
   /** Dresses an agent or a person in their role's outfit (the institution's outfits), once every role is set. */
   dress?: (name: string, outfit: Outfit) => void;
   /** The food bars and food of the world: hunger (src/sim/hunger.ts). */
@@ -530,6 +532,10 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   const night = async (n: { day: number; of: number }): Promise<void> => {
     announce(`Night falls: day ${n.day} of ${n.of} is over.${homes.length ? " Everyone goes home to sleep." : ""}`, "schedule");
     await goHome(`night-${n.day}`);
+    if (o.refillGrounds) {
+      const r = await o.refillGrounds();
+      log.event({ type: "world", grounds: "refill", night: n.day, placed: Object.values(r.blocks).reduce((a, b) => a + b, 0), blocks: r.blocks, onPlayer: r.onPlayer });
+    }
     await Promise.all(agents.map(async (a) => {
       if (s.days?.reflection && a.notebook) {
         const r = await a.mind.reflect(n.day, n.of, s.days.reflectionChars);

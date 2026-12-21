@@ -5,12 +5,13 @@
  * meals handed out, the food eaten and the time each was hungry follow, and with a team project, how far each team climbed its quests.
  * With grounds, what agents gathered and where, the shelf's reads and quests finished with a gathered piece.
  * Then each agent's turns: how many went to walking into rooms and to notes, and how many changed nothing (a walk already
- * under way or into the room one is in, a note already written or restating a line shown every turn: ActionResult.wasted); and every hit, with who noticed it.
+ * under way or into the room one is in, a note already written or restating a line shown every turn: ActionResult.wasted; a collect
+ * refused as nothing to gather is near: "nothing to gather near"); and every hit, with who noticed it.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { nameWords } from "../world/buildings.js";
-import { dropOf } from "../world/grounds.js";
+import { NOTHING_NEAR, dropOf } from "../world/grounds.js";
 import type { RunEvent } from "./log.js";
 
 export interface PeriodArrivals { phase: string; room: string; agents: number; arrived: number; seconds: number[] }
@@ -113,9 +114,11 @@ export function turnLines(events: readonly RunEvent[]): string[] {
       t.all++;
       if (name === "go_to_room") t.room++;
       if (name === "note") t.note++;
-    } else if (e.type === "result" && typeof e.wasted === "string") {
+    } else if (e.type === "result") {
+      const why = typeof e.wasted === "string" ? e.wasted : !e.ok && NOTHING_NEAR.test(String(e.message ?? "")) ? "nothing to gather near" : undefined;
+      if (!why) continue;
       const w = of(String(e.agent)).wasted;
-      w[e.wasted] = (w[e.wasted] ?? 0) + 1;
+      w[why] = (w[why] ?? 0) + 1;
     }
   }
   if (!per.size) return [];
@@ -137,7 +140,7 @@ const AT_PATCH_BLOCKS = 16;
  * With grounds (src/world/grounds.ts): the blocks agents gathered, by block and by patch, and how many stood on a
  * building's footprint (none should); the shelf's reads that taught something and those that taught nothing; who read
  * the field guide and then walked to a patch; restarts; and the quests a team finished with a gathered piece (a member
- * gathered, between the quest's deal and its finish, an item the quest is made of).
+ * gathered, between the quest's deal and its finish, an item the quest is made of); and how many blocks each night put back.
  */
 export function groundsLines(events: readonly RunEvent[], manifest: { scenario: { project?: { quests: { make: string; steps: { item: string }[]; pieces: { items?: Record<string, number> }[] }[] } } }): string[] {
   const patches = (events.find((e) => e.type === "world" && Array.isArray(e.grounds))?.grounds ?? []) as { name: string; x: number; z: number }[];
@@ -148,6 +151,7 @@ export function groundsLines(events: readonly RunEvent[], manifest: { scenario: 
   const nearest = (p: { x: number; z: number }) => patches.map((q) => ({ q, d: Math.hypot(q.x - p.x, q.z - p.z) })).sort((a, b) => a.d - b.d)[0];
   const byBlock: Record<string, number> = {}, byPatch: Record<string, number> = {};
   let inside = 0, taught = 0, nothing = 0, restarts = 0;
+  const refills: string[] = [];
   const guided = new Map<string, number>(), walked = new Set<string>();
   const quests = manifest.scenario.project?.quests ?? [];
   const questItems = (k: number) => new Set([...(quests[k]?.pieces ?? []).flatMap((x) => Object.keys(x.items ?? {})), ...(quests[k]?.steps ?? []).map((st) => st.item)]);
@@ -164,7 +168,8 @@ export function groundsLines(events: readonly RunEvent[], manifest: { scenario: 
     } else if (e.type === "world" && e.project === "read") {
       if ((e.taught as string[] | undefined)?.length) taught++; else nothing++;
       if ((e.taught as string[] | undefined)?.includes("guide") && !guided.has(String(e.agent))) guided.set(String(e.agent), t);
-    } else if (e.type === "world" && e.project === "restart") restarts++;
+    } else if (e.type === "world" && e.grounds === "refill") refills.push(`night ${e.night} ${e.placed}${e.onPlayer ? ` (${e.onPlayer} under someone)` : ""}`);
+    else if (e.type === "world" && e.project === "restart") restarts++;
     else if (e.type === "world" && e.project === "deal") since.set(`${e.team}:${e.quest}`, t);
     else if (e.type === "world" && e.project === "done") {
       done++;
@@ -177,6 +182,7 @@ export function groundsLines(events: readonly RunEvent[], manifest: { scenario: 
   }
   const words = (r: Record<string, number>) => Object.entries(r).map(([k, n]) => `${k} ${n}`).join(", ") || "none";
   return ["", `gathered      ${Object.values(byBlock).reduce((a, b) => a + b, 0)} blocks by agents: ${words(byBlock)}; where: ${words(byPatch)}; on a building: ${inside}`,
+    `refilled      ${refills.join(", ") || "never"}`,
     `shelf         ${taught} reads taught something, ${nothing} nothing new; ${guided.size} read the field guide, ${walked.size} of them then walked to a patch`,
     `quests        ${withGathered} of ${done} finished with a gathered piece; ${restarts} started over`];
 }
