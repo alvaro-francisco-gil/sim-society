@@ -23,7 +23,7 @@ import { type FoodBars, HungerRules, listFood } from "./hunger.js";
 import { FOOD_POINTS, FULL, foodIn } from "../world/food.js";
 import { LifeState, RunLives } from "./lives.js";
 import type { Zone } from "../world/beacons.js";
-import { PlacedBuilding, describePlace, namedRoomsOf, roomAt, roomNameAt, roomWords, roomsLine } from "../world/buildings.js";
+import { PlacedBuilding, type PlacedRoom, describePlace, namedRoomsOf, roomAt, roomNameAt, roomWords, roomsLine } from "../world/buildings.js";
 import type { AdapterRecord } from "../generations/lineage.js";
 
 export interface ActionResult {
@@ -31,6 +31,8 @@ export interface ActionResult {
   message: string;
   /** For a public message under hearing by distance: the agents it reached. */
   heard?: string[];
+  /** A turn that changed nothing (`pnpm sim arrivals` counts them): a walk already under way, a note already written. */
+  wasted?: "on the way" | "already there" | "already written";
 }
 
 /** What the runner needs from a world, per agent. Minecraft is one implementation. */
@@ -48,6 +50,8 @@ export interface Body {
   ground?(): string;
   /** Its food bar as the world has it now (hunger: src/sim/hunger.ts). */
   food?(): number;
+  /** Where a walk still going on is headed (one out of its action's time that goes on toward the bell's room). */
+  walkingTo?(): { x: number; y: number; z: number } | undefined;
 }
 
 /**
@@ -161,8 +165,6 @@ function git(...args: string[]): string {
 export const NOTE_MS = 2000;
 /** What an action an institution refuses costs: without it a refused agent tries again at once. */
 export const REFUSED_MS = 1000;
-/** A note equal to one of the last this many is refused. */
-export const REPEAT_WINDOW = 3;
 /** After this many refused repeats in a row the notebook is put away for NOTES_AWAY_MS. */
 export const REPEATS_BEFORE_AWAY = 2;
 export const NOTES_AWAY_MS = 30_000;
@@ -174,28 +176,44 @@ export const ROOM_WALK_SECONDS = 90;
 /** How many times a walk into a room is started, when the pathfinder gives up part way (2026-12-20). */
 export const ROOM_WALK_TRIES = 3;
 
+/** Reading the shelf of recipe books takes a while, as studying does. */
+export const STUDY_MS = 5000;
+
 /** Per agent: refused repeats in a row, and until when its notebook is put away. */
 export interface NoteState { repeats: number; awayUntil: number }
 
+/** A note the same as one already in the notebook, but for case, spacing and the full stop. */
+const sameNote = (a: string, b: string) => { const k = (x: string) => x.trim().toLowerCase().replace(/\s+/g, " ").replace(/[.!]+$/, ""); return k(a) === k(b); };
+
 /** Agents looped on the same two or three lines (about 60 notes each in a diffusion test,
  *  2026-12-05), and refusing a repeat alone did not stop them: each refusal still cost a turn and
- *  the note's time. So a repeat is refused after its time is spent, and a second in a row puts the
- *  notebook away for a while, which the agent is told. */
+ *  the note's time. So a note already in the notebook is refused after its time is spent, and a second
+ *  in a row puts the notebook away for a while, which the agent is told. */
 async function write(notebook: Notebook | undefined, text: string, until: number, clock: Clock, st: NoteState): Promise<ActionResult> {
   if (!notebook) return { ok: false, message: "you have no notebook" };
   if (clock.now() < st.awayUntil)
     return { ok: false, message: `your notebook is put away for ${Math.ceil((st.awayUntil - clock.now()) / 1000)} more seconds, because you kept writing what it already says; talk, act or wait instead` };
   await clock.sleep(Math.max(0, Math.min(NOTE_MS, until - clock.now())));
-  if (notebook.entries.slice(-REPEAT_WINDOW).includes(text.trim())) {
+  if (notebook.entries.some((e) => sameNote(e, text))) {
     if (++st.repeats >= REPEATS_BEFORE_AWAY) {
       st.repeats = 0;
       st.awayUntil = clock.now() + NOTES_AWAY_MS;
-      return { ok: false, message: `that is already in your notebook, word for word; you put the notebook away for ${NOTES_AWAY_MS / 1000} seconds` };
+      return { ok: false, wasted: "already written", message: `already written: that is in your notebook; you put the notebook away for ${NOTES_AWAY_MS / 1000} seconds` };
     }
-    return { ok: false, message: "that is already in your notebook, word for word: writing it again changes nothing" };
+    return { ok: false, wasted: "already written", message: "already written: that is in your notebook, and writing it again changes nothing; talk, act or wait instead" };
   }
   st.repeats = 0;
   return { ok: true, message: `you wrote in your notebook (${notebook.add(text)} notes)` };
+}
+
+/** A walk into a room asked for again, when one is in it or a walk there is still going on: it changes nothing, and is
+ *  said so at once instead of walking (37 % of one campus run's turns were go_to_room, most re-asking a walk under way). */
+export function walkAgain(room: PlacedRoom, inRoom: boolean, going: { x: number; y: number; z: number } | undefined): ActionResult | undefined {
+  if (inRoom) return { ok: true, wasted: "already there", message: `you are already in ${roomWords(room)}` };
+  const e = room.entry;
+  if (going && Math.floor(going.x) === e.x && Math.floor(going.y) === e.y && Math.floor(going.z) === e.z)
+    return { ok: true, wasted: "on the way", message: `you are already on your way to ${roomWords(room)} and still walking there: do something else meanwhile` };
+  return undefined;
 }
 
 /** The LoRA adapters agents think with, per agent: the run's place in a lineage of generations. */
@@ -234,7 +252,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   // The economy, when the scenario has one: balances, earning rules, pay and buy (src/sim/economy.ts).
   const bank = s.economy ? new Bank(s.economy, [...o.bodies.map((b) => b.name), ...people], log) : undefined;
   // Offered on top of whatever a scenario, phase or role offers: an economy's pay and buy, a skill library's actions.
-  const alwaysOffered: ActionName[] = [...(s.economy ? economyActions(s.economy) : []), ...(s.mind.skills ? SKILL_ACTIONS : []), ...(s.hunger ? ["eat" as const] : [])];
+  const alwaysOffered: ActionName[] = [...(s.economy ? economyActions(s.economy) : []), ...(s.mind.skills ? SKILL_ACTIONS : []), ...(s.hunger ? ["eat" as const] : []), ...(s.project?.shelf ? ["study" as const] : [])];
   if (inst) inst.alwaysOffered = alwaysOffered;
   // Named rooms of the described buildings: listed to every agent, and walked into by name (go_to_room).
   const rooms = namedRoomsOf(o.buildings ?? []), roomList = rooms.size ? roomsLine(rooms.keys()) : undefined;
@@ -364,6 +382,13 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     return handed ? { ...r, message: `${handed.message}; ${r.message}` } : r;
   };
 
+  /** study: reading the shelf of recipe books takes a while; then the project says what was read (src/sim/project.ts). */
+  const study = async (a: Agent, until: number): Promise<ActionResult> => {
+    if (!project) return { ok: false, message: "there are no books to study here" };
+    if (roomOf(a.body.where?.()) === project.p.shelf) await clock.sleep(Math.max(0, Math.min(STUDY_MS, until - clock.now())));
+    return project.study(a.body.name, roomOf(a.body.where?.()));
+  };
+
   const reports: SelfReport[] = [];
   const ask = async (a: Agent, probe: Scenario["probes"][number], trigger: string): Promise<void> => {
     const askedAt = clock.now();
@@ -402,6 +427,8 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const found = findRoom(name);
     if (!found) return { ok: false, message: `there is no room called ${name}${roomList ? `; the rooms: ${roomList}` : ""}` };
     const { building, room } = found, e = room.entry;
+    const at = body.where?.(), again = walkAgain(room, !!at && roomAt(building, at) === room, body.walkingTo?.());
+    if (again) return again;
     if (s.travel === "teleport" && o.moveTo) {
       await o.moveTo(body.name, e);
       return { ok: true, message: `you are in ${roomWords(room)}: you were moved there at once` };
@@ -540,6 +567,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
           : action.action === "pay" || action.action === "buy"
             ? await trade(a, action, obs, until)
             : action.action === "eat" && hunger ? await eat(a, action.item, obs.inventory, until)
+            : action.action === "study" ? await study(a, until)
             : action.action === "save_skill" ? await saveSkill(a, action, until)
               : action.action === "use_skill" ? await useSkill(a, action.name, until)
                 : await act(body, action, until);

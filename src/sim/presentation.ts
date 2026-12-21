@@ -12,13 +12,18 @@ import { type PlacedRoom, nameWords } from "../world/buildings.js";
 /** How long one stop of the tour lasts: a walk across the campus and a moment there. */
 export const TOUR_STOP_SECONDS = 60;
 
-/** The rooms the timetable is held in, in the order a day first uses them, each with its periods. */
-export function tourStops(timetable: readonly Period[]): { room: string; periods: string[] }[] {
-  const out: { room: string; periods: string[] }[] = [];
+export interface TourStop { room: string; periods: string[]; offers?: string }
+
+/** The rooms the timetable is held in, in the order a day first uses them, each with its periods; then the rooms a
+ *  period offers to choose from (Period.places) that no period is held in, each with what it offers. */
+export function tourStops(timetable: readonly Period[]): TourStop[] {
+  const out: TourStop[] = [];
   for (const p of timetable) if (p.room) {
     const stop = out.find((s) => s.room === p.room);
     if (stop) stop.periods.push(p.name); else out.push({ room: p.room, periods: [p.name] });
   }
+  for (const p of timetable) for (const [room, offers] of Object.entries(p.places ?? {}))
+    if (!out.some((s) => s.room === room)) out.push({ room, periods: [], offers: `${offers}, for ${p.name}` });
   return out;
 }
 
@@ -61,7 +66,7 @@ export function tourPhases(o: {
     if (!room) throw new Error(`the presentation day stops at ${stop.room}, which is not a named room of this world`);
     const words = nameWords(stop.room);
     const where = landmark(room, all, stops.map((s) => s.room));
-    const what = `${listed(stop.periods)} ${stop.periods.length > 1 ? "are" : "is"} held here`;
+    const what = stop.offers ? `here is ${stop.offers}` : `${listed(stop.periods)} ${stop.periods.length > 1 ? "are" : "is"} held here`;
     const lead = () => { const l = o.leads(); return `the ${l.role}${l.names.length ? ` (${l.names.join(", ")})` : ""}`; };
     return {
       name: `tour-${stop.room}`, seconds: TOUR_STOP_SECONDS, agents: o.agents, keepMemory: true,

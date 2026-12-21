@@ -51,6 +51,7 @@ export type Command =
   | { kind: "say"; text: string }
   | { kind: "team"; text: string }
   | { kind: "eat" }
+  | { kind: "study" }
   | { kind: "usage"; message: string };
 
 const USAGE = { pay: "!pay <name> <amount>, e.g. !pay Ana 3", buy: "!buy <item>, e.g. !buy hint" };
@@ -79,6 +80,7 @@ export function parseCommand(text: string): Command | undefined {
     }
     case "project": return { kind: "project" };
     case "eat": return { kind: "eat" };
+    case "study": case "read": return { kind: "study" };
     case "say": {
       const said = text.trim().slice(4).trim();
       return said ? { kind: "say", text: said } : { kind: "usage", message: "!say <text>, or just type it" };
@@ -319,6 +321,7 @@ export class PeopleRules implements PeopleSide {
     if (c.kind === "goto") return this.goTo(name, c.room);
     if (c.kind === "give") return this.give(name, c.to, c.item, c.count);
     if (c.kind === "eat") return void this.meal(name, true);
+    if (c.kind === "study") return this.study(name);
     if (c.kind === "project") {
       const page = this.project?.page(name, this.everyone()) ?? [];
       return this.tell(name, page.length ? `Your project: ${page.join(" · ")}` : "You are in no team project.");
@@ -453,6 +456,13 @@ export class PeopleRules implements PeopleSide {
     } catch { /* offline */ }
     this.tell(name, `Lunch tray: ${r.message.replace(/^you were handed your meal in the [^:]+: /, "")}. Hold it and keep the right button down to eat.`);
     if (this.kit) this.sidebar();
+  }
+
+  /** `!study`, the book's "Study at the shelf", or a right-click on a lectern or bookshelf: the shelf's recipe books, as an agent's study. */
+  private study(name: string): void {
+    const r = this.project?.study(name, this.roomOf(this.position(name))) ?? { ok: false, message: "there are no recipe books here" };
+    this.o.record(name, { action: "study" }, r);
+    this.tell(name, `${r.ok ? "" : "No: "}${r.message[0].toUpperCase()}${r.message.slice(1)}${/[.!]$/.test(r.message) ? "" : "."}`);
   }
 
   private roomOf(at: Pos | undefined): string | undefined { return roomNameAt(this.places?.buildings ?? [], at); }

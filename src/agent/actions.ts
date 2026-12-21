@@ -23,6 +23,7 @@ export const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("note"), text: z.string().min(1).max(300) }),
   z.object({ action: z.literal("place_pattern"), blocks: z.array(name).min(1).max(32) }),
   z.object({ action: z.literal("press") }),
+  z.object({ action: z.literal("study") }),
   z.object({ action: z.literal("pay"), player: name, amount: z.number().int().min(1).max(10000) }),
   z.object({ action: z.literal("buy"), item: name }),
   z.object({ action: z.literal("save_skill"), name: z.string().regex(/^[a-z0-9-]{1,40}$/, "a skill's name is lowercase words joined by -"), description: z.string().min(1).max(200), steps: z.number().int().min(1).max(32) }),
@@ -57,6 +58,7 @@ const DOCS: [ActionName, string][] = [
   ["wait", '{"action":"wait","seconds":5}                      do nothing for a while (max 15)'],
   ["pay", '{"action":"pay","player":"<name>","amount":3}         give some of your money to a player'],
   ["buy", '{"action":"buy","item":"<item>"}                    buy something the World sells, with your money'],
+  ["study", '{"action":"study"}                                 read the shelf of recipe books, in the room that holds it: you learn how to make your team\'s quest item'],
   ["press",'{"action":"press"}                                 press the button on your name tag when something moves you'],
   ["save_skill", '{"action":"save_skill","name":"lay-the-row","description":"...","steps":3}   save your last 3 actions as a skill to run again later; kept only if they all worked and changed the world (on a tested pad: only if the test shows them right)'],
   ["use_skill", '{"action":"use_skill","name":"lay-the-row"}          run a skill you saved: its actions in order, stopping at the first that fails'],
@@ -65,9 +67,9 @@ const DOCS: [ActionName, string][] = [
 /** Offered only when a scenario names them: a world without name tags has no button to press, one
  *  without an economy (src/sim/economy.ts) has no money to pay or spend, a mind without a skill
  *  library (src/agent/skills.ts) has no skills to save or use, and a world without named rooms
- *  (src/world/rooms.ts) none to walk into (go_to_room comes with go_to there: withRooms), and one without a furnace
- *  nothing to smelt. */
-export const OPT_IN: readonly ActionName[] = ["smelt", "press", "pay", "buy", "save_skill", "use_skill", "go_to_room"];
+ *  (src/world/rooms.ts) none to walk into (go_to_room comes with go_to there: withRooms), one without a furnace
+ *  nothing to smelt, and one without a team project's shelf of recipes (src/sim/project.ts) nothing to study. */
+export const OPT_IN: readonly ActionName[] = ["smelt", "study", "press", "pay", "buy", "save_skill", "use_skill", "go_to_room"];
 export const SKILL_ACTIONS: readonly ActionName[] = ["save_skill", "use_skill"];
 const offered = (allowed?: readonly ActionName[]) => allowed ?? ACTION_NAMES.filter((n) => !OPT_IN.includes(n));
 

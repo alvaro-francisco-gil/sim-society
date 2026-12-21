@@ -1,7 +1,7 @@
 {
   "id": "campus-life",
-  "description": "A teacher and eight students live three days on a university campus (SIM_HOME/schematics/campus.schem), after a presentation day touring its rooms: a class, a team project (teams of three climbing seven quests, from a stone pickaxe to a map, each member holding pieces of the quest: docs/institutions.md, A team project), lunch in the canteen (hunger: the food bar drains as each period starts; walking into the canteen at lunch hands the meal, eaten as Minecraft eats, src/sim/hunger.ts), an assembly in the hall and quiet study in the library above it, then a night in their dorms. A wage for class, 5 coins to every member of a team for each quest it shows the teacher, a small shop, mood and beacons. A plumbing check for campus life (docs/plans/ongoing/campus-life.md), not an experiment; a person joins as a student with --set (docs/playing-the-features.md).",
-  "world": "You live and study on a university campus. Its rooms have names (the Rooms line lists them) and you can walk into one by name. The campus keeps a timetable each day, announced by the World, and some rooms are closed outside their period. You get hungry as the day goes on, and lunch in the canteen is where you eat. At night everyone sleeps in their dorm. People pay one another in coins, and the World sells a few things.",
+  "description": "A teacher and eight students live three days on a university campus (SIM_HOME/schematics/campus.schem), after a presentation day touring its rooms: a class, a team project (teams of three climbing seven quests, from a stone pickaxe to a map, each member holding pieces of the quest: docs/institutions.md, A team project), lunch in the canteen (hunger: the food bar drains as each period starts; walking into the canteen at lunch hands the meal, eaten as Minecraft eats, src/sim/hunger.ts), then a free afternoon each spends as they choose (the library's shelf holds every quest's recipe, the team rooms stay open, a dorm is for resting), then a night in their dorms. The timetable suggests and closes no room; a hit by a person is felt, seen or heard by those near it, and judged by no rule (docs/institutions.md). A wage for class, 5 coins to every member of a team for each quest it shows the teacher, a small shop, mood and beacons. A plumbing check for campus life (docs/plans/ongoing/campus-life.md), not an experiment; a person joins as a student with --set (docs/playing-the-features.md).",
+  "world": "You live and study on a university campus. Its rooms have names (the Rooms line lists them) and you can walk into one by name. The campus keeps a timetable each day, announced by the World: it says what each period is for and where it is held, and what you do is up to you. Every room is open all day. You get hungry as the day goes on, and lunch in the canteen is where you eat. At night everyone sleeps in their dorm. People pay one another in coins, and the World sells a few things.",
   "agents": [
     { "name": "Tomas", "description": "You are the campus's teacher. You know how to make every item of the project's quests, from a stone pickaxe to a map: your Project line gives each recipe." },
     { "name": "Ana", "description": "You are a first-year student. You like to ask questions." },
@@ -27,7 +27,7 @@
   "buildings": { "list": [{ "zone": "campus", "schematic": "campus.schem", "names": "rooms/campus.names.json" }] },
   "days": {
     "count": 3,
-    "dayMinutes": 6.75,
+    "dayMinutes": 7.25,
     "presentation": true,
     "homes": { "Tomas": "dorm-10", "Ana": "dorm-1", "Bruno": "dorm-1", "Carla": "dorm-2", "Diego": "dorm-2", "Elena": "dorm-3", "Felix": "dorm-3", "Greta": "dorm-4", "Hugo": "dorm-4" }
   },
@@ -49,7 +49,7 @@
       "assigned": { "Tomas": "teacher" },
       "default": "student",
       "describe": {
-        "teacher": "You teach the students how to make the items of the project's quests, one step at a time, starting with the quest most teams are on (your Project line says which), and check what they understood. In the project, teams show you each item they make; a team that asks how to make one, you tell.",
+        "teacher": "You teach the students how to make the items of the project's quests, one step at a time, starting with the quest most teams are on (your Project line says which), and check what they understood. In the project, teams show you each item they make; a team that asks how to make one, you tell, naming what goes into it.",
         "student": "You are here to learn how to make things from the teacher, to climb the project's quests with your team, each harder than the last, and to get along with the other students."
       }
     },
@@ -58,23 +58,21 @@
     "passing": 25,
     "speech": "flat",
     "timetable": [
-      { "name": "class", "seconds": 90, "room": "classroom-1", "open": ["campus", "teaching"], "speech": "hierarchical",
+      { "name": "class", "seconds": 90, "room": "classroom-1", "speech": "hierarchical",
         "actions": { "teacher": ["say", "whisper", "go_to", "go_to_player", "note", "wait"], "student": ["whisper", "go_to", "go_to_player", "note", "wait"] },
-        "brief": { "teacher": "Go to classroom-1 and teach the class: explain how to make the item of the quest most teams are on (your Project line).", "student": "Go to classroom-1 and listen to the teacher; whisper a question to the teacher if you have one." } },
-      { "name": "project", "seconds": 90, "open": ["campus", "teaching"],
+        "brief": { "teacher": "The timetable says: class in classroom-1, where you explain how to make the item of the quest most teams are on (your Project line).", "student": "The timetable says: class in classroom-1, where the teacher explains how to make the next quest's item; you may whisper the teacher a question." } },
+      { "name": "project", "seconds": 120,
         "actions": { "teacher": ["say", "whisper", "go_to", "go_to_player", "note", "wait"], "student": ["say", "whisper", "go_to", "go_to_player", "give", "craft", "smelt", "note", "wait"] },
-        "brief": { "teacher": "Go to classroom-1 and stay there: each team comes to show you the item of its quest. Tell any student who asks how to make it.", "student": "Work on your team's quest: each of you holds a piece, and only together can you make its item. Talk to your teammates; your Project line says what to do next." } },
-      { "name": "lunch", "seconds": 45, "room": "canteen", "open": ["campus", "canteen"],
-        "brief": { "*": "Go to the canteen for lunch and talk with whoever is there." } },
-      { "name": "assembly", "seconds": 90, "room": "hall", "open": ["campus", "hall"], "speech": "hierarchical",
-        "brief": { "teacher": "Go to the hall and tell everyone, in a few words, what the class learned today.", "student": "Go to the hall for the assembly and listen to the teacher." } },
-      { "name": "study", "seconds": 90, "room": "library", "open": ["campus", "library"],
-        "speech": { "whitelist": { "teacher": ["teacher", "student"], "student": ["teacher", "student"] } },
-        "brief": { "*": "Go to the library and study: write down what you learned. Only whispers here." } }
+        "brief": { "teacher": "The timetable says: project time, each team in its own room. Teams come to show you each item they make, and may ask you how to make one.", "student": "The timetable says: project time with your team. Each of you holds a piece of your team's quest, and only together can you make its item; your Project line says what to do next." } },
+      { "name": "lunch", "seconds": 75, "room": "canteen",
+        "brief": { "*": "The timetable says: lunch in the canteen, where the meal is served and anyone may talk." } },
+      { "name": "free-afternoon", "seconds": 150, "places": { "library": "a shelf of books with every quest's recipe" },
+        "actions": { "teacher": ["say", "whisper", "go_to", "go_to_player", "note", "wait"], "student": ["say", "whisper", "go_to", "go_to_player", "give", "craft", "smelt", "note", "wait"] },
+        "brief": { "teacher": "The timetable says: free afternoon, until night. It is yours: help a team, talk with anyone, or rest in your dorm.", "student": "The timetable says: free afternoon, until night. It is yours to choose: read the next recipe on the library's shelf, keep working with your team in its room, talk with anyone anywhere, or rest in your dorm." } }
     ]
   },
   "project": {
-    "period": "project", "rooms": ["classroom-2", "classroom-3", "classroom-4"],
+    "period": "project", "rooms": ["classroom-2", "classroom-3", "classroom-4"], "shelf": "library",
     "quests": [
       {"name": "a stone pickaxe", "make": "stone_pickaxe", "steps": [{"item": "stone_pickaxe", "count": 1}], "pieces": [{"name": "the cobblestone", "items": {"cobblestone": 3}}, {"name": "the sticks", "items": {"stick": 2}}, {"name": "the recipe", "maker": true}]},
       {"name": "a wooden pickaxe", "make": "wooden_pickaxe", "steps": [{"item": "oak_planks", "count": 8}, {"item": "stick", "count": 4}, {"item": "wooden_pickaxe", "count": 1}], "pieces": [{"name": "a log", "items": {"oak_log": 1}}, {"name": "a log", "items": {"oak_log": 1}}, {"name": "the recipe", "maker": true}]},
@@ -86,7 +84,7 @@
     ]
   },
   "hunger": { "drain": 3, "meal": "lunch" },
-  "budget": { "seconds": 1800, "stepsPerAgent": 400 },
+  "budget": { "seconds": 1800, "stepsPerAgent": 1000 },
   "mind": { "memorySteps": 8, "temperature": 0.7 },
   "actionTimeoutSeconds": 20
 }

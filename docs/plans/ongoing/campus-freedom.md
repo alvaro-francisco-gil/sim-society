@@ -1,7 +1,7 @@
 # Campus freedom: a timetable that suggests, and hits that are seen
 
 **Status:** ready (Álvaro, 2026-12-21: "all looks good", with point 4 changed to his own wording below).
-**Next:** step 1 (quests #79/#80 and real eating #78 are merged). Raise campus-life's `budget.stepsPerAgent` so scripted text runs reach day 3.
+**Next:** all six steps built (PR #81) and checked; retire this plan once Álvaro has played a free afternoon and a hit on a real screen (the rationale worth keeping is in docs/institutions.md, "Hits" and "A timetable that suggests").
 
 Álvaro felt the campus pushes agents down one path: every period's brief is an order ("Go to the library") and zones
 close outside their period, so the timetable is a wall, nobody chooses between working and resting, and study has no
@@ -41,3 +41,22 @@ purpose. He also hit the teacher and nothing happened: the server is peaceful an
 6. **The check:** a Qwen run (test, not experiment) with a scripted person who hits the teacher in front of two
    students and once out of sight; report who perceived what, what they said about it, and how agents spent the free
    afternoon (rooms, quest progress, library reads, rest).
+
+## What the check showed (20261221-114811, Qwen3-4B, 9 agents + a scripted person Ivo, 3 days, a test)
+
+- **Hits.** Three hits on Tomas, all logged: in project-1 and project-2 nobody but Tomas noticed; in class-2, with two
+  students within 8 blocks, Diego heard it (4.4 blocks, facing away) and nobody saw it. Tomas got "Ivo hit you" each
+  time and Diego "You heard a hit nearby"; neither said or noted anything about it: they went on teaching and crafting.
+  `tests/hits.e2e.test.ts` shows the seen case: an onlooker 6 blocks off facing the hit sees it, one turned away hears it.
+- **The free afternoon.** Agents stayed with the work: 31 `study` reads over the run (team 3 learned the lantern's
+  recipe on the shelf), observations split between the library and the team rooms, crafts and gives in every
+  afternoon; nobody went to a dorm to rest.
+- **Quests:** team 3 on quest 4 (3 done), team 1 on quest 3 (2 done), team 2 on quest 2 (1 done), against every team
+  on quest 2 with 1 done in 20261221-105614.
+- **Turns:** 1,307 actions, go_to_room 32 % and note 21 % (from 37 % and 25 % in 20261221-102655); 196 wasted turns
+  answered at once (150 notes already written, 45 walks into the room one is in, 1 walk already under way). Notes
+  refused as already written stay the biggest waste: agents keep trying to rewrite their Project line.
+- **Zones:** none close on the campus now, so the live check of the zone fix (#77) is moot here; 2 speech refusals.
+- Measured: 1,584 s from run start to end, so `budget.seconds` 1800; a scripted text run reaches day 3 with
+  `stepsPerAgent` 1000 (at most 754 steps).
+

@@ -29,6 +29,7 @@ Each decision opens with a `**Summary:**` / `**Binds:**` / `**Recheck:**` block;
 | `src/world/minecraft/` | The body (Mineflayer: perceive, act) and the server control (Docker, RCON) |
 | `src/world/text/` | The text twin: the same scenarios with no body, on a virtual clock (`pnpm sim run <scenario> --setting text`; `docs/text-twin.md`) |
 | `src/world/beacons.ts` | Digital beacons: simulated proximity name tags and room tags, with the ground truth they stand for (`beacons*.csv`, `beacons.log` per run) |
+| `src/world/hits.ts` | Hits seen, not judged: who felt, saw or heard a person's hit (read off the server by `src/world/minecraft/hits.ts`), shown in their Seen lines and logged (`docs/institutions.md`, "Hits") |
 | `src/world/buildings.ts` | Parametric buildings on zones (the variable of D-place), schematic buildings (a downloaded `.schem` from `SIM_HOME/schematics`, read by `src/world/schematic.ts`; its rooms found by `src/world/rooms.ts`, `pnpm sim rooms`) and the `Place:` line telling an agent where it is; built and undone in Minecraft by `src/world/minecraft/buildings.ts`; walking routes to its rooms worked out from the schematic and cached by `src/world/minecraft/routes.ts` (`docs/buildings.md`) |
 | `src/judge/` | **The frozen judge**: every reported number, computed from a run's log alone (`judge.json` per run, `pnpm sim judge <run>`) |
 | `src/generations/` | Learning in the weights: a generation's runs → a training set (replayed prompts, a selection rule) → a LoRA adapter the next generation thinks with; lineage in every manifest (`pnpm gen`, `docs/generations.md`) |
@@ -157,7 +158,7 @@ The world and the model, when you want a live run:
     pnpm gen train g1.json        # its LoRA adapter, under the GPU lock (no vLLM meanwhile)
     VLLM_LORA="g1=$HOME/.cache/sim-society/generations/g1/adapter" pnpm model:serve
     pnpm sim run scenarios/teach-skill-v2.json --setting text --adapter g1   # the next generation
-    pnpm sim arrivals last        # who reached each period's room, and when (the campus's wayfinding check)
+    pnpm sim arrivals last        # who reached each period's room, and when; quests, wasted turns, hits (the campus check)
     pnpm sim view last            # replay a run in the browser: map, talk, actions, beacons, scores,
                                   # and how the population developed (money, tests, contact, mood, per day)
     pnpm sim runs diffusion-12    # every run on one page; names given (scenario, lives, run ids) open a series

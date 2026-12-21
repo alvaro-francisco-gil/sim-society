@@ -9,7 +9,8 @@ import type { RunEvent } from "../src/sim/log.js";
 import { Scenario } from "../src/sim/scenario.js";
 import { runInText } from "../src/sim/text-run.js";
 import { zoneContains, zoneOf } from "../src/world/beacons.js";
-import { describePlace, namedRoomsOf, placeSchematic, roomAt, roomsLine, worldZones } from "../src/world/buildings.js";
+import { type PlacedRoom, describePlace, namedRoomsOf, placeSchematic, roomAt, roomsLine, worldZones } from "../src/world/buildings.js";
+import { walkAgain } from "../src/sim/run.js";
 import { RoomNames, SCENARIOS_DIR, findRooms, nameSpaces, suggestKind, writeRoomsMap } from "../src/world/rooms.js";
 import { parseSchematic } from "../src/world/schematic.js";
 import { EVALUATIVE } from "./evaluative.js";
@@ -204,5 +205,16 @@ describe("the campus's room names", () => {
     const all = Object.values(given.rooms).map((r) => r.name);
     expect(new Set(all).size).toBe(all.length);
     expect(all).toEqual(expect.arrayContaining(["hall", "library", "canteen", "classroom-1", "dorm-1"]));
+  });
+});
+
+describe("a walk into a room asked for again", () => {
+  const room = { name: "library", kind: "room", entry: { x: 4, y: 70, z: -3 } } as unknown as PlacedRoom;
+
+  it("is answered at once, without a walk, when one is in the room or still walking to it; otherwise it walks", () => {
+    expect(walkAgain(room, true, undefined)).toEqual({ ok: true, wasted: "already there", message: "you are already in the library" });
+    expect(walkAgain(room, false, { x: 4, y: 70, z: -3 })).toMatchObject({ ok: true, wasted: "on the way", message: expect.stringMatching(/^you are already on your way to the library/) });
+    expect(walkAgain(room, false, { x: 9, y: 70, z: -3 })).toBeUndefined();
+    expect(walkAgain(room, false, undefined)).toBeUndefined();
   });
 });
