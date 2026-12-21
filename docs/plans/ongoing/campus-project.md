@@ -2,7 +2,7 @@
 
 **Priority:** high (Álvaro, 2026-12-20)
 **Gate:** none
-**Next:** step 8, a ladder of quests (Álvaro, 2026-12-21)
+**Next:** step 8 is built; makers crafting in the wrong room is what holds teams back (below)
 
 **Goal.** On the campus, students talk to each other and to a person playing among them, because the work needs
 it. Álvaro, 2026-12-20, playing a campus run: "it would be nice to force a bit the collaboration between
@@ -85,4 +85,16 @@ The plugin changed (team line, My project, labels): the server's plugin mount mu
    (`project.json`) and shown in its page, on the person's profile ("Quest 3 of 8") and by `pnpm sim arrivals`.
    Check: a scripted day where teams climb several quests; a Qwen day: how far each team gets, against one quest per
    day before.
+
+   **Built (2026-12-21, PR #79 and its follow-up).** Seven quests in campus-life: a stone pickaxe; a wooden pickaxe
+   from 2 logs; a shield; a lantern (5 steps); an iron pickaxe (smelting); a piston (6 pieces); a map (smelt 4 iron,
+   a compass, 9 paper, the map; 7 pieces). The last four are `ask`: only Tomas knows them, and a whisper to him
+   teaches the team. Recipes live in src/world/recipes.ts, checked against minecraft-data 1.21.1; a new `smelt`
+   action and a furnace in each team room. The kit's Talk to… lists **My team** first (Álvaro, 2026-12-21).
+   - Text twin, scripted (steps raised to 3000; at 400 the scripted policy runs out on day 2): every team climbs all
+     7 in three days.
+   - Qwen, Minecraft, 2 days (20261221-105614, a test): every team finished quest 1 once (teams 1 and 2 on day 1,
+     team 3 on day 2) and none finished quest 2: 3 quests done in all, against 2 of 6 rounds before (20261220-204824).
+     Quest 2 stalled because a maker crafted 4 planks where the line said 8, and the line then stalled; it now tops
+     up a short step. Still failing: crafting away from the team room ("no crafting_table within 8 blocks", 4 times).
 

@@ -138,6 +138,21 @@ describe("a ladder of quests while a run lasts", () => {
     expect(pj.finished.map((f: { quest: number }) => f.quest)).toEqual([1, 2, 3, 4, 5, 6, 7]);
   });
 
+  it("tops up a step made short instead of stalling: a maker who crafted 4 planks of the 8 is told to craft more", () => {
+    const { rules, period } = setup();
+    period();
+    show(rules, "Bruno", "stone_pickaxe");
+    for (const m of ["Ana", "Bruno"]) rules.observed(m, {}, []);
+    rules.observed("POWERVARO", { oak_log: 1, oak_planks: 2, stick: 4 }, []);
+    expect(rules.line("POWERVARO", everyone)).toContain("Next: craft 4 oak_planks (craft).");
+    rules.observed("POWERVARO", { oak_planks: 6, stick: 4 }, []);
+    expect(rules.line("POWERVARO", everyone)).toContain("Next: craft 1 wooden_pickaxe at the crafting table in classroom-2 (craft).");
+    rules.observed("POWERVARO", { oak_log: 1 }, []);
+    expect(rules.line("POWERVARO", everyone)).toContain("Next: craft 4 oak_planks (craft).");
+    rules.observed("POWERVARO", { oak_planks: 4 }, []);
+    expect(rules.line("POWERVARO", everyone)).toContain("Next: craft 4 stick (craft).");
+  });
+
   it("gives the teacher every recipe and the quest most teams are on to teach", () => {
     const { rules, period } = setup(["c2", "c3"]);
     const line = () => rules.line("Tomas", everyone)!;
