@@ -72,7 +72,7 @@ Step by step, from a terminal (each command is one line; press Enter after it):
 | **Boss bar** | top of the screen | The period's name and the time left; it turns red in the last 10 seconds |
 | **Title** | middle of the screen, a few seconds | Each period as it starts ("Lunch / Go to the canteen"), the bell ("Next: Study / Library in 0:25"), each stop of the presentation day |
 | **Action bar** | just above the hotbar | Short replies and news: "You paid Tomas 3 coins", "You earned 3 coins", "Library: 34 blocks away, floor 4", "You are home, in dorm 5". Chat stays for people talking and what needs you (below) |
-| **The teacher** | in the world | Tomas wears a dark jacket, trousers and shoes (the scenario's `institution.outfits`, leather dyed per role) and his name floats as gold `Prof. Tomas`, for you only |
+| **The teacher** | in the world | Tomas looks like an old professor in a brown suit (the scenario's `institution.skins`: `SIM_HOME/skins/teacher.png`, from skinsmc.org/skin/587569, drawn by the pack) and his name floats as gold `Prof. Tomas`, for you only. A scenario can dress a role instead (`institution.outfits`, leather dyed per role) |
 | **Labels** | floating over each named room's door | "Classroom 1", "Canteen", "Dorm 5"...: large white bold letters on a dark panel, always fully lit, turning to face you and staying upright. A room's doorways close together share one label, and a label that would overlap a neighbouring room's floats half a block above it |
 | **Signs on the way** | floating at the turns of your daily walk | "← Library, upstairs", "Hall →": one where the way from your dorm through the day's rooms turns or changes floor, facing you as you come, lit like the labels |
 

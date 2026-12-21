@@ -36,6 +36,11 @@ same in the text twin and in Minecraft. The judge does not read it.
 - **Outfits by role** (`outfits`, Minecraft only): leather armour dyed these colours (0xRRGGBB as a number;
   `head`, `chest`, `legs`, `feet`, each optional), put on everyone of the role once roles are set and taken off
   as the run ends, so people tell the teacher at a glance. An agent's observed inventory never lists armour.
+- **Skins by role** (`skins`, Minecraft only, with people and the kit): `{ "teacher": "teacher.png" }`, a 64x64
+  classic-arm picture in `SIM_HOME/skins`, downloaded by hand and never committed (no licence comes with most).
+  Those `assigned` the role log in under a UUID whose default skin no one else in the run has, and the kit's pack
+  draws that default as the picture (`src/world/minecraft/skins.ts`); nothing is uploaded or signed elsewhere. A
+  client without the pack sees a default skin. A missing picture leaves a default skin and a line in the log.
 - **Actions by role.** `actions` maps a role (or `"*"` for the others) to the actions it is offered.
   A period's own `actions` win while it lasts; a period without them goes back to the institution's,
   then to the scenario's. An action outside the list is refused if the model answers with it anyway.

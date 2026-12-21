@@ -67,6 +67,10 @@ public final class SimKit extends JavaPlugin {
   String leadRole = "teacher";
   /** Each person talking to one other only: what they type goes to them as a whisper (Chat). */
   final Map<String, String> talkingTo = new java.util.concurrent.ConcurrentHashMap<>();
+  /** Who logs in under which UUID, for a role's skin (src/world/minecraft/skins.ts). */
+  final Map<String, java.util.UUID> profiles = new java.util.concurrent.ConcurrentHashMap<>();
+  /** Where the run's skin pictures are: SIM_HOME/skins, mounted by compose.yml. */
+  static final java.nio.file.Path SKINS = java.nio.file.Path.of(System.getenv().getOrDefault("SIMKIT_SKINS", "/skins"));
   /** Farther than this, a talk to one person ends. */
   static final double TALK_BLOCKS = 16;
 
@@ -86,6 +90,14 @@ public final class SimKit extends JavaPlugin {
     getServer().getPluginManager().registerEvents(menus, this);
     getServer().getPluginManager().registerEvents(hud, this);
     getServer().getPluginManager().registerEvents(new Chat(this), this);
+    getServer().getPluginManager().registerEvents(new org.bukkit.event.Listener() {
+      /** A role's skin: its holder logs in under the UUID that draws the default skin the pack replaced. */
+      @org.bukkit.event.EventHandler
+      public void onLogin(org.bukkit.event.player.AsyncPlayerPreLoginEvent e) {
+        java.util.UUID id = profiles.get(e.getName());
+        if (id != null) e.setPlayerProfile(Bukkit.createProfile(id, e.getName()));
+      }
+    }, this);
     getServer().getScheduler().runTaskTimer(this, hud::tick, 20, 20);
     getServer().getScheduler().runTaskTimer(this, hud::drawTrails, 5, 5);
   }
@@ -206,6 +218,12 @@ public final class SimKit extends JavaPlugin {
           for (Player p : args[1].equals("*") ? List.copyOf(Bukkit.getOnlinePlayers()) : java.util.stream.Stream.ofNullable(Bukkit.getPlayerExact(args[1])).toList())
             hud.unpacked(p, line);
         }
+        case "noskins" -> { profiles.clear(); pack.clearSkins(); }
+        case "skin" -> {
+          if (!args[3].matches("(slim|wide)/[a-z]+") || !args[4].matches("[A-Za-z0-9._-]+\\.png")) throw new IllegalArgumentException("skin <name> <uuid> <slim|wide/default> <file.png>");
+          pack.skin(args[3], java.nio.file.Files.readAllBytes(SKINS.resolve(args[4])));
+          profiles.put(args[1], java.util.UUID.fromString(args[2]));
+        }
         case "tour" -> { tour.clear(); tour.addAll(Arrays.asList(args).subList(1, args.length)); }
         case "travel" -> teleport = args[1].equals("teleport");
         case "sign" -> hud.sign(new Location(world(), d(args[1]), d(args[2]), d(args[3])), (float) d(args[4]),
@@ -250,7 +268,7 @@ public final class SimKit extends JavaPlugin {
         }
         default -> { return false; }
       }
-    } catch (RuntimeException e) {
+    } catch (RuntimeException | java.io.IOException e) {
       sender.sendMessage("simkit " + args[0] + ": " + e);
       return true;
     }

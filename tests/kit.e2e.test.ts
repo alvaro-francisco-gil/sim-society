@@ -10,9 +10,12 @@ import { runInMinecraft } from "../src/sim/minecraft-run.js";
 import { Scenario } from "../src/sim/scenario.js";
 import { rcon, restore } from "../src/world/minecraft/server.js";
 import { baseSnapshot } from "./e2e-world.js";
+import { defaultSkin, skinProfiles } from "../src/world/minecraft/skins.js";
 
 loadEnv();
 const present = existsSync(join(simHome(), "schematics", "campus.schem"));
+/** The teacher's skin, when this machine has its picture (downloaded by hand, never committed). */
+const skin = existsSync(join(simHome(), "skins", "teacher.png"));
 
 /**
  * A person on the campus with the student kit: a plain Mineflayer bot (Tester) stands in for a real client,
@@ -36,6 +39,7 @@ const scenario = () => Scenario.parse({
   institution: {
     roles: { assigned: { Tomas: "teacher" }, default: "student" },
     outfits: { teacher: { chest: 5978665, legs: 3026486, feet: 1973019 } },
+    ...(skin ? { skins: { teacher: "teacher.png" } } : {}),
     passing: 10,
     timetable: [
       { name: "class", seconds: 40, room: "classroom-1", brief: { "*": "Go to classroom-1." } },
@@ -164,7 +168,12 @@ describe.skipIf(!present)("the student kit on the campus", () => {
       await sleep(1000);
       seen.hudReply = chat.filter((m) => /Screen/.test(m)).at(-1);
       tester.chat("/hud");
-      if (packUrl) seen.pack = (await fetch(packUrl)).status;
+      if (packUrl) {
+        const res = await fetch(packUrl);
+        seen.pack = res.status;
+        seen.packEntries = Buffer.from(await res.arrayBuffer()).toString("latin1").match(/assets\/minecraft\/textures\/entity\/player\/[a-z]+\/[a-z]+\.png/g) ?? [];
+      }
+      seen.tomasUuid = tester.players.Tomas?.uuid;
     })();
 
     const run = await runInMinecraft({ scenario: scenario(), scenarioSha256: "e2e", backend: new ScriptedBackend("tomas", () => '{"action":"wait","seconds":10}'), label: "e2e", seed: 0, freshWorld: false });
@@ -194,6 +203,13 @@ describe.skipIf(!present)("the student kit on the campus", () => {
     expect(teams.join("\n")).toMatch(/simkit_lead.*Prof\./);
     const tomasInventory = events.filter((e) => e.type === "observation" && e.agent === "Tomas").flatMap((e) => Object.keys((e.observation as { inventory?: object })?.inventory ?? {}));
     expect(tomasInventory.filter((i) => i.startsWith("leather"))).toEqual([]);
+  });
+
+  it.skipIf(!skin)("shows the teacher in his skin: a default skin the pack replaces, his alone in the run", () => {
+    const [p] = skinProfiles(["Tomas", "Tester"], [{ name: "Tomas", file: "teacher.png" }]);
+    expect(seen.tomasUuid).toBe(p.uuid);
+    expect(defaultSkin(String(seen.tomasUuid))).toBe(p.texture);
+    expect(seen.packEntries).toContain(`assets/minecraft/textures/entity/player/${p.texture}.png`);
   });
 
   it("colours chat by who speaks, for the person only", () => {

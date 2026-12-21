@@ -74,6 +74,9 @@ export const Institution = z.object({
     legs: z.number().int().min(0).max(0xffffff).optional(),
     feet: z.number().int().min(0).max(0xffffff).optional(),
   })).default({}),
+  /** A role's skin: a 64x64 picture in SIM_HOME/skins, worn by those `roles.assigned` the role, as people see them
+   *  (Minecraft only, with the kit's pack: src/world/minecraft/skins.ts). */
+  skins: z.record(RoleName, z.string().regex(/^[A-Za-z0-9._-]+\.png$/)).default({}),
   /** Who may speak to whom, outside any period that sets its own. */
   speech: Speech.default("flat"),
   /** The actions on offer by role, outside any period that sets its own. */

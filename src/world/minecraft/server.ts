@@ -16,6 +16,12 @@ function dataDir(): string {
 }
 
 const snapshotsDir = () => join(simHome(), "snapshots");
+/** The pictures of the roles' skins (institution.skins): downloaded by hand, never committed, like the schematics. */
+export function skinsDir(): string {
+  const d = join(simHome(), "skins");
+  mkdirSync(d, { recursive: true });
+  return d;
+}
 const snapshotDir = (name: string) => {
   if (!/^[a-z0-9-]+$/.test(name)) throw new Error(`snapshot names are lower-case letters, digits and -: ${name}`);
   return join(snapshotsDir(), name);
@@ -59,7 +65,7 @@ export function buildKit(): string {
 function compose(...args: string[]): void {
   const r = spawnSync("docker", ["compose", "--progress", "quiet", "-f", COMPOSE, ...args], {
     stdio: ["ignore", "ignore", "inherit"],
-    env: { ...process.env, SIM_MINECRAFT_DATA: dataDir(), SIM_KIT_JAR: KIT_JAR },
+    env: { ...process.env, SIM_MINECRAFT_DATA: dataDir(), SIM_KIT_JAR: KIT_JAR, SIM_SKINS: skinsDir() },
   });
   if (r.status !== 0) throw new Error(`docker compose ${args.join(" ")} failed`);
 }

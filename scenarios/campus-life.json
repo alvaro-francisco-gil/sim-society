@@ -54,7 +54,7 @@
       }
     },
     "lead": "teacher",
-    "outfits": { "teacher": { "chest": 5978665, "legs": 3026486, "feet": 1973019 } },
+    "skins": { "teacher": "teacher.png" },
     "passing": 25,
     "speech": "flat",
     "timetable": [
