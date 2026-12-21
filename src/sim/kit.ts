@@ -82,13 +82,34 @@ export function periodTitle(p: Period): { title: string; subtitle: string } {
   return { title: roomTitle(p.name), subtitle };
 }
 
-/** Where a person stands, in the words of the sidebar: the room's name, or outdoors. */
+/** How far from a named room's cells, on its floor, still counts as in it: a raised back row or a desk is no room's. */
+export const NEAR_ROOM_BLOCKS = 3;
+
+/**
+ * Where a person stands, in the words of the profile: the named room they are in, a corridor, else the named room
+ * within NEAR_ROOM_BLOCKS on their floor (a schematic room is only its walkable cells, so furniture and raised rows
+ * belong to none), else "Indoors" under a building's roof or on its footprint, else "Outdoors". Never "unnamed space".
+ */
 export function whereWords(buildings: readonly PlacedBuilding[], at: Pos): string {
+  let corridor = false, indoors = false, best: { d: number; room: PlacedRoom } | undefined;
+  const y = Math.floor(at.y);
   for (const b of buildings) if (b.kind === "schematic") {
     const r = roomAt(b, at);
-    if (r) return roomTitle(roomWords(r).replace(/^the /, ""));
+    if (r?.name) return roomTitle(roomWords(r).replace(/^the /, ""));
+    if (r) indoors = true;
+    if (r?.kind === "corridor") corridor = true;
+    if (at.x >= b.x1 && at.x < b.x2 + 1 && at.z >= b.z1 && at.z < b.z2 + 1) indoors = true;
+    for (const room of b.rooms) {
+      if (!room.name || Math.abs(room.y - y) > 2) continue;
+      for (const [x1, , z1, x2, , z2] of room.boxes) {
+        const d = Math.hypot(Math.max(x1 - at.x, 0, at.x - (x2 + 1)), Math.max(z1 - at.z, 0, at.z - (z2 + 1)));
+        if (d <= NEAR_ROOM_BLOCKS && (!best || d < best.d)) best = { d, room };
+      }
+    }
   }
-  return "outdoors";
+  if (corridor) return "Corridor";
+  if (best) return roomTitle(roomWords(best.room).replace(/^the /, ""));
+  return indoors ? "Indoors" : "Outdoors";
 }
 
 /** What the run knows about its places, for the kit: its named rooms, each person's home, the signs on the way. */

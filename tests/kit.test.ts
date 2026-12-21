@@ -49,10 +49,18 @@ describe("the kit's protocol", () => {
     expect(periodTitle(Period.parse({ name: "free", seconds: 60, brief: { "*": "Free time: go where you like." } }))).toEqual({ title: "Free", subtitle: "Free time" });
   });
 
-  it("names the room a person stands in, or outdoors", () => {
-    const b = { kind: "schematic", rooms: [room("library")] } as unknown as PlacedSchematic;
+  it("names the room a person stands in, the one beside them on their floor, a corridor, indoors or outdoors", () => {
+    const lib = room("library");
+    const b = { kind: "schematic", x1: 0, z1: -10, x2: 40, z2: 20, rooms: [lib] } as unknown as PlacedSchematic;
     expect(whereWords([b], { x: 11.5, y: 64, z: 1.5 })).toBe("Library");
-    expect(whereWords([b], { x: 30, y: 64, z: 30 })).toBe("outdoors");
+    const [x1, , z1] = lib.boxes[0];
+    expect(whereWords([b], { x: x1 - 1.5, y: 64, z: z1 + 0.5 })).toBe("Library");
+    expect(whereWords([b], { x: x1 - 1.5, y: 72, z: z1 + 0.5 })).toBe("Indoors");
+    const hall = { ...room("x"), name: null, kind: "corridor", boxes: [[x1 - 2, 64, z1, x1 - 1, 66, z1]] };
+    expect(whereWords([{ ...b, rooms: [lib, hall] } as unknown as PlacedSchematic], { x: x1 - 1.5, y: 64, z: z1 + 0.5 })).toBe("Corridor");
+    expect(whereWords([b], { x: 30, y: 64, z: 30 })).toBe("Outdoors");
+    const nook = { ...room("y"), name: null, kind: "room", boxes: [[35, 64, 15, 36, 66, 16]] };
+    expect(whereWords([{ ...b, rooms: [lib, nook] } as unknown as PlacedSchematic], { x: 35.5, y: 64, z: 15.5 })).toBe("Indoors");
   });
 
   it("sets up from a clean slate and names the people last, once rooms and labels are there", () => {
@@ -108,19 +116,6 @@ describe("the teacher, to people's eyes", () => {
     ]);
     expect(outfitCommands("Tomas")).toEqual(["head", "chest", "legs", "feet"].map((s) => `item replace entity Tomas armor.${s} with minecraft:air`));
   });
-
-  it("says in a few words who each role may talk to now", () => {
-    const inst = new InstitutionRules(Institution.parse({ roles: { assigned: { Tea: "teacher" }, default: "student" },
-      timetable: [{ name: "a", seconds: 60, speech: "hierarchical" }, { name: "b", seconds: 60, speech: { whitelist: { student: ["teacher"], teacher: ["all"] } } }, { name: "c", seconds: 60, speech: { whitelist: {} } }] }), [], () => {});
-    inst.presetRoles([{ name: "Tea" }]);
-    expect(inst.talkWords("Me")).toBe("free");
-    inst.startPeriod(inst.inst.timetable[0]);
-    expect([inst.talkWords("Tea"), inst.talkWords("Me")]).toEqual(["everyone", "whisper to teacher only"]);
-    inst.startPeriod(inst.inst.timetable[1]);
-    expect([inst.talkWords("Tea"), inst.talkWords("Me")]).toEqual(["everyone", "whisper to teacher only"]);
-    inst.startPeriod(inst.inst.timetable[2]);
-    expect(inst.talkWords("Me")).toBe("silence");
-  });
 });
 
 describe("a person with the kit", () => {
@@ -146,7 +141,7 @@ describe("a person with the kit", () => {
     expect(s.events()).toContainEqual(expect.objectContaining({ type: "setup", command: "student kit" }));
     s.inst.startPeriod(s.inst.inst.timetable[0]);
     expect(s.sent).toContain('simkit period {"name":"class","seconds":75,"title":"Class","subtitle":"Go to classroom 1"}');
-    expect(s.sent.at(-1)).toBe('simkit state Me {"coins":10,"role":"student","talk":"free","say":true,"period":"class","room":"Classroom 1","target":"classroom-1"}');
+    expect(s.sent.at(-1)).toBe('simkit state Me {"coins":10,"role":"student","say":true,"period":"class","room":"Classroom 1","target":"classroom-1"}');
     s.inst.startPeriod(s.inst.inst.timetable[1]);
     expect(s.sent.at(-1)).toMatch(/"period":"free".*"target":"dorm-5"/);
     s.log.event({ type: "home", agent: "Me", room: "dorm-5", when: "night-1", at: { x: 12, y: 64, z: 1 } });
@@ -210,19 +205,19 @@ describe("a person with the kit", () => {
     expect(after.unpacked[0]).toMatch(/^simkit unpacked Me \["",\{"text":"\[World\] ","color":"gold"\},\{"text":"Your role: student\./);
   });
 
-  it("holds back a public line the rules refuse, refused and logged as a typed one, and tells the panel who one may talk to", () => {
+  it("holds back a public line the rules refuse, refused and logged as a typed one, and tells the kit whether a public line would be heard", () => {
     vi.useFakeTimers();
     const s = withPlugin({ inst: { timetable: [{ name: "class", seconds: 75, speech: "hierarchical" }, { name: "free", seconds: 60 }] } });
     s.people.ready();
     s.inst.startPeriod(s.inst.inst.timetable[0]);
-    expect(s.sent.at(-1)).toMatch(/"talk":"whisper to teacher only","say":false/);
+    expect(s.sent.at(-1)).toMatch(/"say":false/);
     s.clicks.push("Me !say hello all");
     vi.advanceTimersByTime(300);
     expect(s.records.at(-1)).toMatchObject({ name: "Me", action: { action: "say", text: "hello all" }, result: { ok: false } });
     expect(s.events()).toContainEqual(expect.objectContaining({ type: "institution", kind: "refused", agent: "Me" }));
     expect(s.sent.filter((c) => c.startsWith("tellraw Me")).at(-1)).toMatch(/"text":"Not heard: only the teacher speaks to everyone now.*","color":"red"/);
     s.inst.startPeriod(s.inst.inst.timetable[1]);
-    expect(s.sent.at(-1)).toMatch(/"talk":"free","say":true/);
+    expect(s.sent.at(-1)).toMatch(/"say":true/);
     s.people.end();
   });
 

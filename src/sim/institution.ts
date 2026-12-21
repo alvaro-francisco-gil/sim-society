@@ -159,15 +159,6 @@ export class InstitutionRules {
 
   speech(): Speech { return this.period?.speech ?? this.inst.speech; }
 
-  /** Who one may speak to now, in a few words for a person's screen ("Talk: free"), from the rule briefFor tells. */
-  talkWords(agent: string): string {
-    const role = this.roleOf(agent), sp = this.speech();
-    if (sp === "flat") return "free";
-    if (sp === "hierarchical") return role === this.inst.lead ? "everyone" : `whisper to ${this.inst.lead} only`;
-    const may = sp.whitelist[role] ?? [];
-    return may.includes("all") ? "everyone" : may.length ? `whisper to ${may.join(", ")} only` : "silence";
-  }
-
   /** What the agent is told about the institution: its role, the role's description, the period. */
   briefFor(agent: string): string {
     const role = this.roleOf(agent);
