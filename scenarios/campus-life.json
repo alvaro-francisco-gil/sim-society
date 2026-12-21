@@ -84,9 +84,9 @@
     ]
   },
   "grounds": [
-    { "kind": "wood", "name": "the wood", "where": "east of the campus", "x": 62, "z": 0 },
-    { "kind": "quarry", "name": "the quarry", "where": "north of the campus", "x": 0, "z": -62 },
-    { "kind": "reeds", "name": "the pond", "where": "west of the campus", "x": -60, "z": 0 }
+    { "kind": "wood", "name": "the wood", "where": "just north of the main building, by its north door", "x": -12, "z": -60 },
+    { "kind": "quarry", "name": "the quarry", "where": "north of the main building, east of the wood", "x": 6, "z": -55 },
+    { "kind": "reeds", "name": "the pond", "where": "north of the main building, west of the wood", "x": -30, "z": -54 }
   ],
   "hunger": { "drain": 3, "meal": "lunch" },
   "budget": { "seconds": 1800, "stepsPerAgent": 1000 },

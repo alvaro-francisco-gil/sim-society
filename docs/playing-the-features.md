@@ -54,9 +54,9 @@ team then sees it. A read gives your quest's recipe and the next one's (read ahe
 it is dealt) and the **field guide**: where the wood, the quarry and the pond are, around which spot. A read that
 teaches nothing new says "nothing new in the books for your team".
 
-**The grounds** (docs/institutions.md, "Gathering in the grounds"). Around the campus are a wood (east), a quarry
-(north) and a pond with sugar cane (west). In the project and the free afternoon you are in survival mode and can
-break their blocks by hand: each breaks at the first hit and drops its item (stone gives cobblestone, iron ore raw
+**The grounds** (docs/institutions.md, "Gathering in the grounds"). Just north of the main building, by its north door, are a wood, a quarry
+(east of it) and a pond with sugar cane (west of it), on level ground at the campus floor. In the project and the free afternoon you are in survival mode and can
+break their blocks by hand: each breaks at the first hit and its item goes straight into your inventory (stone gives cobblestone, iron ore raw
 iron, coal ore coal); every night the grounds grow back to full. Nothing inside the campus breaks (the action bar says so), and you cannot place blocks. When
 your team no longer holds a piece (it got lost, or went into a wasted craft), My project says what is missing and
 what to gather; or **Start this quest over** (My project, or `!restart`) takes back what your team made from the

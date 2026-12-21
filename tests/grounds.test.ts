@@ -8,7 +8,7 @@ import type { RunEvent } from "../src/sim/log.js";
 import { Scenario } from "../src/sim/scenario.js";
 import { runInText } from "../src/sim/text-run.js";
 import { groundsCommands } from "../src/sim/kit.js";
-import { NOTHING_NEAR, blocksFor, dropOf, fieldGuide, gatherable, gatherWords, groundsProblems, inBuilding, nothingNear, patchBoxes, placeGrounds, refillCells, refillCommand, refillTally } from "../src/world/grounds.js";
+import { NOTHING_NEAR, blocksFor, dropOf, fieldGuide, gatherable, gatherWords, groundsProblems, inBuilding, nothingNear, groundsBoxes, padFor, patchBoxes, placeGrounds, playerInCommand, refillCells, refillCommand, refillMinecraft } from "../src/world/grounds.js";
 import { TextWorld } from "../src/world/text/world.js";
 
 const CAMPUS = JSON.parse(readFileSync(join(import.meta.dirname, "../scenarios/campus-life.json"), "utf8"));
@@ -18,12 +18,12 @@ describe("the grounds' patches", () => {
 
   it("holds what the campus quests are made of, outside the campus", () => {
     const count = (p: typeof wood) => gatherable(p).reduce<Record<string, number>>((m, c) => ({ ...m, [c.block]: (m[c.block] ?? 0) + 1 }), {});
-    expect(count(wood)).toEqual({ oak_log: 32 });
+    expect(count(wood)).toEqual({ oak_log: 64 });
     expect(count(quarry)).toEqual({ stone: 74, iron_ore: 12, coal_ore: 6, redstone_ore: 4 });
     expect(count(pond)).toEqual({ sand: 16, sugar_cane: 30 });
-    expect([wood.cx, wood.cz, quarry.cx, quarry.cz]).toEqual([162, -40, 100, -102]);
+    expect([wood.cx, wood.cz, quarry.cx, quarry.cz]).toEqual([88, -100, 106, -95]);
     expect(groundsProblems(CAMPUS.grounds, CAMPUS.zones)).toEqual([]);
-    expect(groundsProblems([{ ...CAMPUS.grounds[0], x: 40 }], CAMPUS.zones)).toEqual(["the wood lies on zone campus: the grounds are outside it"]);
+    expect(groundsProblems([{ ...CAMPUS.grounds[0], z: -50 }], CAMPUS.zones)).toEqual(["the wood lies on zone campus: the grounds are outside it"]);
   });
 
   it("builds a pond's water before the cane on its banks, and its blocks give the items a quest names", () => {
@@ -35,7 +35,26 @@ describe("the grounds' patches", () => {
     expect(dropOf("coal_ore")).toBe("coal");
     expect(gatherWords("cobblestone", [wood, quarry])).toBe("mine stone in the quarry");
     expect(gatherWords("sugar_cane", [wood, quarry])).toBeUndefined();
-    expect(fieldGuide([pond])).toBe("the pond, west of the campus around x 40 z -40: sugar_cane, sand");
+    expect(fieldGuide([pond])).toBe("the pond, north of the main building, west of the wood around x 70 z -94: sugar_cane, sand");
+  });
+
+  it("stands each patch on a pad at the campus floor, stretched to the main building's edge, and sends one to its near side", () => {
+    const campus = { x1: -48, z1: -49, x2: 48, z2: 49, floorY: 63 };
+    const placed = placeGrounds(CAMPUS.grounds, { x: 0, z: 0 }, () => { throw new Error("a pad needs no ground read"); }, [campus]);
+    for (const p of placed) {
+      expect(p.pad).toMatchObject({ y: 63, z2: -50 });
+      expect(p.spot.z).toBe(Math.max(...p.cells.map((c) => c.z)) + 1);
+      expect(p.cells.every((c) => !inBuilding([campus], c) && c.x >= p.pad!.x1 && c.x <= p.pad!.x2 && c.z >= p.pad!.z1 && c.z <= p.pad!.z2)).toBe(true);
+      expect(p.cells.some((c) => c.y === 64)).toBe(true);
+    }
+    // The wood's spot is the main building's nearest way in from the north (schematic x 37: world -11).
+    expect(placed[0].spot).toEqual({ x: -11, z: -50 });
+    const boxes = groundsBoxes(placed);
+    expect(boxes.slice(0, 9).map((b) => b.block)).toEqual(Array(3).fill(["dirt", "grass_block", "air"]).flat());
+    expect(boxes[2]).toMatchObject({ y1: 64, y2: 83 });
+    // Far from every building, a patch keeps a pad of its own, not stretched.
+    const far = padFor(placeGrounds([{ ...CAMPUS.grounds[1], z: -200 }], { x: 0, z: 0 }, () => 0)[0], [campus])!;
+    expect([far.pad.z2, far.spot]).toEqual([-196, { x: 6, z: -197 }]);
   });
 
   it("knows a building's footprint, walls and edges included", () => {
@@ -87,11 +106,27 @@ describe("the grounds refilled each night", () => {
     expect(refillCells([wood, pond], [...gatherable(wood), ...gatherable(pond)], () => false).put).toEqual([]);
   });
 
-  it("asks Minecraft to set a block only on air with no player in it, and reads the answers", () => {
+  it("asks Minecraft whether a player is in a cell, then sets the block only on air, and counts as under someone only who is", () => {
     const [a, b, c, d] = gatherable(wood);
-    expect(refillCommand(a)).toBe(`execute unless entity @a[x=${a.x},y=${a.y},z=${a.z},dx=0,dy=0,dz=0] run setblock ${a.x} ${a.y} ${a.z} oak_log keep`);
-    const r = refillTally([a, b, c, d], [`Changed the block at ${a.x}, ${a.y}, ${a.z}`, "Could not set the block", "", "That position is not loaded"]);
+    expect(playerInCommand(a)).toBe(`execute if entity @a[x=${a.x},y=${a.y},z=${a.z},dx=0,dy=0,dz=0]`);
+    expect(refillCommand(a)).toBe(`setblock ${a.x} ${a.y} ${a.z} oak_log keep`);
+    // The server as it answers over RCON (checked live, 2026-12-21): a failed setblock under `execute … run` says
+    // nothing, as a player in the way does, so the old one-command refill counted every standing block as under someone.
+    const player = c, unloaded = d, cut = new Set([a, c, d].map((x) => `${x.x} ${x.y} ${x.z}`));
+    const sent: string[] = [];
+    const rcon = (cmd: string) => {
+      sent.push(cmd);
+      const m = /(-?\d+)[ ,=y]+(-?\d+)[ ,=z]+(-?\d+)/.exec(cmd.replace(/x=|y=|z=/g, ""))!, at = `${m[1]} ${m[2]} ${m[3]}`;
+      if (cmd.startsWith("execute if entity")) return at === `${player.x} ${player.y} ${player.z}` ? "Test passed, count: 1" : "Test failed";
+      if (at === `${unloaded.x} ${unloaded.y} ${unloaded.z}`) return "That position is not loaded";
+      if (cmd.startsWith("execute")) return "";
+      return cut.has(at) ? `Changed the block at ${at.replaceAll(" ", ", ")}` : "Could not set the block";
+    };
+    const r = refillMinecraft([a, b, c, d], rcon);
     expect(r).toEqual({ blocks: { oak_log: 1 }, onPlayer: 1, failed: [`${refillCommand(d)}: That position is not loaded`] });
+    expect(sent.filter((x) => x.startsWith("setblock"))).toEqual([refillCommand(a), refillCommand(b), refillCommand(d)]);
+    // Everyone asleep in a dorm and nothing cut: nothing is under anyone, nothing put back.
+    expect(refillMinecraft(gatherable(wood), (cmd) => cmd.startsWith("execute") ? "Test failed" : "Could not set the block")).toEqual({ blocks: {}, onPlayer: 0, failed: [] });
   });
 
   it("refills the text twin's wood as the night falls, as many as were cut that day", async () => {

@@ -19,7 +19,8 @@ import org.bukkit.inventory.ItemStack;
 /**
  * Gathering in the grounds (src/world/grounds.ts), for every player of a run, agent or person: no block on a building's
  * footprint breaks (walls, floors, furniture, roof), a grounds block (stone, ores, logs, cane, sand) breaks at once by
- * hand and drops its item (stone: cobblestone), so gathering needs no tool, and no block is placed. The engine sets it
+ * hand and its item (stone: cobblestone) goes straight into the breaker's inventory, so gathering needs no tool and no
+ * drop is chased, and no block is placed. The engine sets it
  * over RCON: `simkit grounds building <x1> <z1> <x2> <z2>`, `simkit grounds drop <block> <item>`, `simkit grounds on`,
  * and `simkit grounds off` at the run's end. It outlives `simkit clear`, which the people's kit sends at its own start.
  */
@@ -76,7 +77,11 @@ final class Grounds implements Listener {
     Material item = drops.get(b.getType());
     if (item == null) return;
     e.setDropItems(false);
-    b.getWorld().dropItemNaturally(b.getLocation().add(0.5, 0.5, 0.5), new ItemStack(item));
+    // Into the hand at once, not dropped: a drop popped out of a trunk beside its leaves was often left lying where
+    // a walking agent could not get near it ("you collected 0 oak_log", the smoke check, 2026-12-21). A full
+    // inventory drops the rest at the player's feet.
+    for (ItemStack left : e.getPlayer().getInventory().addItem(new ItemStack(item)).values())
+      b.getWorld().dropItem(e.getPlayer().getLocation(), left);
   }
 
   @EventHandler(ignoreCancelled = true)
