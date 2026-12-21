@@ -33,11 +33,14 @@ import org.bukkit.event.player.PlayerCommandSendEvent;
  */
 final class Commands implements Listener, TabCompleter {
   /** The menu's actions: the engine answers them (src/sim/people.ts), exactly as their `!` forms. */
-  static final List<String> ENGINE = List.of("pay", "shop", "give", "study", "project", "restart", "goto", "role", "money", "eat", "help");
+  static final List<String> ENGINE = List.of("pay", "shop", "give", "study", "project", "startover", "restart", "goto", "role", "money", "eat", "help");
   /** What a person's client lists when they type `/`. */
-  static final List<String> SHOWN = List.of("chat", "pay", "shop", "give", "study", "project", "restart", "goto", "role", "money", "eat", "msg", "tm", "all", "hud", "help");
-  /** Typed, they work as the listed one they stand for (/teammsg as /tm, /tell and /w as /msg); never listed. */
-  static final List<String> ALIASES = List.of("teammsg", "tell", "w");
+  static final List<String> SHOWN = List.of("chat", "pay", "shop", "give", "study", "project", "startover", "goto", "role", "money", "eat", "msg", "tm", "all", "hud", "help");
+  /**
+   * Typed, they work as the listed one they stand for (/teammsg as /tm, /tell and /w as /msg, /restart as /startover:
+   * the server's own /restart holds that name, so a person's client could never list it); never listed.
+   */
+  static final List<String> ALIASES = List.of("teammsg", "tell", "w", "restart");
   private static final List<String> AMOUNTS = List.of("1", "2", "3", "5", "10");
 
   private final SimKit kit;
@@ -57,10 +60,11 @@ final class Commands implements Listener, TabCompleter {
   static String engineLine(String typed) {
     String w = (typed.startsWith("/") ? typed.substring(1) : typed).strip();
     int sp = w.indexOf(' ');
-    return "!" + (sp < 0 ? w.toLowerCase(Locale.ROOT) : w.substring(0, sp).toLowerCase(Locale.ROOT) + w.substring(sp));
+    String head = (sp < 0 ? w : w.substring(0, sp)).toLowerCase(Locale.ROOT);
+    return "!" + (head.equals("startover") ? "restart" : head) + (sp < 0 ? "" : w.substring(sp));
   }
 
-  static final String UNKNOWN = "Unknown command. Yours: /chat /pay /shop /give /study /project /restart /goto /role /money /eat /msg /tm /all /hud /help (Tab completes them)";
+  static final String UNKNOWN = "Unknown command. Yours: /chat /pay /shop /give /study /project /startover /goto /role /money /eat /msg /tm /all /hud /help (Tab completes them)";
 
   /** The client lists only the campus's commands for a person. */
   @EventHandler
@@ -90,7 +94,7 @@ final class Commands implements Listener, TabCompleter {
     if (args.length == 0) { p.sendMessage(switchLine(p)); return; }
     String to = args[0];
     if (List.of("all", "everyone").contains(to.toLowerCase(Locale.ROOT))) {
-      if (kit.talkingTo.containsKey(p.getName())) kit.endTalk(p, "Chat: everyone");
+      if (kit.talkingTo.containsKey(p.getName())) kit.endTalk(p, "/chat all");
       else kit.chat.notice(p, Component.text("You talk to everyone already", NamedTextColor.WHITE));
     } else if (to.equalsIgnoreCase("team")) {
       if (kit.state(p.getName()).team == null) kit.chat.notice(p, Component.text("You are in no team", NamedTextColor.RED));

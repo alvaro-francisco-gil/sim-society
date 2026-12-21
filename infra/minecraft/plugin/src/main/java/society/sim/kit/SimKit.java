@@ -99,7 +99,7 @@ public final class SimKit extends JavaPlugin {
     commands = new Commands(this);
     getServer().getPluginManager().registerEvents(chat, this);
     getServer().getPluginManager().registerEvents(commands, this);
-    for (String c : List.of("chat", "pay", "shop", "give", "study", "project", "restart", "goto", "role", "money", "eat")) {
+    for (String c : List.of("chat", "pay", "shop", "give", "study", "project", "startover", "goto", "role", "money", "eat")) {
       org.bukkit.command.PluginCommand pc = getCommand(c);
       if (pc != null) pc.setTabCompleter(commands);
     }

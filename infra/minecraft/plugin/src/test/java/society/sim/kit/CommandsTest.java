@@ -20,7 +20,7 @@ class CommandsTest {
     for (String c : List.of("gamemode", "tp", "me", "trigger", "minecraft:give", "bukkit:help", "paper", "spawn", "seed", "list"))
       assertFalse(Commands.allowed(c), c);
     assertTrue(Commands.allowed("teammsg") && !Commands.SHOWN.contains("teammsg"), "typed, an alias works; it is never listed");
-    assertTrue(Commands.SHOWN.containsAll(Commands.ENGINE), "every menu action is listed");
+    assertTrue(Commands.ENGINE.stream().allMatch(c -> Commands.SHOWN.contains(c) || Commands.ALIASES.contains(c)), "every menu action is listed");
   }
 
   @Test
@@ -35,6 +35,9 @@ class CommandsTest {
     assertEquals("!pay Ana 3", Commands.engineLine("/pay Ana 3"));
     assertEquals("!goto library", Commands.engineLine("/GOTO library"));
     assertEquals("!shop", Commands.engineLine("/shop"));
+    assertEquals("!restart", Commands.engineLine("/startover"));
+    assertEquals("!restart", Commands.engineLine("/restart"));
+    assertTrue(Commands.allowed("restart") && !Commands.SHOWN.contains("restart"), "the server's /restart holds the name: typed, it starts over");
     assertEquals("!give Ana cobblestone 3", Commands.engineLine("/give Ana cobblestone 3"));
   }
 

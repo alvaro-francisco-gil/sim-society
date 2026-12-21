@@ -236,7 +236,7 @@ describe.skipIf(!present)("the student kit on the campus", () => {
   });
 
   it("lists only the campus's slash commands to the person, completes names, refuses the rest, and offers where the chat goes", () => {
-    const shown = ["chat", "pay", "shop", "give", "study", "project", "restart", "goto", "role", "money", "eat", "msg", "tm", "all", "hud", "help"];
+    const shown = ["chat", "pay", "shop", "give", "study", "project", "startover", "goto", "role", "money", "eat", "msg", "tm", "all", "hud", "help"];
     expect((seen.commands as string[]).length).toBeGreaterThan(5);
     expect((seen.commands as string[]).filter((c) => !shown.includes(c))).toEqual([]);
     expect(seen.commands).toEqual(expect.arrayContaining(["chat", "pay", "goto"]));

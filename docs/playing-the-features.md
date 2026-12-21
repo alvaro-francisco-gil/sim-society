@@ -199,13 +199,13 @@ commands"), and Tab completes names and rooms:
 | Command | Does what |
 |---|---|
 | `/chat [all\|team\|<name>]` | where what you type goes; alone, the clickable choices (above) |
-| `/pay <name> <amount>`, `/shop`, `/give <name> [item] [count]`, `/study`, `/project`, `/restart`, `/goto [room]`, `/role`, `/money`, `/eat`, `/help` | the book's buttons, exactly as their `!` forms below |
+| `/pay <name> <amount>`, `/shop`, `/give <name> [item] [count]`, `/study`, `/project`, `/startover`, `/goto [room]`, `/role`, `/money`, `/eat`, `/help` | the book's buttons, exactly as their `!` forms below |
 | `/msg <name> <text>`, `/tm <text>` | one line to one person, or to your team |
 | `/all` | the same as `/chat all` |
 | `/hud` | hide or show the screen, or move it (above) |
 
-Any other command you type is refused as unknown (`/tell`, `/w` and `/teammsg` still work, unlisted, as `/msg` and
-`/tm`). The `!` forms keep working. Agents and the server's console keep every command.
+Any other command you type is refused as unknown (`/tell`, `/w`, `/teammsg` and `/restart` still work, unlisted, as
+`/msg`, `/tm` and `/startover`: the server's own `/restart` holds that name). The `!` forms keep working. Agents and the server's console keep every command.
 
 **Moving at once** (`"travel": "teleport"` in a scenario, or `--set travel=teleport` on the command line)
 moves everyone into a room at once: agents' `go_to_room` and your compass's "Where is…" alike. It is off on the campus,
