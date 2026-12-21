@@ -55,7 +55,7 @@ import org.joml.Vector3f;
 final class Hud implements Listener {
   /** Every label and sign carries this tag, so one left behind by a server stopped mid-run is removed when its chunk loads. */
   static final String LABEL_TAG = "simkit_label";
-  private static final String[] LINES = {"coins", "role", "team", "quest", "room", "goto", "period"};
+  private static final String[] LINES = {"coins", "role", "team", "quest", "room", "period"};
   /** The pack's id, so a person's client keeps one copy of it. */
   private static final UUID PACK_ID = UUID.nameUUIDFromBytes("sim-society kit pack".getBytes());
 
@@ -292,7 +292,6 @@ final class Hud implements Listener {
       if (s.quest == null) sb.resetScores("quest");
       else { o.getScore("quest").setScore(score("quest")); line(o, "quest", "", s.quest, NamedTextColor.GREEN); }
       line(o, "room", "You are in: ", s.room, NamedTextColor.WHITE);
-      line(o, "goto", "Compass: ", to == null ? "-" : Menus.words(to.name()), NamedTextColor.AQUA);
       // The sidebar stands in for the panels without the pack, the period with it.
       if (packed.contains(p.getName())) sb.resetScores("period");
       else { o.getScore("period").setScore(score("period")); line(o, "period", "Now: ", s.period, NamedTextColor.YELLOW); }
@@ -406,7 +405,6 @@ final class Hud implements Listener {
   /** The profile panel's lines, right-aligned in the top-right corner: what the sidebar shows without the pack. */
   List<List<Panel.Seg>> profile(Player p) {
     SimKit.State s = kit.state(p.getName());
-    SimKit.Room to = kit.target(p.getName());
     List<List<Panel.Seg>> out = new ArrayList<>();
     out.add(Panel.line(new Panel.Seg(0, p.getName(), NamedTextColor.GOLD)));
     out.add(pair("Coins: ", s.coins.equals("-") ? "-" : s.coins + " " + kit.currency, NamedTextColor.GOLD));
@@ -414,10 +412,6 @@ final class Hud implements Listener {
     if (s.team != null) out.add(pair("Team: ", s.team, NamedTextColor.GREEN));
     if (s.quest != null) out.add(pair("", s.quest, NamedTextColor.GREEN));
     out.add(pair("You are in: ", s.room, NamedTextColor.WHITE));
-    out.add(pair("Compass: ", to == null ? "-" : Menus.words(to.name()), NamedTextColor.AQUA));
-    if (s.talk != null) out.add(pair("Talk: ", s.talk, NamedTextColor.WHITE));
-    String with = kit.talkingTo.get(p.getName());
-    if (with != null) out.add(pair("Talking to: ", SimKit.talkWords(with), SimKit.TEAM.equals(with) ? NamedTextColor.GREEN : NamedTextColor.LIGHT_PURPLE));
     return out;
   }
 

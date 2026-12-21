@@ -598,7 +598,7 @@ export class PeopleRules implements PeopleSide {
       const cmd = stateCommand(p, {
         ...(team ? { team: `${team.name[0].toUpperCase()}${team.name.slice(1)}, ${roomTitle(team.room)}`, teamRoom: team.room, quest: this.project!.questWords(team), project: this.project!.page(p, this.everyone()), mates: team.members.filter((m) => m !== p) } : {}),
         ...(this.bank ? { coins: this.bank.balance(p) } : {}),
-        ...(this.inst ? { role: this.inst.roleOf(p), talk: this.inst.talkWords(p), say: !this.inst.check(p, { action: "say", text: "" }, () => undefined) } : {}),
+        ...(this.inst ? { role: this.inst.roleOf(p), say: !this.inst.check(p, { action: "say", text: "" }, () => undefined) } : {}),
         period: this.night ? "night" : this.inst?.period?.name ?? "-",
         ...(at ? { room: whereWords(this.places?.buildings ?? [], at) } : {}),
         ...(this.target(p) ? { target: this.target(p) } : {}),

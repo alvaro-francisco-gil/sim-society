@@ -37,8 +37,7 @@ public final class SimKit extends JavaPlugin {
   /** What the engine last said about a person. */
   static final class State {
     String coins = "-", role = "-", period = "-", room = "-", target;
-    /** Who they may talk to now, in a few words, and whether a public line of theirs would be heard. */
-    String talk;
+    /** Whether a public line of theirs would be heard now. */
     boolean say = true;
     /** A team project (src/sim/project.ts): the team, its room, its quest ("Quest 3 of 7: a shield"), the book's page, the teammates. */
     String team, teamRoom, quest;
@@ -262,7 +261,6 @@ public final class SimKit extends JavaPlugin {
           if (j.has("role")) s.role = j.get("role").getAsString();
           if (j.has("period")) s.period = j.get("period").getAsString();
           if (j.has("room")) s.room = j.get("room").getAsString();
-          if (j.has("talk")) s.talk = j.get("talk").getAsString();
           if (j.has("say")) s.say = j.get("say").getAsBoolean();
           s.target = j.has("target") && !j.get("target").isJsonNull() ? j.get("target").getAsString() : null;
           s.team = j.has("team") ? j.get("team").getAsString() : null;

@@ -88,7 +88,7 @@ Step by step, from a terminal (each command is one line; press Enter after it):
 
 | What | Where | What it shows |
 |---|---|---|
-| **Your profile** | top-right corner, right-aligned, under your name | Your coins, your role, your team and its room (`Team: Team 1, Classroom 2`) and its quest (`Quest 2 of 7: a wooden pickaxe`), the room you are in, where your compass points, who you may talk to now (`Talk: free`, `Talk: whisper to teacher only`), and `Talking to: Ana` while you talk to one person |
+| **Your profile** | top-right corner, right-aligned, under your name | Your coins, your role, your team and its room (`Team: Team 1, Classroom 2`) and its quest (`Quest 2 of 7: a wooden pickaxe`), and the room you are in (`Classroom 2`, `Corridor`, `Indoors`, `Outdoors`; a named room within 3 blocks on your floor counts). Nothing else: the compass shows its own way, and a line the rules refuse is shown in red |
 | **The schedule** | top-left corner | The day (`Day 2`, or `Presentation day`), each period and its room, the one now marked `>` in yellow, those past in grey; at the bottom `Next: Lunch in 0:42`, and after the bell `Bell: Study in Library, 0:18` in red |
 | **Boss bar** | top of the screen | The period's name and the time left; it turns red in the last 10 seconds |
 | **Title** | middle of the screen, a few seconds | Each period as it starts ("Lunch / Go to the canteen"), the bell ("Next: Study / Library in 0:25"), each stop of the presentation day |
@@ -125,7 +125,7 @@ nobody: you get only the red `Not heard`, so your chat shows what the agents hea
 
 **Talking to one person.** Hold the book and right-click someone: **Talk to Ana**, **Pay Ana** or **Give to
 Ana** (your project pieces). After **Talk to Ana**, what you type goes to Ana only, as a whisper (the same as
-`/msg Ana ...`: the period's rules, refusals and the log are the same), and your profile says `Talking to: Ana`.
+`/msg Ana ...`: the period's rules, refusals and the log are the same); the action bar says so when it starts and ends.
 It ends when you right-click Ana again, pick **Talk to everyone** in the book, type `/all`, walk more than 16
 blocks from her, or the run ends. The book's **Talk to…** lists the people near you, for when you cannot aim at
 someone.
@@ -133,7 +133,7 @@ someone.
 **Talking to your team.** With a team project, **My team** comes first in the book's **Talk to…** (and **Talk to
 my team** when you right-click a teammate; Minecraft's own `/teammsg` or `/tm` does the same for one line). What you type then goes to every teammate, each as a whisper of its
 own, through the same rules, refusals and log as **Talk to Ana**; you read `[Team] you: ...` in green, a teammate
-who is a person reads `[Team] POWERVARO: ...`, and your profile says `Talking to: my team`. A teammate the period's
+who is a person reads `[Team] POWERVARO: ...`, and the action bar says so when it starts and ends. A teammate the period's
 rules keep from hearing it is named once, in red: `Not heard by: Ana (...)`. It ends like a talk to one person
 (`/all`, **Talk to everyone**, or the run's end).
 
