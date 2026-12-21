@@ -49,5 +49,6 @@ could not tell where his chat line was going (he typed Minecraft's `/teammsg`, t
 - **Kit, live:** as a person the client's command tree is exactly the campus's 16 (from 59), and 59 again after the
   run; `/pay ` and `/chat ` complete nearby names; `/gamemode` is refused as unknown; `/chat` shows the clickable line;
   the action-bar label and the engine's notices alternate as designed (without the pack). `tests/kit.e2e.test.ts`
-  fails on main for a reason outside this plan: its Mineflayer tester never sees the kit in hand (a PartialReadError
-  at join), and its `Compass:` sidebar assertion predates #86.
+  passes, 14 of 14, since the kit puts the book in the first hotbar slot even when a person picked up seeds before
+  the run began (a real bug: the book went to a later slot); the PartialReadError at join is Mineflayer misreading
+  Paper's recipe list, harmless.

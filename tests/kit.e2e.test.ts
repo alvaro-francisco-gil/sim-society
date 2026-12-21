@@ -67,6 +67,8 @@ describe.skipIf(!present)("the student kit on the campus", () => {
   const seen: Record<string, unknown> = {};
   const packets: Record<string, number> = {};
   let packUrl: string | undefined;
+  /** The command tree the server last declared to the tester: what a person's client lists when they type `/`. */
+  let tree: { rootIndex: number; nodes: { children: number[]; extraNodeData?: { name?: string } }[] } | undefined;
 
   const kitIn = (b: Bot) => b.inventory.items().filter((i) => i.name === "book" || i.name === "compass").map((i) => i.name).sort();
   const labels = (b: Bot) => Object.values(b.entities).filter((e) => e.name === "text_display").length;
@@ -100,6 +102,7 @@ describe.skipIf(!present)("the student kit on the campus", () => {
     // The action bar, where the kit's short replies go: Mineflayer leaves it out of its chat events.
     tester._client.on("packet", (data: { url?: string; text?: unknown }, meta: { name: string }) => {
       packets[meta.name] = (packets[meta.name] ?? 0) + 1;
+      if (meta.name === "declare_commands") tree = data as unknown as typeof tree;
       if (meta.name === "add_resource_pack") packUrl = data.url;
       if (meta.name === "action_bar") chat.push(text(data.text));
       if (meta.name === "teams") teams.push(JSON.stringify(data));
@@ -139,7 +142,8 @@ describe.skipIf(!present)("the student kit on the campus", () => {
       await sleep(1500);
       tester.chat("/all");
       await sleep(1000);
-      seen.commands = (await tester.tabComplete("/")).map((c) => (typeof c === "string" ? c : (c as { match: string }).match).replace(/^\//, ""));
+      // Read from the declared tree, as a person's client does; Mineflayer's tabComplete("/") asks the server, which answers from all its commands.
+      seen.commands = tree ? tree.nodes[tree.rootIndex].children.map((i) => tree!.nodes[i].extraNodeData?.name) : [];
       seen.payNames = (await tester.tabComplete("/pay ")).map((c) => (typeof c === "string" ? c : (c as { match: string }).match));
       tester.chat("/gamemode creative");
       await sleep(1000);
@@ -259,7 +263,7 @@ describe.skipIf(!present)("the student kit on the campus", () => {
     expect(String(seen.bossBars)).toMatch(/Class/);
     expect(scores.some((p) => p.startsWith("scoreboard_display_objective"))).toBe(true);
     // A bot never takes the pack, so the period stays on the sidebar ("Now: ") instead of the panel.
-    for (const line of ["Coins: ", "Now: ", "You are in: ", "Compass: ", "Role: "]) expect(scores.join("\n")).toContain(line);
+    for (const line of ["Coins: ", "Now: ", "You are in: ", "Role: "]) expect(scores.join("\n")).toContain(line);
   });
 
   it("rings the passing bell before class ends, with the next period's title", () => {
