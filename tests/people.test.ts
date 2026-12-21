@@ -124,6 +124,41 @@ describe("a person under the run's bank and rules", () => {
     s.people.end(); t.people.end();
   });
 
+  it("pushed back again and again, is moved to the period's room instead, with a zone_pinned warning", () => {
+    vi.useFakeTimers();
+    const s = setup({ timetable: [{ name: "lunch", seconds: 60, room: "canteen", open: [] }] });
+    s.rules.roomEntry = (room) => (room === "canteen" ? { x: 40, y: 64, z: 40 } : undefined);
+    s.rules.startPeriod(s.rules.inst.timetable[0]);
+    s.people.ready();
+    vi.advanceTimersByTime(1000); // outside: noted
+    s.move({ x: 5, y: 64, z: 5 }); // and the push back never lands: the person keeps stepping in
+    vi.advanceTimersByTime(3000);
+    expect(s.sent.filter((c) => c.startsWith("tp "))).toEqual(["tp Me 20 64 20", "tp Me 20 64 20", "tp Me 40.5 64 40.5"]);
+    expect(s.events().filter((e) => e.kind === "zone_pinned")).toEqual([expect.objectContaining({ agent: "Me", zone: "hall", pushes: 3, room: "canteen", to: { x: 40.5, y: 64, z: 40.5 } })]);
+    s.move({ x: 40.5, y: 64, z: 40.5 });
+    vi.advanceTimersByTime(2000);
+    expect(s.sent.filter((c) => c.startsWith("tp "))).toHaveLength(3);
+    s.people.end();
+  });
+
+  it("in a zone as it closes, walks out, is told once where to go, and is refused only on walking back in", () => {
+    vi.useFakeTimers();
+    const s = setup({ timetable: [{ name: "class", seconds: 60, open: ["hall"] }, { name: "lunch", seconds: 60, room: "canteen", open: [] }] });
+    s.rules.startPeriod(s.rules.inst.timetable[0]);
+    s.people.ready();
+    s.move({ x: 5, y: 64, z: 5 });
+    vi.advanceTimersByTime(1000);
+    s.rules.startPeriod(s.rules.inst.timetable[1]);
+    vi.advanceTimersByTime(1000);
+    for (const p of [{ x: 9, y: 64, z: 9 }, { x: 12, y: 64, z: 12 }, { x: 20, y: 64, z: 20 }]) { s.move(p); vi.advanceTimersByTime(1000); }
+    expect(s.sent.some((c) => c.startsWith("tp "))).toBe(false);
+    expect(s.told().filter((t) => t.includes("Hall is closed now: head to"))).toEqual(["[World] Hall is closed now: head to Canteen."]);
+    s.move({ x: 5, y: 64, z: 5 });
+    vi.advanceTimersByTime(1000);
+    expect(s.sent).toContain("tp Me 20 64 20");
+    s.people.end();
+  });
+
   it("moved home by the run, stays home in a closed zone, and is told so", () => {
     vi.useFakeTimers();
     const s = setup({ timetable: [{ name: "night", seconds: 60, open: [] }] });

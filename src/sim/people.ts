@@ -37,6 +37,7 @@ import { listed } from "./presentation.js";
 import type { ProjectRules } from "./project.js";
 import type { HungerRules } from "./hunger.js";
 import { readInventory } from "./humans.js";
+import { ZoneGuard } from "./zone-guard.js";
 import type { ActionResult, PeopleSide } from "./run.js";
 
 /** What a person typed after "!". */
@@ -141,8 +142,8 @@ export class PeopleRules implements PeopleSide {
   private hunger?: HungerRules;
   private timers: NodeJS.Timeout[] = [];
   private choosing?: { options: string[]; answers: Record<string, string> };
-  /** Each person's last place outside any closed zone (or inside one they were in as it closed). */
-  private last = new Map<string, Pos>();
+  /** Where each person may stand while zones close (src/sim/zone-guard.ts). */
+  private guard = new ZoneGuard(() => this.inst?.closedZones() ?? []);
   private mode = new Map<string, string>();
   /** The commands that put back what the zone fences changed. */
   private unmark: string[] = [];
@@ -397,7 +398,7 @@ export class PeopleRules implements PeopleSide {
     if (refusal) { this.inst!.refused(name, action, refusal, { human: true }); result = { ok: false, message: refusal.message }; }
     else {
       try { this.o.rcon(`tp ${name} ${r.entry.x + 0.5} ${r.entry.y} ${r.entry.z + 0.5}`); } catch { /* offline */ }
-      this.last.set(name, { x: r.entry.x + 0.5, y: r.entry.y, z: r.entry.z + 0.5 });
+      this.guard.placed(name, { x: r.entry.x + 0.5, y: r.entry.y, z: r.entry.z + 0.5 });
       result = { ok: true, message: `you are in ${roomTitle(room)}: you were moved there at once` };
     }
     this.o.record(name, action, result);
@@ -474,19 +475,44 @@ export class PeopleRules implements PeopleSide {
     return others.map((p) => ({ name: p.name, distance: Math.hypot(p.x - me.x, p.y - me.y, p.z - me.z) })).sort((a, b) => a.distance - b.distance);
   }
 
-  /** Stepping into a closed zone: moved back to the last spot outside, told and logged. */
+  /**
+   * Stepping into a closed zone from outside: moved back to the last spot allowed, told and logged. Whoever was in
+   * a zone as it closed walks out freely and is told once where to go; whoever is pushed back again and again is
+   * moved to the period's room instead, with a zone_pinned warning in the log (src/sim/zone-guard.ts).
+   */
   private watchZones(): void {
+    const t = Date.now();
     for (const p of this.names) {
       const now = this.position(p);
       if (!now) continue;
-      const r = this.inst!.zoneRefusal(now), before = this.last.get(p);
-      if (!r || !before || this.inst!.zoneRefusal(before)) { this.last.set(p, now); continue; }
+      const g = this.guard.step(p, now, t);
+      if (g.kind === "ok") {
+        const room = this.target(p);
+        for (const z of g.closedOn) this.notify(p, `${z.name[0].toUpperCase()}${z.name.slice(1)} is closed now${room ? `: head to ${roomTitle(room)}` : ""}.`);
+        continue;
+      }
+      const r = this.inst!.closedRefusal(g.zone);
       const action: Action = { action: "go_to", x: Math.round(now.x), y: Math.round(now.y), z: Math.round(now.z) };
       this.inst!.refused(p, action, r, { human: true });
       this.o.record(p, action, { ok: false, message: r.message });
-      this.o.rcon(`tp ${p} ${before.x} ${before.y} ${before.z}`);
-      this.notify(p, `${r.message[0].toUpperCase()}${r.message.slice(1)}: you were moved back.`);
+      if (g.kind === "back") {
+        this.o.rcon(`tp ${p} ${g.to.x} ${g.to.y} ${g.to.z}`);
+        this.notify(p, `${r.message[0].toUpperCase()}${r.message.slice(1)}: you were moved back.`);
+        continue;
+      }
+      const room = this.target(p), entry = room ? this.inst!.roomEntry?.(room) : undefined;
+      const to = entry && { x: entry.x + 0.5, y: entry.y, z: entry.z + 0.5 };
+      this.o.log.event({ type: "institution", kind: "zone_pinned", agent: p, zone: g.zone.name, pushes: g.pushes, at: now, ...(to ? { to, room } : {}), period: this.inst!.period?.name });
+      if (to) {
+        this.o.rcon(`tp ${p} ${to.x} ${to.y} ${to.z}`);
+        this.guard.placed(p, to);
+        this.notify(p, `${g.zone.name[0].toUpperCase()}${g.zone.name.slice(1)} is closed now: you were moved to ${roomTitle(room!)}.`);
+      } else {
+        this.guard.placed(p, now);
+        this.notify(p, `${g.zone.name[0].toUpperCase()}${g.zone.name.slice(1)} is closed now: walk out of it.`);
+      }
     }
+    this.guard.tick();
   }
 
   /** Survival, or adventure when the person's role may neither mine nor place now. */
@@ -575,7 +601,7 @@ export class PeopleRules implements PeopleSide {
     // Moved home by the run: where they now stand is theirs, even in a zone that closes (src/sim/days.ts).
     if (ev.type === "home" && this.isPerson(String(ev.agent))) {
       const at = ev.at as { x: number; y: number; z: number }, p = String(ev.agent);
-      this.last.set(p, { x: at.x + 0.5, y: at.y, z: at.z + 0.5 });
+      this.guard.placed(p, { x: at.x + 0.5, y: at.y, z: at.z + 0.5 });
       this.notify(p, `You are home, in ${ev.room}.`);
       if (this.kit && String(ev.when).startsWith("night") && !this.night) {
         this.night = true;

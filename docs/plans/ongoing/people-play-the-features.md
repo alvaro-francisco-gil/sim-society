@@ -31,7 +31,9 @@ voice or a web front end later feed the same actions in.
 3. **Speech rules.** Vanilla cannot stop a message, so a refused one is not passed to any agent, the
    person is told what an agent is told, and the refusal is logged. Other people still see it.
 4. **Zones.** Position read by server command each second; stepping into a closed zone teleports you
-   back to your last spot outside, with the reason, logged as a zone refusal. Inside at closing: not moved.
+   back to your last spot outside, with the reason, logged as a zone refusal. Inside (or within 3 blocks) at
+   closing: free to stay and walk out. Never pinned: pushed back 3 times in 10 s, moved to the period's room
+   (`zone_pinned` in the log; `src/sim/zone-guard.ts`).
 5. **Actions by role.** pay, buy, say, whisper checked exactly. A period whose role list has neither
    `collect` nor any place action puts the person in adventure mode; else survival. Walking and
    crafting are not restricted.

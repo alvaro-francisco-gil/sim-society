@@ -184,7 +184,7 @@ heard you. You may whisper to the teacher (Tomas)": the lead role is named with 
 students whispered to "teacher" when told only the role), and being told no costs a second (`REFUSED_MS`), so a
 refused agent does not retry at once. A closed zone refuses `go_to` with a destination inside it, `go_to_room`
 into a room inside it, and `go_to_player` or `give` toward someone inside it. An agent already inside when a zone closes is not
-moved out, and a path that crosses a closed zone on the way elsewhere is not refused. A zone can hold a
+moved out and may walk within it or out (a destination in the zone it stands in is not refused), and a path that crosses a closed zone on the way elsewhere is not refused. A zone can hold a
 building (`docs/buildings.md`); closing it closes the building by rule, and its door stays open.
 
 Zones are three-dimensional where they need to be: a zone may be named rooms of a schematic building
