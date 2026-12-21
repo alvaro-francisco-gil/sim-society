@@ -15,7 +15,9 @@ draws the way on the floor. You never have to type a command. The kit comes from
 ## Live on the campus
 
 `scenarios/campus-life.json`: Tomas (the teacher) and eight students live three days on the university
-campus (docs/buildings.md, "Rooms as places"; the file `campus.schem` must be in `SIM_HOME/schematics`).
+campus (docs/buildings.md, "Rooms as places"; the file `campus.schem` must be in `SIM_HOME/schematics`). Every
+named room is in its main building: the canteen is the seated hall on the ground floor (the build's other
+buildings are scenery, Álvaro 2026-12-21: the room once named the lecture hall looked like a canteen).
 It opens with a **presentation day**: Tomas leads everyone to each room of the day in turn (classroom 1, the
 canteen, then the library with its shelf of recipe books; a minute each), and at each a title names it, its floor
 and what it is next to or above. Then a night, and day 1. A day is 7¼ minutes: class in classroom 1 (90 s, only the
