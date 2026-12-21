@@ -19,7 +19,7 @@
   "zones": [
     { "name": "campus", "x1": -48, "z1": -49, "x2": 48, "z2": 49 },
     { "name": "dorms", "rooms": ["dorm-*"] },
-    { "name": "teaching", "rooms": ["classroom-*", "lecture-hall"] },
+    { "name": "teaching", "rooms": ["classroom-*"] },
     { "name": "canteen", "rooms": ["canteen"] },
     { "name": "library", "rooms": ["library"] },
     { "name": "hall", "rooms": ["hall"] }
@@ -29,7 +29,7 @@
     "count": 3,
     "dayMinutes": 7.25,
     "presentation": true,
-    "homes": { "Tomas": "dorm-10", "Ana": "dorm-1", "Bruno": "dorm-1", "Carla": "dorm-2", "Diego": "dorm-2", "Elena": "dorm-3", "Felix": "dorm-3", "Greta": "dorm-4", "Hugo": "dorm-4" }
+    "homes": { "Tomas": "dorm-9", "Ana": "dorm-1", "Bruno": "dorm-1", "Carla": "dorm-2", "Diego": "dorm-2", "Elena": "dorm-3", "Felix": "dorm-3", "Greta": "dorm-4", "Hugo": "dorm-4" }
   },
   "hearing": { "sayRadius": 16 },
   "mood": { "every": 60, "visible": true },
