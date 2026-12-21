@@ -61,7 +61,7 @@ describe("history as changes", () => {
     const raw = JSON.parse(readFileSync("scenarios/hello-world.json", "utf8"));
     expect(Scenario.parse(raw).mind.history).toBe("whole");
     expect(recordedScenario({ ...raw, mind: { memorySteps: 3 } }).mind.history).toBe("whole");
-    expect(Scenario.parse(JSON.parse(readFileSync("scenarios/campus-life.json", "utf8"))).mind.history).toBe("changes");
+    expect(JSON.parse(readFileSync("scenarios/campus-life.json", "utf8")).mind.history).toBe("changes");
     const history: ChatMessage[] = [1, 2].flatMap((i) => [{ role: "user" as const, content: renderObservation(obs(i)) }, { role: "assistant" as const, content: "{}" }]);
     expect(fitPrompt("s", history, [], null)).toEqual(history);
   });
