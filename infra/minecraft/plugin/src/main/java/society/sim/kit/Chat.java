@@ -130,9 +130,20 @@ final class Chat implements Listener {
     }
   }
 
+  /** Minecraft's own /teammsg (or /tm) goes to the person's project team, as Talk to… > My team does. */
+  static boolean isTeamCommand(String word) {
+    return List.of("teammsg", "tm").contains(word.replaceFirst("^minecraft:", "").toLowerCase(Locale.ROOT));
+  }
+
   /** "/msg Ana hello" (or /tell, /w) to a person: the person gets it coloured. A whisper to an agent goes as before. */
   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
   public void onCommand(PlayerCommandPreprocessEvent e) {
+    String[] t = e.getMessage().substring(1).split(" ", 2);
+    if (isTeamCommand(t[0]) && kit.isPerson(e.getPlayer())) {
+      e.setCancelled(true);
+      if (t.length > 1 && !t[1].isBlank()) toTeam(e.getPlayer(), t[1].strip());
+      return;
+    }
     String[] w = e.getMessage().substring(1).split(" ", 3);
     if (w.length < 3 || !List.of("msg", "tell", "w").contains(w[0].replaceFirst("^minecraft:", "").toLowerCase(Locale.ROOT))) return;
     Player to = Bukkit.getPlayerExact(w[1]);

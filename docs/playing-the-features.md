@@ -131,7 +131,7 @@ blocks from her, or the run ends. The book's **Talk to…** lists the people nea
 someone.
 
 **Talking to your team.** With a team project, **My team** comes first in the book's **Talk to…** (and **Talk to
-my team** when you right-click a teammate). What you type then goes to every teammate, each as a whisper of its
+my team** when you right-click a teammate; Minecraft's own `/teammsg` or `/tm` does the same for one line). What you type then goes to every teammate, each as a whisper of its
 own, through the same rules, refusals and log as **Talk to Ana**; you read `[Team] you: ...` in green, a teammate
 who is a person reads `[Team] POWERVARO: ...`, and your profile says `Talking to: my team`. A teammate the period's
 rules keep from hearing it is named once, in red: `Not heard by: Ana (...)`. It ends like a talk to one person
