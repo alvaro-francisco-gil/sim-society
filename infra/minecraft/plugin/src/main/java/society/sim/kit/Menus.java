@@ -104,9 +104,9 @@ final class Menus implements Listener {
       List.of(t("Lunch is served here, once each lunch;"), t("it fills your food bar"))), send("!eat"));
     String with = kit.talkingTo.get(p.getName());
     if (with == null) m.add(icon(Material.FEATHER, title("Talk to…", NamedTextColor.LIGHT_PURPLE),
-      List.of(t("One person near you: what you type"), t("then goes to them only"))), this::talkWho);
+      List.of(t(s.team != null ? "Your team, or one person near you:" : "One person near you: what you type"), t(s.team != null ? "what you type goes to them only" : "then goes to them only"))), this::talkWho);
     else m.add(icon(Material.BELL, title("Talk to everyone", NamedTextColor.WHITE),
-      List.of(t("You talk to " + with + " now;"), t("typing /all does the same"))), x -> { x.closeInventory(); kit.endTalk(x, "Talking to " + with + " ended"); });
+      List.of(t("You talk to " + SimKit.talkWords(with) + " now;"), t("typing /all does the same"))), x -> { x.closeInventory(); kit.endTalk(x, "Talking to " + SimKit.talkWords(with) + " ended"); });
     m.add(icon(Material.GOLD_NUGGET, title("Pay someone", NamedTextColor.GOLD),
       List.of(t("People within " + (int) kit.radius + " blocks of you"))), this::pay);
     m.add(icon(Material.EMERALD, title("Shop", NamedTextColor.GREEN), List.of(t("What the World sells"))), this::shop);
@@ -119,11 +119,14 @@ final class Menus implements Listener {
     show(p, m);
   }
 
-  /** Everyone within talking distance, nearest first: a click and what you type goes to them only. */
+  /** The team first (a team project), then everyone within talking distance, nearest first: a click and what you type goes to them only. */
   void talkWho(Player p) {
     Menu m = new Menu("Talk to whom?");
+    SimKit.State s = kit.state(p.getName());
+    if (s.team != null) m.add(icon(Material.CRAFTING_TABLE, title("My team", NamedTextColor.GREEN),
+      List.of(t(String.join(", ", s.mates)), t("Each line goes to each of them as a whisper"))), x -> { x.closeInventory(); kit.talk(x, SimKit.TEAM); });
     List<Player> near = near(p, SimKit.TALK_BLOCKS);
-    if (near.isEmpty()) m.add(icon(Material.BARRIER, title("Nobody is near enough", NamedTextColor.RED),
+    if (near.isEmpty() && s.team == null) m.add(icon(Material.BARRIER, title("Nobody is near enough", NamedTextColor.RED),
       List.of(t("Walk within " + (int) SimKit.TALK_BLOCKS + " blocks of someone"))), null);
     for (int i = 0; i < Math.min(near.size(), 45); i++) {
       Player o = near.get(i);
@@ -139,6 +142,8 @@ final class Menus implements Listener {
     Menu m = new Menu(n);
     m.add(icon(Material.WRITABLE_BOOK, title("Talk to " + n, NamedTextColor.LIGHT_PURPLE),
       List.of(t("What you type goes to " + n + " only,"), t("until /all or you walk away"))), x -> { x.closeInventory(); kit.talk(x, n); });
+    if (kit.state(p.getName()).mates.contains(n)) m.add(icon(Material.CRAFTING_TABLE, title("Talk to my team", NamedTextColor.GREEN),
+      List.of(t("What you type goes to every teammate,"), t("until /all"))), x -> { x.closeInventory(); kit.talk(x, SimKit.TEAM); });
     m.add(icon(Material.GOLD_NUGGET, title("Pay " + n, NamedTextColor.GOLD), List.of(t("Choose how much"))), x -> amount(x, n));
     m.add(icon(Material.CRAFTING_TABLE, title("Give to " + n, NamedTextColor.GREEN),
       List.of(t("Every piece of the project you hold"))), send("!give " + n));

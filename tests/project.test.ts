@@ -5,17 +5,15 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { helloPolicy } from "../src/llm/scripted.js";
 import { Bank } from "../src/sim/economy.js";
 import { RunLog, type RunEvent } from "../src/sim/log.js";
-import { Project, ProjectRules, formTeams, holderOf, projectProblems } from "../src/sim/project.js";
+import { Project, ProjectRules, formTeams, holderOf, needsFurnace, projectProblems, questProblems, recipeWords } from "../src/sim/project.js";
+import { inputsFor, RECIPES } from "../src/world/recipes.js";
 import { Scenario } from "../src/sim/scenario.js";
 import { runInText } from "../src/sim/text-run.js";
 import { restoreSimHome, TWO_ZONE, writeTwoStorey } from "./schem-fixture.js";
 
-const PIECES = [
-  { name: "the cobblestone", items: { cobblestone: 3 } },
-  { name: "the sticks", items: { stick: 2 } },
-  { name: "the recipe", know: "a stone pickaxe is 3 cobblestone and 2 sticks at a crafting table.", maker: true },
-];
-const project = (rooms: string[]) => Project.parse({ make: "stone_pickaxe", period: "project", rooms, pieces: PIECES });
+const CAMPUS = Project.parse(JSON.parse(readFileSync(join(import.meta.dirname, "../scenarios/campus-life.json"), "utf8")).project);
+const QUESTS = CAMPUS.quests;
+const project = (rooms: string[], quests = QUESTS) => Project.parse({ period: "project", rooms, quests });
 const events = (dir: string): RunEvent[] => readFileSync(join(dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
 
 describe("teams and pieces", () => {
@@ -26,66 +24,144 @@ describe("teams and pieces", () => {
     expect(formTeams(["Ana", "Bruno"], ["c2", "c3", "c4"]).map((t) => t.room)).toEqual(["c2"]);
   });
 
-  it("moves every piece on to the next member each round, so a member of three holds each piece once in three days", () => {
+  it("moves every piece on to the next member each quest, so the maker changes from one quest to the next", () => {
     const team = ["POWERVARO", "Ana", "Bruno"];
-    expect([0, 1, 2].map((r) => holderOf(0, r, team))).toEqual(["POWERVARO", "Ana", "Bruno"]);
-    expect([0, 1, 2].map((r) => [0, 1, 2].map((k) => holderOf(k, r, team)))).toEqual([
+    expect([0, 1, 2].map((q) => [0, 1, 2].map((k) => holderOf(k, q, team)))).toEqual([
       ["POWERVARO", "Ana", "Bruno"], ["Ana", "Bruno", "POWERVARO"], ["Bruno", "POWERVARO", "Ana"],
     ]);
   });
 
-  it("refuses a project whose period, rooms or maker do not hold", () => {
-    const p = Project.parse({ make: "stone_pickaxe", period: "lab", rooms: ["c2", "c2", "attic"], pieces: [{ name: "a" }, { name: "b" }] });
+  it("refuses a project whose period, rooms, maker or recipes do not hold", () => {
+    const p = Project.parse({ period: "lab", rooms: ["c2", "c2", "attic"], quests: [
+      { name: "a thing", make: "stone_pickaxe", steps: [{ item: "stone_pickaxe", count: 1 }], pieces: [{ name: "a", items: { cobblestone: 3 } }, { name: "b", items: { stick: 1 } }] },
+      { name: "a wooden pickaxe", make: "wooden_pickaxe", steps: [{ item: "oak_planks", count: 4 }, { item: "stick", count: 4 }, { item: "wooden_pickaxe", count: 1 }], pieces: [{ name: "a log", items: { oak_log: 1 } }, { name: "r", maker: true }] },
+      { name: "a cake", make: "cake", steps: [{ item: "cake", count: 1 }], pieces: [{ name: "a", maker: true }, { name: "b" }] },
+    ] });
     expect(projectProblems(p, { periods: ["class"], rooms: () => ["c2"] })).toEqual([
       "the project is worked on in period lab, which is not in the timetable",
       "team room attic is not a named room of the scenario's schematic buildings",
       "two teams share a room",
-      "exactly one piece is the maker's",
+      "a thing: exactly one piece is the maker's",
+      "a thing: making 1 stone_pickaxe takes 2 stick, and the team has 1 by then",
+      "a wooden pickaxe: making 1 wooden_pickaxe takes 3 oak_planks, and the team has 2 by then",
+      "a cake: no recipe for cake (src/world/recipes.ts)",
     ]);
+  });
+
+  it("campus-life's seven quests each make their item from their pieces, more pieces and steps as they climb", () => {
+    expect(QUESTS.map((q) => q.make)).toEqual(["stone_pickaxe", "wooden_pickaxe", "shield", "lantern", "iron_pickaxe", "piston", "map"]);
+    for (const q of QUESTS) expect(questProblems(q)).toEqual([]);
+    for (let i = 1; i < QUESTS.length; i++) expect(QUESTS[i].pieces.length + QUESTS[i].steps.length).toBeGreaterThanOrEqual(QUESTS[i - 1].pieces.length + QUESTS[i - 1].steps.length);
+    expect(needsFurnace(CAMPUS)).toBe(true);
+    expect(recipeWords(QUESTS[4])).toBe("an iron pickaxe (iron_pickaxe): smelt 3 raw_iron into 3 iron_ingot at the furnace, 1 coal as fuel; then craft 4 oak_planks from 1 oak_log; then craft 4 stick from 2 oak_planks; then craft 1 iron_pickaxe from 3 iron_ingot and 2 stick at a crafting table.");
   });
 });
 
-describe("a project while a run lasts", () => {
+describe("a ladder of quests while a run lasts", () => {
   const roles: Record<string, string> = { Tomas: "teacher" };
-  const setup = () => {
+  const everyone = ["POWERVARO", "Tomas", "Ana", "Bruno"];
+  const setup = (rooms = ["classroom-2"]) => {
     const log = new RunLog(mkdtempSync(join(tmpdir(), "sim-project-")), 0, () => 0);
-    const handed: Record<string, Record<string, number>> = {};
-    const rules = new ProjectRules(project(["classroom-2"]), log, (n, give) => { handed[n] = give; }, (n) => roles[n] ?? "student");
+    const handed: { name: string; give: Record<string, number>; take: readonly string[] }[] = [];
+    const rules = new ProjectRules(project(rooms), log, (name, give, take) => { handed.push({ name, give, take }); }, (n) => roles[n] ?? "student");
     const bank = new Bank({ currency: "coins", start: 0, earn: [{ kind: "project", amount: 5 }], shop: [] }, ["Tomas", "POWERVARO", "Ana", "Bruno"], log);
-    rules.form(["POWERVARO", "Tomas", "Ana", "Bruno"]);
-    return { log, rules, bank, handed };
+    rules.form(everyone);
+    const period = () => log.event({ type: "institution", kind: "period", name: "project" });
+    return { log, rules, bank, handed, period, events: () => events(log.dir) };
   };
+  /** Bruno, the maker, shows the item of the team's quest to Tomas. */
+  const show = (rules: ProjectRules, who: string, make: string) => rules.observed(who, { [make]: 1 }, [{ name: "Tomas", distance: 3 }]);
 
-  it("hands each member a piece as the period starts, and tells each who holds what and what to do next", () => {
-    const { log, rules, handed } = setup();
-    log.event({ type: "institution", kind: "period", name: "project" });
-    expect(handed).toEqual({ POWERVARO: { cobblestone: 3 }, Ana: { stick: 2 }, Bruno: {} });
-    const everyone = ["POWERVARO", "Tomas", "Ana", "Bruno"];
+  it("deals the first quest as the period first starts, and not again the next day: a quest goes on", () => {
+    const { rules, handed, period } = setup();
+    expect(rules.line("Ana", everyone)).toContain("first quest is handed out when project starts");
+    period();
+    expect(handed.map((h) => [h.name, h.give])).toEqual([["POWERVARO", { cobblestone: 3 }], ["Ana", { stick: 2 }], ["Bruno", {}]]);
+    expect(rules.line("Bruno", everyone)).toContain("Quest 1 of 7: a stone pickaxe (stone_pickaxe), to show to Tomas.");
     expect(rules.line("Bruno", everyone)).toContain("POWERVARO holds 3 cobblestone; Ana holds 2 stick; you hold the recipe and make it.");
-    expect(rules.line("Bruno", everyone)).toContain("You know: a stone pickaxe is 3 cobblestone and 2 sticks");
+    expect(rules.line("Bruno", everyone)).toContain("You know the recipe: a stone pickaxe (stone_pickaxe): craft 1 stone_pickaxe from 3 cobblestone and 2 stick at a crafting table.");
     expect(rules.line("Bruno", everyone)).toContain("You still need 3 cobblestone from POWERVARO and 2 stick from Ana: ask for them.");
     expect(rules.line("POWERVARO", everyone)).toContain("Bruno needs your 3 cobblestone: give it to Bruno.");
-    expect(rules.line("Tomas", everyone)).toBe("teams make a stone pickaxe (stone_pickaxe) and show it to you: team 1 (POWERVARO, Ana and Bruno) in classroom-2, not done yet.");
-    rules.observed("POWERVARO", {}, []);
-    rules.observed("Bruno", { cobblestone: 3 }, []);
-    expect(rules.line("Bruno", everyone)).toContain("You still need 2 stick from Ana");
-    rules.observed("Ana", {}, []);
+    period();
+    expect(handed).toHaveLength(3);
+    rules.observed("POWERVARO", {}, []); rules.observed("Ana", {}, []);
     rules.observed("Bruno", { cobblestone: 3, stick: 2 }, []);
-    expect(rules.line("Bruno", everyone)).toContain("You have every piece: craft stone_pickaxe at the crafting table in classroom-2.");
+    expect(rules.line("Bruno", everyone)).toContain("Next: craft 1 stone_pickaxe at the crafting table in classroom-2 (craft).");
   });
 
-  it("finishes a team when one of it holds the item near the teacher, and pays every member once a round", () => {
-    const { log, rules, bank } = setup();
-    log.event({ type: "institution", kind: "period", name: "project" });
+  it("deals the next quest the moment a team shows its item, the maker moving on, and pays every member each quest", () => {
+    const { rules, bank, handed, period, events } = setup();
+    period();
     expect(rules.observed("Bruno", { stone_pickaxe: 1 }, [{ name: "Tomas", distance: 9 }])).toBeUndefined();
-    expect(rules.observed("Bruno", { stone_pickaxe: 1 }, [{ name: "Ana", distance: 1 }, { name: "Tomas", distance: 4 }])?.name).toBe("team 1");
-    expect(rules.observed("Bruno", { stone_pickaxe: 1 }, [{ name: "Tomas", distance: 4 }])).toBeUndefined();
-    expect(rules.line("Ana", ["Tomas"])).toContain("Your team is done for this round");
+    expect(show(rules, "Bruno", "stone_pickaxe")?.name).toBe("team 1");
     expect(bank.all()).toEqual({ Tomas: 0, POWERVARO: 5, Ana: 5, Bruno: 5 });
-    log.event({ type: "institution", kind: "period", name: "project" });
-    expect(rules.line("Ana", ["Tomas"])).toContain("you hold 3 cobblestone");
-    rules.observed("POWERVARO", { stone_pickaxe: 1 }, [{ name: "Tomas", distance: 2 }]);
-    expect(bank.all()).toEqual({ Tomas: 0, POWERVARO: 10, Ana: 10, Bruno: 10 });
+    expect(handed.slice(3).map((h) => [h.name, h.give])).toEqual([["POWERVARO", {}], ["Ana", { oak_log: 1 }], ["Bruno", { oak_log: 1 }]]);
+    expect(handed[3].take).toEqual(["cobblestone", "stick", "stone_pickaxe"]);
+    expect(rules.line("POWERVARO", everyone)).toContain("Quest 2 of 7: a wooden pickaxe");
+    expect(rules.line("POWERVARO", everyone)).toContain("you hold the recipe and make it");
+    expect(show(rules, "Bruno", "stone_pickaxe")).toBeUndefined();
+    expect(events().filter((e) => e.project === "done").map((e) => [e.quest, e.of, e.make])).toEqual([[1, 7, "stone_pickaxe"]]);
+    expect(events().filter((e) => e.project === "deal").map((e) => e.quest)).toEqual([1, 2]);
+    expect(rules.page("POWERVARO", everyone)).toEqual(expect.arrayContaining(["Team 1, in classroom-2", "Quest 2 of 7: a wooden pickaxe", "Ana: 1 oak_log", "You: the recipe (makes it)"]));
+  });
+
+  it("leads the maker through every step of every quest from what they hold, to the last quest", () => {
+    const { rules, period, log } = setup();
+    period();
+    for (const [i, q] of QUESTS.entries()) {
+      const maker = q.pieces.findIndex((x) => x.maker), team = rules.teams[0].members, me = holderOf(maker, i, team);
+      const inv: Record<string, number> = {};
+      for (const p of q.pieces) for (const [item, n] of Object.entries(p.items)) inv[item] = (inv[item] ?? 0) + n;
+      for (const m of team) rules.observed(m, m === me ? inv : {}, []);
+      if (q.ask) {
+        expect(rules.line(me, everyone)).toContain("Only Tomas knows how to make it.");
+        expect(rules.line(me, everyone)).toContain(`whisper to Tomas (ask the teacher)`);
+        log.event({ type: "action", agent: me, action: { action: "whisper", player: "Tomas", text: "how?" } });
+        expect(rules.line(me, everyone)).toContain(`Tomas told your team the recipe: ${recipeWords(q)}`);
+      }
+      for (let n = 0; n < 10 && !inv[q.make]; n++) {
+        const m = /Next: (craft|smelt) (\d+) (\w+)/.exec(rules.line(me, everyone) ?? "");
+        expect(m, `${q.name}, step ${n}: ${rules.line(me, everyone)}`).toBeTruthy();
+        const need = inputsFor(m![3], Number(m![2]))!;
+        for (const [item, k] of Object.entries(need.from)) inv[item] -= k;
+        inv[m![3]] = (inv[m![3]] ?? 0) + need.times * RECIPES[m![3]].makes;
+        rules.observed(me, inv, []);
+      }
+      expect(rules.line(me, everyone)).toContain("walk up to Tomas (go_to_player)");
+      expect(show(rules, me, q.make)?.name).toBe("team 1");
+    }
+    expect(rules.line("Ana", everyone)).toContain("Your team has done all 7 quests.");
+    expect(rules.page("Ana", everyone)).toContain("All 7 quests done");
+    rules.write(log.dir);
+    const pj = JSON.parse(readFileSync(join(log.dir, "project.json"), "utf8"));
+    expect(pj).toMatchObject({ reached: { "team 1": 7 }, done: { "team 1": 7 } });
+    expect(pj.finished.map((f: { quest: number }) => f.quest)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  it("gives the teacher every recipe and the quest most teams are on to teach", () => {
+    const { rules, period } = setup(["c2", "c3"]);
+    const line = () => rules.line("Tomas", everyone)!;
+    expect(rules.teams).toHaveLength(1);
+    period();
+    for (const [i, q] of QUESTS.entries()) expect(line()).toContain(`${i + 1}. ${recipeWords(q)}`);
+    expect(line()).toContain("team 1 (POWERVARO, Ana and Bruno) in c2, on quest 1 of 7, a stone pickaxe");
+    expect(line()).toContain("Most teams are on quest 1, a stone pickaxe: teach its recipe, step by step.");
+    show(rules, "Bruno", "stone_pickaxe");
+    expect(line()).toContain("Most teams are on quest 2, a wooden pickaxe");
+  });
+
+  it("learns an asked recipe only from a whisper to the teacher, by a member, on a quest only he knows", () => {
+    const { rules, period, log, events } = setup();
+    period();
+    log.event({ type: "action", agent: "Ana", action: { action: "whisper", player: "Tomas", text: "hi" } });
+    expect(events().some((e) => e.project === "asked")).toBe(false);
+    for (const [i, q] of QUESTS.slice(0, 3).entries()) show(rules, holderOf(q.pieces.findIndex((x) => x.maker), i, rules.teams[0].members), q.make);
+    expect(rules.line("Ana", everyone)).toContain("Quest 4 of 7: a lantern");
+    log.event({ type: "action", agent: "Ana", action: { action: "whisper", player: "Bruno", text: "how?" } });
+    expect(rules.line("Ana", everyone)).toContain("Only Tomas knows how to make it.");
+    log.event({ type: "action", agent: "Ana", action: { action: "whisper", player: "Tomas", text: "how do we make a lantern?" } });
+    expect(rules.line("Bruno", everyone)).toContain("Tomas told your team the recipe: a lantern");
+    expect(events().filter((e) => e.project === "asked")).toMatchObject([{ team: "team 1", quest: 4, agent: "Ana", to: "Tomas" }]);
   });
 });
 
@@ -98,12 +174,12 @@ describe("the scripted policy on a team project, in the text twin", () => {
   const scenario = (extra: Record<string, unknown> = {}) => Scenario.parse({
     id: "project", description: "", world: "A house.",
     agents: ["Tomas", "Ana", "Bruno", "Carla", "Diego"].map((name) => ({ name, description: "" })),
-    actions: ["say", "go_to", "go_to_player", "give", "craft", "wait"],
+    actions: ["say", "whisper", "go_to", "go_to_player", "give", "craft", "smelt", "wait"],
     zones: [TWO_ZONE],
     buildings: { list: [{ zone: "campus", schematic: "two.schem", names }] },
     days: { count: 2, dayMinutes: 1, reflection: false },
     economy: { start: 0, earn: [{ kind: "project", amount: 5 }] },
-    project: { make: "stone_pickaxe", period: "project", rooms: ["classroom-1", "hall"], pieces: PIECES },
+    project: { period: "project", rooms: ["classroom-1", "hall"], quests: QUESTS },
     institution: {
       roles: { assigned: { Tomas: "teacher" }, default: "student" },
       timetable: [
@@ -115,16 +191,20 @@ describe("the scripted policy on a team project, in the text twin", () => {
     ...extra,
   });
 
-  it("every team finishes every round: each piece handed to the maker, crafted, shown to the teacher, paid", async () => {
+  it("teams climb several quests in a day: pieces handed to the maker, the teacher asked, crafted and smelted, shown, paid", async () => {
     const r = await runInText({ scenario: scenario(), scenarioSha256: "test", backend: helloPolicy(), label: "test", seed: 0, runsDir: mkdtempSync(join(tmpdir(), "sim-project-")) });
     const ev = events(r.dir);
-    expect(ev.filter((e) => e.project === "done").map((e) => `${e.team}@${e.round}`)).toEqual(expect.arrayContaining(["team 1@1", "team 2@1", "team 1@2", "team 2@2"]));
-    expect(ev.filter((e) => e.project === "done")).toHaveLength(4);
-    const gives = ev.filter((e) => e.type === "action" && (e.action as { action: string }).action === "give");
-    expect(gives.length).toBeGreaterThanOrEqual(4);
+    const done = (team: string) => ev.filter((e) => e.project === "done" && e.team === team).map((e) => e.quest);
+    for (const team of ["team 1", "team 2"]) {
+      expect(done(team).length, team).toBeGreaterThanOrEqual(5);
+      expect(done(team)).toEqual(done(team).map((_, i) => i + 1));
+    }
+    expect(ev.some((e) => e.project === "asked")).toBe(true);
+    expect(ev.some((e) => e.type === "action" && (e.action as { action: string }).action === "smelt")).toBe(true);
+    const pj = JSON.parse(readFileSync(join(r.dir, "project.json"), "utf8"));
     const economy = JSON.parse(readFileSync(join(r.dir, "economy.json"), "utf8"));
-    expect(economy.balances).toMatchObject({ Tomas: 0, Ana: 10, Bruno: 10, Carla: 10, Diego: 10 });
-    expect(JSON.parse(readFileSync(join(r.dir, "project.json"), "utf8")).done).toEqual({ "team 1": 2, "team 2": 2 });
+    expect(economy.balances.Ana).toBe(5 * pj.done["team 1"]);
+    expect(pj.reached["team 1"]).toBe(Math.min(pj.done["team 1"] + 1, 7));
   });
 
   it("a stand-in keeps its piece until a teammate speaks to it", async () => {

@@ -32,7 +32,7 @@ Code: `src/sim/economy.ts`. The economy lives in the engine, not in the world, s
   - With `aboveChance`, it pays only for slots above what guessing gets: slots ÷ kinds.
   - `exact` is a bonus for a whole pattern right.
 - **`gain`** pays a teacher `perSlot` for every slot a student gained from pre- to post-test. Losses count as nothing. It pays the task's teacher, unless `agents` names others.
-- **`project`** pays `amount` to every member of a team when it finishes a round of a team project (src/sim/project.ts, docs/institutions.md "A team project"): the same coins to each, whoever made the item.
+- **`project`** pays `amount` to every member of a team when it finishes a quest of a team project (src/sim/project.ts, docs/institutions.md "A team project"): the same coins to each, whoever made the item.
 - **`pay`** offers the `pay` action. With a `radius`, the payee must be within that many blocks; without one, at any distance.
 - **`shop`** offers the `buy` action.
   - What is bought goes into the buyer's notebook, or into the reply when the buyer has none.

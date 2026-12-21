@@ -1,9 +1,9 @@
 {
   "id": "campus-life",
-  "description": "A teacher and eight students live three days on a university campus (SIM_HOME/schematics/campus.schem), after a presentation day touring its rooms: a class, a team project (teams of three, each member one piece of a stone pickaxe: docs/institutions.md, A team project), lunch in the canteen (hunger: the food bar drains as each period starts and the meal fills it, src/sim/hunger.ts), an assembly in the hall and quiet study in the library above it, then a night in their dorms. A wage for class, 5 coins to every member of a team that shows its pickaxe to the teacher, a small shop, mood and beacons. A plumbing check for campus life (docs/plans/ongoing/campus-life.md), not an experiment; a person joins as a student with --set (docs/playing-the-features.md).",
+  "description": "A teacher and eight students live three days on a university campus (SIM_HOME/schematics/campus.schem), after a presentation day touring its rooms: a class, a team project (teams of three climbing seven quests, from a stone pickaxe to a map, each member holding pieces of the quest: docs/institutions.md, A team project), lunch in the canteen (hunger: the food bar drains as each period starts and the meal fills it, src/sim/hunger.ts), an assembly in the hall and quiet study in the library above it, then a night in their dorms. A wage for class, 5 coins to every member of a team for each quest it shows the teacher, a small shop, mood and beacons. A plumbing check for campus life (docs/plans/ongoing/campus-life.md), not an experiment; a person joins as a student with --set (docs/playing-the-features.md).",
   "world": "You live and study on a university campus. Its rooms have names (the Rooms line lists them) and you can walk into one by name. The campus keeps a timetable each day, announced by the World, and some rooms are closed outside their period. You get hungry as the day goes on, and lunch in the canteen is where you eat. At night everyone sleeps in their dorm. People pay one another in coins, and the World sells a few things.",
   "agents": [
-    { "name": "Tomas", "description": "You are the campus's teacher. You know how to make a stone pickaxe: 3 cobblestone and 2 sticks at a crafting table, and 2 planks make 4 sticks.", "notes": ["A stone pickaxe: 3 cobblestone in the top row and 2 sticks down the middle of a crafting table.", "Sticks: 2 planks, one above the other, make 4 sticks."] },
+    { "name": "Tomas", "description": "You are the campus's teacher. You know how to make every item of the project's quests, from a stone pickaxe to a map: your Project line gives each recipe." },
     { "name": "Ana", "description": "You are a first-year student. You like to ask questions." },
     { "name": "Bruno", "description": "You are a first-year student. You are quiet and take careful notes." },
     { "name": "Carla", "description": "You are a second-year student. You help others when they are stuck." },
@@ -49,8 +49,8 @@
       "assigned": { "Tomas": "teacher" },
       "default": "student",
       "describe": {
-        "teacher": "You teach the students how to make a stone pickaxe, one step at a time, and check what they understood. In the project, teams show you the pickaxe they made.",
-        "student": "You are here to learn how to make a stone pickaxe from the teacher, to make one with your team in the project, and to get along with the other students."
+        "teacher": "You teach the students how to make the items of the project's quests, one step at a time, starting with the quest most teams are on (your Project line says which), and check what they understood. In the project, teams show you each item they make; a team that asks how to make one, you tell.",
+        "student": "You are here to learn how to make things from the teacher, to climb the project's quests with your team, each harder than the last, and to get along with the other students."
       }
     },
     "lead": "teacher",
@@ -60,10 +60,10 @@
     "timetable": [
       { "name": "class", "seconds": 90, "room": "classroom-1", "open": ["campus", "teaching"], "speech": "hierarchical",
         "actions": { "teacher": ["say", "whisper", "go_to", "go_to_player", "note", "wait"], "student": ["whisper", "go_to", "go_to_player", "note", "wait"] },
-        "brief": { "teacher": "Go to classroom-1 and teach the class: explain one step of making a stone pickaxe.", "student": "Go to classroom-1 and listen to the teacher; whisper a question to the teacher if you have one." } },
+        "brief": { "teacher": "Go to classroom-1 and teach the class: explain how to make the item of the quest most teams are on (your Project line).", "student": "Go to classroom-1 and listen to the teacher; whisper a question to the teacher if you have one." } },
       { "name": "project", "seconds": 90, "open": ["campus", "teaching"],
-        "actions": { "teacher": ["say", "whisper", "go_to", "go_to_player", "note", "wait"], "student": ["say", "whisper", "go_to", "go_to_player", "give", "craft", "note", "wait"] },
-        "brief": { "teacher": "Go to classroom-1 and stay there: each team comes to show you its stone pickaxe. Help any student who asks how to make it.", "student": "Work on the project with your team: each of you holds one piece, and only together can you make the stone pickaxe. Talk to your teammates." } },
+        "actions": { "teacher": ["say", "whisper", "go_to", "go_to_player", "note", "wait"], "student": ["say", "whisper", "go_to", "go_to_player", "give", "craft", "smelt", "note", "wait"] },
+        "brief": { "teacher": "Go to classroom-1 and stay there: each team comes to show you the item of its quest. Tell any student who asks how to make it.", "student": "Work on your team's quest: each of you holds a piece, and only together can you make its item. Talk to your teammates; your Project line says what to do next." } },
       { "name": "lunch", "seconds": 45, "room": "canteen", "open": ["campus", "canteen"],
         "brief": { "*": "Go to the canteen for lunch and talk with whoever is there." } },
       { "name": "assembly", "seconds": 90, "room": "hall", "open": ["campus", "hall"], "speech": "hierarchical",
@@ -74,11 +74,15 @@
     ]
   },
   "project": {
-    "make": "stone_pickaxe", "period": "project", "rooms": ["classroom-2", "classroom-3", "classroom-4"],
-    "pieces": [
-      { "name": "the cobblestone", "items": { "cobblestone": 3 } },
-      { "name": "the sticks", "items": { "stick": 2 } },
-      { "name": "the recipe", "maker": true, "know": "a stone pickaxe is 3 cobblestone in the top row and 2 sticks down the middle of a crafting table (craft stone_pickaxe)." }
+    "period": "project", "rooms": ["classroom-2", "classroom-3", "classroom-4"],
+    "quests": [
+      {"name": "a stone pickaxe", "make": "stone_pickaxe", "steps": [{"item": "stone_pickaxe", "count": 1}], "pieces": [{"name": "the cobblestone", "items": {"cobblestone": 3}}, {"name": "the sticks", "items": {"stick": 2}}, {"name": "the recipe", "maker": true}]},
+      {"name": "a wooden pickaxe", "make": "wooden_pickaxe", "steps": [{"item": "oak_planks", "count": 8}, {"item": "stick", "count": 4}, {"item": "wooden_pickaxe", "count": 1}], "pieces": [{"name": "a log", "items": {"oak_log": 1}}, {"name": "a log", "items": {"oak_log": 1}}, {"name": "the recipe", "maker": true}]},
+      {"name": "a shield", "make": "shield", "steps": [{"item": "oak_planks", "count": 8}, {"item": "shield", "count": 1}], "pieces": [{"name": "a log", "items": {"oak_log": 1}}, {"name": "a log", "items": {"oak_log": 1}}, {"name": "the iron", "items": {"iron_ingot": 1}}, {"name": "the recipe", "maker": true}]},
+      {"name": "a lantern", "make": "lantern", "ask": true, "steps": [{"item": "oak_planks", "count": 4}, {"item": "stick", "count": 4}, {"item": "torch", "count": 4}, {"item": "iron_nugget", "count": 9}, {"item": "lantern", "count": 1}], "pieces": [{"name": "a log", "items": {"oak_log": 1}}, {"name": "the coal", "items": {"coal": 1}}, {"name": "the iron", "items": {"iron_ingot": 1}}, {"name": "the making", "maker": true}]},
+      {"name": "an iron pickaxe", "make": "iron_pickaxe", "ask": true, "steps": [{"item": "iron_ingot", "count": 3}, {"item": "oak_planks", "count": 4}, {"item": "stick", "count": 4}, {"item": "iron_pickaxe", "count": 1}], "pieces": [{"name": "raw iron", "items": {"raw_iron": 2}}, {"name": "raw iron", "items": {"raw_iron": 1}}, {"name": "the coal", "items": {"coal": 1}}, {"name": "a log", "items": {"oak_log": 1}}, {"name": "the making", "maker": true}]},
+      {"name": "a piston", "make": "piston", "ask": true, "steps": [{"item": "iron_ingot", "count": 1}, {"item": "oak_planks", "count": 4}, {"item": "piston", "count": 1}], "pieces": [{"name": "the cobblestone", "items": {"cobblestone": 4}}, {"name": "raw iron", "items": {"raw_iron": 1}}, {"name": "the coal", "items": {"coal": 1}}, {"name": "the redstone", "items": {"redstone": 1}}, {"name": "a log", "items": {"oak_log": 1}}, {"name": "the making", "maker": true}]},
+      {"name": "a map", "make": "map", "ask": true, "steps": [{"item": "iron_ingot", "count": 4}, {"item": "compass", "count": 1}, {"item": "paper", "count": 9}, {"item": "map", "count": 1}], "pieces": [{"name": "raw iron", "items": {"raw_iron": 2}}, {"name": "raw iron", "items": {"raw_iron": 2}}, {"name": "the coal", "items": {"coal": 1}}, {"name": "the redstone", "items": {"redstone": 1}}, {"name": "sugar cane", "items": {"sugar_cane": 5}}, {"name": "sugar cane", "items": {"sugar_cane": 4}}, {"name": "the making", "maker": true}]}
     ]
   },
   "hunger": { "drain": 3, "meal": "lunch" },

@@ -49,6 +49,7 @@ export type Command =
   | { kind: "give"; to: string; item?: string; count?: number }
   | { kind: "project" }
   | { kind: "say"; text: string }
+  | { kind: "team"; text: string }
   | { kind: "eat" }
   | { kind: "usage"; message: string };
 
@@ -81,6 +82,10 @@ export function parseCommand(text: string): Command | undefined {
     case "say": {
       const said = text.trim().slice(4).trim();
       return said ? { kind: "say", text: said } : { kind: "usage", message: "!say <text>, or just type it" };
+    }
+    case "team": {
+      const said = text.trim().slice(5).trim();
+      return said ? { kind: "team", text: said } : { kind: "usage", message: "!team <text>, or the book's Talk to… > My team" };
     }
     case "goto": return args.length === 1 ? { kind: "goto", room: args[0].toLowerCase() } : args.length === 0 ? { kind: "goto" } : { kind: "usage", message: "!goto <room>, e.g. !goto library; !goto alone points back to your period" };
     default: return { kind: "help" };
@@ -318,7 +323,31 @@ export class PeopleRules implements PeopleSide {
     }
     if (c.kind === "role") return this.role(name, c.choice);
     if (c.kind === "say") return this.heldBack(name, c.text);
+    if (c.kind === "team") return this.toTeam(name, c.text);
     this.trade(name, c.action);
+  }
+
+  /**
+   * A line to one's whole team (the kit's Talk to… > My team): a whisper to each teammate that is an agent, through the
+   * server's /msg as one typed (src/sim/humans.ts logs each); one the rules refuse is logged as refused, and the person
+   * told once who did not hear it. Teammates who are people read it on the kit, which sends it to them.
+   */
+  private toTeam(name: string, text: string): void {
+    const t = this.project?.teamOf(name);
+    if (!t) return this.notify(name, "You are in no team.");
+    const unheard: string[] = [];
+    let why = "";
+    for (const m of t.members.filter((m) => m !== name && !this.isPerson(m))) {
+      const action = { action: "whisper" as const, player: m, text };
+      const r = this.inst?.check(name, action, () => undefined);
+      if (r) {
+        this.inst!.refused(name, action, r, { human: true });
+        this.o.record(name, action, { ok: false, message: r.message });
+        unheard.push(m);
+        why = r.message;
+      } else this.o.rcon(`execute as ${name} run msg ${m} ${text}`);
+    }
+    if (unheard.length) this.tell(name, `Not heard by: ${unheard.join(", ")} (${why}).`, [], "red");
   }
 
   /**
@@ -430,7 +459,7 @@ export class PeopleRules implements PeopleSide {
   private give(name: string, typed: string, item?: string, count?: number): void {
     const to = [...this.o.agentsAt().map((a) => a.name), ...this.names].find((n) => n.toLowerCase() === typed.toLowerCase()) ?? typed;
     const inv = this.inventory(name), reach = this.bank?.e.pay?.radius ?? 6;
-    const project = this.project ? [this.project.p.make, ...this.project.p.pieces.flatMap((x) => Object.keys(x.items))] : [];
+    const team = this.project?.teamOf(name), project = team ? this.project!.questItems(team) : [];
     const items = item ? [[item, Math.min(count ?? inv[item] ?? 0, inv[item] ?? 0)] as const] : Object.entries(inv).filter(([i]) => project.includes(i));
     const tell = (r: ActionResult) => this.notify(name, `${r.ok ? "" : "No: "}${r.message[0].toUpperCase()}${r.message.slice(1)}.`);
     if (!items.length || items.every(([, n]) => n <= 0)) {
@@ -544,7 +573,7 @@ export class PeopleRules implements PeopleSide {
       const at = this.position(p);
       const team = this.project?.teamOf(p);
       const cmd = stateCommand(p, {
-        ...(team ? { team: `${team.name[0].toUpperCase()}${team.name.slice(1)}, ${roomTitle(team.room)}`, teamRoom: team.room, project: this.project!.page(p, this.everyone()), mates: team.members.filter((m) => m !== p) } : {}),
+        ...(team ? { team: `${team.name[0].toUpperCase()}${team.name.slice(1)}, ${roomTitle(team.room)}`, teamRoom: team.room, quest: this.project!.questWords(team), project: this.project!.page(p, this.everyone()), mates: team.members.filter((m) => m !== p) } : {}),
         ...(this.bank ? { coins: this.bank.balance(p) } : {}),
         ...(this.inst ? { role: this.inst.roleOf(p), talk: this.inst.talkWords(p), say: !this.inst.check(p, { action: "say", text: "" }, () => undefined) } : {}),
         period: this.night ? "night" : this.inst?.period?.name ?? "-",
@@ -634,7 +663,7 @@ export class PeopleRules implements PeopleSide {
       return;
     }
     if (ev.type === "world" && ev.project === "done") {
-      for (const p of (ev.members as string[]) ?? []) if (this.isPerson(p)) this.tell(p, `Your team is done: ${ev.agent} showed the ${String(ev.make).replace(/_/g, " ")} to ${ev.to}.`);
+      for (const p of (ev.members as string[]) ?? []) if (this.isPerson(p)) this.tell(p, `Quest ${ev.quest} of ${ev.of} done: ${ev.agent} showed the ${String(ev.make).replace(/_/g, " ")} to ${ev.to}.${Number(ev.quest) < Number(ev.of) ? " Your next quest is in My project." : " Your team has done every quest!"}`);
       return;
     }
     if (ev.type !== "world" || !this.bank) return;

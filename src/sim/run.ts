@@ -18,6 +18,7 @@ import { SEEN_BEFORE_CAP, Scenario, speakingMs } from "./scenario.js";
 import { SkillGrades } from "./skill-grades.js";
 import { InstitutionRules, type Outfit, timetablePhases } from "./institution.js";
 import { type Hand, ProjectRules } from "./project.js";
+import { SMELT_SECONDS } from "../world/recipes.js";
 import { EAT_MS, type Feed, HungerRules } from "./hunger.js";
 import { LifeState, RunLives } from "./lives.js";
 import type { Zone } from "../world/beacons.js";
@@ -370,7 +371,9 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
    *  both settings: the message lands at once, as chat does, and the speaker is busy saying it. */
   const act = async (body: Body, action: Action, until: number): Promise<ActionResult> => {
     if (action.action === "go_to_room") return goToRoom(body, action.room, until);
-    const r = await body.execute(action, timeout(until));
+    // A smelt waits by the furnace while its items cook, longer than other actions may take.
+    const ms = action.action === "smelt" ? Math.max(timeout(until), Math.min((action.count * SMELT_SECONDS + 15) * 1000, until - clock.now())) : timeout(until);
+    const r = await body.execute(action, ms);
     const rate = s.speechCharsPerSecond;
     if (rate !== null && r.ok && (action.action === "say" || action.action === "whisper"))
       await clock.sleep(Math.max(0, Math.min(speakingMs(action.text, rate), until - clock.now())));

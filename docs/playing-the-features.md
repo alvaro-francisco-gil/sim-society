@@ -29,13 +29,20 @@ each lunch. At 6 or less you are hungry: you walk slowly, and the action bar tel
 shop (1 coin) gives back 4, anywhere. Agents live by the same bar.
 
 **The project** (docs/institutions.md, "A team project"). The eight agent students and you are three teams of
-three, each in its own room (classroom 2, 3 and 4); you are in team 1 with Ana and Bruno. At each project
-period every member is handed one piece of a stone pickaxe: 3 cobblestone, 2 sticks, or the recipe. Whoever
-holds the recipe makes the pickaxe at the crafting table in the team's room, from what the other two bring. Once
-it is made, its maker walks up to Tomas (in classroom 1) holding it, and every member of the team gets 5 coins.
-The pieces move round each day: you hold the cobblestone on day 1, the recipe on day 2 (you make it: the agents
-must bring you their pieces), the sticks on day 3. To make it yourself: open the crafting table (right-click),
-put 3 cobblestone across the top row and 2 sticks down the middle column, and take the pickaxe. **The passing bell** rings 25 s before each period ends: you hear a bell, a title
+three, each in its own room (classroom 2, 3 and 4); you are in team 1 with Ana and Bruno. Each team climbs seven
+quests, each harder than the last: a stone pickaxe, a wooden pickaxe (from logs), a shield, a lantern, an iron
+pickaxe, a piston and a map. At the first project period every member is handed pieces of quest 1 (3
+cobblestone, 2 sticks, or the recipe); later quests have more pieces than members, so someone holds two. Whoever
+holds the recipe ("the making" from quest 4 on) makes the item at the crafting table in the team's room, from what
+the others bring, sometimes in several steps (logs into planks, planks into sticks, raw iron into iron in the
+furnace beside the table). From quest 4 on only Tomas knows the recipe: one of the team whispers to him (Talk to
+Tomas) and the whole team then sees it. Once the item is made, its maker walks up to Tomas (in classroom 1)
+holding it, every member of the team gets 5 coins and the team's next quest is handed out at once. A quest goes
+on from one day to the next; the project period is the team's working time, but any time of day counts. Each new
+quest moves the pieces on: you hold the cobblestone of quest 1 and the recipe of quest 2 (you make it: the agents
+must bring you their pieces). Your profile shows `Quest 2 of 7: a wooden pickaxe` under your team, and My project
+the recipe once your team knows it. To make an item yourself, open the crafting table (right-click) and lay the
+recipe out as Minecraft does; to smelt, open the furnace, put the raw iron on top and the coal below. **The passing bell** rings 25 s before each period ends: you hear a bell, a title
 says what is next and where, and the next room is already open, so you can walk there in time. Then night
 falls and everyone is moved into their dorm. You join as a student, with dorm 5 as your home. About 26
 minutes in all, building included.
@@ -72,7 +79,7 @@ Step by step, from a terminal (each command is one line; press Enter after it):
 
 | What | Where | What it shows |
 |---|---|---|
-| **Your profile** | top-right corner, right-aligned, under your name | Your coins, your role, your team and its room (`Team: Team 1, Classroom 2`), the room you are in, where your compass points, who you may talk to now (`Talk: free`, `Talk: whisper to teacher only`), and `Talking to: Ana` while you talk to one person |
+| **Your profile** | top-right corner, right-aligned, under your name | Your coins, your role, your team and its room (`Team: Team 1, Classroom 2`) and its quest (`Quest 2 of 7: a wooden pickaxe`), the room you are in, where your compass points, who you may talk to now (`Talk: free`, `Talk: whisper to teacher only`), and `Talking to: Ana` while you talk to one person |
 | **The schedule** | top-left corner | The day (`Day 2`, or `Presentation day`), each period and its room, the one now marked `>` in yellow, those past in grey; at the bottom `Next: Lunch in 0:42`, and after the bell `Bell: Study in Library, 0:18` in red |
 | **Boss bar** | top of the screen | The period's name and the time left; it turns red in the last 10 seconds |
 | **Title** | middle of the screen, a few seconds | Each period as it starts ("Lunch / Go to the canteen"), the bell ("Next: Study / Library in 0:25"), each stop of the presentation day |
@@ -114,6 +121,13 @@ It ends when you right-click Ana again, pick **Talk to everyone** in the book, t
 blocks from her, or the run ends. The book's **Talk to…** lists the people near you, for when you cannot aim at
 someone.
 
+**Talking to your team.** With a team project, **My team** comes first in the book's **Talk to…** (and **Talk to
+my team** when you right-click a teammate). What you type then goes to every teammate, each as a whisper of its
+own, through the same rules, refusals and log as **Talk to Ana**; you read `[Team] you: ...` in green, a teammate
+who is a person reads `[Team] POWERVARO: ...`, and your profile says `Talking to: my team`. A teammate the period's
+rules keep from hearing it is named once, in red: `Not heard by: Ana (...)`. It ends like a talk to one person
+(`/all`, **Talk to everyone**, or the run's end).
+
 **In the hotbar**, what you do:
 
 | What | Where | What it does |
@@ -127,9 +141,9 @@ book's, in order:
 
 | Icon | Menu | |
 |---|---|---|
-| crafting table | **My project** (with a team project) | your team's page: who holds which piece, who makes it, and what to do next; then a head for each teammate: click one to give them every project piece you hold (they must be within 6 blocks) |
+| crafting table | **My project** (with a team project) | your team's page: its quest (`Quest 3 of 7: a shield`), who holds which piece, who makes it, the recipe once your team knows it, and what to do next; then a head for each teammate: click one to give them every project piece you hold (they must be within 6 blocks) |
 | bread | **Take a meal** (right after My project; only at lunch, in the canteen, until you have eaten) | your free meal: your food bar fills |
-| feather | **Talk to…** (**Talk to everyone** while you talk to one person) | the people within 16 blocks, nearest first; click one to talk to them only (above) |
+| feather | **Talk to…** (**Talk to everyone** while you talk to one person or your team) | **My team** first (with a team project), then the people within 16 blocks, nearest first; click one to talk to them only (above) |
 | gold nugget | **Pay someone** | the people within the pay radius (6 blocks on the campus), nearest first; click one, then an amount (1, 2, 3, 5 or 10 coins). Quicker: hold the book and right-click the person |
 | emerald | **Shop** | what the World sells and its price; click to buy. What you bought (its text) is told to you in chat |
 | name tag | **My role** | your role and what it may do now, in chat |

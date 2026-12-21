@@ -193,7 +193,7 @@ export function stateCommand(name: string, s: {
   /** Who they may speak to now ("free", "whisper to teacher only"), and whether a public line would be heard: the
    *  plugin holds back one that would not, so nobody's chat shows what the agents never heard. */
   talk?: string; say?: boolean;
-  team?: string; teamRoom?: string; project?: string[]; mates?: string[];
+  team?: string; teamRoom?: string; quest?: string; project?: string[]; mates?: string[];
   /** The meal is theirs to take here and now: the book shows "Take a meal" (src/sim/hunger.ts). */
   meal?: boolean;
 }): string {

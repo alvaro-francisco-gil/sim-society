@@ -40,8 +40,8 @@ public final class SimKit extends JavaPlugin {
     /** Who they may talk to now, in a few words, and whether a public line of theirs would be heard. */
     String talk;
     boolean say = true;
-    /** A team project (src/sim/project.ts): the team, its room, the book's page, the teammates. */
-    String team, teamRoom;
+    /** A team project (src/sim/project.ts): the team, its room, its quest ("Quest 3 of 7: a shield"), the book's page, the teammates. */
+    String team, teamRoom, quest;
     List<String> project = List.of(), mates = List.of();
     /** The meal is theirs to take here and now (src/sim/hunger.ts): the book shows "Take a meal". */
     boolean meal;
@@ -138,10 +138,17 @@ public final class SimKit extends JavaPlugin {
     return true;
   }
 
-  /** From now on what the person types goes to `to` only, as a whisper. */
+  /** Talking to one's whole team (a team project): what the person types goes to each teammate as a whisper. */
+  static final String TEAM = "@team";
+
+  /** Who a person talks to, in words: a name, or "my team". */
+  static String talkWords(String to) { return TEAM.equals(to) ? "my team" : to; }
+
+  /** From now on what the person types goes to `to` only (a name, or TEAM: every teammate), as a whisper. */
   void talk(Player p, String to) {
     talkingTo.put(p.getName(), to);
-    p.sendActionBar(net.kyori.adventure.text.Component.text("Talking to " + to + ": what you type goes to " + to + " only. /all talks to everyone", net.kyori.adventure.text.format.NamedTextColor.LIGHT_PURPLE));
+    String w = talkWords(to);
+    p.sendActionBar(net.kyori.adventure.text.Component.text("Talking to " + w + ": what you type goes to " + (TEAM.equals(to) ? "your team" : w) + " only. /all talks to everyone", net.kyori.adventure.text.format.NamedTextColor.LIGHT_PURPLE));
     hud.update(p);
   }
 
@@ -156,6 +163,7 @@ public final class SimKit extends JavaPlugin {
   void checkTalk(Player p) {
     String to = talkingTo.get(p.getName());
     if (to == null) return;
+    if (TEAM.equals(to)) { if (state(p.getName()).team == null) endTalk(p, "You are in no team"); return; }
     Player o = Bukkit.getPlayerExact(to);
     if (o == null) endTalk(p, to + " left");
     else if (o.getWorld() != p.getWorld() || o.getLocation().distance(p.getLocation()) > TALK_BLOCKS) endTalk(p, to + " is too far away");
@@ -256,6 +264,7 @@ public final class SimKit extends JavaPlugin {
           s.target = j.has("target") && !j.get("target").isJsonNull() ? j.get("target").getAsString() : null;
           s.team = j.has("team") ? j.get("team").getAsString() : null;
           s.teamRoom = j.has("teamRoom") ? j.get("teamRoom").getAsString() : null;
+          s.quest = j.has("quest") ? j.get("quest").getAsString() : null;
           s.project = j.has("project") ? strings(j.getAsJsonArray("project")) : List.of();
           s.mates = j.has("mates") ? strings(j.getAsJsonArray("mates")) : List.of();
           s.meal = j.has("meal") && j.get("meal").getAsBoolean();

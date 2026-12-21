@@ -16,7 +16,7 @@ export class ScriptedBackend implements LlmBackend {
  * A fixed policy, per agent: greet, collect wood, wait, forever. The CLI's `--backend scripted` and the
  * e2e test. In a world of named rooms it first walks into the room its brief names ("Go to the canteen")
  * unless it is there or its last walk failed; a survey question gets a middling answer. With a team project
- * (src/sim/project.ts) it does what its Project line says next: give its piece to the maker, craft, show it. With
+ * (src/sim/project.ts) it does what its Project line says next: give its piece to the maker, ask the teacher, craft or smelt, show it. With
  * hunger (src/sim/hunger.ts) it eats the meal when its Hunger line says the meal is ready where it stands.
  * As a stand-in for a person (`--stand-in`, a test of how agents treat a person in a team) it never speaks, and
  * gives its piece only after a teammate has spoken to it.
@@ -43,7 +43,7 @@ export function helloPolicy(o: { standIn?: boolean } = {}): ScriptedBackend {
     const mates = /you are in team \d+ with (.+?); your team/.exec(project ?? "")?.[1].split(/, | and /) ?? [];
     const heard = (/^Heard:\n((?: {2}.*\n?)*)/m.exec(last)?.[1] ?? "").split("\n").map((l) => /^ {2}(\w+)/.exec(l)?.[1]);
     if (heard.some((n) => n && mates.includes(n))) spokenTo.add(me);
-    const next = projectStep(project, !o.standIn || spokenTo.has(me));
+    const next = projectStep(project, !o.standIn || spokenTo.has(me), !o.standIn);
     if (next?.includes('"give"')) spokenTo.delete(me);
     if (next) return next;
     const n = steps.get(me) ?? 0;
@@ -53,10 +53,12 @@ export function helloPolicy(o: { standIn?: boolean } = {}): ScriptedBackend {
 }
 
 /** The next step a Project line names (src/sim/project.ts), as an action; undefined when it names none. */
-function projectStep(line: string | undefined, mayGive: boolean): string | undefined {
+function projectStep(line: string | undefined, mayGive: boolean, mayAsk: boolean): string | undefined {
   if (!line) return undefined;
-  const craft = /You have every piece: craft (\w+)/.exec(line);
-  if (craft) return JSON.stringify({ action: "craft", item: craft[1], count: 1 });
+  const make = /Next: (craft|smelt) (\d+) (\w+)/.exec(line);
+  if (make) return JSON.stringify({ action: make[1], item: make[3], count: Number(make[2]) });
+  const ask = /whisper to (\w+) \(ask the teacher\)/.exec(line);
+  if (ask && mayAsk) return JSON.stringify({ action: "whisper", player: ask[1], text: "How do we make it?" });
   const show = /walk up to (\w+) \(go_to_player\)/.exec(line);
   if (show) return JSON.stringify({ action: "go_to_player", player: show[1] });
   const give = /(\w+) needs your (\d+) (\w+)/.exec(line);

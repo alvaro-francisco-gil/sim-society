@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { arrivals, byRoom } from "../src/sim/arrivals.js";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { arrivals, byRoom, questLines } from "../src/sim/arrivals.js";
 import type { RunEvent } from "../src/sim/log.js";
 
 const manifest = {
@@ -33,5 +36,22 @@ describe("arrivals: who reached each period's room", () => {
 
   it("adds a room's periods up", () => {
     expect(Object.fromEntries(byRoom(arrivals(events, manifest)))).toEqual({ "classroom-1": { arrived: 1, agents: 2 }, library: { arrived: 1, agents: 2 } });
+  });
+});
+
+describe("arrivals: how far each team climbed its quests", () => {
+  it("gives each team's quest and each quest it finished, by period and seconds into it", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sim-arrivals-"));
+    writeFileSync(join(dir, "project.json"), JSON.stringify({
+      quests: [{}, {}, {}], teams: [{ name: "team 1" }, { name: "team 2" }, { name: "team 3" }],
+      reached: { "team 1": 3, "team 2": 1, "team 3": 3 }, done: { "team 1": 2, "team 2": 0, "team 3": 3 },
+    }));
+    const done = (t: number, team: string, quest: number) => ({ t, type: "world", project: "done", team, quest }) as unknown as RunEvent;
+    const lines = questLines([phase(0, "project-1"), done(35_000, "team 1", 1), phase(90_000, "lunch-1"), done(100_000, "team 1", 2),
+      done(101_000, "team 3", 1), done(102_000, "team 3", 2), done(103_000, "team 3", 3)], dir);
+    expect(lines).toEqual(["",
+      "team 1        on quest 3 of 3, 2 done: 1 project-1 +35 s, 2 lunch-1 +10 s",
+      "team 2        on quest 1 of 3, 0 done",
+      "team 3        all 3 quests done, 3 done: 1 lunch-1 +11 s, 2 lunch-1 +12 s, 3 lunch-1 +13 s"]);
   });
 });

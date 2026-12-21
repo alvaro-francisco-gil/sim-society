@@ -55,7 +55,7 @@ import org.joml.Vector3f;
 final class Hud implements Listener {
   /** Every label and sign carries this tag, so one left behind by a server stopped mid-run is removed when its chunk loads. */
   static final String LABEL_TAG = "simkit_label";
-  private static final String[] LINES = {"coins", "role", "team", "room", "goto", "period"};
+  private static final String[] LINES = {"coins", "role", "team", "quest", "room", "goto", "period"};
   /** The pack's id, so a person's client keeps one copy of it. */
   private static final UUID PACK_ID = UUID.nameUUIDFromBytes("sim-society kit pack".getBytes());
 
@@ -270,16 +270,21 @@ final class Hud implements Listener {
       line(o, "coins", "Coins: ", s.coins.equals("-") ? "-" : s.coins + " " + kit.currency, NamedTextColor.GOLD);
       line(o, "role", "Role: ", s.role, NamedTextColor.LIGHT_PURPLE);
       if (s.team == null) sb.resetScores("team");
-      else { o.getScore("team").setScore(LINES.length - 2); line(o, "team", "Team: ", s.team, NamedTextColor.GREEN); }
+      else { o.getScore("team").setScore(score("team")); line(o, "team", "Team: ", s.team, NamedTextColor.GREEN); }
+      if (s.quest == null) sb.resetScores("quest");
+      else { o.getScore("quest").setScore(score("quest")); line(o, "quest", "", s.quest, NamedTextColor.GREEN); }
       line(o, "room", "You are in: ", s.room, NamedTextColor.WHITE);
       line(o, "goto", "Compass: ", to == null ? "-" : Menus.words(to.name()), NamedTextColor.AQUA);
       // The sidebar stands in for the panels without the pack, the period with it.
       if (packed.contains(p.getName())) sb.resetScores("period");
-      else { o.getScore("period").setScore(LINES.length - 5); line(o, "period", "Now: ", s.period, NamedTextColor.YELLOW); }
+      else { o.getScore("period").setScore(score("period")); line(o, "period", "Now: ", s.period, NamedTextColor.YELLOW); }
     }
     if (to != null) p.setCompassTarget(to.entry());
     panel(p);
   }
+
+  /** A sidebar line's place, top first. */
+  private static int score(String entry) { return LINES.length - java.util.Arrays.asList(LINES).indexOf(entry); }
 
   private static void line(Objective o, String entry, String head, String value, NamedTextColor colour) {
     o.getScore(entry).customName(Component.text(head, NamedTextColor.GRAY).append(Component.text(value, colour)));
@@ -381,11 +386,12 @@ final class Hud implements Listener {
     out.add(pair("Coins: ", s.coins.equals("-") ? "-" : s.coins + " " + kit.currency, NamedTextColor.GOLD));
     out.add(pair("Role: ", s.role, NamedTextColor.LIGHT_PURPLE));
     if (s.team != null) out.add(pair("Team: ", s.team, NamedTextColor.GREEN));
+    if (s.quest != null) out.add(pair("", s.quest, NamedTextColor.GREEN));
     out.add(pair("You are in: ", s.room, NamedTextColor.WHITE));
     out.add(pair("Compass: ", to == null ? "-" : Menus.words(to.name()), NamedTextColor.AQUA));
     if (s.talk != null) out.add(pair("Talk: ", s.talk, NamedTextColor.WHITE));
     String with = kit.talkingTo.get(p.getName());
-    if (with != null) out.add(pair("Talking to: ", with, NamedTextColor.LIGHT_PURPLE));
+    if (with != null) out.add(pair("Talking to: ", SimKit.talkWords(with), SimKit.TEAM.equals(with) ? NamedTextColor.GREEN : NamedTextColor.LIGHT_PURPLE));
     return out;
   }
 

@@ -110,36 +110,54 @@ the next day starts the timetable from the top:
 
 A scenario's `project` (src/sim/project.ts) makes students need each other: the jigsaw classroom, where each
 member of a team holds one piece and the team succeeds only by putting the pieces together (Álvaro, 2026-12-20:
-"right now i think any ai has talked to me cause there is no incentive").
+"right now i think any ai has talked to me cause there is no incentive"). It is a ladder of quests, each harder
+than the last, so a run shows how far each team climbs (Álvaro, 2026-12-21: "so we don't stop at the first quest
+but see how far they can progress").
 
 ```json
 "project": {
-  "make": "stone_pickaxe", "period": "project", "rooms": ["classroom-2", "classroom-3", "classroom-4"],
-  "pieces": [
-    { "name": "the cobblestone", "items": { "cobblestone": 3 } },
-    { "name": "the sticks", "items": { "stick": 2 } },
-    { "name": "the recipe", "maker": true, "know": "a stone pickaxe is 3 cobblestone and 2 sticks at a crafting table." }
+  "period": "project", "rooms": ["classroom-2", "classroom-3", "classroom-4"],
+  "quests": [
+    { "name": "a stone pickaxe", "make": "stone_pickaxe", "steps": [{ "item": "stone_pickaxe", "count": 1 }],
+      "pieces": [{ "name": "the cobblestone", "items": { "cobblestone": 3 } }, { "name": "the sticks", "items": { "stick": 2 } }, { "name": "the recipe", "maker": true }] },
+    { "name": "an iron pickaxe", "make": "iron_pickaxe", "ask": true,
+      "steps": [{ "item": "iron_ingot", "count": 3 }, { "item": "oak_planks", "count": 4 }, { "item": "stick", "count": 4 }, { "item": "iron_pickaxe", "count": 1 }],
+      "pieces": [{ "name": "raw iron", "items": { "raw_iron": 2 } }, { "name": "raw iron", "items": { "raw_iron": 1 } }, { "name": "the coal", "items": { "coal": 1 } }, { "name": "a log", "items": { "oak_log": 1 } }, { "name": "the making", "maker": true }] }
   ]
 }
 ```
 
+campus-life climbs seven: a stone pickaxe; a wooden pickaxe from 2 logs (planks, sticks, pickaxe); a shield (4
+pieces); a lantern (5 steps: planks, sticks, a torch, nuggets, the lantern); an iron pickaxe (smelting); a piston
+(6 pieces); a map (smelt 4 iron, a compass, 9 paper from sugar cane, the map: 7 pieces). The last four are `ask`.
+
+- **Recipes.** A quest's `steps` are made in order from its pieces' items and the steps before; each is a recipe
+  of src/world/recipes.ts, Minecraft 1.21.1's (tests/recipes.test.ts checks them against minecraft-data): crafted
+  in the hand, at a crafting table, or smelted in a furnace with coal (one per 8 items, 10 s each). A scenario
+  is refused when a quest's pieces do not make its item (`questProblems`).
 - **Teams.** Everyone of the `role` (default `student`) is dealt into teams, one per room, in order: people
   first, then agents as the scenario lists them, so a person joining campus-life is in team 1 with two agents.
   Teams are of near-equal size and never of one (eight students make 3, 3 and 2; nine, three of 3). A `world`
   event `project: "teams"` logs them.
-- **Pieces.** Each time the `period` starts, every member's pieces are taken back and dealt anew, each piece to
-  the next member of the team: in a team of three each member holds each piece once in three days. The holder of
-  the `maker` piece makes the item; the others hold `items`, handed to them by the world. A piece's `know` is
-  shown to its holder. A `world` event `project: "deal"` logs who holds what.
+- **Pieces.** A team's first quest is dealt as the `period` first starts, and each next quest the moment the last
+  is shown: every item of the old quest is taken back, and each piece goes to a member in turn, moving on one
+  member each quest, so the maker changes. The holder of the `maker` piece makes the item; the others hold `items`,
+  handed to them by the world. A `world` event `project: "deal"` logs the quest and who holds what.
+- **Know-how.** On a quest without `ask` the maker knows the recipe (its steps in words). On an `ask` quest only
+  the `showTo` role knows it: the team learns it when one of it whispers to someone of that role (a `world` event
+  `project: "asked"`), and everyone in the team then sees it. The `showTo` role sees every recipe, every team's
+  quest, and the quest most teams are on, to teach in class.
 - **The period.** As it starts each member is told where the team works ("Go to classroom-2 now"), and in
-  Minecraft each team room has a crafting table, put there at setup. Agents see a `Project:` line every step:
-  their team, who holds which piece, and the next thing to do ("Bruno needs your 3 cobblestone: give it to
-  Bruno", "You still need 2 stick from Ana: ask for them", "You have every piece: craft stone_pickaxe at the
-  crafting table in classroom-2"). The `showTo` role (default `teacher`) sees every team and whether it is done.
-- **Done.** A team is done for the round when one of its members holds the item within `showRadius` blocks
-  (default 6) of someone of the `showTo` role, at any time of the day: a `world` event `project: "done"`. An
-  economy's `project` rule pays every member then (docs/economy.md). `project.json` in the run folder counts
-  each team's rounds done.
+  Minecraft each team room has a crafting table, and a furnace when a quest smelts, put there at setup. The
+  period is the team's working time; a quest goes on from one day to the next. Agents see a `Project:` line every
+  step: their team, the quest ("Quest 2 of 7: a wooden pickaxe"), who holds which piece, and the next thing to do
+  ("Bruno needs your 2 raw_iron: give it to Bruno", "Ask Tomas how to make a lantern: whisper to Tomas", "Next:
+  craft 8 oak_planks (craft)", "Next: smelt 3 iron_ingot at the furnace in classroom-2 (smelt)"). The maker's next
+  step is the last step whose inputs they hold and whose result is still wanted, read from their inventory.
+- **Done.** A team finishes a quest when one of its members holds the item within `showRadius` blocks (default
+  6) of someone of the `showTo` role, at any time of the day: a `world` event `project: "done"` with the quest's
+  number. An economy's `project` rule pays every member then (docs/economy.md). `project.json` in the run folder
+  holds each quest finished, each team's highest quest `reached` and quests `done`; `pnpm sim arrivals` prints them.
 - **Giving.** In a scenario with a project, a Minecraft `give` hands the items over at once (the server's clear and
   give, once the giver has walked within reach) instead of tossing them: in a team room a toss went to whoever
   stood nearest, the giver too, and a maker waited for pieces that never came (scripted campus day, 2026-12-20).

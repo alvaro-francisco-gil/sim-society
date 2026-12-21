@@ -15,6 +15,7 @@ import { TEXT_TIMING, TextTiming, walkMs } from "./timing.js";
 import { addressee, yawToward } from "../../analysis/look.js";
 import { type Hearing, heardMessage } from "../hearing.js";
 import { slotAlreadyHolds } from "../pad-rules.js";
+import { inputsFor, RECIPES, SMELT_SECONDS } from "../recipes.js";
 
 /** The plane's ground level: agents' feet are one above it, as on flat Minecraft ground. */
 export const GROUND_Y = 64;
@@ -142,16 +143,6 @@ export class TextWorld {
   }
 }
 
-/**
- * What the text twin can craft, from what: a few of Minecraft's recipes, enough for a team project's stone
- * pickaxe (src/sim/project.ts). No crafting table is needed here: the plane has none to stand by.
- */
-export const TEXT_RECIPES: Record<string, { from: Record<string, number>; makes: number }> = {
-  oak_planks: { from: { oak_log: 1 }, makes: 4 },
-  stick: { from: { oak_planks: 2 }, makes: 4 },
-  crafting_table: { from: { oak_planks: 4 }, makes: 1 },
-  stone_pickaxe: { from: { cobblestone: 3, stick: 2 }, makes: 1 },
-};
 const listItems = (m: Record<string, number>) => Object.entries(m).map(([i, n]) => `${n} ${i}`).join(" and ");
 
 /** One agent with no body: a point, hands, ears. The same Body the runner drives in Minecraft. */
@@ -357,15 +348,17 @@ export class TextBody implements Body {
           return { ok: true, message: `you laid ${laid} blocks on slots 1 to ${a.blocks.length}` };
         } };
       }
-      case "craft": {
-        const r = TEXT_RECIPES[a.item];
-        if (!r) throw new Error(`you cannot craft ${a.item} here (the text twin knows ${Object.keys(TEXT_RECIPES).join(", ")})`);
-        const times = Math.ceil(a.count / r.makes);
-        for (const [item, n] of Object.entries(r.from)) if (this.count(item) < n * times) throw new Error(`you cannot craft ${a.item} with what you have: it takes ${listItems(r.from)}`);
-        return { ms: t.craftMs, commit: () => {
-          for (const [item, n] of Object.entries(r.from)) this.give(item, -n * times);
-          this.give(a.item, r.makes * times);
-          return { ok: true, message: `you crafted ${r.makes * times} ${a.item}` };
+      case "craft":
+      case "smelt": {
+        // Every recipe Minecraft makes the same way (src/world/recipes.ts); no crafting table or furnace to stand by here.
+        const r = RECIPES[a.item], smelt = a.action === "smelt";
+        if (!r || (r.at === "furnace") !== smelt) throw new Error(`you cannot ${a.action} ${a.item} here (the text twin ${a.action}s ${Object.keys(RECIPES).filter((k) => (RECIPES[k].at === "furnace") === smelt).join(", ")})`);
+        const need = inputsFor(a.item, a.count)!;
+        for (const [item, n] of Object.entries(need.from)) if (this.count(item) < n) throw new Error(`you cannot ${a.action} ${a.item} with what you have: it takes ${listItems(need.from)}`);
+        return { ms: smelt ? need.times * SMELT_SECONDS * 1000 : t.craftMs, commit: () => {
+          for (const [item, n] of Object.entries(need.from)) this.give(item, -n);
+          this.give(a.item, r.makes * need.times);
+          return { ok: true, message: `you ${smelt ? "smelted" : "crafted"} ${r.makes * need.times} ${a.item}` };
         } };
       }
       case "note":
