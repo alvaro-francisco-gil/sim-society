@@ -211,7 +211,8 @@ export function viewData(runDir: string): ViewData {
       else if (a.action === "note") lines.push({ t: e.t, agent: e.agent, kind: "note", text: String(a.text) });
       else if (a.action === "press") presses[e.agent] = (presses[e.agent] ?? 0) + 1;
       if (typeof e.thought === "string" && e.thought) lines.push({ t: e.t, agent: e.agent, kind: "thought", text: e.thought });
-    } else if (e.type === "result" && e.agent) {
+    } else if (e.type === "note" && e.beside && e.agent && e.ok) lines.push({ t: e.t, agent: e.agent, kind: "note", text: String(e.text) });
+    else if (e.type === "result" && e.agent) {
       const a = pending.get(e.agent);
       pending.delete(e.agent);
       if (a && !["say", "whisper", "note"].includes(String(a.action)) || e.ok === false)

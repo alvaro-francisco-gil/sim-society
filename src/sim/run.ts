@@ -218,27 +218,47 @@ export function restates(text: string, shown: { project?: string; schedule?: str
   return undefined;
 }
 
-async function write(notebook: Notebook | undefined, text: string, until: number, clock: Clock, st: NoteState, shown: { project?: string; schedule?: string } = {}): Promise<ActionResult> {
-  if (!notebook) return { ok: false, message: "you have no notebook" };
+/** Why a note was not written. */
+export type NoteRefused = "already written" | "restates" | "notebook away" | "no notebook";
+const REFUSED_WORDS: Record<NoteRefused, string> = {
+  "already written": "already in your notebook", restates: "that line is shown every turn", "notebook away": "your notebook is put away", "no notebook": "you have no notebook",
+};
+
+/** Whether a note may be written now, and writes it if so: the checks a note action and a note beside an action share. */
+function writeNote(notebook: Notebook | undefined, text: string, clock: Clock, st: NoteState, shown: { project?: string; schedule?: string }): { result: ActionResult; refused?: NoteRefused } {
+  if (!notebook) return { refused: "no notebook", result: { ok: false, message: "you have no notebook" } };
   if (clock.now() < st.awayUntil)
-    return { ok: false, message: `your notebook is put away for ${Math.ceil((st.awayUntil - clock.now()) / 1000)} more seconds, because you kept writing what it already says; talk, act or wait instead` };
-  await clock.sleep(Math.max(0, Math.min(NOTE_MS, until - clock.now())));
+    return { refused: "notebook away", result: { ok: false, message: `your notebook is put away for ${Math.ceil((st.awayUntil - clock.now()) / 1000)} more seconds, because you kept writing what it already says; talk, act or wait instead` } };
   const line = restates(text, shown);
   if (line) {
     const away = ++st.repeats >= REPEATS_BEFORE_AWAY;
     if (away) { st.repeats = 0; st.awayUntil = clock.now() + NOTES_AWAY_MS; }
-    return { ok: false, wasted: "restates", message: `not written: your ${line} line is shown every turn, so you need not note it${away ? `; you put the notebook away for ${NOTES_AWAY_MS / 1000} seconds` : "; talk, act or wait instead"}` };
+    return { refused: "restates", result: { ok: false, wasted: "restates", message: `not written: your ${line} line is shown every turn, so you need not note it${away ? `; you put the notebook away for ${NOTES_AWAY_MS / 1000} seconds` : "; talk, act or wait instead"}` } };
   }
   if (notebook.entries.some((e) => sameNote(e, text))) {
     if (++st.repeats >= REPEATS_BEFORE_AWAY) {
       st.repeats = 0;
       st.awayUntil = clock.now() + NOTES_AWAY_MS;
-      return { ok: false, wasted: "already written", message: `already written: that is in your notebook; you put the notebook away for ${NOTES_AWAY_MS / 1000} seconds` };
+      return { refused: "already written", result: { ok: false, wasted: "already written", message: `already written: that is in your notebook; you put the notebook away for ${NOTES_AWAY_MS / 1000} seconds` } };
     }
-    return { ok: false, wasted: "already written", message: "already written: that is in your notebook, and writing it again changes nothing; talk, act or wait instead" };
+    return { refused: "already written", result: { ok: false, wasted: "already written", message: "already written: that is in your notebook, and writing it again changes nothing; talk, act or wait instead" } };
   }
   st.repeats = 0;
-  return { ok: true, message: `you wrote in your notebook (${notebook.add(text)} notes)` };
+  return { result: { ok: true, message: `you wrote in your notebook (${notebook.add(text)} notes)` } };
+}
+
+/** The note action: a turn of its own, which takes NOTE_MS (a put-away notebook is said at once). */
+async function write(notebook: Notebook | undefined, text: string, until: number, clock: Clock, st: NoteState, shown: { project?: string; schedule?: string } = {}): Promise<ActionResult> {
+  if (notebook && clock.now() >= st.awayUntil) await clock.sleep(Math.max(0, Math.min(NOTE_MS, until - clock.now())));
+  return writeNote(notebook, text, clock, st, shown).result;
+}
+
+/** A note beside an action (mind.notes "beside"): written under the note action's checks, in no time of its own. The
+ *  action's result says what became of it; a refused note leaves the action as it went. */
+export function noteBeside(r: ActionResult, notebook: Notebook | undefined, text: string, clock: Clock, st: NoteState, shown: { project?: string; schedule?: string } = {}): { result: ActionResult; refused?: NoteRefused } {
+  const { refused } = writeNote(notebook, text, clock, st, shown);
+  const said = refused ? `; note not written: ${REFUSED_WORDS[refused]}` : `; you wrote it in your notebook (${notebook!.entries.length} notes)`;
+  return { result: { ...r, message: `${r.message}${said}` }, ...(refused ? { refused } : {}) };
 }
 
 /** A walk into a room asked for again, when one is in it or a walk there is still going on: it changes nothing, and is
@@ -352,7 +372,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const returning = !!lives?.starts[body.name]?.startSha, life = lives?.state(body.name);
     const notes = returning ? life?.notebook?.notes ?? [] : persona.notes ?? [];
     // A notebook when the agent can write in one, or starts with notes in it.
-    const notebook = !s.actions || s.actions.includes("note") || phases || notes.length ? new Notebook() : undefined;
+    const notebook = !s.actions || s.actions.includes("note") || s.mind.notes === "beside" || phases || notes.length ? new Notebook() : undefined;
     if (returning && life?.notebook) notebook!.restore(life.notebook);
     else for (const n of notes) notebook!.add(n);
     const own = o.agentBackends?.[body.name] ?? o.backend;
@@ -362,7 +382,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     if (known) known.when = () => whenWords(phase?.name);
     const parts: MindPart[] = [...(s.mind.stream ? [new MemoryStream(s.mind.stream, kept.stream as StreamState | undefined)] : []), ...(skills ? [skills] : []), ...(known ? [known] : [])];
     const mind = new LlmMind(o.wrapBackend ? o.wrapBackend(body.name, own) : own, {
-      persona, world: s.world, memorySteps: s.mind.memorySteps, history: s.mind.history, heardChars: s.mind.heardChars, seenChars: s.mind.seenChars, promptChars: s.mind.promptChars, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: offer(s.actions), notebook, parts,
+      persona, world: s.world, memorySteps: s.mind.memorySteps, history: s.mind.history, notes: s.mind.notes, heardChars: s.mind.heardChars, seenChars: s.mind.seenChars, promptChars: s.mind.promptChars, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: offer(s.actions), notebook, parts,
     });
     const sum: AgentSummary = { name: body.name, steps: 0, actions: {}, failedActions: 0, noDecision: 0, llmErrors: 0, llmCalls: 0, llmMs: 0, inputTokens: 0, outputTokens: 0, finalInventory: {} };
     // Probes at set times fall due here, and are asked at the agent's next step.
@@ -596,9 +616,9 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
           continue;
         }
         if (clock.now() >= until || removed.has(body.name)) break;
-        const { action, thought } = decided.decision;
+        const { action, thought, note } = decided.decision;
         sum.actions[action.action] = (sum.actions[action.action] ?? 0) + 1;
-        log.event({ type: "action", agent: body.name, step: sum.steps, action, thought });
+        log.event({ type: "action", agent: body.name, step: sum.steps, action, thought, ...(note ? { note } : {}) });
         const refusal = inst?.check(body.name, action, (n) => agents.find((x) => x.body.name === n)?.body.where?.());
         if (refusal) {
           inst!.refused(body.name, action, refusal);
@@ -614,6 +634,11 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
             : action.action === "save_skill" ? await saveSkill(a, action, until)
               : action.action === "use_skill" ? await useSkill(a, action.name, until)
                 : await act(body, action, until);
+        if (note) {
+          const b = noteBeside(a.last, notebook, note, clock, a.notes, obs);
+          a.last = b.result;
+          log.event({ type: "note", agent: body.name, step: sum.steps, text: note, beside: true, ok: !b.refused, ...(b.refused ? { refused: b.refused } : {}) });
+        }
         if (!a.last.ok) sum.failedActions++;
         // A skill's steps were logged as actions with their results; its own outcome is a skill event.
         if (action.action === "use_skill") log.event({ type: "skill", agent: body.name, step: sum.steps, kind: "use", name: action.name, ...a.last });

@@ -2,7 +2,8 @@
 
 **Status:** ongoing (Álvaro, 2026-12-21: "keep iterating this experiment until we understand how to make the best use
 of the model tokens and also we make it easier for humans ... feel free to keep running experiments").
-**Next:** step 2's Qwen Minecraft run; the text-twin check is done (below, `history-grid.json`).
+**Next:** step 3's text-twin check (`notes-grid.json`, notes action/beside × seeds 0, 1); `mind.notes` is built (default
+`"action"`, campus-life unchanged). Step 2's Qwen Minecraft run is still open.
 
 ## Where the tokens go
 

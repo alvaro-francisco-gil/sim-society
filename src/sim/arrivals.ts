@@ -6,7 +6,8 @@
  * With grounds, what agents gathered and where, the shelf's reads and quests finished with a gathered piece.
  * Then each agent's turns: how many went to walking into rooms and to notes, and how many changed nothing (a walk already
  * under way or into the room one is in, a note already written or restating a line shown every turn: ActionResult.wasted; a collect
- * refused as nothing to gather is near: "nothing to gather near"); and every hit, with who noticed it.
+ * refused as nothing to gather is near: "nothing to gather near"); notes written beside an action (mind.notes "beside") are
+ * counted apart, written and refused, since they spend no turn; and every hit, with who noticed it.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -102,11 +103,12 @@ export function questLines(events: readonly RunEvent[], runDir: string): string[
   })];
 }
 
-/** Each agent's turns: all, go_to_room, note, and wasted ones by why; a total line with shares of all turns. */
+/** Each agent's turns: all, go_to_room, note, and wasted ones by why; a total line with shares of all turns. Notes
+ *  beside an action follow, written and refused by why, when there are any. */
 export function turnLines(events: readonly RunEvent[]): string[] {
-  type Turns = { all: number; room: number; note: number; wasted: Record<string, number> };
+  type Turns = { all: number; room: number; note: number; wasted: Record<string, number>; beside: number; refused: Record<string, number> };
   const per = new Map<string, Turns>();
-  const of = (a: string) => per.get(a) ?? per.set(a, { all: 0, room: 0, note: 0, wasted: {} }).get(a)!;
+  const of = (a: string) => per.get(a) ?? per.set(a, { all: 0, room: 0, note: 0, wasted: {}, beside: 0, refused: {} }).get(a)!;
   for (const e of events) {
     if (e.human || e.skill) continue;
     if (e.type === "action") {
@@ -114,6 +116,10 @@ export function turnLines(events: readonly RunEvent[]): string[] {
       t.all++;
       if (name === "go_to_room") t.room++;
       if (name === "note") t.note++;
+    } else if (e.type === "note" && e.beside) {
+      const t = of(String(e.agent));
+      if (typeof e.refused === "string") t.refused[e.refused] = (t.refused[e.refused] ?? 0) + 1;
+      else t.beside++;
     } else if (e.type === "result") {
       const why = typeof e.wasted === "string" ? e.wasted : !e.ok && NOTHING_NEAR.test(String(e.message ?? "")) ? "nothing to gather near" : undefined;
       if (!why) continue;
@@ -129,8 +135,12 @@ export function turnLines(events: readonly RunEvent[]): string[] {
   const all = sum((t) => t.all), room = sum((t) => t.room), note = sum((t) => t.note), w = sum((t) => wasted(t.wasted));
   const total: Record<string, number> = {};
   for (const t of per.values()) for (const [k, n] of Object.entries(t.wasted)) total[k] = (total[k] ?? 0) + n;
+  const besides = sum((t) => t.beside), refused: Record<string, number> = {};
+  for (const t of per.values()) for (const [k, n] of Object.entries(t.refused)) refused[k] = (refused[k] ?? 0) + n;
+  const notRefused = wasted(refused);
+  const besideLines = besides + notRefused ? [`notes beside  ${besides} written, ${notRefused} refused${notRefused ? `: ${words(refused)}` : ""}`] : [];
   return ["", `turns         ${all} actions: go_to_room ${room} (${pct(room, all)}), note ${note} (${pct(note, all)}), wasted ${w} (${pct(w, all)})${w ? `: ${words(total)}` : ""}`,
-    ...[...per].map(([n, t]) => `${n.padEnd(12)}  ${t.all} actions, go_to_room ${t.room}, note ${t.note}, wasted ${wasted(t.wasted)}${wasted(t.wasted) ? ` (${words(t.wasted)})` : ""}`)];
+    ...[...per].map(([n, t]) => `${n.padEnd(12)}  ${t.all} actions, go_to_room ${t.room}, note ${t.note}, wasted ${wasted(t.wasted)}${wasted(t.wasted) ? ` (${words(t.wasted)})` : ""}`), ...besideLines];
 }
 
 /** Within this many blocks of a patch's middle, one has walked to it. */

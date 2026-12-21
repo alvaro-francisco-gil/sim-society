@@ -88,14 +88,22 @@ export function withRooms(allowed: readonly ActionName[] | undefined): readonly 
   return base.includes("go_to") && !base.includes("go_to_room") ? [...base, "go_to_room"] : base;
 }
 
+/** Where a note is written: as an action of its own, or beside any action ("note": "..."), wherever the note action
+ *  would be offered (scenario `mind.notes`, docs/memory.md). */
+export type NotesMode = "action" | "beside";
+const NOTE_BESIDE_DOC = 'Any action may also carry "note":"..." to write in your notebook as you act; only you read it, and you keep it.';
+const notesBeside = (allowed: readonly ActionName[] | undefined, notes: NotesMode) => notes === "beside" && offered(allowed).includes("note");
+const offeredWith = (allowed: readonly ActionName[] | undefined, notes: NotesMode) => notes === "beside" ? offered(allowed).filter((n) => n !== "note") : offered(allowed);
+
 /** How to answer, listing only the actions a scenario allows (all but the opt-in ones when none are named). */
-export function actionDocs(allowed?: readonly ActionName[]): string {
-  const lines = DOCS.filter(([n]) => offered(allowed).includes(n)).map(([, l]) => l);
-  return `Reply with exactly one JSON object and nothing else. Optionally include "thought" (one short sentence, private).\nActions:\n${lines.join("\n")}`;
+export function actionDocs(allowed?: readonly ActionName[], notes: NotesMode = "action"): string {
+  const lines = DOCS.filter(([n]) => offeredWith(allowed, notes).includes(n)).map(([, l]) => l);
+  return `Reply with exactly one JSON object and nothing else. Optionally include "thought" (one short sentence, private).${notesBeside(allowed, notes) ? `\n${NOTE_BESIDE_DOC}` : ""}\nActions:\n${lines.join("\n")}`;
 }
 export const ACTION_DOCS = actionDocs();
 
-export interface Decision { action: Action; thought?: string }
+/** A note is set beside the action only with notes "beside". */
+export interface Decision { action: Action; thought?: string; note?: string }
 
 /** The first JSON object in a model's reply, a <think> block skipped. Throws with a reason. */
 export function firstJsonObject(text: string): Record<string, unknown> {
@@ -114,12 +122,15 @@ export function firstJsonObject(text: string): Record<string, unknown> {
 }
 
 /** Extracts the first JSON object in the text and validates it. Throws with a reason. */
-export function parseDecision(text: string, allowed?: readonly ActionName[]): Decision {
+export function parseDecision(text: string, allowed?: readonly ActionName[], notes: NotesMode = "action"): Decision {
   const obj = firstJsonObject(text);
   const thought = typeof obj.thought === "string" ? obj.thought : undefined;
   delete obj.thought;
+  const note = notesBeside(allowed, notes) && typeof obj.note === "string" && obj.note.trim() ? obj.note.trim().slice(0, 300) : undefined;
+  delete obj.note;
   const r = Action.safeParse(obj);
   if (!r.success) throw new Error(`invalid action: ${r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
-  if (!offered(allowed).includes(r.data.action)) throw new Error(`${r.data.action} is not possible here; the actions are ${offered(allowed).join(", ")}`);
-  return { action: r.data, thought };
+  const ok = offeredWith(allowed, notes);
+  if (!ok.includes(r.data.action)) throw new Error(`${r.data.action} is not possible here; the actions are ${ok.join(", ")}`);
+  return { action: r.data, thought, ...(note ? { note } : {}) };
 }

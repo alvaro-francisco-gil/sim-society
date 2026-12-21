@@ -5,7 +5,17 @@ its notebook (about 1,500 characters, the oldest notes dropped first); on a run 
 notebook in at most `reflectionChars` (`src/sim/days.ts`). A note already in the notebook is refused ("already
 written"), and so is one that only restates the Project or Timetable line, which the prompt shows every turn
 (`restates` in `src/sim/run.ts`: three quarters of its words in that line); two refusals in a row put the notebook
-away for 30 s. `pnpm sim arrivals` counts both as wasted turns. Nothing survives the run. Each feature here is opt-in
+away for 30 s. `pnpm sim arrivals` counts both as wasted turns. Nothing survives the run.
+
+Where a note is written is `mind.notes`. `"action"` (the default, and every run recorded before it): the `note`
+action, a turn of its own that takes 2 s. `"beside"`: the `note` action is not offered, and any action may carry
+`"note": "..."` wherever the note action would have been offered; the note is written under the same checks, in no
+time of its own, while the turn goes to the action. The action's result says what became of the note (`; you wrote it
+in your notebook (5 notes)`, `; note not written: already in your notebook`), and a refused note leaves the action as
+it went. Each such note is logged as a `note` event with `beside: true` and, when refused, `refused` ("already
+written", "restates", "notebook away"); `pnpm sim arrivals` counts them on a line of their own, apart from wasted turns.
+Code: `parseDecision`/`actionDocs` in `src/agent/actions.ts`, `noteBeside` in `src/sim/run.ts`; tests:
+`tests/notes-beside.test.ts`. Each feature here is opt-in
 per scenario, and a scenario without it runs, and prompts, exactly as before.
 
 How a remembered turn is shown is `mind.history`. `"whole"` (the default, and every run recorded before it): each
