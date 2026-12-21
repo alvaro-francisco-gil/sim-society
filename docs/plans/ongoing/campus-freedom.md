@@ -1,7 +1,7 @@
 # Campus freedom: a timetable that suggests, and hits that are seen
 
 **Status:** ready (Álvaro, 2026-12-21: "all looks good", with point 4 changed to his own wording below).
-**Next:** start once the quest ladder and real eating (helpers on `campus-project` step 8 and `campus-hunger` step 7) are merged; both touch the same files.
+**Next:** step 1 (quests #79/#80 and real eating #78 are merged). Raise campus-life's `budget.stepsPerAgent` so scripted text runs reach day 3.
 
 Álvaro felt the campus pushes agents down one path: every period's brief is an order ("Go to the library") and zones
 close outside their period, so the timetable is a wall, nobody chooses between working and resting, and study has no
@@ -25,7 +25,9 @@ purpose. He also hit the teacher and nothing happened: the server is peaceful an
    dropped; study and free time merge into the free afternoon. Update `budget.seconds` from a measured day.
 3. **The free afternoon:** each one chooses. The library holds a shelf of books with the quests' recipes (readable by
    agents and people), so studying there teaches the next recipe without the teacher; the team can keep working; anyone
-   can talk anywhere; a dorm is for resting. No tiredness meter yet: first see what they choose.
+   can talk anywhere; a dorm is for resting. A team learns a teacher-only recipe when it is actually told it (Tomas's
+   say or whisper to a member names the item's ingredients) or a member reads it on the shelf, not from any whisper to
+   Tomas whatever it says (the stand-in of campus-project step 8). No tiredness meter yet: first see what they choose.
 4. **Hits are seen, not judged.** No rule, fine or automatic verdict: as in life there is no certain record of what
    happened. A hit is perceived:
    - the one hit: "POWERVARO hit you";
