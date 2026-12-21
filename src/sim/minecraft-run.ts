@@ -18,9 +18,10 @@ import { Pad, WOOL } from "../world/minecraft/pad.js";
 import { briefs, padView, skillFor } from "./teach.js";
 import { HumanRecorder } from "./humans.js";
 import { PeopleRules } from "./people.js";
-import { needsFurnace } from "./project.js";
+import { type Hand, needsFurnace } from "./project.js";
 import { type Sign, groundsCommands, kitAnswers, mergeSigns, roomTitle, signsAlong } from "./kit.js";
-import { gatherable, groundsRecord, inBuilding, patchBoxes, placeGrounds, refillCommand, refillTally } from "../world/grounds.js";
+import { type PlacedPatch, gatherable, groundsBoxes, groundsRecord, inBuilding, placeGrounds, refillMinecraft } from "../world/grounds.js";
+import { smokeCheck } from "./smoke.js";
 import { tourStops } from "./presentation.js";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { diffusionBriefs, diffusionSetup, homes } from "./diffusion.js";
@@ -127,6 +128,19 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       const signs = await waySigns(scenario, rooms, bodies[0], log);
       people.setPlaces({ buildings: placed, homes: scenario.days?.homes ?? {}, rooms, signs, tables });
     }
+    // A team project's pieces and a meal are handed by these, in the run and in the smoke check before it.
+    const hand: Hand = (name, give, take) => {
+      for (const [item, n] of Object.entries(take)) rcon(Number.isFinite(n) ? `clear ${name} ${item} ${n}` : `clear ${name} ${item}`);
+      for (const [item, n] of Object.entries(give)) rcon(`give ${name} ${item} ${n}`);
+    };
+    const giveFood = async (name: string, items: Record<string, number>) => {
+      const body = bodies.find((b) => b.name === name);
+      const has = () => body?.bot.inventory.items().reduce((n, i) => n + (i.name in items ? i.count : 0), 0) ?? 0, had = has();
+      for (const [item, n] of Object.entries(items)) rcon(`give ${name} minecraft:${item} ${n}`);
+      // An agent's next look must see the food: wait for its client to hear of it.
+      for (let i = 0; body && i < 30 && has() === had; i++) await sleep(100);
+    };
+    if (grounds) await smokeBeforeRun(scenario, bodies.at(-1)!, grounds, hand, giveFood, log);
     const seasons = scenario.commons ? await startSeasons(scenario, center, bodies, log) : undefined;
     const phases = scenario.teach ? await teachPhases(scenario, center, bodies, log) : scenario.diffusion ? await diffusionPhases(scenario, center, bodies, log) : undefined;
     alive();
@@ -155,10 +169,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
         // An agent's next look must see where it was moved: wait for its client to hear of the move.
         for (let i = 0; body && i < 30 && body.bot.entity.position.distanceTo(new Vec3(p.x + 0.5, p.y, p.z + 0.5)) > 1; i++) await sleep(100);
       },
-      hand: (name, give, take) => {
-        for (const [item, n] of Object.entries(take)) rcon(Number.isFinite(n) ? `clear ${name} ${item} ${n}` : `clear ${name} ${item}`);
-        for (const [item, n] of Object.entries(give)) rcon(`give ${name} ${item} ${n}`);
-      },
+      hand,
       // The plugin keeps each food bar where it is but for eating and drains (peaceful would refill it); hungry, one walks slowly.
       foodBars: {
         hold: (name, level) => {
@@ -170,13 +181,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
           if (!m) log.event({ type: "error", agent: name, where: "hunger", message: `simkit food drain: ${out}` });
           return m ? Number(m[1]) : undefined;
         },
-        give: async (name, items) => {
-          const body = bodies.find((b) => b.name === name);
-          const has = () => body?.bot.inventory.items().reduce((n, i) => n + (i.name in items ? i.count : 0), 0) ?? 0, had = has();
-          for (const [item, n] of Object.entries(items)) rcon(`give ${name} minecraft:${item} ${n}`);
-          // An agent's next look must see the food: wait for its client to hear of it.
-          for (let i = 0; body && i < 30 && has() === had; i++) await sleep(100);
-        },
+        give: giveFood,
         slow: (name, slow) => { rcon(slow ? `effect give ${name} minecraft:slowness infinite 0 true` : `effect clear ${name} minecraft:slowness`); },
       },
     })]);
@@ -374,9 +379,9 @@ async function raise(scenario: Scenario, center: { x: number; z: number } | unde
 async function raiseGrounds(scenario: Scenario, center: { x: number; z: number } | undefined, bodies: MinecraftBody[], buildings: readonly PlacedBuilding[], log: RunLog) {
   if (!center) throw new Error("grounds need a placement centre: the scenario's spread");
   const eye = bodies[0].bot;
-  const placed = placeGrounds(scenario.grounds, center, (x, z) => groundY(eye, x, z));
+  const placed = placeGrounds(scenario.grounds, center, (x, z) => groundY(eye, x, z), buildings);
   log.event({ type: "world", grounds: groundsRecord(placed) });
-  const { built, undo } = await raiseBoxes(placed.flatMap(patchBoxes), eye, rcon);
+  const { built, undo } = await raiseBoxes(groundsBoxes(placed), eye, rcon);
   const file = join(log.dir, UNDO_FILE);
   writeFileSync(file, [...undo, ...(existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : [])].join("\n") + "\n");
   log.event({ type: "setup", command: `grounds ${placed.map((p) => p.name).join(", ")}`, output: `${built.length} fill commands; ${undo.length} to undo` });
@@ -400,11 +405,26 @@ async function raiseGrounds(scenario: Scenario, center: { x: number; z: number }
   const cells = placed.flatMap(gatherable);
   const xs = cells.map((c) => c.x), zs = cells.map((c) => c.z);
   const refill = () => withLoaded({ x1: Math.min(...xs), z1: Math.min(...zs), x2: Math.max(...xs), z2: Math.max(...zs) }, rcon, () => {
-    const r = refillTally(cells, cells.map((c) => rcon(refillCommand(c))));
+    const r = refillMinecraft(cells, rcon);
     if (r.failed.length) log.event({ type: "setup", command: "grounds refill", output: `${r.failed.length} failed, the first: ${r.failed[0]}` });
     return { blocks: r.blocks, onPlayer: r.onPlayer };
   });
   return { placed, remove, refill };
+}
+
+/**
+ * The smoke check (src/sim/smoke.ts) with a run's last agent, before the run starts: a run whose meal, quest pieces or
+ * grounds do not work refuses to start, naming what failed. The grounds are refilled after it.
+ */
+async function smokeBeforeRun(scenario: Scenario, body: MinecraftBody, grounds: { placed: PlacedPatch[]; refill: () => unknown }, hand: Hand, giveFood: (name: string, items: Record<string, number>) => Promise<void>, log: RunLog) {
+  const piece = scenario.project?.quests[0].pieces.find((p) => p.items && Object.keys(p.items).length);
+  const failed = await smokeCheck({
+    body, patches: grounds.placed, rcon, log, timeoutMs: scenario.actionTimeoutSeconds * 1000,
+    ...(scenario.hunger ? { meal: { give: giveFood, dish: scenario.hunger.dish } } : {}),
+    ...(piece?.items ? { piece: { hand, items: piece.items } } : {}),
+  });
+  log.event({ type: "setup", command: "smoke refill", output: JSON.stringify(grounds.refill()) });
+  if (failed.length) throw new Error(`the smoke check failed, so the run does not start: ${failed.join("; ")}`);
 }
 
 /**

@@ -372,7 +372,8 @@ export class MinecraftBody {
     b.clearControlStates();
   }
 
-  private count(item: string): number {
+  /** How many of an item it holds. */
+  count(item: string): number {
     return this.bot.inventory.items().filter((i) => i.name === item).reduce((s, i) => s + i.count, 0);
   }
 
@@ -463,7 +464,13 @@ export class MinecraftBody {
         // in this process, so the claims are shared.
         const col = (p: Vec3) => `${p.x},${p.z}`;
         const taken = (p: Vec3) => Number((claims.get(col(p)) ?? b.username) !== b.username);
-        const found = this.scan((n) => kinds.includes(n), 32, 12);
+        // Only a block one can get at, a face open to the air or to leaves (a trunk in its crown): the stone under
+        // one's feet was the nearest "cobblestone", and a walk toward it ran out of time (the smoke check, 2026-12-21).
+        const open = (p: Vec3) => [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].some(([dx, dy, dz]) => {
+          const n = b.blockAt(p.offset(dx, dy, dz));
+          return n?.boundingBox === "empty" || !!n?.name.endsWith("_leaves");
+        });
+        const found = this.scan((n) => kinds.includes(n), 32, 12).filter(open);
         // Nothing of a building is broken: walls, floors, furniture and roof stay (Álvaro, 2026-12-21).
         const outside = found.filter((p) => !this.inBuilding?.(p));
         if (found.length && !outside.length) throw new Error(`every ${a.block} within 32 blocks is part of a building, and nothing of a building is broken: gather in the grounds outside`);
@@ -482,17 +489,23 @@ export class MinecraftBody {
           // search ran until the action timed out.
           for (const target of targets) {
             const block = b.blockAt(target.position);
-            if (block?.name !== a.block) continue;
+            if (!block || !kinds.includes(block.name)) continue; // "cobblestone" names stone: the kinds, not the word asked for
             if (!b.canDigBlock(block)) await this.walk(new goals.GoalNear(block.position.x, block.position.y, block.position.z, 2), 15_000);
             if (b.canDigBlock(block)) { await b.dig(block, true); dug.push(block.position); broke.push({ block: block.name, x: block.position.x, y: block.position.y, z: block.position.z }); }
           }
-          await new Promise((r) => setTimeout(r, 400)); // the drops land
-          const drops = Object.values(b.entities)
-            // Only what this agent's own digging dropped: a neighbour's drops are theirs to pick up.
+          // Only what this agent's own digging dropped: a neighbour's drops are theirs to pick up.
+          const mineDrops = () => Object.values(b.entities)
             .filter((e) => e.name === "item" && e.position.distanceTo(b.entity.position) < 6 && dug.some((p) => Math.hypot(e.position.x - p.x - 0.5, e.position.z - p.z - 0.5) < 2))
             .sort((p, q) => p.position.distanceTo(b.entity.position) - q.position.distanceTo(b.entity.position));
-          for (const d of drops) if (d.isValid) await this.walk(new goals.GoalNear(d.position.x, d.position.y, d.position.z, 1), 3_000);
-          await new Promise((r) => setTimeout(r, 300)); // the pickup arrives
+          // The drops land and the pickup arrives later on a busy server: a log cut and left lying came back as
+          // "you collected 0 oak_log" (the smoke check, 2026-12-21), so each is waited for, 2 s at most.
+          const gotAny = () => items.some((i) => this.count(i) > before[i]);
+          const until = async (ok: () => boolean) => { for (let i = 0; i < 20 && dug.length && !ok(); i++) await new Promise((r) => setTimeout(r, 100)); };
+          await until(() => gotAny() || mineDrops().length > 0);
+          // To the drop's column at one's own height: a drop still in the air (a block's height up as it pops out)
+          // made a goal no one standing could reach.
+          for (const d of mineDrops()) if (d.isValid) await this.walk(new goals.GoalNear(d.position.x, b.entity.position.y, d.position.z, 1), 3_000);
+          await until(gotAny);
           const after = held(), got = items.map((i) => [i, after[i] - before[i]] as const).filter(([, n]) => n > 0);
           return { ok: got.length > 0, message: `you collected ${got.length ? got.map(([i, n]) => `${n} ${i}`).join(" and ") : `0 ${a.block}`}`, gathered: broke };
         } finally { for (const k of mine) claims.delete(k); }

@@ -10,8 +10,14 @@ blocks (none on a building), refilled 32 and 45 blocks on nights 1 and 2, finish
 and had 174 refused (11% of turns wasted, against 23%). The wood (32 logs) is still cut bare within each day, and 58 of
 73 shelf reads taught nothing. Qwen Minecraft run 20261221-151250 (after #93, every engine `give` had been refused by the kit's /give since #88):
 everyone ate (27 items), each team finished quest 1 and stalled on quest 2, but agents gathered 3 blocks in three days:
-the wood stands in a dip (ground y 55, the campus floor 63) and walks there run out of time 15 to 70 blocks short; the
-refill logs 164 cells "under someone" at night, when everyone is in a dorm. Steps 7–9 follow (Álvaro, 2026-12-21, "go").
+the wood stood in a dip (ground y 55, the campus floor 63) and walks there ran out of time 15 to 70 blocks short; the
+refill logged 164 cells "under someone" each night, when everyone was in a dorm. Steps 7–9 merged (Álvaro, 2026-12-21,
+"go"): the three patches on pads at the campus floor north of the main building (the wood, 64 logs, at its nearest way
+in), the refill asks whether a player is in a cell before setting it (a failed setblock under `execute` answers
+nothing over RCON, as a player in the way does), and a smoke check before every Minecraft run with grounds (23 s: a
+meal, a quest piece, a walk to each patch and one block from each). Its first runs caught two bugs in `collect`:
+"cobblestone" broke nothing (the block is stone) and buried stone was the nearest target; both fixed, and a block broken in the grounds
+now goes straight into the hand (Grounds.java), its drop no longer left lying. Next: the iteration below, starting with a Qwen campus-life run in Minecraft.
 
 While playing he could not break a block: students' actions have no `collect`/`place`, so people are put in adventure
 mode (`PeopleRules.applyMode`) and agents cannot gather either. He chose gathering outside the buildings only. And study

@@ -215,32 +215,52 @@ quest is made of (Álvaro, 2026-12-21: "gather only outside the buildings"):
 
 ```json
 "grounds": [
-  { "kind": "wood", "name": "the wood", "where": "east of the campus", "x": 62, "z": 0 },
-  { "kind": "quarry", "name": "the quarry", "where": "north of the campus", "x": 0, "z": -62 },
-  { "kind": "reeds", "name": "the pond", "where": "west of the campus", "x": -60, "z": 0 }
+  { "kind": "wood", "name": "the wood", "where": "just north of the main building, by its north door", "x": -12, "z": -60 },
+  { "kind": "quarry", "name": "the quarry", "where": "north of the main building, east of the wood", "x": 6, "z": -55 },
+  { "kind": "reeds", "name": "the pond", "where": "north of the main building, west of the wood", "x": -30, "z": -54 }
 ]
 ```
 
-- **Patches.** `x`, `z` are from the placement centre, as zones are; a patch on a zone is refused. A wood is 8
-  oaks of 4 logs (32); a quarry a stone mound 8 by 6 and 2 high studded with 12 iron, 6 coal and 4 redstone ore;
+- **Patches.** `x`, `z` are from the placement centre, as zones are; a patch on a zone is refused. A wood is 16
+  oaks of 4 logs (64); a quarry a stone mound 8 by 6 and 2 high studded with 12 iron, 6 coal and 4 redstone ore;
   reeds a pond in a ring of sand with 30 sugar cane. In Minecraft they are raised with the campus and undone with
   it (their undo in `buildings-undo.txt`, so `pnpm sim unbuild` and `pnpm mc:restore base` clear them too); a
-  `world` event `grounds` logs each patch and its blocks.
+  `world` event `grounds` logs each patch, its pad, its spot and its blocks.
+- **Within reach.** In Minecraft each patch stands on a levelled pad (grass on 8 blocks of dirt, 20 cleared above)
+  at the floor height of the building nearest it, 2 blocks round the patch and stretched to that building's edge
+  when the gap is at most 16 blocks, so the walk out of a door is short and flat. The field guide's "around x z" is
+  the patch's spot: the middle of its side facing the building, a step out. On the campus all three stand north
+  of the main building, the wood's spot at the edge cell nearest a room by walking (schematic x 37, worked out
+  with the route table of src/world/minecraft/routes.ts): before, the wood stood in a dip 8 blocks under the
+  campus floor and walks there ran out of time 15 to 70 blocks short (run 20261221-151250, 3 blocks gathered in
+  three days). The text twin has no terrain and no pads.
 - **Refilled each night.** As each night falls every patch is put back to its full contents: only blocks that are
-  gone, never one where someone stands (in Minecraft, `setblock … keep` unless a player's body is in that block,
-  with the patches' chunks held loaded). A `world` event `grounds: "refill"` logs the night, the blocks `placed`, by
-  block, and how many were left out `onPlayer`. A run of 32 logs had all of them cut by day 2 and 494 collects
-  refused after (run 20261221-125750).
-- **By hand.** A grounds block breaks at the first hit and drops its item, tool or none: stone gives
-  cobblestone, iron_ore raw_iron, coal_ore coal, redstone_ore redstone (the kit plugin's Grounds.java, for every
-  player; without the plugin a run with grounds stops). A tool would itself be a quest's item, so none is handed.
+  gone, never one where someone stands (in Minecraft, per cell `execute if entity @a[…]` and then `setblock …
+  keep`, with the patches' chunks held loaded). A `world` event `grounds: "refill"` logs the night, the blocks
+  `placed`, by block, and how many were left out `onPlayer`. Two commands, not one `execute unless entity … run
+  setblock`: a setblock failing under `execute` answers nothing over RCON, as a player in the way does, so every
+  standing block was counted under someone (164 of 174 each night of run 20261221-151250). A run of 32 logs had
+  all of them cut by day 2 and 494 collects refused after (run 20261221-125750).
+- **The smoke check.** Before a Minecraft run with grounds starts, its last agent is handed the meal (hunger's give)
+  and a piece of the first quest (the project's hand), then walks from where it stands to each patch's spot and
+  collects one block, an action's time each (src/sim/smoke.ts; 23 s on the campus, the longest walk 11 s). Each step is a
+  `setup` event `smoke …`; then the grounds are refilled and the body emptied and put back. Anything that failed is
+  named and the run does not start: a give the kit's `/give` shadowed (#88 until #93) or a patch no walk reaches.
+- **By hand.** A grounds block breaks at the first hit and its item goes straight into the breaker's inventory
+  (at their feet when it is full), tool or none, so no drop is chased: stone gives cobblestone, iron_ore raw_iron,
+  coal_ore coal, redstone_ore redstone (the kit plugin's Grounds.java, for every player; without the plugin a run
+  with grounds stops). A tool would itself be a quest's item, so none is handed.
 - **Never a building.** No block on a schematic building's footprint (walls, floors, furniture, roof) breaks: an
   agent's `collect` skips them and, when every block of the kind within 32 blocks is a building's, is refused
   with the reason; a person's break is cancelled by the plugin with an action-bar line. No block is placed while
   the grounds are on.
 - **Who.** Gathering is an action like any: campus-life offers `collect` to students in the project and the free
   afternoon, and people are in survival mode exactly when their role may `collect` (adventure otherwise). An
-  agent's `collect` names a block or the item it drops ("cobblestone" mines stone); each result lists the blocks
+  agent's `collect` names a block or the item it drops ("cobblestone" mines stone), takes in Minecraft only blocks
+  with a face open to the air (the stone under the pad is no one's to reach), and counts what came into its hands
+  within 2 s (a drop outside the grounds, vanilla's, it steps to). Until the smoke check, "collect cobblestone"
+  broke nothing, the block's name not being the word asked for, and a cut log's drop, popped out beside the trunk,
+  was often left lying: the plugin now hands it. Each result lists the blocks
   `gathered` and where, and `pnpm sim arrivals` sums them by block and patch, with how many stood on a building,
   and each night's refill. A collect refused because none of what it names is within 32 blocks ("no oak_log within
   32 blocks") is a wasted turn there, "nothing to gather near".
