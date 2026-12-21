@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { helloPolicy } from "../src/llm/scripted.js";
 import { Bank } from "../src/sim/economy.js";
 import { RunLog, type RunEvent } from "../src/sim/log.js";
-import { Project, ProjectRules, formTeams, holderOf, needsFurnace, projectProblems, questProblems, recipeWords } from "../src/sim/project.js";
+import { Project, ProjectRules, formTeams, holderOf, needsFurnace, projectProblems, questProblems, recipeWords, tellsRecipe } from "../src/sim/project.js";
 import { inputsFor, RECIPES } from "../src/world/recipes.js";
 import { Scenario } from "../src/sim/scenario.js";
 import { runInText } from "../src/sim/text-run.js";
@@ -13,7 +13,7 @@ import { restoreSimHome, TWO_ZONE, writeTwoStorey } from "./schem-fixture.js";
 
 const CAMPUS = Project.parse(JSON.parse(readFileSync(join(import.meta.dirname, "../scenarios/campus-life.json"), "utf8")).project);
 const QUESTS = CAMPUS.quests;
-const project = (rooms: string[], quests = QUESTS) => Project.parse({ period: "project", rooms, quests });
+const project = (rooms: string[], quests = QUESTS, shelf?: string) => Project.parse({ period: "project", rooms, quests, shelf });
 const events = (dir: string): RunEvent[] => readFileSync(join(dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
 
 describe("teams and pieces", () => {
@@ -60,14 +60,19 @@ describe("teams and pieces", () => {
 describe("a ladder of quests while a run lasts", () => {
   const roles: Record<string, string> = { Tomas: "teacher" };
   const everyone = ["POWERVARO", "Tomas", "Ana", "Bruno"];
-  const setup = (rooms = ["classroom-2"]) => {
+  const setup = (rooms = ["classroom-2"], shelf?: string) => {
     const log = new RunLog(mkdtempSync(join(tmpdir(), "sim-project-")), 0, () => 0);
     const handed: { name: string; give: Record<string, number>; take: readonly string[] }[] = [];
-    const rules = new ProjectRules(project(rooms), log, (name, give, take) => { handed.push({ name, give, take }); }, (n) => roles[n] ?? "student");
+    const rules = new ProjectRules(project(rooms, QUESTS, shelf), log, (name, give, take) => { handed.push({ name, give, take }); }, (n) => roles[n] ?? "student");
     const bank = new Bank({ currency: "coins", start: 0, earn: [{ kind: "project", amount: 5 }], shop: [] }, ["Tomas", "POWERVARO", "Ana", "Bruno"], log);
     rules.form(everyone);
     const period = () => log.event({ type: "institution", kind: "period", name: "project" });
     return { log, rules, bank, handed, period, events: () => events(log.dir) };
+  };
+  /** Tomas says or whispers a line, heard by these. */
+  const tomas = (log: RunLog, action: Record<string, unknown>, heard: string[], ok = true) => {
+    log.event({ type: "action", agent: "Tomas", action });
+    log.event({ type: "result", agent: "Tomas", ok, message: "", heard });
   };
   /** Bruno, the maker, shows the item of the team's quest to Tomas. */
   const show = (rules: ProjectRules, who: string, make: string) => rules.observed(who, { [make]: 1 }, [{ name: "Tomas", distance: 3 }]);
@@ -116,7 +121,7 @@ describe("a ladder of quests while a run lasts", () => {
       if (q.ask) {
         expect(rules.line(me, everyone)).toContain("Only Tomas knows how to make it.");
         expect(rules.line(me, everyone)).toContain(`whisper to Tomas (ask the teacher)`);
-        log.event({ type: "action", agent: me, action: { action: "whisper", player: "Tomas", text: "how?" } });
+        tomas(log, { action: "say", text: recipeWords(q) }, [me]);
         expect(rules.line(me, everyone)).toContain(`Tomas told your team the recipe: ${recipeWords(q)}`);
       }
       for (let n = 0; n < 10 && !inv[q.make]; n++) {
@@ -165,18 +170,44 @@ describe("a ladder of quests while a run lasts", () => {
     expect(line()).toContain("Most teams are on quest 2, a wooden pickaxe");
   });
 
-  it("learns an asked recipe only from a whisper to the teacher, by a member, on a quest only he knows", () => {
+  it("tells a recipe by naming the ingredients of its last step, as said, in any case, singular or plural", () => {
+    const lantern = QUESTS[3], piston = QUESTS[5];
+    expect(tellsRecipe(lantern, "Put 8 iron nuggets around a torch at the table")).toBe(true);
+    expect(tellsRecipe(lantern, "craft 1 lantern from 8 iron_nugget and 1 TORCH")).toBe(true);
+    expect(tellsRecipe(lantern, "you need iron for a lantern")).toBe(false);
+    expect(tellsRecipe(piston, "planks, cobblestone, an iron ingot and redstone")).toBe(true);
+    expect(tellsRecipe(piston, "planks, cobblestone and an iron ingot")).toBe(false);
+  });
+
+  it("learns a recipe only the teacher knows when he tells a member, in words naming what goes in; asking him teaches nothing", () => {
     const { rules, period, log, events } = setup();
     period();
-    log.event({ type: "action", agent: "Ana", action: { action: "whisper", player: "Tomas", text: "hi" } });
-    expect(events().some((e) => e.project === "asked")).toBe(false);
     for (const [i, q] of QUESTS.slice(0, 3).entries()) show(rules, holderOf(q.pieces.findIndex((x) => x.maker), i, rules.teams[0].members), q.make);
     expect(rules.line("Ana", everyone)).toContain("Quest 4 of 7: a lantern");
-    log.event({ type: "action", agent: "Ana", action: { action: "whisper", player: "Bruno", text: "how?" } });
-    expect(rules.line("Ana", everyone)).toContain("Only Tomas knows how to make it.");
     log.event({ type: "action", agent: "Ana", action: { action: "whisper", player: "Tomas", text: "how do we make a lantern?" } });
+    log.event({ type: "result", agent: "Ana", ok: true, message: "" });
+    tomas(log, { action: "say", text: "Ask me anything about the lantern" }, ["Ana", "Bruno"]);
+    tomas(log, { action: "say", text: "A lantern: 8 iron nuggets around a torch" }, ["Hugo"]);
+    tomas(log, { action: "say", text: "A lantern: 8 iron nuggets around a torch" }, ["Ana"], false);
+    expect(rules.line("Ana", everyone)).toContain("Only Tomas knows how to make it.");
+    expect(events().some((e) => e.project === "learned")).toBe(false);
+    tomas(log, { action: "whisper", player: "Ana", text: "A lantern: 8 iron nuggets around a torch" }, []);
     expect(rules.line("Bruno", everyone)).toContain("Tomas told your team the recipe: a lantern");
-    expect(events().filter((e) => e.project === "asked")).toMatchObject([{ team: "team 1", quest: 4, agent: "Ana", to: "Tomas" }]);
+    expect(events().filter((e) => e.project === "learned")).toMatchObject([{ team: "team 1", quest: 4, how: "told", agent: "Ana", from: "Tomas" }]);
+  });
+
+  it("reads a recipe on the shelf, in its room only: the team learns it, and the Project line says where to read it", () => {
+    const { rules, period, events } = setup(["classroom-2"], "library");
+    period();
+    for (const [i, q] of QUESTS.slice(0, 3).entries()) show(rules, holderOf(q.pieces.findIndex((x) => x.maker), i, rules.teams[0].members), q.make);
+    expect(rules.line("Ana", everyone)).toContain("Only Tomas and the books on the library's shelf know how to make it.");
+    expect(rules.line("POWERVARO", everyone)).toContain("whisper to Tomas (ask the teacher), or read it on the library's shelf (study).");
+    expect(rules.study("Ana", "canteen")).toEqual({ ok: false, message: "the shelf of recipe books is in the library: go there first (go_to_room library)" });
+    expect(rules.study("Ana", "library")).toEqual({ ok: true, message: `you read the book on a lantern: ${recipeWords(QUESTS[3])} Your team knows it now.` });
+    expect(rules.line("Bruno", everyone)).toContain(`Ana read the recipe on the library's shelf: ${recipeWords(QUESTS[3])}`);
+    expect(rules.study("Tomas", "library").message).toBe("you read the shelf: one book for each quest, from a stone pickaxe to a map, each with its recipe");
+    expect(events().filter((e) => e.project === "learned" || e.project === "read").map((e) => [e.project, e.how, e.agent])).toEqual([["learned", "read", "Ana"], ["read", undefined, "Tomas"]]);
+    expect(projectProblems(project(["classroom-2"], QUESTS, "attic"), { periods: ["project"], rooms: () => ["classroom-2"] })).toContain("the shelf of recipes is in attic, which is not a named room of the scenario's schematic buildings");
   });
 });
 
@@ -211,10 +242,10 @@ describe("the scripted policy on a team project, in the text twin", () => {
     const ev = events(r.dir);
     const done = (team: string) => ev.filter((e) => e.project === "done" && e.team === team).map((e) => e.quest);
     for (const team of ["team 1", "team 2"]) {
-      expect(done(team).length, team).toBeGreaterThanOrEqual(5);
+      expect(done(team).length, team).toBeGreaterThanOrEqual(4);
       expect(done(team)).toEqual(done(team).map((_, i) => i + 1));
     }
-    expect(ev.some((e) => e.project === "asked")).toBe(true);
+    expect(ev.some((e) => e.project === "learned" && e.how === "told")).toBe(true);
     expect(ev.some((e) => e.type === "action" && (e.action as { action: string }).action === "smelt")).toBe(true);
     const pj = JSON.parse(readFileSync(join(r.dir, "project.json"), "utf8"));
     const economy = JSON.parse(readFileSync(join(r.dir, "economy.json"), "utf8"));

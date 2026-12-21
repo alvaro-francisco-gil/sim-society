@@ -43,7 +43,7 @@ export interface ConnectOptions {
 /** Minecraft's game mode number for spectators: a person watching a run, invisible to agents. */
 const SPECTATOR = 3;
 /** Eye height above the feet, blocks. */
-const EYE = 1.62;
+export const EYE = 1.62;
 
 /** Path search per body per physics tick (50 ms), in ms. */
 export const PATH_MS_PER_TICK = 4;
@@ -149,6 +149,12 @@ export class MinecraftBody {
   where(): { x: number; y: number; z: number } { const p = this.bot.entity.position; return { x: p.x, y: p.y, z: p.z }; }
   ground(): string { return this.bot.blockAt(this.bot.entity.position.offset(0, -0.5, 0))?.name ?? "unknown"; }
   food(): number { return this.bot.food; }
+  walkingTo(): { x: number; y: number; z: number } | undefined {
+    const g = this.bot.pathfinder.goal as { x?: number; y?: number; z?: number } | null;
+    return g && g.x !== undefined && g.y !== undefined && g.z !== undefined ? { x: g.x, y: g.y, z: g.z } : undefined;
+  }
+  /** Something the world shows this body (a hit it saw or felt: src/world/hits.ts), in its next Seen. */
+  perceive(what: string): void { this.note(what); }
 
   /** Whether a public message from this player reaches this body: within the radius and, with
    *  wallsBlock, nothing solid on the line between their eyes. A speaker out of sight is not heard. */
@@ -542,6 +548,8 @@ export class MinecraftBody {
       }
       case "note":
         throw new Error("a notebook is kept by the runner, not the body");
+      case "study":
+        throw new Error("the shelf of recipes is the runner's (src/sim/project.ts), not the body's");
       case "press": // the name tag records the press (src/world/beacons.ts reads it from the log)
         return { ok: true, message: "you pressed the button on your name tag" };
       case "pay":

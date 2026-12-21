@@ -17,11 +17,17 @@ draws the way on the floor. You never have to type a command. The kit comes from
 `scenarios/campus-life.json`: Tomas (the teacher) and eight students live three days on the university
 campus (docs/buildings.md, "Rooms as places"; the file `campus.schem` must be in `SIM_HOME/schematics`).
 It opens with a **presentation day**: Tomas leads everyone to each room of the day in turn (classroom 1, the
-canteen, the hall, the library; a minute each), and at each a title names it, its floor and what it is next
-to or above. Then a night, and day 1. A day is 6¾ minutes: class in classroom 1 (90 s, only the teacher
-speaks to everyone; 3 coins of wage), the **project** (90 s, below), lunch in the canteen (45 s), the assembly
-in the hall above them (90 s, the teacher speaks) and study in the library above the hall (90 s, whispers
-only).
+canteen, then the library with its shelf of recipe books; a minute each), and at each a title names it, its floor
+and what it is next to or above. Then a night, and day 1. A day is 7¼ minutes: class in classroom 1 (90 s, only the
+teacher speaks to everyone; 3 coins of wage), the **project** (120 s, below), lunch in the canteen (75 s), and a
+**free afternoon** (150 s) that is yours: read the next recipe on the library's shelf, keep working with your team,
+talk with anyone anywhere, or rest in your dorm. The timetable suggests and closes nothing: every room is open all
+day, and the compass, trail, panels and bell are guides, not walls. What you miss is natural: class is where Tomas
+tells the next recipe, lunch is where the tray is.
+
+**Hits** (docs/institutions.md, "Hits"). Hit someone and nothing is judged: no rule, no fine. The one you hit feels
+it, agents within 12 blocks facing it with a clear view see it ("You saw POWERVARO hit Tomas"), and those within 8
+blocks who could not see it hear a hit, with no names. What they do about it is theirs.
 
 **Hunger** (docs/institutions.md, "Hunger"). Your food bar (the drumsticks over your hotbar) drops 3 as each
 period starts, and lunch is where you eat: walk into the canteen at lunch and you are handed your lunch tray (two
@@ -36,15 +42,17 @@ pickaxe, a piston and a map. At the first project period every member is handed 
 cobblestone, 2 sticks, or the recipe); later quests have more pieces than members, so someone holds two. Whoever
 holds the recipe ("the making" from quest 4 on) makes the item at the crafting table in the team's room, from what
 the others bring, sometimes in several steps (logs into planks, planks into sticks, raw iron into iron in the
-furnace beside the table). From quest 4 on only Tomas knows the recipe: one of the team whispers to him (Talk to
-Tomas) and the whole team then sees it. Once the item is made, its maker walks up to Tomas (in classroom 1)
+furnace beside the table). From quest 4 on only Tomas and the library's shelf know the recipe: the team learns it
+when Tomas tells one of you how it is made (naming what goes into it), or when one of you reads it on the shelf:
+in the library, the book's **Study at the shelf**, a right-click on a bookshelf or lectern, or `!study`. The whole
+team then sees it. Once the item is made, its maker walks up to Tomas (in classroom 1)
 holding it, every member of the team gets 5 coins and the team's next quest is handed out at once. A quest goes
 on from one day to the next; the project period is the team's working time, but any time of day counts. Each new
 quest moves the pieces on: you hold the cobblestone of quest 1 and the recipe of quest 2 (you make it: the agents
 must bring you their pieces). Your profile shows `Quest 2 of 7: a wooden pickaxe` under your team, and My project
 the recipe once your team knows it. To make an item yourself, open the crafting table (right-click) and lay the
 recipe out as Minecraft does; to smelt, open the furnace, put the raw iron on top and the coal below. **The passing bell** rings 25 s before each period ends: you hear a bell, a title
-says what is next and where, and the next room is already open, so you can walk there in time. Then night
+says what is next and where, so you can walk there in time if you want to. Then night
 falls and everyone is moved into their dorm. You join as a student, with dorm 5 as your home. About 26
 minutes in all, building included.
 
@@ -143,6 +151,7 @@ book's, in order:
 | Icon | Menu | |
 |---|---|---|
 | crafting table | **My project** (with a team project) | your team's page: its quest (`Quest 3 of 7: a shield`), who holds which piece, who makes it, the recipe once your team knows it, and what to do next; then a head for each teammate: click one to give them every project piece you hold (they must be within 6 blocks) |
+| bookshelf | **Study at the shelf** (with a team project) | in the library: how to make your team's quest item, in chat, and your team knows it from then on; elsewhere you are told where the shelf is. Right-clicking a bookshelf or lectern does the same |
 | bread | **Take a meal** (right after My project; only at lunch, in the canteen, if the tray did not reach you on walking in) | your free meal: two steaks in your inventory, to eat |
 | feather | **Talk to…** (**Talk to everyone** while you talk to one person or your team) | **My team** first (with a team project), then the people within 16 blocks, nearest first; click one to talk to them only (above) |
 | gold nugget | **Pay someone** | the people within the pay radius (6 blocks on the campus), nearest first; click one, then an amount (1, 2, 3, 5 or 10 coins). Quicker: hold the book and right-click the person |
@@ -178,6 +187,7 @@ prefer, the same things are chat commands. Agents never hear a line that starts 
 | `!role teacher` | your answer, when the scenario lets people choose a role (60 s, buttons offered) |
 | `!project` | your team's page, in chat |
 | `!give Ana` | every project piece you hold, to Ana, if she is within 6 blocks; `!give Ana cobblestone 3` gives any item |
+| `!study` | reads your team's quest recipe on the library's shelf, when you stand in the library |
 | `!eat` | your free meal, at lunch in the canteen, if walking in did not hand it to you (with hunger) |
 | `!goto library` | "Where is…": your compass to the library until the next period, or, with travel by teleport, into it at once; `!goto` alone points it back to your period |
 | `!say hello` | says it to everyone, as typing `hello` does |
@@ -224,7 +234,7 @@ the compass, the boss bar and titles come through Geyser. The Switch likely need
 - **Speech.** When the rules refuse what you say (a student speaking in public during the lecture), no
   agent hears it, you are told why (`[World] Not heard: ...`), and it is logged as a refusal. Other
   people still see it in their chat: the server does not hold a message back.
-- **Zones.** Closed rooms push you back as they do agents, and your dorm stays yours at night even when the
+- **Zones** (none close on the campus since 2026-12-21). Closed rooms push you back as they do agents, and your dorm stays yours at night even when the
   dorms are closed. Doors are left out of the build, so every doorway is an opening. Zones without a
   building have their edge fenced while you play: an oak fence post on every other block, so you and the
   agents walk through the gaps, and a wool post two blocks high at each corner in the zone's colour (hall

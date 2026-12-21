@@ -60,13 +60,22 @@ same in the text twin and in Minecraft. The judge does not read it.
   ["campus", "teaching"]`). `repeat` runs the timetable again until the budget ends. A timetable is not
   combined with teach-skill, diffusion or a chain, which have phases of their own.
 - **The passing bell** (`"passing": 25`, seconds; 0 or absent: none). That long before a period ends, the
-  World says `The bell rings: study starts in 25 seconds, in the library. Go there now.`, the next period's
+  World says `The bell rings: lunch starts in 25 seconds, in the canteen.`, the next period's
   zones open beside the current ones until it starts (an `institution` event `bell`), and people hear a bell
   and see the next period's title. The day's last period rings nothing: the night moves everyone home. With a
   bell, every agent's observation also carries a `Timetable:` line: `now class in classroom 1, 42 s left;
-  next: lunch in the canteen`, and after the bell `the bell has rung: lunch in the canteen starts in 18 s; go
-  to canteen now`. Before the bell (2026-12-20) periods started the moment the last one ended, and 9 Qwen
+  next: lunch in the canteen`, and after the bell `the bell has rung: lunch in the canteen starts in 18 s`. The bell
+  and the line say what comes and where, never "go" (campus freedom, 2026-12-21). Before the bell (2026-12-20) periods started the moment the last one ended, and 9 Qwen
   students reached the library in 10 of 27 study periods. A bell as long as a period is refused.
+- **Places to choose** (`"places": { "library": "a shelf of books with every quest's recipe" }` on a period): rooms
+  one may spend the period in, with what each offers. They close nothing and order nothing; the presentation day's
+  tour shows them after the periods' rooms ("Here is a shelf of books with every quest's recipe, for free-afternoon").
+- **A timetable that suggests** (campus-life since 2026-12-21, Álvaro: "i feel we are guiding and forcing the agents
+  too much into a single path"): no period has `open`, so no room closes during the day, and every brief says what
+  the timetable says ("The timetable says: class in classroom-1, where the teacher explains how to make the next
+  quest's item"), never "Go to". What follows from skipping a period is natural: class is where the teacher tells
+  the next recipe, the project is the team's time with its crafting table, lunch is the meal. People keep the
+  compass, trail, panels and bell as guides. Zones, `open` and the zone guard stay for scenarios that close places.
 - **Travel** (scenario-wide, `"travel": "walk"` by default, or `"teleport"`): with `teleport`, `go_to_room`
   moves a body into the room's entry cell at once instead of walking (refused, as a walk is, when the room is
   closed), and people's "Where is…" does the same for them. It holds for everyone in the run, never for people
@@ -144,14 +153,26 @@ pieces); a lantern (5 steps: planks, sticks, a torch, nuggets, the lantern); an 
   member each quest, so the maker changes. The holder of the `maker` piece makes the item; the others hold `items`,
   handed to them by the world. A `world` event `project: "deal"` logs the quest and who holds what.
 - **Know-how.** On a quest without `ask` the maker knows the recipe (its steps in words). On an `ask` quest only
-  the `showTo` role knows it: the team learns it when one of it whispers to someone of that role (a `world` event
-  `project: "asked"`), and everyone in the team then sees it. The `showTo` role sees every recipe, every team's
-  quest, and the quest most teams are on, to teach in class.
-- **The period.** As it starts each member is told where the team works ("Go to classroom-2 now"), and in
+  the `showTo` role knows it, and the books on the `shelf`. The team learns it in one of two ways, and everyone in
+  it then sees it ("Tomas told your team the recipe: ...", "Ana read the recipe on the library's shelf: ..."), a
+  `world` event `project: "learned"` with `how`:
+  - `told`: someone of the `showTo` role says or whispers a line that a member hears (a whisper to them, or a say
+    whose result lists them as heard) and that names every ingredient of the item's last step, by the last word of
+    each item, singular or plural ("8 iron nuggets around a torch" tells a lantern: `tellsRecipe`). Asking him
+    alone teaches nothing; in class, a teacher telling the quest most teams are on teaches every team in earshot on it.
+  - `read`: a member `study`s in the shelf's room (`"shelf": "library"`), 5 s of reading (`STUDY_MS`); refused
+    elsewhere, with where the shelf is. Reading the book of a quest the team already knows, or by someone in no
+    team, is a `project: "read"` event and teaches nothing new. People study with `!study`, the book's "Study at the
+    shelf", or a right-click on a bookshelf or lectern (the plugin sends `!study`; the engine says whether it is the
+    shelf's room).
+  The `showTo` role sees every recipe, every team's quest, and the quest most teams are on, to teach in class.
+- **The period.** As it starts each member is told where the team works ("Your team (team 1: you, Ana and Bruno)
+  works in classroom-2, where its crafting table is"), and in
   Minecraft each team room has a crafting table, and a furnace when a quest smelts, put there at setup. The
   period is the team's working time; a quest goes on from one day to the next. Agents see a `Project:` line every
   step: their team, the quest ("Quest 2 of 7: a wooden pickaxe"), who holds which piece, and the next thing to do
-  ("Bruno needs your 2 raw_iron: give it to Bruno", "Ask Tomas how to make a lantern: whisper to Tomas", "Next:
+  ("Bruno needs your 2 raw_iron: give it to Bruno", "Ask Tomas how to make a lantern: whisper to Tomas (ask the
+  teacher), or read it on the library's shelf (study)", "Next:
   craft 8 oak_planks (craft)", "Next: smelt 3 iron_ingot at the furnace in classroom-2 (smelt)"). The maker's next
   step is the last step whose inputs they hold and whose result is still wanted, read from their inventory.
 - **Done.** A team finishes a quest when one of its members holds the item within `showRadius` blocks (default
@@ -177,7 +198,7 @@ hunger so they eat", after a Qwen campus run in which 16 of 27 lunch periods fou
 - **The bar** is Minecraft's food bar, 0 to 20, for agents and people alike (`start`, default 20). It drops
   `drain` (default 3) as each period of the timetable starts, the meal period too; a night drains nothing. On the
   campus a student who eats every lunch is at about 5 when the next lunch starts, and one who skips it is hungry by
-  the afternoon study and at 0 the next morning. It never drops below 0, and 0 does no harm.
+  the free afternoon and at 0 the next morning. It never drops below 0, and 0 does no harm.
 - **The meal.** Walking into the `meal` period's room during that period (the scenario check wants it to have
   one) hands each one the meal once: the `dish`'s food items (default two steaks, 8 points each) into the
   inventory, with nothing to type (Álvaro, 2026-12-21: "if you simply enter the canteen you get food directly
@@ -204,6 +225,23 @@ hunger so they eat", after a Qwen campus run in which 16 of 27 lunch periods fou
   (item and the bar after) and `"snack"`. `hunger.json` in the run folder: meals handed and food eaten per person,
   snacks, minutes spent hungry, the levels at the end. `pnpm sim arrivals <run>` prints meals handed and food
   eaten per lunch and each one's minutes hungry.
+
+## Hits
+
+A hit is seen, not judged (src/world/hits.ts; Álvaro, 2026-12-21: "in reality you dont have a clear 100% verifier of
+whether something has really happened"). No rule, fine or verdict follows; who noticed it, and how, is all the world
+gives, in each one's next `Seen:` lines:
+
+- the one hit: `POWERVARO hit you`;
+- anyone within 12 blocks (`SEE_BLOCKS`) facing within 60° of it (`FACING_DEGREES`) with nothing solid between
+  their eyes and it: `You saw POWERVARO hit Tomas`;
+- anyone else within 8 blocks (`HEAR_BLOCKS`): `You heard a hit nearby`, with no names.
+
+What follows is social: they may react, tell others or tell the teacher, who knows only what he saw or was told.
+Agents have no hit action; the hits are people's, read in Minecraft from the server's damage event that every body
+near it receives (src/world/minecraft/hits.ts; Mineflayer's `entityHurt` with its source), one hit however many
+bodies are told. The text twin has no people, so no hits. Health stays as on the peaceful server. A `hit` event logs
+who hit whom, where, and who felt, saw or heard it; `pnpm sim arrivals <run>` lists them.
 
 ## What a refusal does
 
@@ -239,4 +277,5 @@ its roles.
 
 `scenarios/institution-lecture.json`: a teacher and three students; a lecture in the hall under a
 hierarchy, then free time in the yard with the hall closed. `scenarios/campus-life.json`: a timetable within
-three days on the campus, with homes in the dorms and a team project each day (docs/playing-the-features.md, "Live on the campus").
+three days on the campus, with homes in the dorms, a team project each day, and a free afternoon each spends as they
+choose (docs/playing-the-features.md, "Live on the campus").

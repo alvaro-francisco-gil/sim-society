@@ -37,6 +37,24 @@ describe("the scripted policy on a campus", () => {
   });
 });
 
+describe("campus-life's timetable suggests", () => {
+  const s = JSON.parse(readFileSync(join(import.meta.dirname, "../scenarios/campus-life.json"), "utf8"));
+  const tt = s.institution.timetable as { name: string; seconds: number; open?: string[]; brief: Record<string, string> }[];
+
+  it("closes no room in any period, and no brief orders a walk: each says what the timetable says", () => {
+    expect(tt.filter((p) => p.open)).toEqual([]);
+    for (const p of tt) for (const b of Object.values(p.brief)) {
+      expect(b).toMatch(/^The timetable says: /);
+      expect(b).not.toMatch(/\bGo to\b/);
+    }
+  });
+
+  it("is a day of class 90 s, project 120 s, lunch 75 s and a free afternoon of 150 s, with the shelf of recipes in the library", () => {
+    expect(tt.map((p) => [p.name, p.seconds])).toEqual([["class", 90], ["project", 120], ["lunch", 75], ["free-afternoon", 150]]);
+    expect(s.project.shelf).toBe("library");
+  });
+});
+
 const campus = existsSync(join(simHome(), "schematics", "campus.schem"));
 
 describe.skipIf(!campus)("scenarios/campus-life.json", () => {

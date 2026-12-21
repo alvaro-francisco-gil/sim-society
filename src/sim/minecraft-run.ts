@@ -26,6 +26,7 @@ import { diffusionBriefs, diffusionSetup, homes } from "./diffusion.js";
 import { type PlacedRoom, buildingRecord, namedRoomsOf, placeAll, planBoxes, planZones, standingSpot, worldZones } from "../world/buildings.js";
 import { forServer, putBack, raiseBoxes } from "../world/minecraft/buildings.js";
 import { routesFor } from "../world/minecraft/routes.js";
+import { watchHits } from "../world/minecraft/hits.js";
 import { outfitCommands } from "../world/minecraft/outfit.js";
 import { skinCommands, skinProfiles } from "../world/minecraft/skins.js";
 import { allowListCommands, gatewayDown, gatewayUp, isBedrock, parseAllowList, xboxSignIn } from "../world/minecraft/gateway.js";
@@ -127,6 +128,8 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     const phases = scenario.teach ? await teachPhases(scenario, center, bodies, log) : scenario.diffusion ? await diffusionPhases(scenario, center, bodies, log) : undefined;
     alive();
     humans?.start();
+    // Hits between players are seen, heard or felt by the bodies near them, and judged by no rule (src/world/hits.ts).
+    const stopHits = watchHits(bodies, log);
     const beacons = scenario.beacons ? startBeacons(scenario, zones, bodies, log, o.seed, t0) : undefined;
     const control = { removed: new Set<string>() };
     const died = new Promise<never>((_, reject) => { onLost = (e) => { for (const b of bodies) control.removed.add(b.name); reject(e); }; });
@@ -174,6 +177,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     })]);
     seasons?.end();
     beacons?.end();
+    stopHits();
     if (humans) {
       // People join the summary as agents do, marked human, so the judge grades them too.
       const people = humans.end();

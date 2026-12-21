@@ -100,6 +100,8 @@ final class Menus implements Listener {
     SimKit.State s = kit.state(p.getName());
     if (s.team != null) m.add(icon(Material.CRAFTING_TABLE, title("My project", NamedTextColor.GREEN),
       List.of(t(s.team), t("Who holds which piece, what is next;"), t("give your pieces to a teammate"))), this::project);
+    if (s.team != null) m.add(icon(Material.BOOKSHELF, title("Study at the shelf", NamedTextColor.AQUA),
+      List.of(t("In the library: read how to make"), t("your team's quest item;"), t("or right-click a bookshelf or lectern"))), send("!study"));
     if (s.meal) m.add(icon(Material.BREAD, title("Take a meal", NamedTextColor.GOLD),
       List.of(t("Lunch is served here, once each lunch;"), t("it fills your food bar"))), send("!eat"));
     String with = kit.talkingTo.get(p.getName());
@@ -271,12 +273,22 @@ final class Menus implements Listener {
     return Material.OAK_DOOR;
   }
 
+  static boolean isShelf(Material m) {
+    return m == Material.BOOKSHELF || m == Material.CHISELED_BOOKSHELF || m == Material.LECTERN;
+  }
+
   // --- the clicks
 
   @EventHandler
   public void onUse(PlayerInteractEvent e) {
     if (e.getHand() != EquipmentSlot.HAND || !kit.isPerson(e.getPlayer())) return;
     if (e.getAction() != Action.RIGHT_CLICK_AIR && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+    // A bookshelf or lectern is the library's shelf of recipe books: the engine says whether this one is.
+    if (e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null && isShelf(e.getClickedBlock().getType())) {
+      e.setCancelled(true);
+      kit.send(e.getPlayer(), "!study");
+      return;
+    }
     String k = kit.hud.kindOf(e.getItem());
     if (k == null) return;
     e.setCancelled(true);

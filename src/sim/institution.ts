@@ -48,6 +48,9 @@ export const Period = z.object({
   /** Where the period is held: a named room of the scenario's schematic buildings. People's kit points their
    *  compass there and names it in the period's title (src/sim/kit.ts); agents are told by the brief. */
   room: z.string().optional(),
+  /** Rooms one may choose to spend the period in, with what each offers ("a shelf of books with every quest's
+   *  recipe"): the presentation day's tour shows them too (src/sim/presentation.ts). */
+  places: z.record(z.string(), z.string()).optional(),
 });
 export type Period = z.infer<typeof Period>;
 
@@ -97,6 +100,7 @@ export function institutionProblems(i: Institution, o: { agents: string[]; human
   const out: string[] = [];
   for (const p of i.timetable) if (i.passing && i.passing >= p.seconds) out.push(`the passing bell (${i.passing} s) rings before period ${p.name} (${p.seconds} s) begins`);
   for (const p of i.timetable) if (p.room && !o.rooms?.().includes(p.room)) out.push(`period ${p.name} is held in ${p.room}, which is not a named room of the scenario's schematic buildings`);
+  for (const p of i.timetable) for (const r of Object.keys(p.places ?? {})) if (!o.rooms?.().includes(r)) out.push(`period ${p.name} offers ${r}, which is not a named room of the scenario's schematic buildings`);
   for (const n of Object.keys(i.roles.assigned)) if (!o.agents.includes(n) && !o.humans?.includes(n)) out.push(`role assigned to ${n}, who is neither an agent nor a person in the run`);
   for (const p of i.timetable) for (const z of p.open ?? []) if (!o.zones.includes(z)) out.push(`period ${p.name} opens ${z}, which is not a zone`);
   if (i.timetable.length && o.phased) out.push("a timetable is the run's phases: it is not combined with teach-skill, diffusion or a chain");
@@ -209,7 +213,7 @@ export class InstitutionRules {
   bell(next: Period, seconds: number): string {
     this.next = next;
     this.log({ type: "institution", kind: "bell", next: next.name, seconds, open: next.open });
-    return `The bell rings: ${next.name} starts in ${seconds} seconds${next.room ? `, in ${nameWords(next.room)}. Go there now` : ""}.`;
+    return `The bell rings: ${next.name} starts in ${seconds} seconds${next.room ? `, in ${nameWords(next.room)}` : ""}.`;
   }
 
   /** The Timetable line of an observation: the period now, where, and what comes next. endsAt and now in ms. */
@@ -218,7 +222,7 @@ export class InstitutionRules {
     if (!p) return undefined;
     const where = (q: Period) => `${q.name}${q.room ? ` in ${nameWords(q.room)}` : ""}`;
     const left = Math.max(0, Math.round((endsAt - now) / 1000));
-    if (this.next) return `the bell has rung: ${where(this.next)} starts in ${left} s${this.next.room ? `; go to ${this.next.room} now` : ""}`;
+    if (this.next) return `the bell has rung: ${where(this.next)} starts in ${left} s`;
     return `now ${where(p)}, ${left} s left${next ? `; next: ${where(next)}` : ""}`;
   }
 

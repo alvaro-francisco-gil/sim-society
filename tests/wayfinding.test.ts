@@ -28,7 +28,7 @@ describe("the passing bell", () => {
     const r = inst(), [cls, lunch, free] = r.inst.timetable;
     r.startPeriod(cls);
     expect(r.zoneRefusal({ x: 25, z: 5 })?.message).toMatch(/^b is closed now/);
-    expect(r.bell(lunch, 20)).toBe("The bell rings: lunch starts in 20 seconds, in the canteen. Go there now.");
+    expect(r.bell(lunch, 20)).toBe("The bell rings: lunch starts in 20 seconds, in the canteen.");
     expect(r.zoneRefusal({ x: 25, z: 5 })).toBeUndefined();
     expect(r.zoneRefusal({ x: 5, z: 5 })).toBeUndefined();
     r.startPeriod(lunch);
@@ -37,12 +37,12 @@ describe("the passing bell", () => {
     expect(r.zoneRefusal({ x: 5, z: 5 })).toBeUndefined();
   });
 
-  it("gives agents a Timetable line: now, where, what comes next; once the bell rings, where to go", () => {
+  it("gives agents a Timetable line: now, where, what comes next; once the bell rings, what starts where", () => {
     const r = inst(), [cls, lunch] = r.inst.timetable;
     r.startPeriod(cls);
     expect(r.scheduleLine(0, 42_000, lunch)).toBe("now class in classroom 1, 42 s left; next: lunch in the canteen");
     r.bell(lunch, 20);
-    expect(r.scheduleLine(0, 18_000, lunch)).toBe("the bell has rung: lunch in the canteen starts in 18 s; go to canteen now");
+    expect(r.scheduleLine(0, 18_000, lunch)).toBe("the bell has rung: lunch in the canteen starts in 18 s");
   });
 
   it("rings for every period but the day's last, and not at all without passing", () => {
@@ -117,6 +117,13 @@ describe("the presentation day's words", () => {
       { name: "free", seconds: 9 }, { name: "class-2", seconds: 9, room: "classroom-1" },
     ] }).timetable)).toEqual([{ room: "classroom-1", periods: ["class", "class-2"] }, { room: "canteen", periods: ["lunch"] }]);
   });
+
+  it("then shows the rooms a period offers to choose from, with what each offers, unless a period is held there", () => {
+    expect(tourStops(Institution.parse({ timetable: [
+      { name: "class", seconds: 9, room: "classroom-1" },
+      { name: "free", seconds: 9, places: { library: "a shelf of recipes", "classroom-1": "the board" } },
+    ] }).timetable)).toEqual([{ room: "classroom-1", periods: ["class"] }, { room: "library", periods: [], offers: "a shelf of recipes, for free" }]);
+  });
 });
 
 describe("a campus day in the text twin, with the bell, the presentation day and travel", () => {
@@ -164,7 +171,7 @@ describe("a campus day in the text twin, with the bell, the presentation day and
     expect(assembly.t - bell.t).toBeLessThanOrEqual(10_500);
     const seen = events.filter((e) => e.type === "observation" && e.agent === "Ana" && e.t > bell.t && e.t < assembly.t);
     expect(seen.length).toBeGreaterThan(0);
-    expect((seen[0].observation as { schedule: string }).schedule).toMatch(/^the bell has rung: assembly in the hall starts in \d+ s; go to hall now$/);
+    expect((seen[0].observation as { schedule: string }).schedule).toMatch(/^the bell has rung: assembly in the hall starts in \d+ s$/);
   });
 
   it("with travel by teleport, moves a body into the room at once", async () => {

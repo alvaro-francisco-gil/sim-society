@@ -4,8 +4,9 @@
  * scenario's order) are dealt into teams, one per room. A team's first quest is dealt as the project's period first
  * starts: each member one piece in turn (items, or the recipe), so no member can finish alone. The holder of the
  * maker's piece makes the quest's item from what the others bring, in the quest's steps (crafts and smelts:
- * src/world/recipes.ts). A quest marked `ask` has no recipe in any piece: only the teacher knows it, and a team
- * learns it when one of it whispers to someone of the `showTo` role. A team finishes a quest when one of it holds the
+ * src/world/recipes.ts). A quest marked `ask` has no recipe in any piece: only the teacher and the books on a `shelf`
+ * know it. A team learns it when someone of the `showTo` role tells a member, a say or whisper the member hears that
+ * names the item's ingredients (tellsRecipe), or when a member reads it on the shelf (study). A team finishes a quest when one of it holds the
  * item near someone of that role: a `world` event `project: "done"`, which an economy's `project` rule pays every
  * member for (src/sim/economy.ts), and its next quest is dealt at once. The project's period is the teams' working
  * time each day; a quest goes on from one day to the next. Every agent sees its team, its quest, who holds what and
@@ -37,7 +38,7 @@ export const Quest = z.object({
   make: Item,
   /** What the maker makes, in order, each from what the pieces and the steps before give; the last is `make`. */
   steps: z.array(z.object({ item: Item, count: z.number().int().min(1).max(64) })).min(1),
-  /** Only the teacher knows the recipe: the team must ask him (whisper). Otherwise the maker's piece is the recipe. */
+  /** Only the teacher (and the shelf) knows the recipe: the team must be told or read it. Otherwise the maker's piece is the recipe. */
   ask: z.boolean().default(false),
   pieces: z.array(Piece).min(2),
 });
@@ -56,6 +57,8 @@ export const Project = z.object({
   showTo: z.string().default("teacher"),
   /** How near someone of that role the item must be held, in blocks. */
   showRadius: z.number().positive().default(6),
+  /** A named room with a shelf of books holding every quest's recipe: a member who studies there learns their team's. */
+  shelf: z.string().optional(),
 });
 export type Project = z.infer<typeof Project>;
 
@@ -82,6 +85,7 @@ export function projectProblems(p: Project, o: { periods: string[]; rooms: () =>
   if (!o.periods.includes(p.period)) out.push(`the project is worked on in period ${p.period}, which is not in the timetable`);
   for (const r of p.rooms) if (!o.rooms().includes(r)) out.push(`team room ${r} is not a named room of the scenario's schematic buildings`);
   if (new Set(p.rooms).size !== p.rooms.length) out.push("two teams share a room");
+  if (p.shelf && !o.rooms().includes(p.shelf)) out.push(`the shelf of recipes is in ${p.shelf}, which is not a named room of the scenario's schematic buildings`);
   for (const q of p.quests) {
     if (q.pieces.filter((x) => x.maker).length !== 1) out.push(`${q.name}: exactly one piece is the maker's`);
     out.push(...questProblems(q));
@@ -123,9 +127,21 @@ function stepWords(s: { item: string; count: number }): string {
 /** A quest's recipe, every step in order. */
 export const recipeWords = (q: Quest): string => `${q.name} (${q.make}): ${q.steps.map(stepWords).join("; then ")}.`;
 
+/** A word as it is said: its stem, with or without a plural ending. */
+const said = (word: string) => new RegExp(`\\b${word.replace(/s$/, "")}(s|es)?\\b`);
+
+/**
+ * Does this line tell how to make a quest's item? It names every ingredient of the last step (a lantern: iron nuggets
+ * and a torch), by the last word of each item ("8 iron nuggets", "a torch"), in any case, with or without underscores.
+ */
+export function tellsRecipe(q: Quest, text: string): boolean {
+  const t = text.toLowerCase().replace(/_/g, " ");
+  return Object.keys(RECIPES[q.make]?.from ?? {}).every((item) => said(item.split("_").at(-1)!).test(t));
+}
+
 /** Where a team is on the ladder: its quest (0 first; quests.length once it climbed them all), whether its first
- *  quest was dealt, and whether it learned the recipe of a quest only the teacher knows. */
-interface Climb { quest: number; dealt: boolean; learned: boolean }
+ *  quest was dealt, and how it learned the recipe of a quest only the teacher knows ("Tomas told your team the recipe"), if it did. */
+interface Climb { quest: number; dealt: boolean; learned?: string }
 
 /** The project while a run lasts: teams, each one's quest and pieces, what each holds, and the quests finished. */
 export class ProjectRules {
@@ -144,7 +160,7 @@ export class ProjectRules {
   /** The teams, from everyone in the run (people first, as they are dealt first): those of the project's role. */
   form(everyone: readonly string[]): void {
     this.teams = formTeams(everyone.filter((n) => this.roleOf(n) === this.p.role), this.p.rooms);
-    for (const t of this.teams) this.climb.set(t.name, { quest: 0, dealt: false, learned: false });
+    for (const t of this.teams) this.climb.set(t.name, { quest: 0, dealt: false });
     this.log.event({ type: "world", project: "teams", quests: this.p.quests.map((q) => q.make), teams: this.teams });
   }
 
@@ -169,19 +185,59 @@ export class ProjectRules {
     return q ? [...new Set([...q.pieces.flatMap((x) => Object.keys(x.items)), ...q.steps.map((s) => s.item)])] : [];
   }
 
+  /** What someone of the showTo role is saying, until its result says who heard it. */
+  private speaking = new Map<string, { action: "say" | "whisper"; player?: string; text: string }>();
+
   private onEvent(ev: RunEvent): void {
     if (ev.type === "institution" && ev.kind === "period" && ev.name === this.p.period)
       for (const t of this.teams) if (!this.climb.get(t.name)!.dealt) this.deal(t);
-    const a = ev.type === "action" ? (ev.action as { action?: string; player?: string } | undefined) : undefined;
-    if (a?.action === "whisper" && a.player && this.roleOf(a.player) === this.p.showTo) this.asked(String(ev.agent), a.player);
+    const who = String(ev.agent);
+    if (ev.type === "action" && this.roleOf(who) === this.p.showTo) {
+      const a = ev.action as { action?: string; player?: string; text?: string } | undefined;
+      if ((a?.action === "say" || a?.action === "whisper") && a.text) this.speaking.set(who, { action: a.action, player: a.player, text: a.text });
+      else this.speaking.delete(who);
+    }
+    if (ev.type === "result" && this.speaking.has(who)) {
+      const a = this.speaking.get(who)!;
+      this.speaking.delete(who);
+      if (!ev.ok) return;
+      // A say heard by distance names who heard it; without hearing by distance, everyone did.
+      const heard = a.action === "whisper" ? [a.player!] : Array.isArray(ev.heard) ? (ev.heard as string[]) : this.teams.flatMap((t) => t.members);
+      this.told(who, a.text, heard);
+    }
   }
 
-  /** A member whispered to the teacher: on a quest only the teacher knows, the team now knows its recipe. */
-  private asked(name: string, to: string): void {
+  /** The teacher said something these heard: a team on a quest only the teacher knows learns it if it names the ingredients. */
+  private told(teacher: string, text: string, heard: readonly string[]): void {
+    for (const t of this.teams) {
+      const c = this.climb.get(t.name)!, q = this.questOf(t), member = t.members.find((m) => heard.includes(m));
+      if (member && c.dealt && q?.ask && !c.learned && tellsRecipe(q, text)) this.learn(t, `${teacher} told your team the recipe`, { how: "told", agent: member, from: teacher });
+    }
+  }
+
+  private learn(t: Team, words: string, e: Record<string, unknown>): void {
+    const c = this.climb.get(t.name)!, q = this.questOf(t)!;
+    c.learned = words;
+    this.log.event({ type: "world", project: "learned", team: t.name, quest: c.quest + 1, make: q.make, ...e });
+  }
+
+  /**
+   * study: one reads the shelf's books, standing in its room (room: where they stand). A team member reads their team's
+   * quest, and on a quest only the teacher knows the team learns its recipe; anyone else reads what the books hold.
+   */
+  study(name: string, room: string | undefined): { ok: boolean; message: string } {
+    const shelf = this.p.shelf;
+    if (!shelf) return { ok: false, message: "there is no shelf of books here" };
+    if (room !== shelf) return { ok: false, message: `the shelf of recipe books is in the ${shelf}: go there first (go_to_room ${shelf})` };
     const t = this.teamOf(name), c = t && this.climb.get(t.name), q = t && this.questOf(t);
-    if (!t || !c?.dealt || !q?.ask || c.learned) return;
-    c.learned = true;
-    this.log.event({ type: "world", project: "asked", team: t.name, quest: c.quest + 1, make: q.make, agent: name, to });
+    if (!t || !c?.dealt || !q) {
+      this.log.event({ type: "world", project: "read", agent: name, room });
+      return { ok: true, message: `you read the shelf: one book for each quest, from ${this.p.quests[0].name} to ${this.p.quests.at(-1)!.name}, each with its recipe` };
+    }
+    const now = !!q.ask && !c.learned;
+    if (now) this.learn(t, `${name} read the recipe on the ${shelf}'s shelf`, { how: "read", agent: name, room });
+    else this.log.event({ type: "world", project: "read", team: t.name, quest: c.quest + 1, make: q.make, agent: name, room });
+    return { ok: true, message: `you read the book on ${q.name}: ${recipeWords(q)}${now ? " Your team knows it now." : ""}` };
   }
 
   /** Deals a team its quest: every item of `take` taken back from each member and the new pieces handed out. */
@@ -225,7 +281,7 @@ export class ProjectRules {
     this.finished.push({ team: t.name, quest: c.quest + 1, make: q.make, by: name, to: to.name, t: this.now() });
     this.log.event({ type: "world", project: "done", team: t.name, room: t.room, make: q.make, quest: c.quest + 1, of: this.p.quests.length, agent: name, to: to.name, members: t.members });
     c.quest++;
-    c.learned = false;
+    c.learned = undefined;
     if (c.quest < this.p.quests.length) this.deal(t, take);
     else for (const m of t.members) { this.pieces.set(m, []); this.hand(m, {}, take); this.held.set(m, {}); }
     return t;
@@ -282,7 +338,7 @@ export class ProjectRules {
       const me = m === name;
       return `${me ? "you" : m} ${me ? "hold" : "holds"} ${this.pieceWords(m)}${m === maker ? ` and ${me ? "make" : "makes"} it` : ""}`;
     });
-    const know = q.ask ? (c.learned ? [`${to} told your team the recipe: ${recipeWords(q)}`] : [`Only ${to} knows how to make it.`])
+    const know = q.ask ? (c.learned ? [`${c.learned}: ${recipeWords(q)}`] : [`Only ${to}${this.p.shelf ? ` and the books on the ${this.p.shelf}'s shelf know` : " knows"} how to make it.`])
       : name === maker ? [`You know the recipe: ${recipeWords(q)}`] : [];
     return [head, `${this.questWords(t)} (${q.make}), to show to ${to}.`, `This quest: ${pieces.join("; ")}.`, ...know, this.next(name, t, everyone)].join(" ");
   }
@@ -319,7 +375,7 @@ export class ProjectRules {
   private next(name: string, t: Team, everyone: readonly string[]): string {
     const q = this.questOf(t)!, c = this.climb.get(t.name)!, maker = this.maker(t)!, mine = this.held.get(name) ?? {};
     const teacher = this.shownTo(everyone)[0] ?? `the ${this.p.showTo}`;
-    const askFirst = q.ask && !c.learned ? `Ask ${teacher} how to make ${q.name}: whisper to ${teacher} (ask the teacher).` : undefined;
+    const askFirst = q.ask && !c.learned ? `Ask ${teacher} how to make ${q.name}: whisper to ${teacher} (ask the teacher)${this.p.shelf ? `, or read it on the ${this.p.shelf}'s shelf (study)` : ""}.` : undefined;
     if (name === maker) {
       if ((mine[q.make] ?? 0) > 0) return `You have the ${words(q.make)}: show it to ${listed(this.shownTo(everyone))}; walk up to ${teacher} (go_to_player).`;
       if (askFirst) return askFirst;
@@ -360,7 +416,7 @@ export class ProjectRules {
   /** What one is told as the project's period starts: where the team works. */
   brief(name: string): string | undefined {
     const t = this.teamOf(name);
-    return t ? `Project time: your team (${t.name}: ${listed(t.members.map((m) => (m === name ? "you" : m)))}) works in ${t.room}. Go to ${t.room} now; your Project line says your quest, who holds which piece and what to do next.` : undefined;
+    return t ? `Your team (${t.name}: ${listed(t.members.map((m) => (m === name ? "you" : m)))}) works in ${t.room}, where its crafting table is; your Project line says your quest, who holds which piece and what to do next.` : undefined;
   }
 
   /** project.json: the quests, the teams, each quest finished, each team's highest quest reached and quests done. */

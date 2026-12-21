@@ -89,8 +89,8 @@ describe("hearing by distance, in the text twin", () => {
 });
 
 describe("notes", () => {
-  it("refuse a note equal to any of the last three, after its time is spent", async () => {
-    const lines = ["one", "two", "one", "three", "four", "five", "one"];
+  it("refuse a note already in the notebook (case, spacing and full stop aside) as already written, after its time is spent", async () => {
+    const lines = ["one", "two", "One.", "three", "four", "five", "one", "six"];
     let i = 0;
     const s = Scenario.parse({
       id: "notes-test", description: "One agent writes.", world: "A room.", agents: [{ name: "Ana", description: "" }],
@@ -100,8 +100,10 @@ describe("notes", () => {
     const r = await runInText({ scenario: s, scenarioSha256: "test", backend: new ScriptedBackend("notes", () => JSON.stringify({ action: "note", text: lines[i++] ?? "x" })), label: "test", seed: 0, runsDir: dir });
     const events: RunEvent[] = readFileSync(join(r.dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
     const results = events.filter((e) => e.type === "result").map((e) => e.ok);
-    // "one" again after one other note: refused; after three others: accepted.
-    expect(results).toEqual([true, true, false, true, true, true, true]);
+    // "one" again, however long after: refused, and the result says the turn was wasted.
+    expect(results).toEqual([true, true, false, true, true, true, false, true]);
+    const wasted = events.filter((e) => e.type === "result" && e.wasted).map((e) => [e.wasted, String(e.message).slice(0, 15)]);
+    expect(wasted).toEqual([["already written", "already written"], ["already written", "already written"]]);
     const notes = events.filter((e) => e.type === "result").map((e) => e.t);
     expect(notes[2] - notes[1]).toBeGreaterThanOrEqual(2000); // the refused note still took its time
   });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { arrivals, byRoom, questLines } from "../src/sim/arrivals.js";
+import { arrivals, byRoom, hitLines, questLines, turnLines } from "../src/sim/arrivals.js";
 import type { RunEvent } from "../src/sim/log.js";
 
 const manifest = {
@@ -53,5 +53,39 @@ describe("arrivals: how far each team climbed its quests", () => {
       "team 1        on quest 3 of 3, 2 done: 1 project-1 +35 s, 2 lunch-1 +10 s",
       "team 2        on quest 1 of 3, 0 done",
       "team 3        all 3 quests done, 3 done: 1 lunch-1 +11 s, 2 lunch-1 +12 s, 3 lunch-1 +13 s"]);
+  });
+});
+
+describe("arrivals: turns that changed nothing, and hits", () => {
+  const ev = (e: Record<string, unknown>) => e as unknown as RunEvent;
+  const events = [
+    phase(0, "class-1"),
+    ev({ type: "action", agent: "Ana", action: { action: "go_to_room", room: "library" } }),
+    ev({ type: "result", agent: "Ana", ok: true, wasted: "on the way" }),
+    ev({ type: "action", agent: "Ana", action: { action: "note", text: "a" } }),
+    ev({ type: "result", agent: "Ana", ok: false, wasted: "already written" }),
+    ev({ type: "action", agent: "Bruno", action: { action: "say", text: "hi" } }),
+    ev({ type: "result", agent: "Bruno", ok: true }),
+    ev({ type: "action", agent: "POWERVARO", human: true, action: { action: "say", text: "hi" } }),
+    ev({ type: "hit", agent: "POWERVARO", victim: "Tomas", perceived: [{ name: "Tomas", how: "felt" }, { name: "Ana", how: "saw" }, { name: "Bruno", how: "saw" }] }),
+    phase(1000, "free-afternoon-1"),
+    ev({ type: "hit", agent: "POWERVARO", victim: "Tomas", perceived: [{ name: "Tomas", how: "felt" }, { name: "Carla", how: "heard" }] }),
+  ];
+
+  it("counts each agent's turns, walks into rooms and notes, and the wasted ones by why; people are left out", () => {
+    expect(turnLines(events)).toEqual([
+      "",
+      "turns         3 actions: go_to_room 1 (33%), note 1 (33%), wasted 2 (67%): 1 on the way, 1 already written",
+      "Ana           2 actions, go_to_room 1, note 1, wasted 2 (1 on the way, 1 already written)",
+      "Bruno         1 actions, go_to_room 0, note 0, wasted 0",
+    ]);
+  });
+
+  it("lists every hit with who felt, saw and heard it", () => {
+    expect(hitLines(events)).toEqual([
+      "", "hits",
+      "class-1       POWERVARO hit Tomas: felt Tomas; saw Ana, Bruno; heard -",
+      "free-afternoon-1  POWERVARO hit Tomas: felt Tomas; saw -; heard Carla",
+    ]);
   });
 });
