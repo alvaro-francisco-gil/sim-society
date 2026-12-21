@@ -82,7 +82,7 @@
     ]
   },
   "hunger": { "drain": 3, "meal": "lunch" },
-  "budget": { "seconds": 1455, "stepsPerAgent": 400 },
+  "budget": { "seconds": 1800, "stepsPerAgent": 400 },
   "mind": { "memorySteps": 8, "temperature": 0.7 },
   "actionTimeoutSeconds": 20
 }
