@@ -22,6 +22,7 @@ import { type Hand, needsFurnace } from "./project.js";
 import { type Sign, groundsCommands, kitAnswers, mergeSigns, roomTitle, signsAlong } from "./kit.js";
 import { type PlacedPatch, gatherable, groundsBoxes, groundsRecord, inBuilding, placeGrounds, refillMinecraft } from "../world/grounds.js";
 import { smokeCheck } from "./smoke.js";
+import { RECIPES } from "../world/recipes.js";
 import { tourStops } from "./presentation.js";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { diffusionBriefs, diffusionSetup, homes } from "./diffusion.js";
@@ -140,7 +141,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       // An agent's next look must see the food: wait for its client to hear of it.
       for (let i = 0; body && i < 30 && has() === had; i++) await sleep(100);
     };
-    if (grounds) await smokeBeforeRun(scenario, bodies.at(-1)!, grounds, hand, giveFood, log);
+    if (grounds) await smokeBeforeRun(scenario, bodies.at(-1)!, grounds, hand, giveFood, namedRoomsOf(buildings?.placed ?? []), log);
     const seasons = scenario.commons ? await startSeasons(scenario, center, bodies, log) : undefined;
     const phases = scenario.teach ? await teachPhases(scenario, center, bodies, log) : scenario.diffusion ? await diffusionPhases(scenario, center, bodies, log) : undefined;
     alive();
@@ -413,15 +414,23 @@ async function raiseGrounds(scenario: Scenario, center: { x: number; z: number }
 }
 
 /**
- * The smoke check (src/sim/smoke.ts) with a run's last agent, before the run starts: a run whose meal, quest pieces or
- * grounds do not work refuses to start, naming what failed. The grounds are refilled after it.
+ * The smoke check (src/sim/smoke.ts) with a run's last agent, before the run starts: a run whose meal, quest pieces,
+ * crafting or grounds do not work refuses to start, naming what failed. The item it makes is the first quest's that is
+ * crafted both in the hand and at a table, and smelts nothing (two minutes hold no furnace's wait), from the inputs its
+ * pieces hand out, in the first team room. The grounds are refilled after it.
  */
-async function smokeBeforeRun(scenario: Scenario, body: MinecraftBody, grounds: { placed: PlacedPatch[]; refill: () => unknown }, hand: Hand, giveFood: (name: string, items: Record<string, number>) => Promise<void>, log: RunLog) {
-  const piece = scenario.project?.quests[0].pieces.find((p) => p.items && Object.keys(p.items).length);
+async function smokeBeforeRun(scenario: Scenario, body: MinecraftBody, grounds: { placed: PlacedPatch[]; refill: () => unknown }, hand: Hand, giveFood: (name: string, items: Record<string, number>) => Promise<void>, rooms: ReturnType<typeof namedRoomsOf>, log: RunLog) {
+  const project = scenario.project, piece = project?.quests[0].pieces.find((p) => p.items && Object.keys(p.items).length);
+  const at = (s: { item: string }) => RECIPES[s.item]?.at;
+  const quest = project?.quests.find((q) => q.steps.some((s) => at(s) === "hand") && q.steps.some((s) => at(s) === "crafting_table") && !q.steps.some((s) => at(s) === "furnace"));
+  const room = project?.rooms[0], entry = room ? rooms.get(room)?.room.entry : undefined;
+  const items: Record<string, number> = {};
+  for (const p of quest?.pieces ?? []) for (const [i, n] of Object.entries(p.items ?? {})) items[i] = (items[i] ?? 0) + n;
   const failed = await smokeCheck({
     body, patches: grounds.placed, rcon, log, timeoutMs: scenario.actionTimeoutSeconds * 1000,
     ...(scenario.hunger ? { meal: { give: giveFood, dish: scenario.hunger.dish } } : {}),
     ...(piece?.items ? { piece: { hand, items: piece.items } } : {}),
+    ...(quest && room && entry ? { make: { room, at: entry, steps: quest.steps, items } } : {}),
   });
   log.event({ type: "setup", command: "smoke refill", output: JSON.stringify(grounds.refill()) });
   if (failed.length) throw new Error(`the smoke check failed, so the run does not start: ${failed.join("; ")}`);

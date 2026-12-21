@@ -17,7 +17,12 @@ in), the refill asks whether a player is in a cell before setting it (a failed s
 nothing over RCON, as a player in the way does), and a smoke check before every Minecraft run with grounds (23 s: a
 meal, a quest piece, a walk to each patch and one block from each). Its first runs caught two bugs in `collect`:
 "cobblestone" broke nothing (the block is stone) and buried stone was the nearest target; both fixed, and a block broken in the grounds
-now goes straight into the hand (Grounds.java), its drop no longer left lying. Next: the iteration below, starting with a Qwen campus-life run in Minecraft.
+now goes straight into the hand (Grounds.java), its drop no longer left lying. Qwen run 20261221-170102: every team
+stalled on quest 2 holding planks and sticks by its table, as Mineflayer's craft clicked ahead of Paper's answers (at a
+table it made nothing; in the hand it left the body's inventory out of step). Bodies now craft one settled click at a
+time, every quest of campus-life was made live from its pieces' inputs, and the smoke check makes quest 2's wooden
+pickaxe in a team room before a run starts (docs/institutions.md, "Crafting in Minecraft"). Next: the iteration below,
+starting with a Qwen campus-life run in Minecraft.
 
 While playing he could not break a block: students' actions have no `collect`/`place`, so people are put in adventure
 mode (`PeopleRules.applyMode`) and agents cannot gather either. He chose gathering outside the buildings only. And study
