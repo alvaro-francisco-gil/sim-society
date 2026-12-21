@@ -35,10 +35,12 @@ describe("a hit by a person", () => {
     guest = mineflayer.createBot({ username: "Guest", host: "127.0.0.1", port: 25565, version: "1.21.1", auth: "offline" });
     await new Promise<void>((r) => guest.once("spawn", () => r()));
     guest.once("forcedMove", () => { setTimeout(() => {
-      // Everyone where the test wants them, facing where it wants, then one hit.
+      // Everyone where the test wants them, then one hit. A body keeps facing where its client says (a tp's facing is
+      // undone at its next tick), and a body that has not turned faces south (+z): Bruno north of Ana faces her,
+      // Carla south of her faces away.
       rcon("execute at HitAna run tp Guest ~1.5 ~ ~ facing entity HitAna feet");
-      rcon("execute at HitAna run tp HitBruno ~ ~ ~6 facing entity HitAna feet");
-      rcon("execute at HitAna run tp HitCarla ~ ~ ~-5 facing ~ ~ ~-30");
+      rcon("execute at HitAna run tp HitBruno ~ ~ ~-6");
+      rcon("execute at HitAna run tp HitCarla ~ ~ ~5");
       rcon("execute at HitAna run tp HitDiego ~ ~ ~40");
       setTimeout(() => { const ana = guest.players.HitAna?.entity; if (ana) guest.attack(ana); }, 2000);
     }, 5000); });
