@@ -4,7 +4,6 @@ import { justNowLines, renderObservation, type Observation } from "../src/agent/
 import { PeopleMemory, PeopleConfig, whenWords } from "../src/agent/people-memory.js";
 import { ScriptedBackend } from "../src/llm/scripted.js";
 import { restates } from "../src/sim/run.js";
-import { Scenario } from "../src/sim/scenario.js";
 import { readFileSync } from "node:fs";
 
 const obs = (o: Partial<Observation> = {}): Observation => ({
@@ -70,7 +69,8 @@ describe("temperaments", () => {
   it("are in the system prompt, and differ across campus-life's nine", () => {
     const mind = new LlmMind(new ScriptedBackend("t", () => "{}"), { persona: { name: "Hugo", description: "A student.", temperament: "Proud." }, world: "A campus.", memorySteps: 8, temperature: 0.7 });
     expect(mind.systemPrompt()).toContain("Your temperament: Proud.");
-    const s = Scenario.parse(JSON.parse(readFileSync("scenarios/campus-life.json", "utf8")));
+    // Read as written: parsing the scenario needs the campus schematic, which CI has not.
+    const s = JSON.parse(readFileSync("scenarios/campus-life.json", "utf8")) as { agents: { temperament?: string }[]; mind: { people?: object } };
     const t = s.agents.map((a) => a.temperament);
     expect(t.every(Boolean)).toBe(true);
     expect(new Set(t).size).toBe(s.agents.length);
