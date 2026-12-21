@@ -42,9 +42,18 @@ function once(c: Client, command: string): { output?: string; error?: string; ti
   return receiveMessageOnPort(c.port)?.message ?? { error: "no reply" };
 }
 
+/** Vanilla commands the kit registers a command of the same name for (its plugin.yml): over RCON the kit's would
+ *  answer instead ("/give is for the people in a run"), so the engine always means Minecraft's own. */
+export const SHADOWED = ["give"] as const;
+const shadowed = new RegExp(`(^|\\brun )(${SHADOWED.join("|")}) `, "g");
+
+/** A command as the engine means it: a shadowed vanilla command, alone or after `execute ... run`, named as Minecraft's. */
+export const vanilla = (command: string): string => command.replace(shadowed, "$1minecraft:$2 ");
+
 /** Runs a server command over the container's RCON connection, reconnecting once if it dropped (a restart);
  *  never after a timeout, when the command may have run. */
-export function rconCommand(container: string, rconPort: number, command: string): string {
+export function rconCommand(container: string, rconPort: number, raw: string): string {
+  const command = vanilla(raw);
   for (let attempt = 0; ; attempt++) {
     let c = clients.get(container);
     if (!c) clients.set(container, (c = open(container, rconPort)));
