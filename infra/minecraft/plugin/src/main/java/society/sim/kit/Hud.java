@@ -364,11 +364,12 @@ final class Hud implements Listener {
       if (pd != null && s.name().equals(pd.name())) now = rows.size();
       rows.add(new String[] {Menus.words(s.name()), roomWords(s.room(), teamRoom)});
     }
+    int col = roomColumn(rows);
     for (int i = 0; i < rows.size() && out.size() < Panel.LINES - 2; i++) {
       boolean cur = i == now, past = now >= 0 && i < now;
       NamedTextColor c = cur ? NamedTextColor.YELLOW : past ? NamedTextColor.DARK_GRAY : NamedTextColor.WHITE;
       out.add(Panel.line(new Panel.Seg(0, cur ? ">" : "", NamedTextColor.YELLOW), new Panel.Seg(8, rows.get(i)[0], c),
-        new Panel.Seg(62, rows.get(i)[1], cur ? NamedTextColor.AQUA : past ? NamedTextColor.DARK_GRAY : NamedTextColor.GRAY)));
+        new Panel.Seg(col, rows.get(i)[1], cur ? NamedTextColor.AQUA : past ? NamedTextColor.DARK_GRAY : NamedTextColor.GRAY)));
     }
     long left = secondsLeft();
     String next;
@@ -388,9 +389,16 @@ final class Hud implements Listener {
     return out;
   }
 
-  /** Where a period is held, in the panel's words: "@team" is the person's team room (a team project). */
-  private static String roomWords(String room, String teamRoom) {
-    if (room == null) return "anywhere";
+  /** Where the room column starts: past the longest period name, so "Free afternoon" never runs into its room. */
+  static int roomColumn(List<String[]> rows) {
+    int w = 0;
+    for (String[] r : rows) w = Math.max(w, Panel.width(r[0]));
+    return Math.max(62, 8 + w + 6);
+  }
+
+  /** Where a period is held, in the panel's words, or nothing when it has no one room; "@team" is the team room. */
+  static String roomWords(String room, String teamRoom) {
+    if (room == null) return "";
     if (room.equals("@team")) return teamRoom == null ? "your team's room" : Menus.words(teamRoom);
     return Menus.words(room);
   }
