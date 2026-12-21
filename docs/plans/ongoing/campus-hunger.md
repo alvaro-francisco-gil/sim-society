@@ -2,7 +2,7 @@
 
 **Priority:** high (Álvaro, 2026-12-21)
 **Gate:** none
-**Next:** step 7, eating as Minecraft eats (Álvaro, 2026-12-21)
+**Next:** none: every step is built (step 7 in PR #78); retire once Álvaro has eaten a lunch tray himself
 
 **Goal.** Students eat at lunch because they get hungry, and being hungry costs them something. Álvaro,
 2026-12-21: "make lunch matter, add hunger so they eat". In his run that day (Qwen, a test), only 16 of 27 lunch
@@ -56,4 +56,21 @@ Agents understand the meal; day 1 they are only peckish, so the pull is from day
    eat the same way (Mineflayer's consume on the held item) through the existing `eat` action, which now needs food
    in the inventory. Food not eaten stays in the inventory for later. Check: unit tests, the kit e2e (a test bot
    buys a snack, holds it, eats it, the bar rises), and a Qwen day: meals eaten against meals taken.
+
+## Check (step 7), 2026-12-21
+
+Built in PR #78, with Álvaro's word of that morning: walking into the canteen at lunch hands the tray (two steaks),
+nothing to click or type. Kit e2e `tests/hunger.e2e.test.ts` passes: a bought apple lands in the inventory, eating it
+takes the bar 7 → 11, 8 s on the peaceful server leave it at 11, the lunch drain takes it to 8, the walk into the
+canteen hands 2 steaks, one eaten takes it to 16. Qwen run 20261221-111545 (agents only, campus-life with the quest
+ladder of PR #79, presentation day and three days):
+
+| | baseline 20261220-233746 | run B 20261221-093145 (meal by action) | after, 20261221-111545 (tray on walking in) |
+|---|---|---|---|
+| canteen arrivals | 16/27 | 18/27 | 22/27 (7, 7, 8) |
+| meals | none to take | 15 taken | 22 trays handed, 42 of their 44 steaks eaten |
+| minutes hungry per agent | - | 0.6 to 6 | 0 for four, 1 for two, 4 to 7 for three, 12.4 for Elena (one lunch in three) |
+
+Agents eat the tray: `eat cooked_beef` worked 42 times; 5 were refused ("you have no cooked_beef", asked outside the
+canteen before any tray) and once `eat bread`. No hunger error in the log. Nobody bought the snack.
 
