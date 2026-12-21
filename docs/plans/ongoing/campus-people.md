@@ -26,6 +26,11 @@ could not tell where his chat line was going (he typed Minecraft's `/teammsg`, t
    lets it go, jokes…), varied across the eight, and the teacher his own; it shapes more than hits.
 7. **Fewer wasted notes.** A note that restates the Project line or the timetable is refused with "your Project line
    is shown every turn"; the largest waste left (167 of 236 wasted turns in 20261221-121946).
-8. **The check (tests only):** unit tests; a Qwen Minecraft run with a scripted person who hits two students and the
+8. **Only the slash commands that matter.** Typing `/` showed him every vanilla and Paper command a player may run.
+   For people in a run, the plugin trims the list the client gets (PlayerCommandSendEvent) to the campus's own: every
+   menu action as a slash command with Tab completion of names and rooms (`/pay`, `/shop`, `/give`, `/study`,
+   `/project`, `/goto`, `/role`, `/money`, `/eat`), and `/chat`, `/msg`, `/tm`, `/all`, `/hud`, `/help`; the `!` forms
+   keep working. Anything hidden that he types is refused as unknown. Agents and the console are untouched.
+9. **The check (tests only):** unit tests; a Qwen Minecraft run with a scripted person who hits two students and the
    teacher, in sight of others and out of it. Report: what each victim and witness said, noted or did within a minute,
    whether anyone mentioned it later (memory), whether temperaments differ, wasted turns against 20261221-121946.
