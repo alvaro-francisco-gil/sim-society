@@ -53,7 +53,7 @@ must bring you their pieces). Your profile shows `Quest 2 of 7: a wooden pickaxe
 the recipe once your team knows it. To make an item yourself, open the crafting table (right-click) and lay the
 recipe out as Minecraft does; to smelt, open the furnace, put the raw iron on top and the coal below. **The passing bell** rings 25 s before each period ends: you hear a bell, a title
 says what is next and where, so you can walk there in time if you want to. Then night
-falls and everyone is moved into their dorm. You join as a student, with dorm 5 as your home. About 26
+falls and everyone is moved into their dorm. You join as a student, with dorm 5 as your home. About 28
 minutes in all, building included.
 
 Step by step, from a terminal (each command is one line; press Enter after it):
