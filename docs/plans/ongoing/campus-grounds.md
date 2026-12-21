@@ -8,7 +8,10 @@ Step 6 so far, text only: Qwen run 20261221-125750 (before the refill) reached 3
 had 494 collects refused for nothing near; Qwen run 20261221-135057 (with it) reached 2, 3 and 6 quests, gathered 120
 blocks (none on a building), refilled 32 and 45 blocks on nights 1 and 2, finished 7 of 11 quests with a gathered piece,
 and had 174 refused (11% of turns wasted, against 23%). The wood (32 logs) is still cut bare within each day, and 58 of
-73 shelf reads taught nothing. To do: the Qwen Minecraft run.
+73 shelf reads taught nothing. Qwen Minecraft run 20261221-151250 (after #93, every engine `give` had been refused by the kit's /give since #88):
+everyone ate (27 items), each team finished quest 1 and stalled on quest 2, but agents gathered 3 blocks in three days:
+the wood stands in a dip (ground y 55, the campus floor 63) and walks there run out of time 15 to 70 blocks short; the
+refill logs 164 cells "under someone" at night, when everyone is in a dorm. Steps 7–9 follow (Álvaro, 2026-12-21, "go").
 
 While playing he could not break a block: students' actions have no `collect`/`place`, so people are put in adventure
 mode (`PeopleRules.applyMode`) and agents cannot gather either. He chose gathering outside the buildings only. And study
@@ -43,3 +46,16 @@ already knows, so most of the 31 reads in run 20261221-114811 were wasted turns.
 6. **The check (tests only):** unit tests; a scripted text run; a Qwen Minecraft run. Report: blocks gathered by agents
    and where (none inside a building), quests finished with a gathered piece, shelf reads that taught something vs
    nothing, field-guide reads followed by a walk to that material, quests per team against run 20261221-114811.
+7. **Grounds within reach.** Each patch stands on a levelled pad at the campus floor's height, beside the main
+   building, with a short path from a door, so an agent's walk and a person's are short and flat (no dips, water or
+   cliffs on the way); the wood holds 64 logs, refilled each night as now. Placed and undone like the campus build.
+8. **An honest refill count.** `onPlayer` counts only cells a player actually stands in; a test pins it.
+9. **A smoke check before a long run.** A two-minute check in Minecraft that a bot is handed a meal and a quest piece
+   and walks to each patch and collects one block; `pnpm sim run` of campus-life refuses to start (or a `pnpm smoke`
+   that the run calls first) when it fails, naming what failed.
+
+Then the iteration (Álvaro, 2026-12-21: "keep iterating this experiment until we understand how to make the best use
+of the model tokens and also we make it easier for humans ... go to a richer world"): Qwen Minecraft runs, each read
+with `pnpm sim arrivals` for tokens per useful action, wasted turns, quests and meals; each lesson becomes a step here or
+in campus-people. Tests only: no experiment record.
+
