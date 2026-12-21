@@ -16,7 +16,8 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { FUEL, inputsFor, RECIPES } from "../world/recipes.js";
+import { FUEL, gridWords, inputsFor, RECIPES } from "../world/recipes.js";
+import { type PlacedPatch, fieldGuide, gatherWords } from "../world/grounds.js";
 import type { RunEvent, RunLog } from "./log.js";
 
 const Item = z.string().regex(/^[a-z_]+$/, "a Minecraft item id, e.g. stone_pickaxe");
@@ -57,7 +58,8 @@ export const Project = z.object({
   showTo: z.string().default("teacher"),
   /** How near someone of that role the item must be held, in blocks. */
   showRadius: z.number().positive().default(6),
-  /** A named room with a shelf of books holding every quest's recipe: a member who studies there learns their team's. */
+  /** A named room with a shelf of books: every quest's recipe and, with grounds, a field guide to where each material is. A member
+   *  who studies there reads their team's quest and the next one, and the guide. */
   shelf: z.string().optional(),
 });
 export type Project = z.infer<typeof Project>;
@@ -108,8 +110,10 @@ export function formTeams(members: readonly string[], rooms: readonly string[]):
 /** Which member holds piece k of quest q (0 first): each quest every piece moves on to the next member. */
 export const holderOf = (k: number, q: number, members: readonly string[]): string => members[(k + q) % members.length];
 
-/** Hands items to a body or a person: `give` added, every item of `take` taken away first. */
-export type Hand = (name: string, give: Record<string, number>, take: readonly string[]) => void;
+/** Hands items to a body or a person: `give` added, `take` taken away first (as many as held, at most the number; Infinity: all). */
+export type Hand = (name: string, give: Record<string, number>, take: Record<string, number>) => void;
+/** Every one of these items. */
+const all = (items: readonly string[]): Record<string, number> => Object.fromEntries(items.map((i) => [i, Infinity]));
 
 const words = (item: string) => item.replace(/_/g, " ");
 const count = (n: number, item: string) => `${n} ${item}`;
@@ -139,9 +143,28 @@ export function tellsRecipe(q: Quest, text: string): boolean {
   return Object.keys(RECIPES[q.make]?.from ?? {}).every((item) => said(item.split("_").at(-1)!).test(t));
 }
 
+/**
+ * How many of each step's item a maker holding `mine` still makes (times, by step), and every item that takes, worked
+ * back from the quest's item (what is held counts; a furnace's fuel too).
+ */
+function demandOf(q: Quest, mine: Record<string, number>): { times: number[]; demand: Record<string, number> } {
+  const demand: Record<string, number> = { [q.make]: 1 }, times: number[] = [];
+  for (let i = q.steps.length - 1; i >= 0; i--) {
+    const r = RECIPES[q.steps[i].item];
+    times[i] = Math.ceil(Math.max(0, (demand[q.steps[i].item] ?? 0) - (mine[q.steps[i].item] ?? 0)) / r.makes);
+    for (const [item, n] of Object.entries(r.from)) demand[item] = (demand[item] ?? 0) + times[i] * n;
+    if (r.at === "furnace" && times[i]) demand[FUEL.item] = (demand[FUEL.item] ?? 0) + Math.ceil(times[i] / FUEL.smelts);
+  }
+  return { times, demand };
+}
+
 /** Where a team is on the ladder: its quest (0 first; quests.length once it climbed them all), whether its first
  *  quest was dealt, and how it learned the recipe of a quest only the teacher knows ("Tomas told your team the recipe"), if it did. */
-interface Climb { quest: number; dealt: boolean; learned?: string }
+interface Climb { quest: number; dealt: boolean; learned?: string;
+  /** The quests whose recipe a member read on the shelf (0 first), and who read each: one read ahead is known when it is dealt. */
+  read: Map<number, string>;
+  /** The quest and the period it was last started over in: once per quest each period. */
+  restarted?: string }
 
 /** The project while a run lasts: teams, each one's quest and pieces, what each holds, and the quests finished. */
 export class ProjectRules {
@@ -160,7 +183,7 @@ export class ProjectRules {
   /** The teams, from everyone in the run (people first, as they are dealt first): those of the project's role. */
   form(everyone: readonly string[]): void {
     this.teams = formTeams(everyone.filter((n) => this.roleOf(n) === this.p.role), this.p.rooms);
-    for (const t of this.teams) this.climb.set(t.name, { quest: 0, dealt: false });
+    for (const t of this.teams) this.climb.set(t.name, { quest: 0, dealt: false, read: new Map() });
     this.log.event({ type: "world", project: "teams", quests: this.p.quests.map((q) => q.make), teams: this.teams });
   }
 
@@ -185,10 +208,18 @@ export class ProjectRules {
     return q ? [...new Set([...q.pieces.flatMap((x) => Object.keys(x.items)), ...q.steps.map((s) => s.item)])] : [];
   }
 
+  /** The grounds' patches, where a missing piece is gathered and which the shelf's field guide describes (src/world/grounds.ts). */
+  grounds: PlacedPatch[] = [];
+  /** Who read the field guide: they see it in their Project line from then on. */
+  private guided = new Set<string>();
+  /** How many periods have started: a quest is started over once each. */
+  private periodNo = 0;
+
   /** What someone of the showTo role is saying, until its result says who heard it. */
   private speaking = new Map<string, { action: "say" | "whisper"; player?: string; text: string }>();
 
   private onEvent(ev: RunEvent): void {
+    if (ev.type === "institution" && ev.kind === "period") this.periodNo++;
     if (ev.type === "institution" && ev.kind === "period" && ev.name === this.p.period)
       for (const t of this.teams) if (!this.climb.get(t.name)!.dealt) this.deal(t);
     const who = String(ev.agent);
@@ -222,28 +253,76 @@ export class ProjectRules {
   }
 
   /**
-   * study: one reads the shelf's books, standing in its room (room: where they stand). A team member reads their team's
-   * quest, and on a quest only the teacher knows the team learns its recipe; anyone else reads what the books hold.
+   * study: one reads the shelf's books, standing in its room (room: where they stand). A team member reads the recipe of
+   * their team's quest and of the next one (reading ahead: a quest only the teacher knows is then known as it is dealt),
+   * and the field guide to the grounds; on a quest only the teacher knows the team learns its recipe. A read that
+   * teaches nothing new (the team read both recipes and the reader the guide) is a wasted turn. Anyone else reads the guide.
    */
-  study(name: string, room: string | undefined): { ok: boolean; message: string } {
+  study(name: string, room: string | undefined): { ok: boolean; message: string; wasted?: "nothing new" } {
     const shelf = this.p.shelf;
     if (!shelf) return { ok: false, message: "there is no shelf of books here" };
-    if (room !== shelf) return { ok: false, message: `the shelf of recipe books is in the ${shelf}: go there first (go_to_room ${shelf})` };
+    if (room !== shelf) return { ok: false, message: `the shelf of books is in the ${shelf}: go there first (go_to_room ${shelf})` };
     const t = this.teamOf(name), c = t && this.climb.get(t.name), q = t && this.questOf(t);
+    const guide = this.grounds.length ? `The field guide: ${fieldGuide(this.grounds)}.` : undefined;
+    const newGuide = !!guide && !this.guided.has(name);
+    if (guide) this.guided.add(name);
+    const books = `one book for each quest, from ${this.p.quests[0].name} to ${this.p.quests.at(-1)!.name}`;
     if (!t || !c?.dealt || !q) {
-      this.log.event({ type: "world", project: "read", agent: name, room });
-      return { ok: true, message: `you read the shelf: one book for each quest, from ${this.p.quests[0].name} to ${this.p.quests.at(-1)!.name}, each with its recipe` };
+      this.log.event({ type: "world", project: "read", agent: name, room, taught: newGuide ? ["guide"] : [] });
+      if (guide && !newGuide) return { ok: true, wasted: "nothing new", message: "nothing new in the books for you: you read the field guide already" };
+      return { ok: true, message: `you read the shelf: ${books}, each with its recipe.${guide ? ` ${guide}` : ""}` };
     }
+    const ks = [c.quest, c.quest + 1].filter((k) => k < this.p.quests.length);
+    const fresh = ks.filter((k) => !c.read.has(k));
+    for (const k of fresh) c.read.set(k, name);
     const now = !!q.ask && !c.learned;
     if (now) this.learn(t, `${name} read the recipe on the ${shelf}'s shelf`, { how: "read", agent: name, room });
-    else this.log.event({ type: "world", project: "read", team: t.name, quest: c.quest + 1, make: q.make, agent: name, room });
-    return { ok: true, message: `you read the book on ${q.name}: ${recipeWords(q)}${now ? " Your team knows it now." : ""}` };
+    const taught = [...fresh.map((k) => `recipe ${k + 1}`), ...(newGuide ? ["guide"] : [])];
+    this.log.event({ type: "world", project: "read", team: t.name, quest: c.quest + 1, make: q.make, agent: name, room, taught });
+    if (!taught.length && !now)
+      return { ok: true, wasted: "nothing new", message: `nothing new in the books for your team: it has read the recipes of ${ks.map((k) => this.p.quests[k].name).join(" and ")}${guide ? ", and you the field guide" : ""}; your Project line keeps them` };
+    const next = ks[1] !== undefined ? ` Reading ahead, the next quest: ${recipeWords(this.p.quests[ks[1]])}` : "";
+    return { ok: true, message: `you read the book on ${q.name}: ${recipeWords(q)}${now ? " Your team knows it now." : ""}${next}${guide ? ` ${guide}` : ""}` };
   }
 
-  /** Deals a team its quest: every item of `take` taken back from each member and the new pieces handed out. */
-  private deal(t: Team, take: readonly string[] = []): void {
+  /**
+   * Starts a team's quest over (restart_quest, or a person's "Start this quest over"): what its members made from the
+   * quest's pieces is taken back, with the pieces' own items up to what was dealt (a member's gathered surplus stays),
+   * and the pieces are handed out again as at the deal. Once per quest each period, so it is no loop.
+   */
+  restart(name: string): { ok: boolean; message: string } {
+    const t = this.teamOf(name), c = t && this.climb.get(t.name), q = t && this.questOf(t);
+    if (!t || !c) return { ok: false, message: "you are in no team" };
+    if (!c.dealt) return { ok: false, message: `your team's first quest is handed out when ${this.p.period} starts` };
+    if (!q) return { ok: false, message: `your team has done all ${this.p.quests.length} quests` };
+    const key = `${c.quest}:${this.periodNo}`;
+    if (c.restarted === key) return { ok: false, message: `your team already started quest ${c.quest + 1} over this period; it can again next period` };
+    c.restarted = key;
+    const quota: Record<string, number> = {};
+    for (const x of q.pieces) for (const [i, n] of Object.entries(x.items)) quota[i] = (quota[i] ?? 0) + n;
+    const made = new Set(q.steps.map((st) => st.item));
+    const take: Record<string, Record<string, number>> = {};
+    for (const m of t.members) {
+      const mine = this.held.get(m) ?? {};
+      take[m] = {};
+      for (const item of this.questItems(t)) {
+        const n = quota[item] !== undefined && !made.has(item) ? Math.min(mine[item] ?? 0, quota[item]) : Infinity;
+        if (quota[item] !== undefined && !made.has(item)) quota[item] -= n;
+        if (n > 0) take[m][item] = n;
+      }
+    }
+    this.log.event({ type: "world", project: "restart", team: t.name, quest: c.quest + 1, make: q.make, agent: name,
+      taken: Object.fromEntries(Object.entries(take).map(([m, x]) => [m, Object.fromEntries(Object.entries(x).map(([i, n]) => [i, Number.isFinite(n) ? n : "all"]))])) });
+    this.deal(t, (m) => take[m] ?? {});
+    return { ok: true, message: `you started quest ${c.quest + 1}, ${q.name}, over: what your team made from its pieces was taken back and the pieces handed out again, as at the start` };
+  }
+
+  /** Deals a team its quest: `take` taken back from each member and the new pieces handed out. A quest a member read ahead is known. */
+  private deal(t: Team, take: (member: string) => Record<string, number> = () => ({})): void {
     const c = this.climb.get(t.name)!, q = this.p.quests[c.quest];
     c.dealt = true;
+    const ahead = c.read.get(c.quest);
+    if (q.ask && !c.learned && ahead) this.learn(t, `${ahead} read it ahead on the ${this.p.shelf}'s shelf`, { how: "read ahead", agent: ahead });
     const holds: Record<string, string[]> = {};
     for (const m of t.members) this.pieces.set(m, []);
     q.pieces.forEach((_, k) => this.pieces.get(holderOf(k, c.quest, t.members))!.push(k));
@@ -251,8 +330,11 @@ export class ProjectRules {
       const mine = this.pieces.get(m)!.map((k) => q.pieces[k]);
       const give: Record<string, number> = {};
       for (const x of mine) for (const [item, n] of Object.entries(x.items)) give[item] = (give[item] ?? 0) + n;
-      this.hand(m, give, take);
-      this.held.set(m, { ...give });
+      this.hand(m, give, take(m));
+      const left = { ...(this.held.get(m) ?? {}) };
+      for (const [i, n] of Object.entries(take(m))) left[i] = Math.max(0, (left[i] ?? 0) - n);
+      for (const [i, n] of Object.entries(give)) left[i] = (left[i] ?? 0) + n;
+      this.held.set(m, Object.fromEntries(Object.entries(left).filter(([, n]) => n > 0)));
       holds[m] = mine.map((x) => x.name);
     }
     this.log.event({ type: "world", project: "deal", quest: c.quest + 1, of: this.p.quests.length, make: q.make, team: t.name, room: t.room, holds });
@@ -277,12 +359,12 @@ export class ProjectRules {
     if (!t || !c?.dealt || !q || !(inventory[q.make] > 0)) return undefined;
     const to = nearby.find((x) => x.distance <= this.p.showRadius && this.roleOf(x.name) === this.p.showTo);
     if (!to) return undefined;
-    const take = this.questItems(t);
+    const take = all(this.questItems(t));
     this.finished.push({ team: t.name, quest: c.quest + 1, make: q.make, by: name, to: to.name, t: this.now() });
     this.log.event({ type: "world", project: "done", team: t.name, room: t.room, make: q.make, quest: c.quest + 1, of: this.p.quests.length, agent: name, to: to.name, members: t.members });
     c.quest++;
     c.learned = undefined;
-    if (c.quest < this.p.quests.length) this.deal(t, take);
+    if (c.quest < this.p.quests.length) this.deal(t, () => take);
     else for (const m of t.members) { this.pieces.set(m, []); this.hand(m, {}, take); this.held.set(m, {}); }
     return t;
   }
@@ -340,8 +422,11 @@ export class ProjectRules {
     });
     const know = q.ask ? (c.learned ? [`${c.learned}: ${recipeWords(q)}`] : [`Only ${to}${this.p.shelf ? ` and the books on the ${this.p.shelf}'s shelf know` : " knows"} how to make it.`])
       : name === maker ? [`You know the recipe: ${recipeWords(q)}`] : [];
-    return [head, `${this.questWords(t)} (${q.make}), to show to ${to}.`, `This quest: ${pieces.join("; ")}.`, ...know, this.next(name, t, everyone)].join(" ");
+    return [head, `${this.questWords(t)} (${q.make}), to show to ${to}.`, `This quest: ${pieces.join("; ")}.`, ...know, this.next(name, t, everyone), ...this.guideLine(name)].join(" ");
   }
+
+  /** The field guide, for one who read it. */
+  private guideLine(name: string): string[] { return this.guided.has(name) ? [`From the field guide: ${fieldGuide(this.grounds)}.`] : []; }
 
   /** The pieces one was dealt of the team's quest, in words: "3 cobblestone", "the recipe". */
   private pieceWords(m: string): string {
@@ -356,12 +441,7 @@ export class ProjectRules {
    * as they can. A step done short (4 planks where 8 were wanted) is topped up instead of blocking the rest.
    */
   private nextStep(q: Quest, mine: Record<string, number>): { item: string; count: number; at: string } | undefined {
-    const demand: Record<string, number> = { [q.make]: 1 }, times: number[] = [];
-    for (let i = q.steps.length - 1; i >= 0; i--) {
-      const r = RECIPES[q.steps[i].item];
-      times[i] = Math.ceil(Math.max(0, (demand[q.steps[i].item] ?? 0) - (mine[q.steps[i].item] ?? 0)) / r.makes);
-      for (const [item, n] of Object.entries(r.from)) demand[item] = (demand[item] ?? 0) + times[i] * n;
-    }
+    const { times } = demandOf(q, mine);
     for (let i = q.steps.length - 1; i >= 0; i--) {
       const s = q.steps[i], r = RECIPES[s.item];
       const can = Math.min(times[i], ...Object.entries(r.from).map(([item, n]) => Math.floor((mine[item] ?? 0) / n)),
@@ -369,6 +449,40 @@ export class ProjectRules {
       if (can > 0) return { item: s.item, count: can * r.makes, at: r.at };
     }
     return undefined;
+  }
+
+  /**
+   * What the team's maker still needs to finish the quest and nobody in the team holds: a piece lost, given away or
+   * spent on a wasted craft. It can be gathered in the grounds and made (gatherWords), or the quest started over.
+   */
+  missing(t: Team): Record<string, number> {
+    const q = this.questOf(t), maker = this.maker(t);
+    if (!q || !maker) return {};
+    const mine = this.held.get(maker) ?? {}, { demand } = demandOf(q, mine), made = new Set(q.steps.map((x) => x.item));
+    const out: Record<string, number> = {};
+    for (const [item, n] of Object.entries(demand)) {
+      if (made.has(item)) continue;
+      const short = n - (mine[item] ?? 0) - this.holders(t, item).filter((h) => h.name !== maker).reduce((a, h) => a + h.n, 0);
+      if (short > 0) out[item] = short;
+    }
+    return out;
+  }
+
+  /** Where a missing item comes from, in words: "cut oak_log in the wood"; for one made from others, how, down to the grounds. */
+  sourceWords(item: string, depth = 0): string | undefined {
+    const g = gatherWords(item, this.grounds);
+    if (g || depth > 2) return g;
+    const r = RECIPES[item];
+    if (!r) return undefined;
+    const from = Object.keys(r.from).map((i) => { const w = this.sourceWords(i, depth + 1); return w ? `${i}: ${w}` : i; });
+    return `${r.at === "furnace" ? "smelt" : "craft"} it from ${listed(from)}${r.at === "furnace" ? ", coal as fuel" : ""}`;
+  }
+
+  /** The team's missing pieces in words, each with where it comes from; undefined when nothing is missing. */
+  private missingWords(t: Team): string | undefined {
+    const m = Object.entries(this.missing(t));
+    if (!m.length) return undefined;
+    return `Your team no longer holds ${listed(m.map(([i, n]) => { const w = this.sourceWords(i); return `${count(n, i)}${w ? ` (${w})` : ""}`; }))}: gather and make it${this.p.shelf && this.grounds.length ? ` (where: the field guide on the ${this.p.shelf}'s shelf)` : ""}, or start the quest over (restart_quest).`;
   }
 
   /** The next thing one member of a team on a quest is to do, as one sentence. */
@@ -387,12 +501,14 @@ export class ProjectRules {
         const from = this.holders(t, item).filter((h) => h.name !== name);
         return from.length ? [`${count(from.reduce((s, h) => s + h.n, 0), item)} from ${listed(from.map((h) => h.name))}`] : [];
       });
-      return missing.length ? `You still need ${listed(missing)}: ask for them.`
-        : `Your teammates hold nothing more of this quest: if something is still in the furnace, smelt again to take it out; else ask ${teacher}.`;
+      const lost = this.missingWords(t);
+      if (missing.length) return `You still need ${listed(missing)}: ask for them.${lost ? ` ${lost}` : ""}`;
+      return lost ?? `Your teammates hold nothing more of this quest: if something is still in the furnace, smelt again to take it out; else ask ${teacher}.`;
     }
     const bring = this.raw(q).flatMap((item) => ((mine[item] ?? 0) > 0 ? [count(mine[item], item)] : []));
     if (bring.length) return `${maker} needs your ${listed(bring)}: give it to ${maker}.`;
-    return askFirst ?? `You have handed over your pieces: help ${maker} finish.`;
+    const lost = this.missingWords(t);
+    return askFirst ?? (lost ? `${lost} Bring what you gather to ${maker}.` : `You have handed over your pieces: help ${maker} finish.`);
   }
 
   /** A person's project page (the kit's book): short lines, for the book's menu and chat. */
@@ -411,6 +527,36 @@ export class ProjectRules {
     if (!q.ask || this.climb.get(t.name)!.learned) out.push(`Recipe: ${recipeWords(q)}`);
     out.push(`Next: ${this.next(name, t, everyone)}`);
     return out;
+  }
+
+  /**
+   * The blackboard in a team's room (people see it: src/sim/people.ts): the quest, the next step and that step's crafting
+   * grid as a picture in words (gridWords), once the team knows the recipe.
+   */
+  board(t: Team, everyone: readonly string[]): string[] {
+    const c = this.climb.get(t.name)!, q = this.questOf(t), n = this.p.quests.length;
+    const head = `${t.name[0].toUpperCase()}${t.name.slice(1)}`;
+    if (!c.dealt) return [head, `Quests are handed out at ${this.p.period}`];
+    if (!q) return [head, `All ${n} quests done`];
+    const out = [`${head} · ${this.questWords(t)}`];
+    const maker = this.maker(t)!, mine = this.held.get(maker) ?? {}, teacher = this.shownTo(everyone)[0] ?? `the ${this.p.showTo}`;
+    if ((mine[q.make] ?? 0) > 0) return [...out, `${maker} has it: show it to ${teacher}`];
+    if (q.ask && !c.learned) return [...out, `Recipe: ask ${teacher}, or read it on the ${this.p.shelf ?? "shelf"}'s shelf`];
+    const step = this.nextStep(q, mine);
+    if (!step) {
+      const lost = Object.entries(this.missing(t));
+      return [...out, lost.length ? `Missing: ${listed(lost.map(([i, k]) => count(k, i)))}` : `Bring your pieces to ${maker}`, ...gridWords(q.make)];
+    }
+    return [...out, `Next: ${maker} ${RECIPES[step.item].at === "furnace" ? "smelts" : "crafts"} ${step.count} ${step.item}`, ...gridWords(step.item)];
+  }
+
+  /** The recipes one's team knows, by their id in Minecraft's recipe book: every step of a quest done, dealt with its
+   *  recipe, learned, or read on the shelf (src/sim/people.ts unlocks them in a person's own book). */
+  recipesKnown(name: string): string[] {
+    const t = this.teamOf(name), c = t && this.climb.get(t.name);
+    if (!t || !c?.dealt) return [];
+    const known = this.p.quests.filter((q, k) => k < c.quest || c.read.has(k) || (k === c.quest && (!q.ask || !!c.learned)));
+    return [...new Set(known.flatMap((q) => q.steps.map((st) => RECIPES[st.item].book ?? st.item)))];
   }
 
   /** What one is told as the project's period starts: where the team works. */

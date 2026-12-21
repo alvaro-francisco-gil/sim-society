@@ -101,7 +101,7 @@ final class Menus implements Listener {
     if (s.team != null) m.add(icon(Material.CRAFTING_TABLE, title("My project", NamedTextColor.GREEN),
       List.of(t(s.team), t("Who holds which piece, what is next;"), t("give your pieces to a teammate"))), this::project);
     if (s.team != null) m.add(icon(Material.BOOKSHELF, title("Study at the shelf", NamedTextColor.AQUA),
-      List.of(t("In the library: read how to make"), t("your team's quest item;"), t("or right-click a bookshelf or lectern"))), send("!study"));
+      List.of(t("In the library: this quest's recipe and the"), t("next one, and where each material is"), t("in the grounds; or right-click a bookshelf"))), send("!study"));
     if (s.meal) m.add(icon(Material.BREAD, title("Take a meal", NamedTextColor.GOLD),
       List.of(t("Lunch is served here, once each lunch;"), t("it fills your food bar"))), send("!eat"));
     String with = kit.talkingTo.get(p.getName());
@@ -199,6 +199,8 @@ final class Menus implements Listener {
       if (o != null) { SkullMeta sm = (SkullMeta) head.getItemMeta(); sm.setOwningPlayer(o); head.setItemMeta(sm); }
       m.add(head, send("!give " + mate));
     }
+    if (s.team != null) m.add(icon(Material.CLOCK, title("Start this quest over", NamedTextColor.RED),
+      List.of(t("What your team made from the pieces"), t("is taken back, and the pieces are"), t("handed out again. Once each period."))), send("!restart"));
     back(m);
     show(p, m);
   }

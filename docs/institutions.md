@@ -161,10 +161,18 @@ pieces); a lantern (5 steps: planks, sticks, a torch, nuggets, the lantern); an 
     each item, singular or plural ("8 iron nuggets around a torch" tells a lantern: `tellsRecipe`). Asking him
     alone teaches nothing; in class, a teacher telling the quest most teams are on teaches every team in earshot on it.
   - `read`: a member `study`s in the shelf's room (`"shelf": "library"`), 5 s of reading (`STUDY_MS`); refused
-    elsewhere, with where the shelf is. Reading the book of a quest the team already knows, or by someone in no
-    team, is a `project: "read"` event and teaches nothing new. People study with `!study`, the book's "Study at the
-    shelf", or a right-click on a bookshelf or lectern (the plugin sends `!study`; the engine says whether it is the
-    shelf's room).
+    elsewhere, with where the shelf is. People study with `!study`, the book's "Study at the shelf", or a right-click
+    on a bookshelf or lectern (the plugin sends `!study`; the engine says whether it is the shelf's room).
+  - `read ahead`: a read gives the recipe of the team's quest **and the next one** (Álvaro, 2026-12-21: "make study
+    more useful"). A next quest that only the teacher knows is known the moment it is dealt ("Ana read it ahead on
+    the library's shelf: ...").
+- **The shelf.** Besides the recipes, with `grounds` the shelf holds a **field guide**: each patch of the grounds,
+  where it lies and around which spot ("the quarry, north of the campus around x 0 z -62: stone (gives
+  cobblestone), coal_ore ..."). It is the only place that says so; others learn it by being told or by walking
+  there. Whoever read it sees it at the end of their Project line from then on. Every read is a `project: "read"`
+  event with what it `taught` (`recipe 4`, `recipe 5`, `guide`); a read that teaches nothing new (the team has
+  read both recipes and the reader the guide) answers "nothing new in the books for your team" and counts as a
+  wasted turn (`wasted: "nothing new"`, `pnpm sim arrivals`).
   The `showTo` role sees every recipe, every team's quest, and the quest most teams are on, to teach in class.
 - **The period.** As it starts each member is told where the team works ("Your team (team 1: you, Ana and Bruno)
   works in classroom-2, where its crafting table is"), and in
@@ -179,12 +187,58 @@ pieces); a lantern (5 steps: planks, sticks, a torch, nuggets, the lantern); an 
   6) of someone of the `showTo` role, at any time of the day: a `world` event `project: "done"` with the quest's
   number. An economy's `project` rule pays every member then (docs/economy.md). `project.json` in the run folder
   holds each quest finished, each team's highest quest `reached` and quests `done`; `pnpm sim arrivals` prints them.
+- **Missing pieces.** A piece the team no longer holds (lost, given away, spent on a wasted craft) is worked out
+  from what the maker still needs and what each member holds, and the Project line says so with where it comes
+  from: "Your team no longer holds 3 cobblestone (mine stone in the quarry): gather and make it (where: the field
+  guide on the library's shelf), or start the quest over (restart_quest)". An item made from others names its
+  way down to the grounds ("iron_ingot (smelt it from raw_iron: mine iron_ore in the quarry, coal as fuel)").
+- **Starting over.** `restart_quest` (people: My project > "Start this quest over", `!restart`) takes back what the
+  team made from the quest's pieces (every step's item, and the pieces' own items up to what was dealt: a
+  member's gathered surplus stays) and deals the pieces again as at the deal. Once per quest each period; a
+  `project: "restart"` event logs who and what was taken.
+- **The blackboard and the recipe book** (people only). Over each team room's crafting table floats a blackboard:
+  the quest, the next step, and that step's crafting grid as letters (`[C][C][C] / [ ][S][ ] / [ ][S][ ]`, `C =
+  cobblestone, S = stick`: `gridWords`, from src/world/recipes.ts, whose grids tests/recipes.test.ts checks against
+  minecraft-data). Each recipe the person's team knows (quests done, dealt with their recipe, learned, read) is
+  unlocked in their own Minecraft recipe book (`recipe give`), which starts empty each run, so a click lays it out.
 - **Giving.** In a scenario with a project, a Minecraft `give` hands the items over at once (the server's clear and
   give, once the giver has walked within reach) instead of tossing them: in a team room a toss went to whoever
   stood nearest, the giver too, and a maker waited for pieces that never came (scripted campus day, 2026-12-20).
 - **People** in a team see it on the kit and give their pieces from the book (docs/playing-the-features.md).
 
 The text twin crafts the item without a crafting table (docs/text-twin.md). The judge does not read the project.
+
+## Gathering in the grounds
+
+A scenario's `grounds` (src/world/grounds.ts) lays patches outside the buildings, where students gather what a
+quest is made of (Álvaro, 2026-12-21: "gather only outside the buildings"):
+
+```json
+"grounds": [
+  { "kind": "wood", "name": "the wood", "where": "east of the campus", "x": 62, "z": 0 },
+  { "kind": "quarry", "name": "the quarry", "where": "north of the campus", "x": 0, "z": -62 },
+  { "kind": "reeds", "name": "the pond", "where": "west of the campus", "x": -60, "z": 0 }
+]
+```
+
+- **Patches.** `x`, `z` are from the placement centre, as zones are; a patch on a zone is refused. A wood is 8
+  oaks of 4 logs (32); a quarry a stone mound 8 by 6 and 2 high studded with 12 iron, 6 coal and 4 redstone ore;
+  reeds a pond in a ring of sand with 30 sugar cane. In Minecraft they are raised with the campus and undone with
+  it (their undo in `buildings-undo.txt`, so `pnpm sim unbuild` and `pnpm mc:restore base` clear them too); a
+  `world` event `grounds` logs each patch and its blocks.
+- **By hand.** A grounds block breaks at the first hit and drops its item, tool or none: stone gives
+  cobblestone, iron_ore raw_iron, coal_ore coal, redstone_ore redstone (the kit plugin's Grounds.java, for every
+  player; without the plugin a run with grounds stops). A tool would itself be a quest's item, so none is handed.
+- **Never a building.** No block on a schematic building's footprint (walls, floors, furniture, roof) breaks: an
+  agent's `collect` skips them and, when every block of the kind within 32 blocks is a building's, is refused
+  with the reason; a person's break is cancelled by the plugin with an action-bar line. No block is placed while
+  the grounds are on.
+- **Who.** Gathering is an action like any: campus-life offers `collect` to students in the project and the free
+  afternoon, and people are in survival mode exactly when their role may `collect` (adventure otherwise). An
+  agent's `collect` names a block or the item it drops ("cobblestone" mines stone); each result lists the blocks
+  `gathered` and where, and `pnpm sim arrivals` sums them by block and patch, with how many stood on a building.
+- **Text twin.** The same patches, their gatherable blocks kept as cells; a collect takes the nearest within 32
+  blocks, and Around you counts those within 16.
 
 ## Hunger
 

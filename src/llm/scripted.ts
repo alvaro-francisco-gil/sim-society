@@ -19,7 +19,7 @@ export class ScriptedBackend implements LlmBackend {
  * failed; a survey question gets a middling answer. With a team project (src/sim/project.ts) it does what its
  * Project line says next: give its piece to the maker, ask the teacher, craft or smelt, show it; in a period that
  * names no room, a quest only the teacher knows is read on the shelf instead (study, walking to the shelf's room
- * first). As the teacher, it whispers back the recipe of the asker's quest. With hunger (src/sim/hunger.ts) it eats
+ * first); a piece the team no longer holds is gathered where the field guide says (read on the shelf first). As the teacher, it whispers back the recipe of the asker's quest. With hunger (src/sim/hunger.ts) it eats
  * the food its Hunger line says to eat now.
  * As a stand-in for a person (`--stand-in`, a test of how agents treat a person in a team) it never speaks, and
  * gives its piece only after a teammate has spoken to it.
@@ -51,6 +51,8 @@ export function helloPolicy(o: { standIn?: boolean } = {}): ScriptedBackend {
     }
     const study = /read it on the ([a-z-]+)'s shelf \(study\)/.exec(project ?? "")?.[1];
     if (study && !room && !o.standIn) return here === study ? '{"action":"study"}' : JSON.stringify({ action: "go_to_room", room: study });
+    const gather = gatherStep(project, last);
+    if (gather && !room && !o.standIn) return gather;
     const mates = /you are in team \d+ with (.+?); your team/.exec(project ?? "")?.[1].split(/, | and /) ?? [];
     const heard = (/^Heard:\n((?: {2}.*\n?)*)/m.exec(last)?.[1] ?? "").split("\n").map((l) => /^ {2}(\w+)/.exec(l)?.[1]);
     if (heard.some((n) => n && mates.includes(n))) spokenTo.add(me);
@@ -70,6 +72,25 @@ function teacherRecipe(line: string, asker: string): string | undefined {
     return new RegExp(` ${m[2]}\\. (.*?\\.)(?= \\d+\\. |$)`).exec(line)?.[1];
   }
   return undefined;
+}
+
+/**
+ * A piece the team no longer holds (src/sim/project.ts, missingWords), gathered: the field guide read, walk to its
+ * place in the grounds and collect it there; not read yet, read it on the shelf.
+ */
+function gatherStep(line: string | undefined, last: string): string | undefined {
+  const lost = /no longer holds (\d+) (\w+) \((?:cut|mine|pick) \w+ in (the \w+)\)/.exec(line ?? "");
+  if (!lost) return undefined;
+  const at = new RegExp(`${lost[3]}, [^;]*? around x (-?\\d+) z (-?\\d+)`).exec(line ?? "");
+  if (!at) {
+    const shelf = /the field guide on the ([a-z-]+)'s shelf/.exec(line ?? "")?.[1];
+    const here = /^Place: You are in (?:the )?([a-z]+(?: \d+)?)[,.]/m.exec(last)?.[1].replace(" ", "-");
+    return shelf ? (here === shelf ? '{"action":"study"}' : JSON.stringify({ action: "go_to_room", room: shelf })) : undefined;
+  }
+  const pos = /^Position: (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)/m.exec(last);
+  const [x, z] = [Number(at[1]), Number(at[2])];
+  if (pos && Math.hypot(Number(pos[1]) - x, Number(pos[3]) - z) > 12) return JSON.stringify({ action: "go_to", x, y: Math.round(Number(pos[2])), z });
+  return JSON.stringify({ action: "collect", block: lost[2], count: Math.min(8, Number(lost[1])) });
 }
 
 /** The next step a Project line names (src/sim/project.ts), as an action; undefined when it names none. */

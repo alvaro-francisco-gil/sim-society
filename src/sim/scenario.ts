@@ -17,6 +17,7 @@ import { Hunger, hungerProblems } from "./hunger.js";
 import { Lives, livesProblems } from "./lives.js";
 import { StreamConfig } from "../agent/memory-stream.js";
 import { SkillsConfig } from "../agent/skills.js";
+import { Grounds, groundsProblems } from "../world/grounds.js";
 import { Buildings, ZoneSpec, buildingsProblems, scenarioRoomNames, zoneProblems } from "../world/buildings.js";
 
 /**
@@ -190,6 +191,8 @@ export const Scenario = z.object({
   project: Project.optional(),
   /** The food bar, drained by the clock and filled by a meal in the meal period's room (src/sim/hunger.ts). */
   hunger: Hunger.optional(),
+  /** Patches of the grounds outside the buildings, where students gather a quest's materials (src/world/grounds.ts). */
+  grounds: Grounds.optional(),
   /** Agents who live on across runs, from SIM_HOME/lives (src/sim/lives.ts, docs/memory.md). */
   lives: Lives.optional(),
 }).transform((s, ctx) => {
@@ -215,6 +218,7 @@ export const Scenario = z.object({
   if (s.institution) for (const message of institutionProblems(s.institution, { agents: names, humans: s.humans, zones: s.zones.map((z) => z.name), phased: !!(s.teach || s.diffusion || s.chain), days: !!s.days, budgetSeconds: s.budget.seconds, rooms: () => scenarioRoomNames(s.buildings) })) ctx.addIssue({ code: "custom", path: ["institution"], message });
   if (s.project) for (const message of projectProblems(s.project, { periods: s.institution?.timetable.map((p) => p.name) ?? [], rooms: () => scenarioRoomNames(s.buildings) })) ctx.addIssue({ code: "custom", path: ["project"], message });
   if (s.hunger) for (const message of hungerProblems(s.hunger, { timetable: s.institution?.timetable ?? [], shop: s.economy?.shop })) ctx.addIssue({ code: "custom", path: ["hunger"], message });
+  if (s.grounds) for (const message of groundsProblems(s.grounds, s.zones)) ctx.addIssue({ code: "custom", path: ["grounds"], message });
   if (s.buildings) for (const message of buildingsProblems(s.buildings, s.zones)) ctx.addIssue({ code: "custom", path: ["buildings"], message });
   for (const message of zoneProblems(s.zones, s.buildings)) ctx.addIssue({ code: "custom", path: ["zones"], message });
   if (new Set(s.zones.map((z) => z.name)).size !== s.zones.length) ctx.addIssue({ code: "custom", path: ["zones"], message: "two zones share a name" });

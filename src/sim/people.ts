@@ -18,6 +18,8 @@
  *   as the `!` lines they stand for, a compass to the period's room with a trail on the floor while it is held,
  *   signs at the turns of the daily walks, a sidebar, a schedule panel, the passing bell and room labels;
  * - a team project (src/sim/project.ts): their team on the sidebar, its page in the book (`!project`), and
+ *   `!restart` to start their team's quest over (the book's My project), a blackboard over their team room's crafting table,
+ *   the recipes their team knows unlocked in their own recipe book, and
  *   `!give Ana` to hand their pieces to a teammate within reach; holding the finished item near the teacher
  *   finishes the team, as it does for an agent;
  * - hunger (src/sim/hunger.ts): their food bar over the hotbar, kept by the plugin; walking into the canteen at
@@ -32,7 +34,7 @@ import type { InstitutionRules, Period } from "./institution.js";
 import type { Zone } from "../world/beacons.js";
 import { type Box, roomNameAt, zoneFence } from "../world/buildings.js";
 import type { RunEvent, RunLog } from "./log.js";
-import { type KitPlaces, bellCommand, kitAnswers, parseEaten, parseHolding, parsePoll, periodCommand, periodTitle, roomTitle, setupCommands, stateCommand, titleCommand, trailCommand, unpackedCommand, whereWords } from "./kit.js";
+import { type KitPlaces, bellCommand, boardCommand, kitAnswers, parseEaten, parseHolding, parsePoll, periodCommand, periodTitle, roomTitle, setupCommands, stateCommand, titleCommand, trailCommand, unpackedCommand, whereWords } from "./kit.js";
 import { listed } from "./presentation.js";
 import type { ProjectRules } from "./project.js";
 import type { HungerRules } from "./hunger.js";
@@ -52,6 +54,7 @@ export type Command =
   | { kind: "team"; text: string }
   | { kind: "eat" }
   | { kind: "study" }
+  | { kind: "restart" }
   | { kind: "usage"; message: string };
 
 const USAGE = { pay: "!pay <name> <amount>, e.g. !pay Ana 3", buy: "!buy <item>, e.g. !buy hint" };
@@ -81,6 +84,7 @@ export function parseCommand(text: string): Command | undefined {
     case "project": return { kind: "project" };
     case "eat": return { kind: "eat" };
     case "study": case "read": return { kind: "study" };
+    case "restart": return { kind: "restart" };
     case "say": {
       const said = text.trim().slice(4).trim();
       return said ? { kind: "say", text: said } : { kind: "usage", message: "!say <text>, or just type it" };
@@ -171,6 +175,9 @@ export class PeopleRules implements PeopleSide {
   /** Each person's last trail: what it leads to, its cells, and whether one is being found. */
   private trails = new Map<string, { to: string; path: Pos[] }>();
   private finding = new Set<string>();
+  /** Recipe-book ids unlocked for each person, and the blackboard last sent to each team room. */
+  private unlocked = new Map<string, Set<string>>();
+  private boardShown = new Map<string, string>();
   /** A room a person picked under "Where is…" (or `!goto`): their compass points there until the next period. */
   private picked = new Map<string, string>();
 
@@ -270,6 +277,8 @@ export class PeopleRules implements PeopleSide {
     }
     this.o.log.event({ type: "setup", command: "student kit", output: `${cmds.length} commands: ${this.o.rcon("simkit status")}` });
     this.kit = true;
+    // Each run's recipe book starts empty: a person sees unlocked only what their team knows (unlockRecipes).
+    if (this.project) for (const p of this.names) try { this.o.rcon(`recipe take ${p} *`); } catch { /* offline */ }
     this.timers.push(setInterval(() => this.collectClicks(), this.o.pollMs ?? 250));
   }
 
@@ -322,6 +331,7 @@ export class PeopleRules implements PeopleSide {
     if (c.kind === "give") return this.give(name, c.to, c.item, c.count);
     if (c.kind === "eat") return void this.meal(name, true);
     if (c.kind === "study") return this.study(name);
+    if (c.kind === "restart") return this.restart(name);
     if (c.kind === "project") {
       const page = this.project?.page(name, this.everyone()) ?? [];
       return this.tell(name, page.length ? `Your project: ${page.join(" · ")}` : "You are in no team project.");
@@ -465,6 +475,14 @@ export class PeopleRules implements PeopleSide {
     this.tell(name, `${r.ok ? "" : "No: "}${r.message[0].toUpperCase()}${r.message.slice(1)}${/[.!]$/.test(r.message) ? "" : "."}`);
   }
 
+  /** `!restart`, or "Start this quest over" in My project: the team's quest dealt again, as an agent's restart_quest. */
+  private restart(name: string): void {
+    const r = this.project?.restart(name) ?? { ok: false, message: "there is no team project here" };
+    this.o.record(name, { action: "restart_quest" }, r);
+    this.tell(name, `${r.ok ? "" : "No: "}${r.message[0].toUpperCase()}${r.message.slice(1)}.`);
+    if (r.ok && this.kit) this.sidebar();
+  }
+
   private roomOf(at: Pos | undefined): string | undefined { return roomNameAt(this.places?.buildings ?? [], at); }
 
   /** Everyone in the run, people first, as the project deals them. */
@@ -606,6 +624,28 @@ export class PeopleRules implements PeopleSide {
       });
       try { this.o.rcon(cmd); } catch { /* the server is busy for a moment */ }
       if (at && holding.includes(p)) this.trail(p, at);
+      this.unlockRecipes(p);
+    }
+    this.boards();
+  }
+
+  /** Recipes a person's team knows, unlocked in their own Minecraft recipe book: a click lays them in the crafting grid. */
+  private unlockRecipes(p: string): void {
+    const had = this.unlocked.get(p) ?? this.unlocked.set(p, new Set()).get(p)!;
+    for (const id of this.project?.recipesKnown(p) ?? []) {
+      if (had.has(id)) continue;
+      try { this.o.rcon(`recipe give ${p} minecraft:${id}`); had.add(id); } catch { /* busy: next time */ }
+    }
+  }
+
+  /** Each team room's blackboard, sent again when it changes (src/sim/project.ts, board). */
+  private boards(): void {
+    for (const t of this.project?.teams ?? []) {
+      const table = this.places?.tables?.get(t.room);
+      if (!table) continue;
+      const cmd = boardCommand(t.room, table, this.project!.board(t, this.everyone()));
+      if (this.boardShown.get(t.room) === cmd) continue;
+      try { if (this.o.rcon(cmd) === "ok") this.boardShown.set(t.room, cmd); } catch { /* busy */ }
     }
   }
 

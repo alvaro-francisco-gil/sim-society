@@ -1,6 +1,6 @@
 import minecraftData from "minecraft-data";
 import { describe, expect, it } from "vitest";
-import { inputsFor, RECIPES } from "../src/world/recipes.js";
+import { gridWords, inputsFor, RECIPES } from "../src/world/recipes.js";
 
 const mc = minecraftData("1.21.1");
 const name = (id: unknown): string | undefined => (id === null || id === undefined ? undefined : mc.items[typeof id === "object" ? (id as { id: number }).id : (id as number)]?.name);
@@ -29,5 +29,20 @@ describe("the engine's recipes are Minecraft 1.21.1's", () => {
     expect(inputsFor("iron_ingot", 3)).toEqual({ times: 3, from: { raw_iron: 3, coal: 1 } });
     expect(inputsFor("iron_ingot", 9)!.from.coal).toBe(2);
     expect(inputsFor("stick", 5)).toEqual({ times: 2, from: { oak_planks: 4 } });
+  });
+});
+
+describe("the crafting grids are Minecraft 1.21.1's shapes", () => {
+  it("lays each shaped recipe's inputs where Minecraft does, top row first", () => {
+    for (const [item, r] of Object.entries(RECIPES).filter(([, r]) => r.grid)) {
+      const shapes = (mc.recipes[mc.itemsByName[item].id] ?? []).flatMap((m) => ("inShape" in m && m.inShape ? [m.inShape.map((row) => row.map((c) => name(c) ?? ""))] : []));
+      expect(shapes.map((s) => JSON.stringify(s)), item).toContain(JSON.stringify(r.grid));
+    }
+  });
+
+  it("draws a grid in words, a letter for each input", () => {
+    expect(gridWords("stone_pickaxe")).toEqual(["stone_pickaxe, at the crafting table:", "[C][C][C]", "[ ][S][ ]", "[ ][S][ ]", "C = cobblestone, S = stick"]);
+    expect(gridWords("iron_ingot")).toEqual(["Furnace: raw_iron on top, coal below"]);
+    expect(gridWords("oak_planks")[0]).toBe("1 oak_log anywhere in your own 2x2 grid (E)");
   });
 });
