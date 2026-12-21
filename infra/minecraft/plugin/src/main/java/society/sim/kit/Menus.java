@@ -100,6 +100,8 @@ final class Menus implements Listener {
     SimKit.State s = kit.state(p.getName());
     if (s.team != null) m.add(icon(Material.CRAFTING_TABLE, title("My project", NamedTextColor.GREEN),
       List.of(t(s.team), t("Who holds which piece, what is next;"), t("give your pieces to a teammate"))), this::project);
+    if (s.meal) m.add(icon(Material.BREAD, title("Take a meal", NamedTextColor.GOLD),
+      List.of(t("Lunch is served here, once each lunch;"), t("it fills your food bar"))), send("!eat"));
     String with = kit.talkingTo.get(p.getName());
     if (with == null) m.add(icon(Material.FEATHER, title("Talk to…", NamedTextColor.LIGHT_PURPLE),
       List.of(t("One person near you: what you type"), t("then goes to them only"))), this::talkWho);

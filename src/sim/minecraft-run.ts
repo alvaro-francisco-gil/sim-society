@@ -150,6 +150,12 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
         for (const item of take) rcon(`clear ${name} ${item}`);
         for (const [item, n] of Object.entries(give)) rcon(`give ${name} ${item} ${n}`);
       },
+      // The plugin holds the food bar where the engine puts it (peaceful would refill it); hungry, one walks slowly.
+      feed: (name, level, hungry) => {
+        const out = rcon(`simkit food ${name} ${level ?? "-"}`);
+        if (out !== "ok") log.event({ type: "error", agent: name, where: "hunger", message: `simkit food: ${out}` });
+        rcon(hungry ? `effect give ${name} minecraft:slowness infinite 0 true` : `effect clear ${name} minecraft:slowness`);
+      },
     })]);
     seasons?.end();
     beacons?.end();

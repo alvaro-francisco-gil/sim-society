@@ -194,6 +194,8 @@ export function stateCommand(name: string, s: {
    *  plugin holds back one that would not, so nobody's chat shows what the agents never heard. */
   talk?: string; say?: boolean;
   team?: string; teamRoom?: string; project?: string[]; mates?: string[];
+  /** The meal is theirs to take here and now: the book shows "Take a meal" (src/sim/hunger.ts). */
+  meal?: boolean;
 }): string {
   return `simkit state ${name} ${JSON.stringify(s)}`;
 }

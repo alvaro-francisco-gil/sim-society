@@ -36,7 +36,7 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
                                         folder); names given open its series panel on those runs
        pnpm sim analyze <run-id|last>   attention, rhythm and the spread of a skill (analysis.json; not the judge)
        pnpm sim unbuild <run-id|last>   put back the blocks a killed run's buildings and zone fences changed (docs/buildings.md)
-       pnpm sim arrivals <run-id|last>  who reached each period's room, and when (a wayfinding check, not the judge)
+       pnpm sim arrivals <run-id|last>  who reached each period's room, and when (a wayfinding check, not the judge); meals and hunger
        pnpm sim rooms <file.schem>      the rooms map of a schematic, <file>.rooms.json beside it (docs/buildings.md)
        pnpm sim branch <run-id|last> --at <seconds|first-message:Name> [--remove Name]... [--say text]...
                     [--set path=value]... [--repeat N] [--no-control] [--backend ...] [--agent-model ...]

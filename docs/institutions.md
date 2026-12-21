@@ -147,6 +147,36 @@ member of a team holds one piece and the team succeeds only by putting the piece
 
 The text twin crafts the item without a crafting table (docs/text-twin.md). The judge does not read the project.
 
+## Hunger
+
+A scenario's `hunger` (src/sim/hunger.ts) makes a meal period matter: Álvaro, 2026-12-21, "make lunch matter, add
+hunger so they eat", after a Qwen campus run in which 16 of 27 lunch periods found the agent in the canteen.
+
+```json
+"hunger": { "drain": 3, "meal": "lunch" }
+```
+
+- **The bar** is Minecraft's food bar, 0 to 20, held by the engine for agents and people alike (`start`, default
+  20). It drops `drain` (default 3) as each period of the timetable starts, the meal period too; a night drains
+  nothing. On the campus a student who eats every lunch goes about 20 → 8 by the next lunch, and one who skips
+  it is hungry by the afternoon study and at 0 the next morning. It never drops below 0, and 0 does no harm.
+- **The meal.** During the `meal` period, in that period's room (the scenario check wants it to have one), each
+  one may take one free meal, which fills the bar: an agent's `{"action":"eat","item":"meal"}` (any `eat` of
+  something it does not hold), a person's "Take a meal" in the book or `!eat`. Out of the period, out of the
+  room or a second time, it is refused with the reason. A shop item with `food` tops the bar up anywhere
+  (docs/economy.md).
+- **Hungry** is `hungryAt` (default 6, where vanilla stops sprinting) or less: one walks slowly, Slowness I in
+  Minecraft (15% slower) and the same in the text twin's walks.
+- **What agents see.** `eat` is offered in every period. Every step a `Hunger:` line: `peckish (food 11/20); you
+  eat at the canteen at lunch.`, or `You are hungry (food 5/20): you walk slowly. Eat at the canteen at lunch.`,
+  and in the room at the meal `Your meal is ready here: {"action":"eat","item":"meal"}.` The meal period's brief
+  says where the meal is and what skipping it costs; `food` in the observation is the engine's level.
+- **In Minecraft** the plugin holds each bar where the engine puts it (`simkit food <name> <level>`, every tick:
+  the research server is peaceful, which would refill it) and lets it go when the run ends or the player leaves.
+- **In the log**: `world` events `hunger: "drain"` (every level, at each period), `"meal"` and `"snack"`.
+  `hunger.json` in the run folder: meals and snacks per person, minutes spent hungry, the levels at the end.
+  `pnpm sim arrivals <run>` prints the meals per lunch and each one's minutes hungry.
+
 ## What a refusal does
 
 The action does not happen; the agent is told why ("only the teacher speaks to everyone now; nobody

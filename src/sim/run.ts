@@ -18,9 +18,10 @@ import { SEEN_BEFORE_CAP, Scenario, speakingMs } from "./scenario.js";
 import { SkillGrades } from "./skill-grades.js";
 import { InstitutionRules, type Outfit, timetablePhases } from "./institution.js";
 import { type Hand, ProjectRules } from "./project.js";
+import { EAT_MS, type Feed, HungerRules } from "./hunger.js";
 import { LifeState, RunLives } from "./lives.js";
 import type { Zone } from "../world/beacons.js";
-import { PlacedBuilding, describePlace, namedRoomsOf, roomAt, roomWords, roomsLine } from "../world/buildings.js";
+import { PlacedBuilding, describePlace, namedRoomsOf, roomAt, roomNameAt, roomWords, roomsLine } from "../world/buildings.js";
 import type { AdapterRecord } from "../generations/lineage.js";
 
 export interface ActionResult {
@@ -115,13 +116,15 @@ export interface RunOptions {
   hand?: Hand;
   /** Dresses an agent or a person in their role's outfit (the institution's outfits), once every role is set. */
   dress?: (name: string, outfit: Outfit) => void;
+  /** Sets a food bar in the world, and whether its holder walks slowly: hunger (src/sim/hunger.ts). */
+  feed?: Feed;
 }
 
 /** What the runner needs from the people in a run: who they are, and where to hand its bank and rules. */
 export interface PeopleSide {
   names: string[];
   /** The run's bank and rules, as soon as they exist and before any role is set. */
-  attach(bank: Bank | undefined, inst: InstitutionRules | undefined, project?: ProjectRules): void;
+  attach(bank: Bank | undefined, inst: InstitutionRules | undefined, project?: ProjectRules, hunger?: HungerRules): void;
   /** The people's answers to the institution's chosen-role question, by name (unanswered: absent). */
   choose(question: string, options: string[], who: string[]): Promise<Record<string, string>>;
   /** Every role is set: the people are told theirs. */
@@ -227,7 +230,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   // The economy, when the scenario has one: balances, earning rules, pay and buy (src/sim/economy.ts).
   const bank = s.economy ? new Bank(s.economy, [...o.bodies.map((b) => b.name), ...people], log) : undefined;
   // Offered on top of whatever a scenario, phase or role offers: an economy's pay and buy, a skill library's actions.
-  const alwaysOffered: ActionName[] = [...(s.economy ? economyActions(s.economy) : []), ...(s.mind.skills ? SKILL_ACTIONS : [])];
+  const alwaysOffered: ActionName[] = [...(s.economy ? economyActions(s.economy) : []), ...(s.mind.skills ? SKILL_ACTIONS : []), ...(s.hunger ? ["eat" as const] : [])];
   if (inst) inst.alwaysOffered = alwaysOffered;
   // Named rooms of the described buildings: listed to every agent, and walked into by name (go_to_room).
   const rooms = namedRoomsOf(o.buildings ?? []), roomList = rooms.size ? roomsLine(rooms.keys()) : undefined;
@@ -263,7 +266,13 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   const project = s.project && inst ? new ProjectRules(s.project, log, o.hand!, (n) => inst.roleOf(n), () => clock.now() - o.t0) : undefined;
   // People first: they are dealt into teams first, so each person is in a team of agents.
   const peopleFirst = [...people, ...o.bodies.map((b) => b.name)];
-  o.people?.attach(bank, inst, project);
+  // Hunger: every food bar drained as a period starts, filled by the meal (src/sim/hunger.ts).
+  if (s.hunger && !o.feed) throw new Error("this world cannot set a food bar");
+  const mealRoom = s.hunger && s.institution?.timetable.find((p) => p.name === s.hunger!.meal)?.room;
+  const hunger = s.hunger && mealRoom ? new HungerRules(s.hunger, mealRoom, peopleFirst, log, o.feed!,
+    Object.fromEntries((s.economy?.shop ?? []).flatMap((x) => (x.food ? [[x.item, x.food]] : []))), () => clock.now() - o.t0) : undefined;
+  const roomOf = (p: { x: number; y?: number; z: number } | undefined) => roomNameAt(o.buildings ?? [], p);
+  o.people?.attach(bank, inst, project, hunger);
   // Survey probes, and mood reports as one more (src/sim/mood.ts); with visible mood, others see each agent's last report.
   const probes = [...s.probes, ...(s.mood ? [moodProbe(s.mood)] : [])];
   const looks = new Demeanours();
@@ -327,6 +336,13 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     if (!r.ok || text === undefined) return r;
     if (a.notebook) { a.notebook.add(text); return { ...r, message: `${r.message}; it is written in your notebook: ${text}` }; }
     return { ...r, message: `${r.message}: ${text}` };
+  };
+
+  /** eat, with hunger and nothing of that name to eat: the free meal, in its room and period. Eating takes a moment. */
+  const meal = async (a: Agent, until: number): Promise<ActionResult> => {
+    const r = hunger!.eat(a.body.name, roomOf(a.body.where?.()));
+    if (r.ok) await clock.sleep(Math.max(0, Math.min(EAT_MS, until - clock.now())));
+    return r;
   };
 
   const reports: SelfReport[] = [];
@@ -465,6 +481,10 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
           const line = project.line(body.name, peopleFirst);
           if (line) obs.project = line;
         }
+        if (hunger) {
+          obs.food = hunger.level(body.name);
+          obs.hunger = hunger.line(body.name, roomOf(body.where?.()));
+        }
         if (s.mood?.visible) for (const p of obs.nearbyPlayers) { const look = looks.look(p.name, clock.now()); if (look) p.look = look; }
         log.event({ type: "observation", agent: body.name, step: sum.steps, observation: obs });
         let decided;
@@ -499,6 +519,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
           ? await write(notebook, action.text, until, clock, a.notes)
           : action.action === "pay" || action.action === "buy"
             ? await trade(a, action, obs, until)
+            : action.action === "eat" && hunger && !(obs.inventory[action.item] > 0) ? await meal(a, until)
             : action.action === "save_skill" ? await saveSkill(a, action, until)
               : action.action === "use_skill" ? await useSkill(a, action.name, until)
                 : await act(body, action, until);
@@ -562,7 +583,8 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     for (const a of on) {
       const phaseActions = ph.actions?.(a.body.name);
       const teamBrief = project && !ph.name.startsWith("tour-") && project.isPeriod(inst?.period?.name) ? project.brief(a.body.name) : undefined;
-      a.mind.setPhase({ brief: [ph.brief?.(a.body.name), teamBrief].filter(Boolean).join(" ") || undefined, actions: phaseActions && offer(phaseActions), keepMemory: ph.keepMemory });
+      const mealBrief = hunger && !ph.name.startsWith("tour-") && inst?.period?.name === hunger.h.meal ? hunger.brief() : undefined;
+      a.mind.setPhase({ brief: [ph.brief?.(a.body.name), teamBrief, mealBrief].filter(Boolean).join(" ") || undefined, actions: phaseActions && offer(phaseActions), keepMemory: ph.keepMemory });
       if (!morning) a.body.forget?.();
       a.last = undefined;
     }
@@ -589,6 +611,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   grades?.end();
   inst?.write(log.dir);
   project?.write(log.dir);
+  hunger?.end(log.dir);
   for (const a of agents) {
     a.sum.finalInventory = a.body.observe(a.last).inventory;
     log.event({ type: "agent_end", agent: a.body.name, steps: a.sum.steps });

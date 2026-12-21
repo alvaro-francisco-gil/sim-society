@@ -43,6 +43,8 @@ public final class SimKit extends JavaPlugin {
     /** A team project (src/sim/project.ts): the team, its room, the book's page, the teammates. */
     String team, teamRoom;
     List<String> project = List.of(), mates = List.of();
+    /** The meal is theirs to take here and now (src/sim/hunger.ts): the book shows "Take a meal". */
+    boolean meal;
   }
 
   final Set<String> people = new LinkedHashSet<>();
@@ -76,6 +78,7 @@ public final class SimKit extends JavaPlugin {
 
   Hud hud;
   Menus menus;
+  Food food;
   Pack pack;
   /** The pack is served: people are asked to take it, and the panel is drawn for those who did. */
   boolean packServed;
@@ -98,6 +101,9 @@ public final class SimKit extends JavaPlugin {
         if (id != null) e.setPlayerProfile(Bukkit.createProfile(id, e.getName()));
       }
     }, this);
+    food = new Food();
+    getServer().getPluginManager().registerEvents(food, this);
+    getServer().getScheduler().runTaskTimer(this, food::tick, 1, 1);
     getServer().getScheduler().runTaskTimer(this, hud::tick, 20, 20);
     getServer().getScheduler().runTaskTimer(this, hud::drawTrails, 5, 5);
   }
@@ -233,6 +239,7 @@ public final class SimKit extends JavaPlugin {
           for (int i = 2; i < args.length; i++) cells.add(Arrays.stream(args[i].split(",")).mapToInt(Integer::parseInt).toArray());
           trails.put(args[1], cells);
         }
+        case "food" -> food.hold(args[1], args[2]);
         case "holding" -> {
           sender.sendMessage("holding=" + String.join(",", hud.holding()));
           return true;
@@ -251,6 +258,7 @@ public final class SimKit extends JavaPlugin {
           s.teamRoom = j.has("teamRoom") ? j.get("teamRoom").getAsString() : null;
           s.project = j.has("project") ? strings(j.getAsJsonArray("project")) : List.of();
           s.mates = j.has("mates") ? strings(j.getAsJsonArray("mates")) : List.of();
+          s.meal = j.has("meal") && j.get("meal").getAsBoolean();
           Player p = Bukkit.getPlayerExact(args[1]);
           if (p != null && isPerson(p)) hud.update(p);
         }
@@ -287,6 +295,7 @@ public final class SimKit extends JavaPlugin {
   /** The run is over: every kit, label, sidebar and bar taken away, and the people forgotten. */
   void clear() {
     if (hud != null) hud.clear();
+    if (food != null) food.clear();
     people.clear();
     rooms.clear();
     shop.clear();

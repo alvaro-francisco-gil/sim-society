@@ -1,7 +1,7 @@
 {
   "id": "campus-life",
-  "description": "A teacher and eight students live three days on a university campus (SIM_HOME/schematics/campus.schem), after a presentation day touring its rooms: a class, a team project (teams of three, each member one piece of a stone pickaxe: docs/institutions.md, A team project), lunch in the canteen, an assembly in the hall and quiet study in the library above it, then a night in their dorms. A wage for class, 5 coins to every member of a team that shows its pickaxe to the teacher, a small shop, mood and beacons. A plumbing check for campus life (docs/plans/ongoing/campus-life.md), not an experiment; a person joins as a student with --set (docs/playing-the-features.md).",
-  "world": "You live and study on a university campus. Its rooms have names (the Rooms line lists them) and you can walk into one by name. The campus keeps a timetable each day, announced by the World, and some rooms are closed outside their period. At night everyone sleeps in their dorm. People pay one another in coins, and the World sells a few things.",
+  "description": "A teacher and eight students live three days on a university campus (SIM_HOME/schematics/campus.schem), after a presentation day touring its rooms: a class, a team project (teams of three, each member one piece of a stone pickaxe: docs/institutions.md, A team project), lunch in the canteen (hunger: the food bar drains as each period starts and the meal fills it, src/sim/hunger.ts), an assembly in the hall and quiet study in the library above it, then a night in their dorms. A wage for class, 5 coins to every member of a team that shows its pickaxe to the teacher, a small shop, mood and beacons. A plumbing check for campus life (docs/plans/ongoing/campus-life.md), not an experiment; a person joins as a student with --set (docs/playing-the-features.md).",
+  "world": "You live and study on a university campus. Its rooms have names (the Rooms line lists them) and you can walk into one by name. The campus keeps a timetable each day, announced by the World, and some rooms are closed outside their period. You get hungry as the day goes on, and lunch in the canteen is where you eat. At night everyone sleeps in their dorm. People pay one another in coins, and the World sells a few things.",
   "agents": [
     { "name": "Tomas", "description": "You are the campus's teacher. You know how to make a stone pickaxe: 3 cobblestone and 2 sticks at a crafting table, and 2 planks make 4 sticks.", "notes": ["A stone pickaxe: 3 cobblestone in the top row and 2 sticks down the middle of a crafting table.", "Sticks: 2 planks, one above the other, make 4 sticks."] },
     { "name": "Ana", "description": "You are a first-year student. You like to ask questions." },
@@ -40,7 +40,7 @@
     "earn": [{ "kind": "wage", "phases": ["class-1", "class-2", "class-3"], "amount": 3 }, { "kind": "project", "amount": 5 }],
     "pay": { "radius": 6 },
     "shop": [
-      { "item": "snack", "price": 1, "limit": 3, "text": "You ate a snack from the canteen counter." },
+      { "item": "snack", "price": 1, "limit": 3, "food": 4, "text": "You ate a snack from the canteen counter." },
       { "item": "notes", "price": 4, "text": "Last year's class notes: a stone pickaxe takes 3 cobblestone and 2 sticks at a crafting table; 2 planks make 4 sticks." }
     ]
   },
@@ -81,6 +81,7 @@
       { "name": "the recipe", "maker": true, "know": "a stone pickaxe is 3 cobblestone in the top row and 2 sticks down the middle of a crafting table (craft stone_pickaxe)." }
     ]
   },
+  "hunger": { "drain": 3, "meal": "lunch" },
   "budget": { "seconds": 1455, "stepsPerAgent": 400 },
   "mind": { "memorySteps": 8, "temperature": 0.7 },
   "actionTimeoutSeconds": 20
