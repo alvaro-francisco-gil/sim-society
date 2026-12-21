@@ -28,7 +28,7 @@ could not tell where his chat line was going (he typed Minecraft's `/teammsg`, t
    is shown every turn"; the largest waste left (167 of 236 wasted turns in 20261221-121946).
 8. **Only the slash commands that matter.** Typing `/` showed him every vanilla and Paper command a player may run.
    For people in a run, the plugin trims the list the client gets (PlayerCommandSendEvent) to the campus's own: every
-   menu action as a slash command with Tab completion of names and rooms (`/pay`, `/shop`, `/give`, `/study`, `/restart`,
+   menu action as a slash command with Tab completion of names and rooms (`/pay`, `/shop`, `/give`, `/study`, `/startover`,
    `/project`, `/goto`, `/role`, `/money`, `/eat`), and `/chat`, `/msg`, `/tm`, `/all`, `/hud`, `/help`; the `!` forms
    keep working. Anything hidden that he types is refused as unknown. Agents and the console are untouched.
 9. **The check (tests only):** unit tests; a Qwen Minecraft run with a scripted person who hits two students and the

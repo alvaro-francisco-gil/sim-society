@@ -31,9 +31,9 @@ commands:
   project:
     description: Your team project's page.
     usage: /project
-  restart:
+  startover:
     description: Start your team's quest over (once each period), as My project's button.
-    usage: /restart
+    usage: /startover
   goto:
     description: Point the compass to a room; alone, back to your period's room.
     usage: /goto [room]
