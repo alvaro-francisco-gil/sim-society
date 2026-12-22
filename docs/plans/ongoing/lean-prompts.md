@@ -3,7 +3,10 @@
 **Status:** ongoing (Álvaro, 2026-12-21: "keep iterating this experiment until we understand how to make the best use
 of the model tokens and also we make it easier for humans ... feel free to keep running experiments").
 **Next:** step 3's text-twin check (`notes-grid.json`, notes action/beside × seeds 0, 1); `mind.notes` is built (default
-`"action"`, campus-life unchanged). Step 2's Qwen Minecraft run is still open.
+`"action"`, campus-life unchanged). Step 2's Qwen Minecraft run is done: run 20261222-000136 (history "changes") against
+run 20261221-175824 (whole, same code otherwise): 3,320 input tokens a call against 3,964 (−16%), 4.66 M a run, quests
+2/3/4 against 3/3/4, class arrivals 23/27 against 19/27, canteen 22/27 against 17/27, wasted turns 9% against 10%.
+One run each: it holds in Minecraft for this model.
 
 ## Where the tokens go
 
