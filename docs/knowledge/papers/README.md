@@ -23,3 +23,11 @@ only, never a paper's text or tables. What the field knows per task is in [../so
 | meyerslevy-2007-ceiling-height | The Influence of Ceiling Height: The Effect of Priming on the Type of Processing That People Use | place | [digest](meyerslevy-2007-ceiling-height.md) |
 | piff-2015-awe-prosocial | Awe, the Small Self, and Prosocial Behavior | place | [digest](piff-2015-awe-prosocial.md) |
 | barrett-2015-classroom-design | The impact of classroom design on pupils' learning: final results of a holistic, multi-level analysis | place, academy | [digest](barrett-2015-classroom-design.md) |
+| zhu-2026-socratic-skill-learning | Socratic Skill Learning: Interleaving Teaching and Practice for Transferable Agent Skills | teach-skill | [digest](zhu-2026-socratic-skill-learning.md) |
+| liu-2026-student-aware-teaching | Teaching the Harness: Student-Aware Skill Transfer for LLM Agents | teach-skill | [digest](liu-2026-student-aware-teaching.md) |
+| li-2025-hiddenbench | Systematic Failures in Collective Reasoning under Distributed Information in Multi-Agent LLMs (HiddenBench) | teach-skill, academy | [digest](li-2025-hiddenbench.md) |
+| do-2026-misconception-faithfulness | Simulating Students or Sycophantic Problem Solving? On Misconception Faithfulness of LLM Simulators | teach-skill | [digest](do-2026-misconception-faithfulness.md) |
+| jhaveri-2026-failing-to-falsify | Failing to Falsify: Evaluating and Mitigating Confirmation Bias in Language Models | teach-skill | [digest](jhaveri-2026-failing-to-falsify.md) |
+| laban-2025-lost-in-conversation | LLMs Get Lost In Multi-Turn Conversation | teach-skill | [digest](laban-2025-lost-in-conversation.md) |
+| li-2026-teachbench | TeachBench: A Syllabus-Grounded Framework for Evaluating Teaching Ability in Large Language Models | teach-skill | [digest](li-2026-teachbench.md) |
+| yang-2021-classroom-quizzing | Testing (Quizzing) Boosts Classroom Learning: A Systematic and Meta-Analytic Review | teach-skill, academy | [digest](yang-2021-classroom-quizzing.md) |
