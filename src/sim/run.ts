@@ -291,6 +291,11 @@ export function walkAgain(room: PlacedRoom, inRoom: boolean, going: { x: number;
   return undefined;
 }
 
+/** A wasted turn's result as mind.wastedTurns "told" says it: the turn changed nothing, how many in a row, do something else. */
+export function tellWasted(r: ActionResult, inRow: number): ActionResult {
+  return r.wasted ? { ...r, message: `${r.message}. That turn changed nothing${inRow > 1 ? `, the ${inRow}${inRow === 2 ? "nd" : inRow === 3 ? "rd" : "th"} in a row` : ""}: choose a different action now` } : r;
+}
+
 /** The LoRA adapters agents think with, per agent: the run's place in a lineage of generations. */
 function adapters(o: RunOptions): { adapters?: Record<string, AdapterRecord> } {
   const per = o.bodies.flatMap((b) => { const a = (o.agentBackends?.[b.name] ?? o.backend).adapter; return a ? [[b.name, a] as const] : []; });
@@ -414,7 +419,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const due = probes.filter((p) => !p.agents || p.agents.includes(body.name))
       .flatMap((p) => probeTimes(p, s.budget.seconds * 1000).map((t) => ({ t, probe: p })))
       .sort((x, y) => x.t - y.t);
-    return { body, mind, notebook, sum, due, skills, done: [] as Done[], notes: { repeats: 0, awayUntil: 0 } as NoteState, last: undefined as ActionResult | undefined, examSteps: 0 };
+    return { body, mind, notebook, sum, due, skills, done: [] as Done[], notes: { repeats: 0, awayUntil: 0 } as NoteState, last: undefined as ActionResult | undefined, wastedInRow: 0, examSteps: 0 };
   });
   type Agent = (typeof agents)[number];
   // What each life brings into the run, so its replay shows skills and memories kept from earlier runs.
@@ -688,6 +693,8 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
             : action.action === "save_skill" ? await saveSkill(a, action, until)
               : action.action === "use_skill" ? await useSkill(a, action.name, until)
                 : await act(body, action, until);
+        a.wastedInRow = a.last.wasted ? a.wastedInRow + 1 : 0;
+        if (s.mind.wastedTurns === "told") a.last = tellWasted(a.last, a.wastedInRow);
         if (note) {
           const b = noteBeside(a.last, notebook, note, clock, a.notes, obs);
           a.last = b.result;

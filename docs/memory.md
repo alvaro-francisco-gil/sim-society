@@ -15,7 +15,14 @@ in your notebook (5 notes)`, `; note not written: already in your notebook`), an
 it went. Each such note is logged as a `note` event with `beside: true` and, when refused, `refused` ("already
 written", "restates", "notebook away"); `pnpm sim arrivals` counts them on a line of their own, apart from wasted turns.
 Code: `parseDecision`/`actionDocs` in `src/agent/actions.ts`, `noteBeside` in `src/sim/run.ts`; tests:
-`tests/notes-beside.test.ts`. Each feature here is opt-in
+`tests/notes-beside.test.ts`.
+
+What a wasted turn is told is `mind.wastedTurns`. `"plain"` (the default): the result alone, such as "you are already in
+classroom 3". `"told"`: the result, then "That turn changed nothing, the 3rd in a row: choose a different action now".
+Only the words change: the same turns count as wasted either way (`tellWasted` in `src/sim/run.ts`,
+`tests/wasted-told.test.ts`). A collect with nothing near is not told, since only its message says it was wasted.
+
+Each feature here is opt-in
 per scenario, and a scenario without it runs, and prompts, exactly as before.
 
 How a remembered turn is shown is `mind.history`. `"whole"` (the default, and every run recorded before it): each
