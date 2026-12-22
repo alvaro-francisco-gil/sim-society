@@ -14,9 +14,10 @@ import { DiffusionAnalysis, analyzeDiffusion } from "./diffusion.js";
 import { ChainAnalysis, analyzeChain } from "./chain.js";
 import { MoodAnalysis, analyzeMood } from "./mood.js";
 import { DevelopmentTrend, development, trendOf } from "./development.js";
+import { ExamAnalysis, analyzeExam } from "./exam.js";
 import { BuildingsAnalysis, analyzeBuildings } from "./buildings.js";
 
-export const ANALYSIS_VERSION = "3";
+export const ANALYSIS_VERSION = "4";
 
 export interface Analysis {
   analysisVersion: string;
@@ -27,6 +28,8 @@ export interface Analysis {
   diffusion?: DiffusionAnalysis;
   /** A chain run: each link's grade in order, and what was lost at each hand-over. */
   chain?: ChainAnalysis;
+  /** A run with exams (src/sim/exam.ts): what each student can do alone, and who told whom of the rule. */
+  exam?: ExamAnalysis;
   /** A run with mood reports: each agent's series, and whether mood moved toward the company's. */
   mood?: MoodAnalysis;
   /** How the population developed, window by window: the population-level part (the replay draws the rest). */
@@ -36,10 +39,10 @@ export interface Analysis {
 }
 
 export function analyze(runId: string, events: RunEvent[]): Analysis {
-  const diffusion = analyzeDiffusion(events), chain = analyzeChain(events), mood = analyzeMood(events), buildings = analyzeBuildings(events);
+  const diffusion = analyzeDiffusion(events), chain = analyzeChain(events), exam = analyzeExam(events), mood = analyzeMood(events), buildings = analyzeBuildings(events);
   return {
     analysisVersion: ANALYSIS_VERSION, runId, attention: analyzeAttention(events), rhythm: analyzeRhythm(events), development: trendOf(development(events)),
-    ...(diffusion ? { diffusion } : {}), ...(chain ? { chain } : {}), ...(mood ? { mood } : {}), ...(buildings ? { buildings } : {}),
+    ...(diffusion ? { diffusion } : {}), ...(chain ? { chain } : {}), ...(exam ? { exam } : {}), ...(mood ? { mood } : {}), ...(buildings ? { buildings } : {}),
   };
 }
 

@@ -3,6 +3,7 @@
  * observations during it places it in that period's room, and its arrival is the first such one, in seconds
  * from the period's start. People are left out. A check of the campus's wayfinding, not the judge; with hunger, the
  * meals handed out, the food eaten and the time each was hungry follow, and with a team project, how far each team climbed its quests.
+ * With exams (src/sim/exam.ts), what each student could lay alone and who told whom of the rule.
  * With grounds, what agents gathered and where, the shelf's reads and quests finished with a gathered piece.
  * Then each agent's turns: how many went to walking into rooms and to notes, and how many changed nothing (a walk already
  * under way or into the room one is in, a note already written or restating a line shown every turn: ActionResult.wasted; a collect
@@ -13,6 +14,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { nameWords } from "../world/buildings.js";
 import { NOTHING_NEAR, dropOf } from "../world/grounds.js";
+import { examLines } from "../analysis/exam.js";
 import type { RunEvent } from "./log.js";
 
 export interface PeriodArrivals { phase: string; room: string; agents: number; arrived: number; seconds: number[] }
@@ -222,6 +224,7 @@ export function arrivalsReport(runDir: string): string {
     ...[...byRoom(periods)].map(([room, r]) => `${room.padEnd(14)} ${r.arrived}/${r.agents}`),
     ...hungerLines(events, runDir),
     ...questLines(events, runDir),
+    ...examLines(events),
     ...groundsLines(events, manifest),
     ...turnLines(events),
     ...hitLines(events),

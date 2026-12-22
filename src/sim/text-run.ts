@@ -27,6 +27,7 @@ import { chainBriefs, chainSetup } from "./chain.js";
 import { createHash } from "node:crypto";
 import { BranchBackend, CHECKPOINT_FILE, Change, Divergence, REPLIES_FILE, RecordedReply, RecordingBackend, applySet } from "./branch.js";
 import type { RunControl } from "./run.js";
+import { textExamRoom } from "../world/text/exam-room.js";
 import { HUNGRY_SPEED } from "./hunger.js";
 
 export interface TextRunOptions {
@@ -148,6 +149,7 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
       world.deposits.push(...put);
       return refill;
     } : undefined,
+    examRoom: scenario.exam && textExamRoom(scenario.exam, world, scenario.agents.map((a) => a.name)),
     moveTo: (name, p) => { const b = bodies.find((x) => x.name === name); if (b) b.pos = { x: p.x + 0.5, y: p.y, z: p.z + 0.5 }; },
     hand: (name, give, take) => {
       const b = bodies.find((x) => x.name === name);

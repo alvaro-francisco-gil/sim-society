@@ -58,7 +58,7 @@ same in the text twin and in Minecraft. The judge does not read it.
   not listed is closed (absent `open`: all open). Zones can overlap: a point is closed if any closed zone
   holds it, so a period that opens rooms of a building must open the building's own zone too (`"open":
   ["campus", "teaching"]`). `repeat` runs the timetable again until the budget ends. A timetable is not
-  combined with teach-skill, diffusion or a chain, which have phases of their own.
+  combined with teach-skill, diffusion or a chain, which have phases of their own; its students are tested by an `exam` (docs/exam.md).
 - **The passing bell** (`"passing": 25`, seconds; 0 or absent: none). That long before a period ends, the
   World says `The bell rings: lunch starts in 25 seconds, in the canteen.`, the next period's
   zones open beside the current ones until it starts (an `institution` event `bell`), and people hear a bell
@@ -152,6 +152,10 @@ pieces); a lantern (5 steps: planks, sticks, a torch, nuggets, the lantern); an 
   is shown: every item of the old quest is taken back, and each piece goes to a member in turn, moving on one
   member each quest, so the maker changes. The holder of the `maker` piece makes the item; the others hold `items`,
   handed to them by the world. A `world` event `project: "deal"` logs the quest and who holds what.
+- **Dealt whole** (`"dealing": "whole"`; `"split"`, a piece to each, by default): every member is handed every piece and
+  knows the recipe, on an `ask` quest too, so nobody needs anyone: a control for what needing each other adds. The
+  teams, quests and coins are the same, one item shown finishes the quest for the team, and `restart_quest` starts over
+  only one's own set. The project period's own brief should say so too (docs/exam.md has the line).
 - **Know-how.** On a quest without `ask` the maker knows the recipe (its steps in words). On an `ask` quest only
   the `showTo` role knows it, and the books on the `shelf`. The team learns it in one of two ways, and everyone in
   it then sees it ("Tomas told your team the recipe: ...", "Ana read the recipe on the library's shelf: ..."), a
@@ -207,6 +211,8 @@ pieces); a lantern (5 steps: planks, sticks, a torch, nuggets, the lantern); an 
 - **People** in a team see it on the kit and give their pieces from the book (docs/playing-the-features.md).
 
 The text twin crafts the item without a crafting table (docs/text-twin.md). The judge does not read the project.
+
+What each student can do alone afterwards is measured by exams, not by quests: docs/exam.md.
 
 ## Gathering in the grounds
 
