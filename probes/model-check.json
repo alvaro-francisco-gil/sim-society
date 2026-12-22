@@ -2,6 +2,7 @@
   "scenario": "scenarios/teach-skill-v2.json",
   "settings": ["text"],
   "seeds": [0, 1],
+  "seedPaths": ["teach.seed"],
   "models": [{ "label": "candidate", "backend": "openai" }],
   "variants": {
     "told": ["teach.condition=told", "teach.teacher=null"],

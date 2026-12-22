@@ -1,8 +1,51 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { cells, defaultParallel, errorLine, inOrder, pool, reachable, runNumbers, table } from "../scripts/probe.js";
+import { SavedProbe, cells, defaultParallel, errorLine, inOrder, pool, reachable, resumable, runNumbers, table } from "../scripts/probe.js";
+
+describe("pnpm probe --resume", () => {
+  const grid = { scenario: "scenarios/teach-skill-v2.json", seeds: [0, 1], seedPaths: ["teach.seed"], models: [{ label: "fixed", backend: "scripted" }], set: ["teach.condition=told", "teach.teacher=null"] };
+  const read = (f: string) => JSON.parse(readFileSync(f, "utf8")) as SavedProbe;
+  const probe = (home: string, g: unknown, ...args: string[]) => {
+    const file = join(home, "grid.json");
+    writeFileSync(file, JSON.stringify(g));
+    const r = spawnSync(process.execPath, ["--import", "tsx", "scripts/probe.ts", file, "--parallel", "1", ...args], { encoding: "utf8", env: { ...process.env, SIM_HOME: home } });
+    return { ...r, saved: /^saved: (.+)$/m.exec(r.stdout)?.[1] ?? "" };
+  };
+
+  it("does only what a stopped probe left, in the same file, each seed with its own rule", () => {
+    const home = mkdtempSync(join(tmpdir(), "probe-home-"));
+    const first = probe(home, grid, "--resume");
+    expect(first.stderr).toBe("");
+    const whole = read(first.saved), [a, b] = whole.results[0].runs;
+    const seedOf = (dir: string) => JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")).scenario.teach.seed;
+    expect([a.error, b.error, whole.pid, seedOf(a.dir), seedOf(b.dir)]).toEqual([undefined, undefined, undefined, 0, 1]);
+
+    whole.results[0].runs[1] = { dir: "", students: 0, probes: {}, error: "not run yet", pending: true };
+    writeFileSync(first.saved, JSON.stringify(whole));
+    const again = probe(home, grid, "--resume"), after = read(again.saved).results[0].runs;
+    expect(again.saved).toBe(first.saved);
+    expect(again.stdout).toContain("1 of them done before");
+    expect(after[0].dir).toBe(a.dir);
+    expect(after[1].error).toBeUndefined();
+    expect(after[1].dir).not.toBe(b.dir);
+
+    writeFileSync(first.saved, JSON.stringify({ ...whole, pid: process.pid }));
+    expect(probe(home, grid, "--resume").stderr).toContain("still being run");
+  }, 60_000);
+
+  it("goes on only from the same grid and the same code", () => {
+    const dir = mkdtempSync(join(tmpdir(), "probes-"));
+    writeFileSync(join(dir, "2026-12-22T01.json"), JSON.stringify({ grid, made: "x", results: [] }));
+    writeFileSync(join(dir, "2026-12-22T02.json"), "{ cut off");
+    expect(resumable(dir, grid, "x")?.path).toBe(join(dir, "2026-12-22T01.json"));
+    expect(resumable(dir, grid, "y")).toBeUndefined();
+    expect(resumable(dir, { ...grid, seeds: [0] }, "x")).toBeUndefined();
+    expect(resumable(join(dir, "none"), grid, "x")).toBeUndefined();
+  });
+});
 
 describe("pnpm probe", () => {
   it("expands a grid into one cell per combination, setting and model", () => {
