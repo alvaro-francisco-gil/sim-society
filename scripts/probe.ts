@@ -4,7 +4,8 @@
  * combination of scenario overrides, setting and model; each cell runs once per seed through
  * `sim run`. The table gives, per cell: runs, students, mean post-test, exact pads and the shifted
  * post-test (judge 4; teach-skill),
- * mean answer per probe, and the run folders; the whole result is saved to SIM_HOME/probes/<time>.json.
+ * mean answer per probe, with exams (src/sim/exam.ts) the students tested and the last exam's means beside
+ * the first's, and the run folders; the whole result is saved to SIM_HOME/probes/<time>.json.
  *
  * `pnpm probe grid.json [--parallel N]`: text-twin runs go N at a time against the same model
  * server (a text run keeps about one model call in flight, so N runs keep about N in flight).
@@ -34,6 +35,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { freemem, homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import type { ExamAnalysis } from "../src/analysis/exam.js";
 import { wholeNumber } from "../src/sim/args.js";
 
 export interface ProbeModel { label: string; backend: string; env?: Record<string, string>; args?: string[] }
@@ -45,6 +47,8 @@ export interface Cell { key: string; setting: string; model: ProbeModel; set: st
 export interface RunNumbers {
   dir: string; students: number; post?: number; exactPost?: number; shiftedPost?: number; pre?: number;
   probes: Record<string, number>;
+  /** A run with exams (src/analysis/exam.ts): the means over the students who do not hold the rule, in the last exam. */
+  exam?: { students: number; before?: number; score: number; exact: number; shifted: number; gain?: number; spread: number };
   /** Steps whose model call was refused or failed: an agent that went silent part way. */
   modelErrors?: number;
   error?: string;
@@ -82,7 +86,7 @@ export function runNumbers(dir: string): RunNumbers {
     if (steps > 0 && calls === 0) return { dir, students: 0, probes: {}, error: "no model call succeeded: is the model server up?" };
     modelErrors = (sum.agents ?? []).reduce((a, x) => a + (x.llmErrors ?? 0), 0);
   }
-  const t = judge.teaching?.mean;
+  const t = judge.teaching?.mean, exam = examNumbers(dir);
   const probes: Record<string, number[]> = {};
   const csv = join(dir, "probes.csv");
   if (existsSync(csv)) {
@@ -96,9 +100,18 @@ export function runNumbers(dir: string): RunNumbers {
     }
   }
   return {
-    dir, students: t?.n ?? 0, ...(modelErrors ? { modelErrors } : {}), post: t?.post, exactPost: t?.exactPost, shiftedPost: t?.shiftedPost, pre: t?.pre,
+    dir, students: t?.n ?? 0, ...(modelErrors ? { modelErrors } : {}), post: t?.post, exactPost: t?.exactPost, shiftedPost: t?.shiftedPost, pre: t?.pre, ...(exam ? { exam } : {}),
     probes: Object.fromEntries(Object.entries(probes).map(([k, xs]) => [k, xs.reduce((a, b) => a + b, 0) / xs.length])),
   };
+}
+
+function examNumbers(dir: string): RunNumbers["exam"] {
+  const path = join(dir, "analysis.json");
+  const x = existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as { exam?: ExamAnalysis }).exam : undefined;
+  const last = x && x.means[x.exams.at(-1) ?? ""];
+  if (!last) return undefined;
+  const { n, score, exact, shifted, spread } = last;
+  return { students: n, ...(x.exams.length > 1 && x.means.before ? { before: x.means.before.score } : {}), score, exact, shifted, ...(x.gain !== undefined ? { gain: x.gain } : {}), spread };
 }
 
 function parseCsvLine(line: string): string[] {
@@ -118,15 +131,26 @@ function parseCsvLine(line: string): string[] {
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN);
 const f2 = (x: number) => (Number.isFinite(x) ? x.toFixed(2) : "-");
 
+/** A cell's exam numbers, weighted by the students tested. */
+function examCells<K extends "before" | "score" | "exact" | "shifted" | "gain" | "spread">(runs: RunNumbers[], cols: readonly K[]): string[] {
+  if (!cols.length) return [];
+  const xs = runs.flatMap((r) => r.exam ?? []), n = xs.reduce((s, x) => s + x.students, 0);
+  return [String(n), ...cols.map((k) => f2(n && xs.every((x) => x[k] !== undefined) ? xs.reduce((s, x) => s + x[k]! * x.students, 0) / n : NaN))];
+}
+
 /** One line per cell: runs, students, post-test and exact pads weighted by students, probe means. */
 export function table(results: { cell: Cell; runs: RunNumbers[] }[]): string {
   const probeIds = [...new Set(results.flatMap((r) => r.runs.flatMap((x) => Object.keys(x.probes))))].sort();
-  const head = ["cell", "runs", "students", "post", "exact", "shifted", ...probeIds];
+  // The exams' columns, only when a run has exams.
+  const EXAM = ["before", "score", "exact", "shifted", "gain", "spread"] as const;
+  const examCols = results.some((r) => r.runs.some((x) => x.exam)) ? EXAM : [];
+  const head = ["cell", "runs", "students", "post", "exact", "shifted", ...(examCols.length ? ["tested"] : []), ...examCols.map((k) => `exam-${k}`), ...probeIds];
   const rows = results.map(({ cell, runs }) => {
     const ok = runs.filter((r) => !r.error);
     const n = ok.reduce((s, r) => s + r.students, 0);
     const w = (k: "post" | "exactPost" | "shiftedPost") => (n ? ok.reduce((s, r) => s + (r[k] ?? 0) * r.students, 0) / n : NaN);
     return [cell.key, `${ok.length}/${runs.length}`, String(n), f2(w("post")), f2(w("exactPost")), f2(ok.every((r) => r.shiftedPost !== undefined) ? w("shiftedPost") : NaN),
+      ...examCells(ok, examCols),
       ...probeIds.map((p) => f2(avg(ok.map((r) => r.probes[p]).filter((x): x is number => x !== undefined))))];
   });
   const widths = head.map((h, i) => Math.max(h.length, ...rows.map((r) => r[i].length)));
@@ -200,7 +224,7 @@ async function main(): Promise<void> {
   }
   console.log(`${all.length} cells × ${seeds.length} seeds = ${jobs.length} runs; text runs ${parallel} at a time`);
   const print = inOrder<RunNumbers>((i, r) => console.log(`  ${jobs[i].cell.key} seed ${jobs[i].seed}: ${r.error
-    ? `failed: ${r.error}` : `post ${f2(r.post ?? NaN)}, exact ${f2(r.exactPost ?? NaN)}${r.modelErrors ? `, ${r.modelErrors} steps without a model reply` : ""} (${r.dir})`}`));
+    ? `failed: ${r.error}` : `post ${f2(r.post ?? NaN)}, exact ${f2(r.exactPost ?? NaN)}${r.exam ? `, exam ${f2(r.exam.before ?? NaN)} to ${f2(r.exam.score)}` : ""}${r.modelErrors ? `, ${r.modelErrors} steps without a model reply` : ""} (${r.dir})`}`));
   const task = (i: number) => async (): Promise<RunNumbers> => {
     const { cell, seed } = jobs[i];
     // One Node process per run (no pnpm or tsx wrapper processes): RAM is what limits --parallel.

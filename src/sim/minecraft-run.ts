@@ -52,6 +52,7 @@ export interface MinecraftRunResult { runId: string; dir: string; summaries: Age
 /** One run in the Minecraft world: join, set up, place, run every agent, leave. */
 export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftRunResult> {
   const { scenario } = o;
+  if (scenario.exam) throw new Error("exams run in the text twin only (docs/exam.md): use --setting text, or leave them out with --set exam=null");
   if (o.snapshot && o.freshWorld) throw new Error("choose a snapshot or a fresh world, not both");
   const staged = o.snapshot ? stagedFor(o.snapshot) : undefined;
   if (staged && staged.scenario !== scenario.id) throw new Error(`snapshot ${o.snapshot} was staged for ${staged.scenario}, not ${scenario.id}`);

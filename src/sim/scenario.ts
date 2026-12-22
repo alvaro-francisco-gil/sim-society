@@ -13,6 +13,7 @@ import { drawPopulation, Population, populationProblems } from "./population.js"
 import { Institution, institutionProblems } from "./institution.js";
 import { tourStops } from "./presentation.js";
 import { Project, projectProblems } from "./project.js";
+import { Exam, examProblems } from "./exam.js";
 import { Hunger, hungerProblems } from "./hunger.js";
 import { Lives, livesProblems } from "./lives.js";
 import { StreamConfig } from "../agent/memory-stream.js";
@@ -204,6 +205,8 @@ export const Scenario = z.object({
   institution: Institution.optional(),
   /** A team project, the jigsaw classroom: teams, pieces, and a reward when a team shows what it made (src/sim/project.ts). */
   project: Project.optional(),
+  /** Every student tested alone on an invented rule before the first day and after the last (src/sim/exam.ts, docs/exam.md). Text twin only. */
+  exam: Exam.optional(),
   /** The food bar, drained by the clock and filled by a meal in the meal period's room (src/sim/hunger.ts). */
   hunger: Hunger.optional(),
   /** Patches of the grounds outside the buildings, where students gather a quest's materials (src/world/grounds.ts). */
@@ -233,6 +236,7 @@ export const Scenario = z.object({
   if (s.lives) for (const message of livesProblems(s.lives, names, s.humans)) ctx.addIssue({ code: "custom", path: ["lives"], message });
   if (s.institution) for (const message of institutionProblems(s.institution, { agents: names, humans: s.humans, zones: s.zones.map((z) => z.name), phased: !!(s.teach || s.diffusion || s.chain), days: !!s.days, budgetSeconds: s.budget.seconds, rooms: () => scenarioRoomNames(s.buildings) })) ctx.addIssue({ code: "custom", path: ["institution"], message });
   if (s.project) for (const message of projectProblems(s.project, { periods: s.institution?.timetable.map((p) => p.name) ?? [], rooms: () => scenarioRoomNames(s.buildings) })) ctx.addIssue({ code: "custom", path: ["project"], message });
+  if (s.exam) for (const message of examProblems(s.exam, { agents: names, institution: s.institution, days: s.days, budgetSeconds: s.budget.seconds })) ctx.addIssue({ code: "custom", path: ["exam"], message });
   if (s.hunger) for (const message of hungerProblems(s.hunger, { timetable: s.institution?.timetable ?? [], shop: s.economy?.shop })) ctx.addIssue({ code: "custom", path: ["hunger"], message });
   if (s.grounds) for (const message of groundsProblems(s.grounds, s.zones)) ctx.addIssue({ code: "custom", path: ["grounds"], message });
   if (s.buildings) for (const message of buildingsProblems(s.buildings, s.zones)) ctx.addIssue({ code: "custom", path: ["buildings"], message });
@@ -264,7 +268,16 @@ export function loadScenario(path: string, overrides: string[] = []): { scenario
   return { scenario: Scenario.parse(obj), sha256: createHash("sha256").update(final).digest("hex") };
 }
 
-/** One override, "path=value" (the value read as JSON, else as text; null deletes), applied in place. */
+/** The key of a path's step in a list: its index, or the element of that name or kind ("timetable.lunch", "earn.wage"). */
+function listKey(at: unknown, k: string, o: string): string {
+  if (!Array.isArray(at) || /^\d+$/.test(k)) return k;
+  const named = (f: "name" | "kind") => at.findIndex((x) => (x as Record<string, unknown> | null)?.[f] === k);
+  const i = named("name") >= 0 ? named("name") : named("kind");
+  if (i < 0) throw new Error(`${o}: the list has no ${k}`);
+  return String(i);
+}
+
+/** One override, "path=value" (the value read as JSON, else as text; null deletes, and takes an element out of a list), applied in place. */
 export function applyOverride(obj: Record<string, unknown>, o: string): void {
   const eq = o.indexOf("=");
   if (eq < 1) throw new Error(`an override is path=value, not ${o}`);
@@ -272,9 +285,11 @@ export function applyOverride(obj: Record<string, unknown>, o: string): void {
   let value: unknown;
   try { value = JSON.parse(text); } catch { value = text; }
   let at = obj;
-  for (const k of keys.slice(0, -1)) {
+  for (const step of keys.slice(0, -1)) {
+    const k = listKey(at, step, o);
     if (typeof at[k] !== "object" || at[k] === null) throw new Error(`${o}: the scenario has no ${k}`);
     at = at[k] as Record<string, unknown>;
   }
-  if (value === null) delete at[keys.at(-1)!]; else at[keys.at(-1)!] = value;
+  const last = listKey(at, keys.at(-1)!, o);
+  if (value !== null) at[last] = value; else if (Array.isArray(at)) at.splice(Number(last), 1); else delete at[last];
 }

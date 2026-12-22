@@ -113,6 +113,13 @@ export class LlmMind {
     };
   }
 
+  /** Puts back the recent steps, instructions and actions of a state(): what an exam set aside (src/sim/run.ts). */
+  resume(s: Pick<ReturnType<LlmMind["state"]>, "history" | "brief" | "actions">): void {
+    this.history = s.history;
+    this.brief = s.brief;
+    this.c = { ...this.c, actions: s.actions };
+  }
+
   /** Each part's state, by name: what a life keeps of the mind (src/sim/lives.ts). */
   parts(): Record<string, unknown> {
     return Object.fromEntries((this.c.parts ?? []).map((p) => [p.name, p.state()]));

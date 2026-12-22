@@ -62,6 +62,8 @@ describe("the spread of a skill, in the text twin", () => {
     expect(carriesRule("Start with RED, then blue", ["red", "blue", "lime"])).toBe(true);
     expect(carriesRule("red is nice", ["red", "blue"])).toBe(false);
     expect(carriesRule("light blue and red", ["light blue", "red"])).toBe(true);
+    expect(carriesRule("red_wool then blue_wool", ["red", "blue"])).toBe(true);
+    expect(carriesRule("a bored bluebird", ["red", "blue"])).toBe(false);
   });
 
   it("refuses a sealed seed, an unknown holder, and a diffusion beside a teach-skill task", () => {
