@@ -9,7 +9,7 @@ The grids are `probes/<name>.json`.
 
 One rule family (level 2 unless said), the text twin, small open models. Leads to test properly, not findings.
 
-- **The model matters most.** Same 16 rules, a plain two-minute lesson: Qwen3-4B 0.65, Qwen3-8B 0.96.
+- **The model matters most.** Same 16 rules, a plain two-minute lesson: Qwen3-4B 0.65, Qwen3-8B 0.96. Untaught, Qwen3-8B scores 0.25 on them: chance.
 - **On Qwen3-4B the loss is in what learners write down**, not in what the teacher says: the exact rule in the notebook
   scores 0.97, a lesson 0.52 to 0.65. The usual slip turns "repeat A, B, C; the last is D" into a cycle of four.
 - **A teacher told to have learners say the rule back, and to correct them, beat the plain teacher in three sets of new
@@ -93,3 +93,8 @@ The 9 Dec comparison of the two models (0.33 and 0.39) was at level 3, where eve
 
 ## 22 Dec, the campus with exams on Qwen3-8B (campus-exam-8b-a)
 Stopped by low memory a minute or so after it began (12:55). No result yet.
+
+## 22 Dec, Qwen3-8B, nobody taught, level 2 (course-8b-rest; no saved table, scores from the runs of 14:10 to 14:20 UTC)
+16 rules (12 to 27), no lesson: 0.25 [0.18, 0.33], which is chance. The plain lesson's 0.96 on the same rules comes from the lesson.
+The other half of the grid (a 120 s lesson at level 3) was stopped by low memory at 15:25 with none of its runs finished. Not to be
+rerun first: level 3 does not measure a lesson on this model (0.41 with the rule in view).
