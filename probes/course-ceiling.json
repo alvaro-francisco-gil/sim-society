@@ -63,48 +63,6 @@
           "told": true
         }
       ]
-    },
-    "told-L2-think": {
-      "course.rule.level": 2,
-      "course.steps": [
-        {
-          "name": "post",
-          "kind": "test",
-          "seconds": 40,
-          "told": true
-        }
-      ],
-      "mind.think": {
-        "tokens": 1000
-      }
-    },
-    "told-L3-think": {
-      "course.rule.level": 3,
-      "course.steps": [
-        {
-          "name": "post",
-          "kind": "test",
-          "seconds": 40,
-          "told": true
-        }
-      ],
-      "mind.think": {
-        "tokens": 1000
-      }
-    },
-    "told-L3-think-long": {
-      "course.rule.level": 3,
-      "course.steps": [
-        {
-          "name": "post",
-          "kind": "test",
-          "seconds": 40,
-          "told": true
-        }
-      ],
-      "mind.think": {
-        "tokens": 3000
-      }
     }
   }
 }
