@@ -1,0 +1,118 @@
+{
+  "scenario": "scenarios/course.json",
+  "settings": [
+    "text"
+  ],
+  "seeds": [
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27
+  ],
+  "models": [
+    {
+      "label": "qwen3-4b",
+      "backend": "openai",
+      "env": {
+        "LLM_BASE_URL": "http://127.0.0.1:8000/v1",
+        "LLM_MODEL": "Qwen/Qwen3-4B-AWQ"
+      }
+    }
+  ],
+  "set": [
+    "course.steps.pre=null",
+    "mind.history=changes",
+    "course.rule.level=2",
+    "course.steps.post.seconds=40"
+  ],
+  "variants": {
+    "lesson-30": {
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 30,
+          "mode": "talk"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40
+        }
+      ]
+    },
+    "lesson-60": {
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 60,
+          "mode": "talk"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40
+        }
+      ]
+    },
+    "lesson-120": {
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 120,
+          "mode": "talk"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40
+        }
+      ]
+    },
+    "lesson-240": {
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 240,
+          "mode": "talk"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40
+        }
+      ]
+    },
+    "say-it-back-120": {
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 120,
+          "mode": "talk"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40
+        }
+      ],
+      "agents.Tomas.description": "You are patient and clear. After you say a rule, you ask each learner to say it back in full, and you correct what they got wrong."
+    }
+  }
+}
