@@ -3,7 +3,7 @@
 `pnpm probe probes/model-check.json` answers it in about ten minutes, in the text twin, with whichever model
 `LLM_BASE_URL` and `LLM_MODEL` name. A test, not an experiment: no record, no finding.
 
-It crosses two ways a student meets teach-skill@2's rule with two levels, two seeds each, three students a run:
+It crosses two ways a student meets teach-skill@2's rule with two levels, two seeds each (two different rules), three students a run:
 
 - **told**: the rule is written in the student's instructions. Can the model follow a rule at all?
 - **taught**: a teacher agent of the same model explains it in conversation. Can the model pass a rule on and
@@ -16,6 +16,9 @@ A run that gets no model reply is reported as failed, not as zeros, and the prob
 server does not answer.
 
 ## Qwen3-4B AWQ, this machine (2026-12-09)
+
+Read with care: until 2026-12-22 both seeds of a cell had the same rule, and rules differ more than models do. Over 16
+rules the told cell at level 3 is 0.60, not 1.00 (docs/test-log.md).
 
 | | level 2 | level 3 |
 |---|---|---|

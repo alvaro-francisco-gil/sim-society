@@ -156,6 +156,7 @@ The world and the model, when you want a live run:
     pnpm sim run scenarios/teach-skill-v2.json --setting text --backend scripted   # no server: the text twin
     pnpm probe grid.json          # a grid of test runs in one table (format: top of scripts/probe.ts)
     pnpm probe grid.json --parallel 3   # text runs 3 at a time (default 6, fewer when RAM is short)
+    pnpm probe grid.json --resume       # go on after a stop: only the runs not done yet (same grid, same code)
     pnpm probe probes/course-ways.json  # ways of organising learning compared (docs/course.md)
     pnpm gpu:status               # who holds gpu.lock and server.lock, the GPU, vLLM, free RAM
     (cd train && uv sync)         # once per machine: the LoRA trainer's Python (torch, CUDA wheels)

@@ -14,6 +14,11 @@
  * (`defaultParallel`). Lines, table and saved file come out in grid order, whatever order runs
  * finish in, so a parallel probe prints what a sequential one (`--parallel 1`) would.
  *
+ * The saved file is written from the start and again after each run, its unfinished runs marked `pending`. After a
+ * stop, `pnpm probe grid.json --resume` takes the newest file of the same grid, code and models, keeps its good
+ * runs and does the pending and failed ones; with none to go on from it starts afresh, and with nothing left it
+ * prints the table again. So a queue of probes can always say `--resume`.
+ *
  * grid.json:
  *   {
  *     "scenario": "scenarios/teach-skill-v2.json",
@@ -24,6 +29,7 @@
  *       { "label": "llama", "backend": "openai",
  *         "env": { "LLM_MODEL": "AMead10/Llama-3.2-3B-Instruct-AWQ", "LLM_BASE_URL": "http://127.0.0.1:8001/v1" } }
  *     ],
+ *     "seedPaths": ["teach.seed"],                      settings that take each run's seed too: another rule per seed
  *     "set": ["teach.condition=told", "teach.teacher=null"],   overrides every run gets
  *     "grid": { "teach.level": [1, 3], "teach.countedPad": [false, true] }   one cell per combination
  *     "variants": { "told": ["teach.condition=told", "teach.teacher=null"],     named bundles of overrides,
@@ -35,19 +41,21 @@
  * test, with a 95 % interval over runs. The saved file keeps each run's seed and every learner's scores, so two
  * cells can be compared seed by seed.
  */
-import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { freemem, homedir } from "node:os";
+import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { freemem } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { CourseAnalysis } from "../src/analysis/course.js";
 import type { ExamAnalysis } from "../src/analysis/exam.js";
 import { wholeNumber } from "../src/sim/args.js";
+import { env, loadEnv, simHome } from "../src/env.js";
 import { courseTables } from "./course-table.js";
 
 export interface ProbeModel { label: string; backend: string; env?: Record<string, string>; args?: string[] }
 export interface ProbeGrid {
-  scenario: string; settings?: string[]; seeds?: number[]; models?: ProbeModel[];
+  scenario: string; settings?: string[]; seeds?: number[]; seedPaths?: string[]; models?: ProbeModel[];
   set?: string[]; grid?: Record<string, unknown[]>; variants?: Record<string, string[] | Record<string, unknown>>;
 }
 export interface Cell { key: string; setting: string; model: ProbeModel; set: string[] }
@@ -59,6 +67,8 @@ export interface RunNumbers {
   /** Steps whose model call was refused or failed: an agent that went silent part way. */
   modelErrors?: number;
   error?: string;
+  /** Not run yet, or stopped before it ended: what --resume runs. */
+  pending?: true;
   /** The run's --seed: runs of two cells with the same seed are a pair. */
   seed?: number;
   /** A course's analysis: every learner's scores on every test. */
@@ -197,6 +207,35 @@ export function inOrder<T>(emit: (i: number, v: T) => void): (i: number, v: T) =
   };
 }
 
+/** A probe's saved file: whole once no run is pending. */
+export interface SavedProbe { grid: ProbeGrid; parallel?: number; made?: string; pid?: number; results: { cell: Cell; runs: RunNumbers[] }[] }
+
+/** What a run's numbers depend on beside the grid: the code and scenarios as they stand, and the default models. */
+function madeWith(): string {
+  const root = resolve(import.meta.dirname, ".."), paths = ["src", "scenarios", "package.json", "pnpm-lock.yaml"];
+  const git = (...args: string[]) => execFileSync("git", [...args, "--", ...paths], { cwd: root, encoding: "utf8", maxBuffer: 2 ** 28 });
+  const untracked = git("ls-files", "--others", "--exclude-standard").split("\n").filter(Boolean).map((f) => f + readFileSync(join(root, f), "utf8"));
+  const models = ["LLM_MODEL", "LLM_BASE_URL", "CLAUDE_MODEL"].map((k) => env(k, "-"));
+  return createHash("sha256").update(JSON.stringify([git("ls-files", "-s"), git("diff", "HEAD"), untracked, models])).digest("hex").slice(0, 16);
+}
+
+/** The newest saved probe of the same grid made with the same code and models, to go on from. */
+export function resumable(dir: string, grid: ProbeGrid, made: string): { path: string; saved: SavedProbe } | undefined {
+  if (!existsSync(dir)) return undefined;
+  for (const f of readdirSync(dir).filter((x) => /^\d{4}-.*\.json$/.test(x)).sort().reverse()) {
+    let saved: SavedProbe;
+    try { saved = JSON.parse(readFileSync(join(dir, f), "utf8")) as SavedProbe; } catch { continue; }
+    if (saved.made === made && JSON.stringify(saved.grid) === JSON.stringify(grid)) return { path: join(dir, f), saved };
+  }
+  return undefined;
+}
+
+/** Writes a file whole or not at all: a stop in the middle leaves the one before. */
+function writeWhole(path: string, value: unknown): void {
+  writeFileSync(`${path}.tmp`, JSON.stringify(value, null, 2) + "\n");
+  renameSync(`${path}.tmp`, path);
+}
+
 function exec(cmd: string, args: string[], env?: Record<string, string>): Promise<{ status: number | null; stdout: string; stderr: string }> {
   return new Promise((done) => {
     const p = spawn(cmd, args, { cwd: resolve(import.meta.dirname, ".."), env: { ...process.env, ...env } });
@@ -220,31 +259,43 @@ export async function reachable(baseUrl: string): Promise<boolean> {
 }
 
 async function main(): Promise<void> {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { parallel: { type: "string" } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { parallel: { type: "string" }, resume: { type: "boolean", default: false } } });
   const path = positionals[0];
-  if (!path) { console.log("usage: pnpm probe <grid.json> [--parallel N]   (the format is at the top of scripts/probe.ts)"); process.exit(2); }
+  if (!path) { console.log("usage: pnpm probe <grid.json> [--parallel N] [--resume]   (the format is at the top of scripts/probe.ts)"); process.exit(2); }
   const parallel = values.parallel === undefined ? defaultParallel() : wholeNumber("--parallel", values.parallel, 1);
   const g = JSON.parse(readFileSync(path, "utf8")) as ProbeGrid;
-  const home = (process.env.SIM_HOME ?? "~/.cache/sim-society").replace(/^~(?=\/|$)/, homedir());
-  const lock = join(home, "server.lock");
+  loadEnv();
+  const home = simHome(), lock = join(home, "server.lock");
   mkdirSync(home, { recursive: true });
   const all = cells(g), seeds = g.seeds ?? [0];
   const jobs = all.flatMap((cell) => seeds.map((seed) => ({ cell, seed })));
   for (const m of new Set(all.map((c) => c.model))) {
     if (m.backend !== "openai") continue;
-    const url = m.env?.LLM_BASE_URL ?? process.env.LLM_BASE_URL;
-    if (!url) continue; // the run reads .env itself and will say so
+    const url = m.env?.LLM_BASE_URL ?? env("LLM_BASE_URL");
     if (!(await reachable(url))) { console.error(`model ${m.label}: nothing answers at ${url}/models; start the server first`); process.exit(1); }
   }
-  console.log(`${all.length} cells × ${seeds.length} seeds = ${jobs.length} runs; text runs ${parallel} at a time`);
+  const outDir = join(home, "probes"), made = madeWith();
+  mkdirSync(outDir, { recursive: true });
+  const before = values.resume ? resumable(outDir, g, made) : undefined;
+  const out = before?.path ?? join(outDir, `${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
+  const pid = before?.saved.pid;
+  if (pid && existsSync(`/proc/${pid}`)) throw new Error(`${out} is still being run by process ${pid}`);
+  const byJob: RunNumbers[] = before?.saved.results.flatMap((r) => r.runs) ?? jobs.map(({ seed }) => ({ seed, dir: "", students: 0, probes: {}, error: "not run yet", pending: true }));
+  const results = () => all.map((cell, c) => ({ cell, runs: byJob.slice(c * seeds.length, (c + 1) * seeds.length) }));
+  const save = (running = true) => writeWhole(out, { grid: g, parallel, made, ...(running ? { pid: process.pid } : {}), results: results() } satisfies SavedProbe);
+  const todo = new Set(jobs.flatMap((_, i) => (byJob[i].error ? [i] : [])));
+  save();
+  console.log(`${all.length} cells × ${seeds.length} seeds = ${jobs.length} runs${before ? `, ${jobs.length - todo.size} of them done before (${out})` : ""}; text runs ${parallel} at a time`);
   const numbers = (r: RunNumbers) => (r.course ? r.course.tests.map((t) => `${t.test} ${f2(t.mean?.score ?? t.teacher?.score ?? NaN)}`).join(", ") : `post ${f2(r.post ?? NaN)}, exact ${f2(r.exactPost ?? NaN)}`);
   const print = inOrder<RunNumbers>((i, r) => console.log(`  ${jobs[i].cell.key} seed ${jobs[i].seed}: ${r.error
     ? `failed: ${r.error}` : `${numbers(r)}${r.exam ? `, exam ${f2(r.exam.before ?? NaN)} to ${f2(r.exam.score)}` : ""}${r.modelErrors ? `, ${r.modelErrors} steps without a model reply` : ""} (${r.dir})`}`));
-  const task = (i: number) => async (): Promise<RunNumbers> => {
+  const task = (i: number) => async (): Promise<void> => {
+    if (!todo.has(i)) return print(i, byJob[i]);
+    if (madeWith() !== made) throw new Error("the code or a scenario changed since this probe began: its runs would not compare (what is done is saved)");
     const { cell, seed } = jobs[i];
     // One Node process per run (no pnpm or tsx wrapper processes): RAM is what limits --parallel.
     const sim = ["--import", "tsx", "src/sim/cli.ts", "run", resolve(g.scenario), "--setting", cell.setting, "--backend", cell.model.backend,
-      "--seed", String(seed), ...cell.set.flatMap((s) => ["--set", s]), ...(cell.model.args ?? [])];
+      "--seed", String(seed), ...[...cell.set, ...(g.seedPaths ?? []).map((path) => `${path}=${seed}`)].flatMap((s) => ["--set", s]), ...(cell.model.args ?? [])];
     // Minecraft runs share one server: one at a time, under the lock every agent uses.
     const p = cell.setting === "minecraft"
       ? await exec("flock", [lock, process.execPath, ...sim], cell.model.env)
@@ -253,22 +304,16 @@ async function main(): Promise<void> {
     const r: RunNumbers = { seed, ...(p.status !== 0 || !dir
       ? { dir: dir ?? "", students: 0, probes: {}, error: errorLine(p.stderr || p.stdout) }
       : runNumbers(dir)) };
+    byJob[i] = r;
+    save();
     print(i, r);
-    return r;
   };
   const minecraft = jobs.flatMap((j, i) => (j.cell.setting === "minecraft" ? [i] : []));
   const text = jobs.flatMap((j, i) => (j.cell.setting === "minecraft" ? [] : [i]));
-  const [mcRuns, textRuns] = await Promise.all([pool(1, minecraft.map(task)), pool(parallel, text.map(task))]);
-  const byJob: RunNumbers[] = [];
-  minecraft.forEach((i, k) => (byJob[i] = mcRuns[k]));
-  text.forEach((i, k) => (byJob[i] = textRuns[k]));
-  const results = all.map((cell, c) => ({ cell, runs: byJob.slice(c * seeds.length, (c + 1) * seeds.length) }));
-  const courses = results.map(({ cell, runs }) => ({ key: cell.key, total: runs.length, runs: runs.flatMap((r) => (r.course && !r.error ? [{ seed: r.seed, course: r.course }] : [])) }));
-  console.log("\n" + (courses.some((c) => c.runs.length) ? courseTables(courses) : table(results)));
-  const outDir = join(home, "probes");
-  mkdirSync(outDir, { recursive: true });
-  const out = join(outDir, `${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
-  writeFileSync(out, JSON.stringify({ grid: g, parallel, results }, null, 2) + "\n");
+  await Promise.all([pool(1, minecraft.map(task)), pool(parallel, text.map(task))]);
+  save(false);
+  const courses = results().map(({ cell, runs }) => ({ key: cell.key, total: runs.length, runs: runs.flatMap((r) => (r.course && !r.error ? [{ seed: r.seed, course: r.course }] : [])) }));
+  console.log("\n" + (courses.some((c) => c.runs.length) ? courseTables(courses) : table(results())));
   console.log(`\nsaved: ${out}`);
 }
 
