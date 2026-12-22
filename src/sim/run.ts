@@ -8,6 +8,7 @@ import { Notebook } from "../agent/notebook.js";
 import { PeopleMemory, PeopleState, whenWords } from "../agent/people-memory.js";
 import { Observation } from "../agent/observation.js";
 import { LlmBackend } from "../llm/backend.js";
+import { CallCapReached } from "../llm/call-cap.js";
 import { Clock, realClock } from "./clock.js";
 import { night as nightPhase, withDays } from "./days.js";
 import { tourPhases } from "./presentation.js";
@@ -648,6 +649,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
         log.event({ type: "observation", agent: body.name, step: sum.steps, observation: obs });
         let decided;
         try { decided = await mind.decide(obs); } catch (e) {
+          if (e instanceof CallCapReached) throw e;
           sum.llmErrors++;
           log.event({ type: "error", agent: body.name, step: sum.steps, where: "llm", message: (e as Error).message });
           a.last = { ok: false, message: "you hesitated and did nothing" };

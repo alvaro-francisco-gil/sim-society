@@ -2,6 +2,7 @@ import { parseArgs } from "node:util";
 import { env, loadEnv, simHome } from "../env.js";
 import { LlmBackend } from "../llm/backend.js";
 import { ClaudeCliBackend } from "../llm/claude-cli.js";
+import { CappedBackend } from "../llm/call-cap.js";
 import { OpenAiCompatibleBackend, REPLY_TOKENS } from "../llm/openai-compatible.js";
 import { coursePolicy } from "./course-policy.js";
 import { withRuleSeed } from "./course.js";
@@ -49,7 +50,9 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
                     [--adapter name] [--agent-adapter Name=name]... [--stand-in Name]
 
   --backend openai    the self-hosted model server at LLM_BASE_URL (default)
-  --backend claude    Claude through the logged-in Claude Code subscription (plumbing tests only)
+  --backend claude    Claude through the logged-in Claude Code subscription (tests only, never a result);
+                      CLAUDE_MODEL (haiku), and a cap it does not run without: CLAUDE_CALLS=<n>, over every run
+                      naming the same CLAUDE_CALLS_FILE; a run that meets the cap ends in an error
   --backend scripted  a fixed policy, no model: a control, and a check of the world alone
                       (a course has its own: one learner knows the rule, one guesses, docs/course.md)
   --world <snapshot>  restore a saved world first (pnpm mc:snapshot <name>): identical starts
@@ -59,6 +62,7 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
   --set path=value    change the scenario for this run: --set teach.condition=manual --set teach.seed=3
   --agent-model Name=model@baseUrl   one agent thinks with another OpenAI-compatible server, e.g.
                       --agent-model Tomas=AMead10/Llama-3.2-3B-Instruct-AWQ@http://127.0.0.1:8001/v1
+                      or with Claude: --agent-model Tomas=claude:haiku
   --adapter name      every agent thinks with a generation's LoRA adapter, served by vLLM beside the
                       base model (VLLM_LORA; docs/generations.md); --agent-adapter Name=name for one agent
   --stand-in Name     one agent stands in for a person: a scripted bot that never speaks and gives its
@@ -74,9 +78,25 @@ function openAi(model: string, baseUrl: string, adapter?: string): LlmBackend {
   });
 }
 
+/** Claude on the subscription, never without a cap: CLAUDE_CALLS calls in all, over every run that counts in the
+ *  same CLAUDE_CALLS_FILE (docs/model-check.md). */
+function claude(model: string): LlmBackend {
+  const max = wholeNumber("CLAUDE_CALLS (the most calls to Claude this test may make)", env("CLAUDE_CALLS"), 1);
+  return new CappedBackend(new ClaudeCliBackend(model), max, env("CLAUDE_CALLS_FILE", join(simHome(), "claude-calls", `${process.pid}-${Date.now()}.log`)));
+}
+
+/** One agent's own model: "Name=model@baseUrl", or "Name=claude:model" on the subscription. */
+function agentModel(spec: string): [string, LlmBackend] {
+  const own = /^(\w+)=claude:([\w.-]+)$/.exec(spec);
+  if (own) return [own[1], claude(own[2])];
+  const m = /^(\w+)=(.+)@(https?:\/\/.+)$/.exec(spec);
+  if (!m) throw new Error(`--agent-model is Name=model@baseUrl or Name=claude:model, not ${spec}`);
+  return [m[1], openAi(m[2], m[3])];
+}
+
 function backendFor(name: string, adapter?: string): LlmBackend {
   if (adapter && name !== "openai") throw new Error("an adapter needs --backend openai: it is served by vLLM");
-  if (name === "claude") return new ClaudeCliBackend(env("CLAUDE_MODEL", "haiku"));
+  if (name === "claude") return claude(env("CLAUDE_MODEL", "haiku"));
   if (name === "scripted") return helloPolicy();
   if (name === "openai") return openAi(env("LLM_MODEL"), env("LLM_BASE_URL"), adapter);
   throw new Error(`unknown backend ${name}`);
@@ -194,9 +214,8 @@ async function main(): Promise<void> {
     if (!Number.isFinite(atSeconds)) throw new Error(`--at is a number of seconds or first-message:Name, not ${values.at}`);
     const agentBackends: Record<string, LlmBackend> = {};
     for (const spec of values["agent-model"]!) {
-      const m = /^(\w+)=(.+)@(https?:\/\/.+)$/.exec(spec);
-      if (!m) throw new Error(`--agent-model is Name=model@baseUrl, not ${spec}`);
-      agentBackends[m[1]] = openAi(m[2], m[3]);
+      const [name, b] = agentModel(spec);
+      agentBackends[name] = b;
     }
     const change = { remove: values.remove!, say: values.say!, set: values.set! };
     console.log(`branching ${parentDir} at ${atSeconds} s: ${JSON.stringify(change)}, ${values.repeat} per arm`);
@@ -220,10 +239,9 @@ async function main(): Promise<void> {
   const backend = values.backend === "scripted" && scenario.course ? coursePolicy(withRuleSeed(scenario.course, seed)) : backendFor(values.backend!, values.adapter);
   const agentBackends: Record<string, LlmBackend> = {};
   for (const spec of values["agent-model"]!) {
-    const m = /^(\w+)=(.+)@(https?:\/\/.+)$/.exec(spec);
-    if (!m) throw new Error(`--agent-model is Name=model@baseUrl, not ${spec}`);
-    if (!scenario.agents.some((a) => a.name === m[1])) throw new Error(`${m[1]} is not one of the scenario's agents`);
-    agentBackends[m[1]] = openAi(m[2], m[3]);
+    const [name, b] = agentModel(spec);
+    if (!scenario.agents.some((a) => a.name === name)) throw new Error(`${name} is not one of the scenario's agents`);
+    agentBackends[name] = b;
   }
   for (const spec of values["agent-adapter"]!) {
     const m = /^(\w+)=([A-Za-z0-9][A-Za-z0-9._-]*)$/.exec(spec);
