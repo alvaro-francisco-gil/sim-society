@@ -73,68 +73,6 @@
           "seconds": 40
         }
       ]
-    },
-    "lesson-120": {
-      "course.steps": [
-        {
-          "name": "lesson",
-          "kind": "lesson",
-          "seconds": 120,
-          "mode": "talk"
-        },
-        {
-          "name": "post",
-          "kind": "test",
-          "seconds": 40
-        }
-      ]
-    },
-    "say-it-back-120": {
-      "course.steps": [
-        {
-          "name": "lesson",
-          "kind": "lesson",
-          "seconds": 120,
-          "mode": "talk"
-        },
-        {
-          "name": "post",
-          "kind": "test",
-          "seconds": 40
-        }
-      ],
-      "agents.Tomas.description": "You are patient and clear. After you say a rule, you ask each learner to say it back in full, and you correct what they got wrong."
-    },
-    "lesson-120-L3": {
-      "course.rule.level": 3,
-      "course.steps": [
-        {
-          "name": "lesson",
-          "kind": "lesson",
-          "seconds": 120,
-          "mode": "talk"
-        },
-        {
-          "name": "post",
-          "kind": "test",
-          "seconds": 40
-        }
-      ]
-    },
-    "none": {
-      "course.steps": [
-        {
-          "name": "lesson",
-          "kind": "lesson",
-          "seconds": 120,
-          "mode": "none"
-        },
-        {
-          "name": "post",
-          "kind": "test",
-          "seconds": 40
-        }
-      ]
     }
   }
 }
