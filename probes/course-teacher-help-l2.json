@@ -1,0 +1,73 @@
+{
+  "scenario": "scenarios/course.json",
+  "settings": [
+    "text"
+  ],
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "models": [
+    {
+      "label": "qwen3-4b",
+      "backend": "openai",
+      "env": {
+        "LLM_BASE_URL": "http://127.0.0.1:8000/v1",
+        "LLM_MODEL": "Qwen/Qwen3-4B-AWQ"
+      }
+    }
+  ],
+  "set": [
+    "course.steps.pre=null",
+    "course.steps.lesson.seconds=120",
+    "course.steps.post.seconds=40",
+    "mind.history=changes",
+    "course.rule.level=2"
+  ],
+  "variants": {
+    "examples": {
+      "course.teacherAid": "examples"
+    },
+    "script-aid": {
+      "course.teacherAid": "script"
+    },
+    "teacher-thinks": {
+      "mind.think": {
+        "tokens": 1000,
+        "agents": [
+          "Tomas"
+        ]
+      }
+    },
+    "learners-think": {
+      "mind.think": {
+        "tokens": 1000,
+        "agents": [
+          "Ana",
+          "Bruno",
+          "Carla"
+        ]
+      }
+    },
+    "summary": {
+      "course.notebook": "summary",
+      "mind.memorySteps": 40
+    },
+    "one-by-one": {
+      "course.steps.lesson.groups": "one"
+    },
+    "talk-long-memory": {
+      "mind.memorySteps": 40
+    }
+  }
+}
