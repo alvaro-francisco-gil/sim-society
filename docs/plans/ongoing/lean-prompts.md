@@ -2,9 +2,26 @@
 
 **Status:** ongoing (Álvaro, 2026-12-21: "keep iterating this experiment until we understand how to make the best use
 of the model tokens and also we make it easier for humans ... feel free to keep running experiments").
-**Next:** none; this round is closed (Álvaro, 2026-12-22: "just finish what we started"). Left unrun: the
-memory-changes grid (`mind.history` "changes" × memorySteps 1 and 3), cut off twice by low RAM; rerun it as is
-(`~/.cache/sim-society/probes/memory-changes-grid.json`) if the question comes back.
+**Next:** the round Álvaro reopened on 2026-12-22, as tests only (he had closed it earlier that day: "just finish what
+we started"): the search below. Also unrun: the memory-changes grid (`mind.history` "changes" × memorySteps 1 and 3),
+cut off twice by low RAM.
+
+## The reopened round: a score, written before its first run (2026-12-22)
+
+- **Setting.** campus-life in the text twin, Qwen3-4B-AWQ, one day without the presentation day (`days.count=1`,
+  `days.presentation=false`): three days took every team to the last quest, so quests could tell nothing apart. The
+  first grid checks that one day leaves them room (mean quests between 3 and 18 of 21, and seeds that differ).
+- **Score.** Wasted turns, as a share of all turns (`pnpm probe` prints it). Lower is better.
+- **What it must not cost**, against the baseline on the same seeds: mean quests done, class arrivals and meals each
+  at most 1 lower.
+- **Search.** Seeds 0 to 3, the same day and budget for every variant, one change at a time from the setting kept so
+  far. Kept if the share falls by 1.5 points or more on average and on at least 3 of the 4 seeds, and nothing above is
+  broken; else undone.
+- **Settling.** What is kept at the end runs against the baseline on seeds 100 to 105, which the search never sees. It
+  wins if the 95 % interval of the seed-by-seed difference is below zero and nothing above is broken.
+- Every run goes in docs/test-log.md. The score and `src/judge/` do not change during the round.
+- **A limit known beforehand.** Taking the `note` action away removes its wasted turns by definition; where the freed
+  turns went (walks, useful actions) is read beside the score.
 
 Step 2's Qwen Minecraft run: run 20261222-000136 (history "changes") against run 20261221-175824 (whole, same code
 otherwise): 3,320 input tokens a call against 3,964 (−16%), quests 2/3/4 against 3/3/4, class arrivals 23/27 against
