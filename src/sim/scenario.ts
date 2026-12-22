@@ -132,6 +132,9 @@ export const Scenario = z.object({
     /** Where a note is written: "action", the note action, a turn of its own; or "beside", an optional "note" on any
      *  action, written under the same checks while the turn goes to the action (docs/memory.md). */
     notes: z.enum(["action", "beside"]).default("action"),
+    /** A turn that changed nothing (ActionResult.wasted): its result alone, "plain"; or "told", with how many such turns
+     *  in a row that makes and to do something else (docs/memory.md). */
+    wastedTurns: z.enum(["plain", "told"]).default("plain"),
     temperature: z.number().min(0).max(2).default(0.7),
     /** Let agents think before each reply, in at most `tokens` tokens: all of them, or those named (a teacher).
      *  For models that can (Qwen3). The text twin charges a thought no world time (docs/memory.md). */
@@ -149,7 +152,7 @@ export const Scenario = z.object({
     skills: SkillsConfig.optional(),
     /** What each agent keeps of each other person: hits felt and seen (src/agent/people-memory.ts, docs/memory.md). */
     people: PeopleConfig.optional(),
-  }).default({ memorySteps: 8, history: "whole", notes: "action", temperature: 0.7, heardChars: HEARD_CHARS, seenChars: SEEN_CHARS, promptChars: PROMPT_CHARS }),
+  }).default({ memorySteps: 8, history: "whole", notes: "action", wastedTurns: "plain", temperature: 0.7, heardChars: HEARD_CHARS, seenChars: SEEN_CHARS, promptChars: PROMPT_CHARS }),
   actionTimeoutSeconds: z.number().min(5).default(60),
   /** How fast agents speak: a say or whisper holds its speaker its length over this many characters a
    *  second (at least SPEECH_MIN_MS); talk is never refused, only paced. null: speech takes no time. */
