@@ -1,0 +1,39 @@
+{
+  "scenario": "scenarios/campus-life.json",
+  "settings": [
+    "text"
+  ],
+  "seeds": [
+    0
+  ],
+  "models": [
+    {
+      "label": "qwen3-8b",
+      "backend": "openai",
+      "env": {
+        "LLM_BASE_URL": "http://127.0.0.1:8000/v1",
+        "LLM_MODEL": "Qwen/Qwen3-8B-AWQ"
+      }
+    }
+  ],
+  "set": [
+    "exam={\"seed\":0}",
+    "days.count=1",
+    "days.presentation=false",
+    "mind.history=changes"
+  ],
+  "grid": {
+    "exam.seed": [
+      10,
+      11,
+      12
+    ]
+  },
+  "variants": {
+    "split": [],
+    "whole": [
+      "project.dealing=whole",
+      "institution.timetable.project.brief.student=The timetable says: project time with your team. You hold every piece of your team's quest and its recipe, so you can make its item alone; a piece you no longer hold can be gathered in the grounds outside and made. Your Project line says what to do next."
+    ]
+  }
+}
