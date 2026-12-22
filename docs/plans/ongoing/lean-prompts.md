@@ -36,24 +36,30 @@ cut off twice by low RAM.
 - One remembered step, which cost nothing over three days (below), costs quests over one: three days took every team near the ceiling.
 - These runs lost 80 to 553 turns a setting to replies that could not be read, all for one stray quote. The reader now mends it, so
   later runs are not comparable with these, and the settling runs start and pair afresh.
-- **Next:** `probes/campus-lean-settle.json --resume` (seeds 100 to 105, about 80 minutes and 4 GB of RAM), then "told" alone on seeds 0 to 3
+- **Next:** `pnpm probe probes/campus-lean-settle.json --parallel 1 --resume` (seeds 100 to 105, about 80 minutes and 4 GB of RAM with
+  the model server; one run at a time keeps every finished run, so a stop costs minutes), then "told" alone on seeds 0 to 3
   with a new start beside it.
 
 Step 2's Qwen Minecraft run: run 20261222-000136 (history "changes") against run 20261221-175824 (whole, same code
-otherwise): 3,320 input tokens a call against 3,964 (−16%), quests 2/3/4 against 3/3/4, class arrivals 23/27 against
+otherwise): 3,856 input tokens a call against 4,061 (−5%), quests 2/3/4 against 3/3/4, class arrivals 23/27 against
 19/27, canteen 22/27 against 17/27, wasted turns 9% against 10%. One run each: it holds in Minecraft for this model.
 
 Step 3's check (text twin, history "changes", memorySteps 8, seeds 0 / 1, 2026-12-22):
 
 | mind.notes | Quests done of 21 | Note turns | go_to_room turns | Wasted turns | Notes kept | Tokens a call |
 |---|---|---|---|---|---|---|
-| action | 20 / 21 | 15% / 14% | 23% / 29% | 12% / 15% | (as actions) | 2,979 / 3,056 |
-| beside | 20 / 21 | 0 / 0 | 39% / 40% | 13% / 13% | 82 / 54 written, 366 / 435 refused | 2,803 / 3,048 |
+| action | 20 / 21 | 15% / 14% | 23% / 29% | 12% / 15% | (as actions) | 3,611 / 3,536 |
+| beside | 20 / 21 | 0 / 0 | 39% / 40% | 13% / 14% | 82 / 54 written, 366 / 435 refused | 3,577 / 3,405 |
 
 Notes beside an action removed the note turns, but for this model the turns freed went to walking into rooms (most
 "already there" or "nothing new"), and the share wasted stayed the same: the waste is how the model fills a turn
 with nothing to do, not the note action. Most notes beside were refused as the notebook was put away for writing
 the same again. Quests reached the ceiling in both, so they cannot tell the two apart; campus-life stays "action".
+
+**Recounted 2026-12-22.** Every "tokens a call" in this plan is over the calls that logged their tokens; the figures first
+written also counted unusable replies as calls without tokens, which made "changes" look cheaper than it is (a fifth less a
+call; 14% as recounted, 5% in Minecraft). A whole run's tokens are that average times its calls. Unreadable replies (the stray
+quote) came mostly with "changes": 251 and 66 in its two runs of the table below, 22 and 18 with "whole".
 
 ## Where the tokens go
 
@@ -73,9 +79,9 @@ remembering fewer steps costs (Qwen, text twin, seeds 0 and 1, 2026-12-21):
 
 | memorySteps | Input tokens a call | Calls a run | Quests done (3 teams) | Wasted turns | Class / canteen arrivals of 27 |
 |---|---|---|---|---|---|
-| 8 | 3,770 / 3,661 | 2,792 / 2,951 | 16 / 17 | 13% / 18% | 26, 25 / 17, 21 |
-| 3 | 3,045 / 2,954 | 2,161 / 2,614 | 14 / 11 | 11% / 16% | 23, 24 / 19, 23 |
-| 1 | 1,987 / 2,102 | 3,525 / 3,882 | 19 / 15 | 13% / 15% | 27, 27 / 26, 27 |
+| 8 | 4,070 / 4,036 | 2,792 / 2,951 | 16 / 17 | 13% / 18% | 26, 25 / 17, 21 |
+| 3 | 3,078 / 3,005 | 2,161 / 2,614 | 14 / 11 | 11% / 16% | 23, 24 / 19, 23 |
+| 1 | 2,030 / 2,162 | 3,525 / 3,882 | 19 / 15 | 13% / 15% | 27, 27 / 26, 27 |
 
 One remembered step halves a call and lost nothing on two seeds: quests as many, every arrival made. Shorter calls
 answer sooner, so the same three days hold a third more turns. memorySteps 3 sat between and looked worst, within
@@ -86,10 +92,10 @@ two seeds' noise.
 
 | history | Input tokens a call | Input tokens a run | Calls a run | Quests done (3 teams) | Gathered | Wasted turns | Meals handed of 27 | Class arrivals of 27 |
 |---|---|---|---|---|---|---|---|---|
-| whole | 3,998 / 4,006 | 13.4 M / 13.5 M | 3,360 / 3,358 | 15 (6, 6, 3) / 19 (7, 5, 7) | 306 / 165 | 14% / 15% | 23 / 26 | 24 / 25 |
-| changes | 3,123 / 3,366 | 9.8 M / 9.8 M | 3,140 / 2,909 | 21 (7, 7, 7) / 21 (7, 7, 7) | 169 / 165 | 12% / 12% | 25 / 25 | 27 / 26 |
+| whole | 4,122 / 4,080 | 13.8 M / 13.7 M | 3,360 / 3,358 | 15 (6, 6, 3) / 19 (7, 5, 7) | 306 / 165 | 14% / 15% | 23 / 26 | 24 / 25 |
+| changes | 3,562 / 3,502 | 11.2 M / 10.2 M | 3,140 / 2,909 | 21 (7, 7, 7) / 21 (7, 7, 7) | 169 / 165 | 12% / 12% | 25 / 25 | 27 / 26 |
 
-Changes cut a call by about a fifth (16-22%) and a run by 27%, and lost nothing on two seeds: every team finished
+Changes cut a call by 14% and a run by 22%, and lost nothing on two seeds: every team finished
 all seven quests, arrivals and meals as many or more, fewer wasted turns. The prompt still fills toward
 `promptChars`, now with more of the eight remembered steps in it. For this model on campus-life, `"changes"` is the
 working default; `"whole"` stays a setting, chosen again when the model changes.

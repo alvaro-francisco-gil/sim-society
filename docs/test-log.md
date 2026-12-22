@@ -142,3 +142,8 @@ Walks to the room one is in fell from 156 to 73; shelf reads that taught nothing
 
 ## 22 Dec, campus-lean-settle, three starts with no finished run
 The first (21:24, seeds 100 to 104 of the start) was stopped by me at 21:34 to begin again on the reader that mends stray quotes. The second (21:34) was stopped by low memory at 21:36, and the third (21:37, three runs at a time) at 21:39 with the model server. No score was read from any, so the seeds are still unseen.
+
+## 22 Dec, earlier numbers recounted with the two fixes of #115
+Claude teaching Qwen3-4B against Qwen3-4B teaching itself: nothing changes. The eight runs had no unreadable reply and no undecided turn, and the means computed again from the pads are 0.33 against 0.31 at level 3 and 0.69 against 0.51 at level 2.
+Campus runs of 21 and 22 Dec: the wasted share moves only where notes went beside an action (three-day runs of 22 Dec: 12.6 to 12.7% and 12.8 to 13.8%). Tokens a call rise everywhere replies were unusable, so `mind.history` "changes" saves 14% a call, not 16 to 22%, and 5% in Minecraft, not 16% (docs/plans/ongoing/lean-prompts.md).
+What the mended reader would have given in those runs can not be worked out from their logs: the agents would have acted differently.
