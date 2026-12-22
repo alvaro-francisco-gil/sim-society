@@ -98,3 +98,21 @@ Stopped by low memory a minute or so after it began (12:55). No result yet.
 16 rules (12 to 27), no lesson: 0.25 [0.18, 0.33], which is chance. The plain lesson's 0.96 on the same rules comes from the lesson.
 The other half of the grid (a 120 s lesson at level 3) was stopped by low memory at 15:25 with none of its runs finished. Not to be
 rerun first: level 3 does not measure a lesson on this model (0.41 with the rule in view).
+
+## 22 Dec, exams in Minecraft (tests/exam.e2e.test.ts on the research server, four runs; then one campus day)
+Run 1 failed: a student back from the pad was "not seen" with its things, because the check trusted the body's own, late view of its inventory. Run 2 was cut off by its own time limit, no result. Run 3 passed 1 of 3: two waits were cut at the end of a phase and counted as failures, and a long server reply was truncated. Run 4, after those fixes: 3 of 3.
+Then campus-life, scripted, one day, exam of rule 3 for 30 s before and after (run 20261222-180247-campus-life-scripted-s0-b11d): 11 min, eight students each alone on a pad at y 280, 16 of 16 pads recorded and scored, the wool gone from everyone afterwards, the pads gone from the world. Scripted agents lay at random, so the scores say nothing.
+As the campus was being taken down after the run was written, four clients printed "client timed out": the commands that take it down hold the process for about 40 s.
+
+## 22 Dec, Claude Haiku as teacher and students (the model check's cells, one or two rules each; probes/2026-12-22T17-54-10-892Z.json and -917Z.json)
+teach-skill-v2, text twin, tests of 30 s, three students a run. A test of the exercise, not a result: Claude ignores seed and temperature.
+told L3 1.00 on rules 0 and 1 (rule 0 also 0.33 before being told) | taught L3 1.00 on rules 0 and 1 | taught L2 1.00 on rules 0 and 1; every pad exact. 135, 87, 174, 163, 172 and 187 calls. told L2 was not run: nothing is left to learn from it.
+**The taught scores do not show the rule was learned.** The teacher knows what pad the test will use, and in every lesson it said the nine-slot answer out loud slot by slot; the students could copy it.
+
+## 22 Dec, Claude Haiku, tests the teacher is not told of (the "unannounced" cell of probes/course-unannounced.json; probes/2026-12-22T18-09-19-077Z.json)
+Level 3, rules 0 and 1, a 120 s lesson, then 8 slots on sand and 7 on stone. 127 and 143 calls.
+sand-8: 1.00, 6 of 6 exact, and no lesson gave an 8-slot sand answer. stone-7: rule 0 0.33, rule 1 1.00.
+Rule 0's two misses are empty pads: its teacher had said it did not know the rule for stone and that nobody should guess ("I only know the rules for normal ground and sand"). The rule covers every ground that is not sand; the teacher's own instructions name only sand.
+
+## 22 Dec, stopped by low memory at 19:17 (campus-lean-base; Claude teaching Qwen3-4B; Qwen3-4B on the unannounced tests)
+Another project's test run took the memory. All three had run two to four minutes and none of their runs had finished, so there is no score. 11 Claude calls were spent.
