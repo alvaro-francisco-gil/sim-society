@@ -2,7 +2,10 @@
 
 **Priority:** high
 **Gate:** none
-**Next:** research may start: pre-register D-place experiment 1 (field, shed, hall and no description, social measures) in the text twin and run it on the local GPU; buildings is merged (#37). The hard stop in AGENTS.md and directions.md still say recorded experiments wait for a stronger model: narrow it to «experiments in a chosen direction» in the same change
+**Next:** held for Álvaro. AGENTS.md's hard stop stands: no recorded experiment until a stronger model is in place. His later
+decision of 2026-12-09 (below, "Decisions") let D-place start without one, and was never carried into AGENTS.md or
+directions.md. Until he says which holds, nothing is pre-registered. If D-place may start: experiment 1 (field, shed, hall
+and no description, social measures) in the text twin on the local GPU, with the hard stop narrowed in the same change.
 
 **Goal.** A world where N open-model agents live, talk and work, with every observation,
 prompt and action logged, cheap to reset and rerun, so agent-research experiments can sit
