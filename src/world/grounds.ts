@@ -44,9 +44,10 @@ export function blocksFor(itemOrBlock: string): string[] {
   return all.filter((b) => b === itemOrBlock || dropOf(b) === itemOrBlock);
 }
 
-/** A collect refused because none of what was asked for is within reach: a wasted turn (`pnpm sim arrivals`). */
+/** A collect refused because none of what was asked for is within reach: a wasted turn (`pnpm sim arrivals`), also when
+ *  what became of a note beside it follows ("; note not written…"). */
 export const nothingNear = (what: string, blocks: number): string => `no ${what} within ${blocks} blocks`;
-export const NOTHING_NEAR = /^no \S+ within \d+ blocks$/;
+export const NOTHING_NEAR = /^no \S+ within \d+ blocks(;|$)/;
 
 /** A levelled pad under a patch: grass at `y` over the rectangle, ground under it and clear air above. */
 export interface Pad { x1: number; z1: number; x2: number; z2: number; y: number }

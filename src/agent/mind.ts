@@ -250,7 +250,7 @@ export class LlmMind {
         for (const p of this.c.parts ?? []) p.decided?.(o, step.decision);
       } catch (e) {
         const error = (e as Error).message;
-        step.attempts.push({ reply: res.text, ...(res.thinking ? { thinking: res.thinking } : {}), error, latencyMs: res.latencyMs });
+        step.attempts.push({ reply: res.text, ...(res.thinking ? { thinking: res.thinking } : {}), error, latencyMs: res.latencyMs, inputTokens: res.inputTokens, outputTokens: res.outputTokens });
         tail.push({ role: "assistant", content: res.text }, { role: "user", content: `That reply was not usable (${error}). Answer again with one valid JSON action only.` });
       }
     }

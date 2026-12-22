@@ -190,13 +190,13 @@ export function campusTable(results: { cell: Cell; runs: RunNumbers[] }[]): stri
   const line = (key: string, c: NonNullable<RunNumbers["campus"]>[]) => {
     const m = (f: (x: (typeof c)[number]) => number) => avg(c.map(f));
     return [key, `${(100 * m((x) => x.wasted / x.turns)).toFixed(1)}%`, `${m((x) => x.quests).toFixed(1)}/${c[0].questsOf}`, `${m((x) => x.class).toFixed(1)}/${c[0].classOf}`,
-      `${m((x) => x.meals).toFixed(1)}/${c[0].mealsOf}`, m((x) => x.turns).toFixed(0), m((x) => x.inputPerCall).toFixed(0)];
+      `${m((x) => x.meals).toFixed(1)}/${c[0].mealsOf}`, m((x) => x.turns).toFixed(0), m((x) => x.undecided).toFixed(0), m((x) => x.inputPerCall).toFixed(0)];
   };
   const rows = results.flatMap(({ cell, runs }) => {
     const ok = runs.filter((r) => r.campus && !r.error);
     return ok.length ? [line(cell.key, ok.map((r) => r.campus!)), ...ok.map((r) => line(`  seed ${r.seed}`, [r.campus!]))] : [];
   });
-  const all = [["cell", "wasted", "quests", "class", "meals", "turns", "tokens a call"], ...rows], widths = all[0].map((_, i) => Math.max(...all.map((r) => r[i].length)));
+  const all = [["cell", "wasted", "quests", "class", "meals", "turns", "undecided", "tokens a call"], ...rows], widths = all[0].map((_, i) => Math.max(...all.map((r) => r[i].length)));
   return all.map((r) => r.map((c, i) => (i === 0 ? c.padEnd(widths[i]) : c.padStart(widths[i]))).join("  ")).join("\n");
 }
 
