@@ -3,6 +3,9 @@ import { env, loadEnv, simHome } from "../env.js";
 import { LlmBackend } from "../llm/backend.js";
 import { ClaudeCliBackend } from "../llm/claude-cli.js";
 import { OpenAiCompatibleBackend, REPLY_TOKENS } from "../llm/openai-compatible.js";
+import { coursePolicy } from "./course-policy.js";
+import { withRuleSeed } from "./course.js";
+import { courseLine } from "../analysis/course.js";
 import { helloPolicy } from "../llm/scripted.js";
 import { UNDO_FILE, runInMinecraft, stage } from "./minecraft-run.js";
 import { putBack } from "../world/minecraft/buildings.js";
@@ -48,6 +51,7 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
   --backend openai    the self-hosted model server at LLM_BASE_URL (default)
   --backend claude    Claude through the logged-in Claude Code subscription (plumbing tests only)
   --backend scripted  a fixed policy, no model: a control, and a check of the world alone
+                      (a course has its own: one learner knows the rule, one guesses, docs/course.md)
   --world <snapshot>  restore a saved world first (pnpm mc:snapshot <name>): identical starts
   --reset             start from a freshly generated world (same seed) before the run
   --setting text      run in the text twin: no Minecraft server, no body, a virtual clock
@@ -96,14 +100,14 @@ async function checkServed(backends: LlmBackend[]): Promise<void> {
 
 /** Fails before the run when a prompt of mind.promptChars and its reply do not fit the context a server
  *  serves (vLLM reports max_model_len; a server that does not is not checked). */
-async function checkContext(baseUrl: string, promptChars: number | null): Promise<void> {
+async function checkContext(baseUrl: string, promptChars: number | null, thinkTokens = 0): Promise<void> {
   if (promptChars === null) return;
   const base = baseUrl.replace(/\/$/, "");
   const body = (await (await fetch(`${base}/models`)).json()) as { data: { max_model_len?: number | null }[] };
   const served = body.data.map((m) => m.max_model_len).find((n) => typeof n === "number");
   const template = 200; // the chat template's markup, about 6 tokens a message, measured on Qwen3
-  const need = Math.ceil(promptChars / CHARS_PER_TOKEN) + template + REPLY_TOKENS;
-  if (served !== undefined && need > served) throw new Error(`${base} serves ${served} tokens of context; a prompt of mind.promptChars ${promptChars} characters with its reply may need ${need}: lower it (--set mind.promptChars=${(served - template - REPLY_TOKENS) * CHARS_PER_TOKEN}) or serve more (VLLM_MAX_LEN)`);
+  const need = Math.ceil(promptChars / CHARS_PER_TOKEN) + template + REPLY_TOKENS + thinkTokens;
+  if (served !== undefined && need > served) throw new Error(`${base} serves ${served} tokens of context; a prompt of mind.promptChars ${promptChars} characters with its reply may need ${need}: lower it (--set mind.promptChars=${(served - template - REPLY_TOKENS - thinkTokens) * CHARS_PER_TOKEN}) or serve more (VLLM_MAX_LEN)`);
 }
 
 async function main(): Promise<void> {
@@ -213,7 +217,7 @@ async function main(): Promise<void> {
   if (values.help || positionals[0] !== "run" || !positionals[1]) { console.log(USAGE); process.exit(values.help ? 0 : 2); }
 
   const { scenario, sha256 } = loadScenario(positionals[1], values.set);
-  const backend = backendFor(values.backend!, values.adapter);
+  const backend = values.backend === "scripted" && scenario.course ? coursePolicy(withRuleSeed(scenario.course, seed)) : backendFor(values.backend!, values.adapter);
   const agentBackends: Record<string, LlmBackend> = {};
   for (const spec of values["agent-model"]!) {
     const m = /^(\w+)=(.+)@(https?:\/\/.+)$/.exec(spec);
@@ -234,7 +238,7 @@ async function main(): Promise<void> {
     agentBackends[n] = helloPolicy({ standIn: true });
   }
   await checkServed([backend, ...Object.values(agentBackends)]);
-  for (const b of [backend, ...Object.values(agentBackends)]) if (b instanceof OpenAiCompatibleBackend) await checkContext(b.baseUrl, scenario.mind.promptChars);
+  for (const b of [backend, ...Object.values(agentBackends)]) if (b instanceof OpenAiCompatibleBackend) await checkContext(b.baseUrl, scenario.mind.promptChars, scenario.mind.think?.tokens);
   console.log(`${scenario.id} (${values.setting}): ${scenario.agents.length} agents, ${backend.id}${Object.keys(agentBackends).length ? ` (${Object.entries(agentBackends).map(([n, b]) => `${n}: ${b.id}`).join(", ")})` : ""}, up to ${scenario.budget.seconds} s`);
   if (values.setting !== "minecraft" && values.setting !== "text") throw new Error(`--setting is minecraft or text, not ${values.setting}`);
   if (values.setting === "text" && scenario.humans.length) throw new Error("people join with a Minecraft client: humans need --setting minecraft");
@@ -252,6 +256,7 @@ async function main(): Promise<void> {
   if (j.economy) console.log(`  economy: ${JSON.stringify(j.economy)}`);
   const an = analyzeRun(dir);
   if (an.chain) console.log(`  chain (${an.chain.mode}, analysis): ${an.chain.links.map((l) => `${l.agent} ${l.score}`).join(" → ")}, chance ${an.chain.summary.chance}`);
+  if (an.course) console.log(`  course (analysis): ${courseLine(an.course)}`);
   if (an.mood) console.log(`  mood (analysis): ${an.mood.samples} samples, r ${an.mood.r ?? "–"}${an.mood.baseline ? `, shuffled pairs ${an.mood.baseline.mean} [${an.mood.baseline.low}, ${an.mood.baseline.high}]` : ""}`);
   console.log(`log: ${dir}`);
   console.log(`replay: file://${writeView(dir)}`);

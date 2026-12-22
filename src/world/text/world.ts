@@ -45,6 +45,8 @@ const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 /** A row of slots that an agent fills with blocks: the teach-skill test bench, as src/world/minecraft/pad.ts. */
 export class TextPad {
   readonly slots: string[];
+  /** Called when a block fills the last empty slot; what it returns is added to that action's result. */
+  onFull?: () => string;
   constructor(readonly name: string, readonly origin: Point, readonly n: number, readonly ground = "smooth_stone") {
     this.slots = Array.from({ length: n }, () => "empty");
   }
@@ -104,6 +106,9 @@ export class TextWorld {
   hearing?: Hearing;
   /** The feet's height of a floor at a point, when a schematic building's room has one there (a go_to keeps it). */
   floorAt?: (p: { x: number; y: number; z: number }) => number | undefined;
+  /** Who is with whom, by a group's number (a course's groups, src/sim/course-run.ts): agents of different groups
+   *  neither see, hear nor reach each other. Absent, everyone is together. */
+  groups?: Map<string, number>;
   constructor(readonly clock: Clock, readonly t0: number, readonly timing: TextTiming = TEXT_TIMING) {}
 
   addPlace(name: string, p: Point): Place {
@@ -111,6 +116,7 @@ export class TextWorld {
     this.places.push(place);
     return place;
   }
+  together(a: string, b: string): boolean { return !this.groups || this.groups.get(a) === this.groups.get(b); }
   /** The named place a point is at, if any. */
   placeAt(p: Point): string | undefined {
     return this.places.map((pl) => ({ pl, d: dist(pl, p) })).filter((e) => e.d <= PLACE_BLOCKS).sort((a, b) => a.d - b.d)[0]?.pl.name;
@@ -137,6 +143,7 @@ export class TextWorld {
       grove: this.grove?.slots.map((s) => ({ ...s, ...(s.claimedUntil !== undefined ? { claimedUntil: s.claimedUntil - this.t0 } : {}) })),
       places: this.places.map((p) => ({ ...p })),
       hearing: this.hearing,
+      ...(this.groups ? { groups: Object.fromEntries(this.groups) } : {}),
     };
   }
   now(): number { return this.clock.now() - this.t0; }
@@ -169,7 +176,7 @@ export class TextBody implements Body {
   constructor(private world: TextWorld, readonly name: string, public pos: Spot) {}
 
   private others(): { name: string; distance: number }[] {
-    return this.world.bodies.filter((b) => b !== this).map((b) => ({ name: b.name, distance: dist(b.pos, this.pos) }));
+    return this.world.bodies.filter((b) => b !== this && this.world.together(b.name, this.name)).map((b) => ({ name: b.name, distance: dist(b.pos, this.pos) }));
   }
 
   hear(line: ChatLine): void { this.inbox.push(line); }
@@ -200,12 +207,18 @@ export class TextBody implements Body {
     this.world.see(stand, `a ${block} was placed near ${this.name}`, this.name);
   }
 
+  /** What a pad just filled says of itself, to add to the action's result. */
+  private full(pad: TextPad): string {
+    const said = pad.slots.includes("empty") ? undefined : pad.onFull?.();
+    return said ? `; ${said}` : "";
+  }
+
   observe(lastResult?: ActionResult): Observation {
     const w = this.world;
     const logs = w.grove?.logsWithin(this.pos, AROUND_BLOCKS) ?? 0;
     const around: Record<string, number> = logs ? { oak_log: logs } : {};
     for (const c of w.deposits) if (dist(c, this.pos) <= AROUND_BLOCKS) around[c.block] = (around[c.block] ?? 0) + 1;
-    const nearbyPlayers = w.bodies.filter((b) => b !== this && dist(b.pos, this.pos) <= SIGHT_BLOCKS)
+    const nearbyPlayers = w.bodies.filter((b) => b !== this && w.together(b.name, this.name) && dist(b.pos, this.pos) <= SIGHT_BLOCKS)
       .map((b) => ({ name: b.name, distance: dist(b.pos, this.pos) }))
       .sort((a, b) => a.distance - b.distance);
     return {
@@ -255,6 +268,7 @@ export class TextBody implements Body {
   private other(name: string): TextBody {
     const o = this.world.body(name);
     if (!o) throw new Error(`${name} is not in this world`);
+    if (!this.world.together(name, this.name)) throw new Error(`${name} is not here`);
     return o;
   }
 
@@ -288,7 +302,7 @@ export class TextBody implements Body {
         return { ms: 0, commit: () => {
           this.face(addressee(a.text, this.others()));
           const r = w.hearing?.sayRadius;
-          const hearers = w.bodies.filter((b) => b !== this && (r === undefined || dist(b.pos, this.pos) <= r));
+          const hearers = w.bodies.filter((b) => b !== this && w.together(b.name, this.name) && (r === undefined || dist(b.pos, this.pos) <= r));
           for (const b of hearers) b.hear({ from: this.name, text: a.text, t: w.now() });
           if (r === undefined) return { ok: true, message: `you said "${a.text}"` };
           const heard = hearers.map((b) => b.name);
@@ -365,7 +379,7 @@ export class TextBody implements Body {
         if (!Number.isInteger(a.slot) || a.slot < 1 || a.slot > pad.n) throw new Error(`the pad has slots 1 to ${pad.n}, not ${a.slot}`);
         if (this.count(a.block) < 1) throw new Error(`you have no ${a.block}`);
         if (pad.slots[a.slot - 1] === a.block) throw new Error(slotAlreadyHolds(pad.slots, a.slot, a.block));
-        return { ms: t.placeAtMs, commit: () => { this.putIn(pad, a.block, a.slot); return { ok: true, message: `you put ${a.block} in slot ${a.slot}` }; } };
+        return { ms: t.placeAtMs, commit: () => { this.putIn(pad, a.block, a.slot); return { ok: true, message: `you put ${a.block} in slot ${a.slot}${this.full(pad)}` }; } };
       }
       case "place_pattern": {
         const pad = TextPad.nearest(this.pads, this.pos);
@@ -379,7 +393,7 @@ export class TextBody implements Body {
         const laid = a.blocks.filter((b) => b !== "empty").length;
         return { ms: Math.max(t.refusedMs, t.placeAtMs * todo.length), commit: () => {
           for (const e of todo) this.putIn(pad, e.block, e.slot);
-          return { ok: true, message: `you laid ${laid} blocks on slots 1 to ${a.blocks.length}` };
+          return { ok: true, message: `you laid ${laid} blocks on slots 1 to ${a.blocks.length}${this.full(pad)}` };
         } };
       }
       case "craft":

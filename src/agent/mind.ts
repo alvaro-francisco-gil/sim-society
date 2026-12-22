@@ -19,6 +19,8 @@ export interface MindConfig extends PromptCaps {
   /** A note as an action of its own, or beside any action (parseDecision). */
   notes?: NotesMode;
   temperature: number;
+  /** Tokens it may think for before each reply (a model that can); none when absent. */
+  thinkTokens?: number;
   seed?: number;
   /** The actions on offer; all when absent. */
   actions?: readonly ActionName[];
@@ -56,6 +58,8 @@ export interface Reflection extends OffTurn { before: string[]; after: string[] 
 
 const YesNo = z.object({ answer: z.enum(["yes", "no"]), why: z.string().max(400).default("") });
 const Scale = z.object({ answer: z.coerce.number().int().min(1).max(5), why: z.string().max(400).default("") });
+const WriteUp = z.object({ rule: z.union([z.string(), z.array(z.string()).transform((l) => l.join(" "))]).refine((t) => t.trim() !== "", "it is empty") });
+const Message = z.object({ text: z.string().trim().min(1).transform((t) => t.slice(0, 300)) });
 const Rewrite = z.object({ notebook: z.array(z.string()).max(40) });
 
 /**
@@ -83,7 +87,7 @@ export function fitPrompt(system: string, history: readonly ChatMessage[], tail:
 
 export interface MindStep {
   decision?: Decision;
-  attempts: { reply: string; error?: string; latencyMs: number; inputTokens?: number; outputTokens?: number }[];
+  attempts: { reply: string; thinking?: string; error?: string; latencyMs: number; inputTokens?: number; outputTokens?: number }[];
 }
 
 /** One agent's mind: observation in, one validated action out. Memory is the last N exchanges. */
@@ -109,6 +113,13 @@ export class LlmMind {
       history: this.history.map((m) => ({ ...m })), brief: this.brief, actions: this.c.actions ? [...this.c.actions] : undefined,
       ...(this.c.parts?.length ? { parts: this.parts() } : {}),
     };
+  }
+
+  /** Puts back the recent steps, instructions and actions of a state(): what an exam set aside (src/sim/run.ts). */
+  resume(s: Pick<ReturnType<LlmMind["state"]>, "history" | "brief" | "actions">): void {
+    this.history = s.history;
+    this.brief = s.brief;
+    this.c = { ...this.c, actions: s.actions };
   }
 
   /** Each part's state, by name: what a life keeps of the mind (src/sim/lives.ts). */
@@ -152,7 +163,7 @@ export class LlmMind {
     for (let attempt = 0; attempt < 2 && out.value === undefined; attempt++) {
       const system = this.systemPrompt();
       const res = await this.llm.complete({
-        system, messages: fitPrompt(system, this.history, tail, this.c.promptChars, this.c.history), temperature: this.c.temperature,
+        system, messages: fitPrompt(system, this.history, tail, this.c.promptChars, this.c.history), temperature: this.c.temperature, thinkTokens: this.c.thinkTokens,
         seed: this.c.seed === undefined ? undefined : this.c.seed + 50 + attempt,
       });
       out.latencyMs += res.latencyMs; out.inputTokens += res.inputTokens ?? 0; out.outputTokens += res.outputTokens ?? 0;
@@ -205,6 +216,22 @@ export class LlmMind {
     return { ...rest, before, after: value ? [...nb.replace(value.notebook, maxChars)] : before };
   }
 
+  /** One message asked for out of turn, to be said to the others. */
+  async message(question: string): Promise<OffTurn & { value?: string }> {
+    const { value, ...rest } = await this.offTurn(`${question}\nReply with one JSON object only: {"text": "..."}, at most 300 characters.`, Message);
+    return { ...rest, ...(value ? { value: value.text } : {}) };
+  }
+
+  /** One question out of turn whose answer, one text of at most maxChars, replaces the notebook. Without a
+   *  usable reply the notebook stays as it was. */
+  async writeUp(question: string, maxChars: number): Promise<Reflection> {
+    const nb = this.c.notebook;
+    const before = [...(nb?.entries ?? [])];
+    if (!nb) return { before, after: before, latencyMs: 0, inputTokens: 0, outputTokens: 0, replies: [], error: "no notebook" };
+    const { value, ...rest } = await this.offTurn(`${question}\nReply with one JSON object only: {"rule": "..."}, at most ${maxChars} characters.`, WriteUp);
+    return { ...rest, before, after: value ? [...nb.replace([value.rule.trim().slice(0, maxChars)], maxChars)] : before };
+  }
+
   async decide(o: Observation): Promise<MindStep> {
     this.recalled = (this.c.parts ?? []).flatMap((p) => p.recall?.(o) ?? []);
     const user: ChatMessage = { role: "user", content: renderObservation(o, this.c) };
@@ -213,17 +240,17 @@ export class LlmMind {
     for (let attempt = 0; attempt < 2 && !step.decision; attempt++) {
       const system = this.systemPrompt();
       const res = await this.llm.complete({
-        system, messages: fitPrompt(system, this.history, tail, this.c.promptChars, this.c.history), temperature: this.c.temperature,
+        system, messages: fitPrompt(system, this.history, tail, this.c.promptChars, this.c.history), temperature: this.c.temperature, thinkTokens: this.c.thinkTokens,
         seed: this.c.seed === undefined ? undefined : this.c.seed + attempt,
       });
       try {
         step.decision = parseDecision(res.text, this.c.actions, this.c.notes);
-        step.attempts.push({ reply: res.text, latencyMs: res.latencyMs, inputTokens: res.inputTokens, outputTokens: res.outputTokens });
+        step.attempts.push({ reply: res.text, ...(res.thinking ? { thinking: res.thinking } : {}), latencyMs: res.latencyMs, inputTokens: res.inputTokens, outputTokens: res.outputTokens });
         this.history.push(user, { role: "assistant", content: JSON.stringify({ ...step.decision.action, ...(step.decision.note ? { note: step.decision.note } : {}) }) });
         for (const p of this.c.parts ?? []) p.decided?.(o, step.decision);
       } catch (e) {
         const error = (e as Error).message;
-        step.attempts.push({ reply: res.text, error, latencyMs: res.latencyMs });
+        step.attempts.push({ reply: res.text, ...(res.thinking ? { thinking: res.thinking } : {}), error, latencyMs: res.latencyMs });
         tail.push({ role: "assistant", content: res.text }, { role: "user", content: `That reply was not usable (${error}). Answer again with one valid JSON action only.` });
       }
     }

@@ -26,6 +26,12 @@ observation is always whole. Fewer characters a turn let `mind.promptChars` hold
 Code: `observationChanges` in `src/agent/observation.ts`, `fitPrompt` in `src/agent/mind.ts`; tests:
 `tests/history-changes.test.ts`.
 
+Whether an agent thinks before it answers is `mind.think`, off by default: `{ "tokens": 1000 }` lets a model that can
+(Qwen3) reason in up to that many tokens before each reply; `"agents": ["Tomas"]` keeps it to those named. The thought
+is logged with the call (`thinking` on `llm` events), is never remembered and never said. It costs GPU time but no world
+time in the text twin, and one cut off by the limit leaves no reply, so the call is retried once. The served context
+must hold it (`VLLM_MAX_LEN`; the run checks). Tests: `tests/thinking.test.ts`.
+
 A presentation day (`days.presentation`, docs/institutions.md) writes each room of the tour in every agent's
 notebook as the tour reaches it (`Presentation day: the library is on floor 4, above the hall; study is held
 here.`), so where the rooms are lasts as notes do, through the nights' rewrites.

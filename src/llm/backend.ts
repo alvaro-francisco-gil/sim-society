@@ -9,10 +9,14 @@ export interface CompletionRequest {
   temperature?: number;
   seed?: number;
   maxTokens?: number;
+  /** Let a model that can think before it answers do so, in at most this many tokens beyond the reply's. */
+  thinkTokens?: number;
 }
 
 export interface Completion {
   text: string;
+  /** What it thought before answering, never part of `text`. */
+  thinking?: string;
   latencyMs: number;
   inputTokens?: number;
   outputTokens?: number;

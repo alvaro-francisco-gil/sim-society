@@ -1,3 +1,4 @@
+import { applyRule, rng } from "../sim/teach.js";
 import { Completion, CompletionRequest, LlmBackend } from "./backend.js";
 
 /** Deterministic backend for tests and controls: a function of the request. */
@@ -21,6 +22,7 @@ export class ScriptedBackend implements LlmBackend {
  * names no room, a quest only the teacher knows is read on the shelf instead (study, walking to the shelf's room
  * first); a piece the team no longer holds is gathered where the field guide says (read on the shelf first). As the teacher, it whispers back the recipe of the asker's quest. With hunger (src/sim/hunger.ts) it eats
  * the food its Hunger line says to eat now.
+ * In a test on a pad (src/sim/teach.ts) it lays the rule if its prompt holds it, its notebook say, else a guess.
  * As a stand-in for a person (`--stand-in`, a test of how agents treat a person in a team) it never speaks, and
  * gives its piece only after a teammate has spoken to it.
  */
@@ -37,6 +39,8 @@ export function helloPolicy(o: { standIn?: boolean } = {}): ScriptedBackend {
     const me = /^You are (\w+),/.exec(req.system)?.[1] ?? req.system;
     const last = req.messages.at(-1)?.content ?? "";
     if (last.startsWith("A short question, only for you")) return last.includes("from 1 (not at all) to 5") ? '{"answer":3,"why":"scripted"}' : '{"answer":"yes","why":"scripted"}';
+    const slot = padStep(me, req.system, last);
+    if (slot) return slot;
     // Not in the room the brief names, and the last walk there was not refused or cut short: go.
     const room = /\b(?:Go to|timetable says: [a-z -]+ in|works in) (?:the )?([a-z]+(?:-\d+)?)\b/.exec(req.system)?.[1];
     const here = /^Place: You are in (?:the )?([a-z]+(?: \d+)?)[,.]/m.exec(last)?.[1].replace(" ", "-");
@@ -79,7 +83,7 @@ function teacherRecipe(line: string, asker: string): string | undefined {
  * place in the grounds and collect it there; not read yet, read it on the shelf.
  */
 function gatherStep(line: string | undefined, last: string): string | undefined {
-  const lost = /no longer holds (\d+) (\w+) \((?:cut|mine|pick) \w+ in (the \w+)\)/.exec(line ?? "");
+  const lost = /no longer holds? (\d+) (\w+) \((?:cut|mine|pick) \w+ in (the \w+)\)/.exec(line ?? "");
   if (!lost) return undefined;
   const at = new RegExp(`${lost[3]}, [^;]*? around x (-?\\d+) z (-?\\d+)`).exec(line ?? "");
   if (!at) {
@@ -105,4 +109,21 @@ function projectStep(line: string | undefined, mayGive: boolean, mayAsk: boolean
   const give = /(\w+) needs your (\d+) (\w+)/.exec(line);
   if (give && mayGive) return JSON.stringify({ action: "give", player: give[1], item: give[3], count: Number(give[2]) });
   return undefined;
+}
+
+/**
+ * A test on a pad ("TEST, ALONE.", src/sim/teach.ts): the first empty slot filled as the rule wants when the prompt holds
+ * the rule in describeRule's words, else with a guess of its own (seeded by name, slot and test); a full pad is left alone.
+ */
+function padStep(me: string, system: string, last: string): string | undefined {
+  const test = /TEST, ALONE\..*? pad of (\d+) slots[^:]*?(laid on sand)?\. Lay .*?The blocks are ([a-z_, ]+)\. ([^.]*)/.exec(system);
+  if (!test) return undefined;
+  const n = Number(test[1]), kinds = test[3].split(", "), ground = test[2] ? "sand" : "smooth_stone";
+  const sequence = /repeat the sequence ([a-z_, ]+) over and over/.exec(system)?.[1].split(", ");
+  const rule = sequence && { level: 0, sequence, end: /The last slot always gets ([a-z_]+) instead/.exec(system)?.[1], reverseOnSand: /On a pad laid on sand, lay the whole pattern in reverse/.test(system) };
+  const seed = (slot: number) => [...`${me} ${slot} ${test[4]}`].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261);
+  const want = rule ? applyRule(rule, n, ground) : Array.from({ length: n }, (_, i) => kinds[Math.floor(rng(seed(i))() * kinds.length)]);
+  if (/"action":"place_pattern"/.test(system)) return / 0 filled|slot 1 empty/.test(last) ? JSON.stringify({ action: "place_pattern", blocks: want }) : '{"action":"wait","seconds":10}';
+  const empty = Number(/^World: .*?\bslot (\d+) empty/m.exec(last)?.[1] ?? 0);
+  return empty ? JSON.stringify({ action: "place_at", block: want[empty - 1], slot: empty }) : '{"action":"wait","seconds":10}';
 }

@@ -4,7 +4,8 @@
  * combination of scenario overrides, setting and model; each cell runs once per seed through
  * `sim run`. The table gives, per cell: runs, students, mean post-test, exact pads and the shifted
  * post-test (judge 4; teach-skill),
- * mean answer per probe, and the run folders; the whole result is saved to SIM_HOME/probes/<time>.json.
+ * mean answer per probe, with exams (src/sim/exam.ts) the students tested and the last exam's means beside
+ * the first's, and the run folders; the whole result is saved to SIM_HOME/probes/<time>.json.
  *
  * `pnpm probe grid.json [--parallel N]`: text-twin runs go N at a time against the same model
  * server (a text run keeps about one model call in flight, so N runs keep about N in flight).
@@ -26,28 +27,42 @@
  *     "set": ["teach.condition=told", "teach.teacher=null"],   overrides every run gets
  *     "grid": { "teach.level": [1, 3], "teach.countedPad": [false, true] }   one cell per combination
  *     "variants": { "told": ["teach.condition=told", "teach.teacher=null"],     named bundles of overrides,
- *                   "taught": ["teach.condition=dialogue"] }                 crossed with the grid
+ *                   "taught": ["teach.condition=dialogue"],                 crossed with the grid; a bundle may
+ *                   "shown": { "teach.condition": "demonstration" } }       also be an object, path to value
  *   }
+ *
+ * Runs with a course (docs/course.md) print their own tables instead (scripts/course-table.ts): one column per
+ * test, with a 95 % interval over runs. The saved file keeps each run's seed and every learner's scores, so two
+ * cells can be compared seed by seed.
  */
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { freemem, homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import type { CourseAnalysis } from "../src/analysis/course.js";
+import type { ExamAnalysis } from "../src/analysis/exam.js";
 import { wholeNumber } from "../src/sim/args.js";
+import { courseTables } from "./course-table.js";
 
 export interface ProbeModel { label: string; backend: string; env?: Record<string, string>; args?: string[] }
 export interface ProbeGrid {
   scenario: string; settings?: string[]; seeds?: number[]; models?: ProbeModel[];
-  set?: string[]; grid?: Record<string, unknown[]>; variants?: Record<string, string[]>;
+  set?: string[]; grid?: Record<string, unknown[]>; variants?: Record<string, string[] | Record<string, unknown>>;
 }
 export interface Cell { key: string; setting: string; model: ProbeModel; set: string[] }
 export interface RunNumbers {
   dir: string; students: number; post?: number; exactPost?: number; shiftedPost?: number; pre?: number;
   probes: Record<string, number>;
+  /** A run with exams (src/analysis/exam.ts): the means over the students who do not hold the rule, in the last exam. */
+  exam?: { students: number; before?: number; score: number; exact: number; shifted: number; gain?: number; spread: number };
   /** Steps whose model call was refused or failed: an agent that went silent part way. */
   modelErrors?: number;
   error?: string;
+  /** The run's --seed: runs of two cells with the same seed are a pair. */
+  seed?: number;
+  /** A course's analysis: every learner's scores on every test. */
+  course?: CourseAnalysis;
 }
 
 /** Every combination of the grid's values, settings and models: one cell each, in a stable order. */
@@ -56,7 +71,7 @@ export function cells(g: ProbeGrid): Cell[] {
   for (const [path, values] of Object.entries(g.grid ?? {}))
     combos = combos.flatMap((c) => values.map((v) => [...c, [path, v] as [string, unknown]]));
   const out: Cell[] = [];
-  const variants: [string | undefined, string[]][] = g.variants ? Object.entries(g.variants) : [[undefined, []]];
+  const variants: [string | undefined, string[]][] = g.variants ? Object.entries(g.variants).map(([n, v]) => [n, Array.isArray(v) ? v : Object.entries(v).map(([path, x]) => `${path}=${JSON.stringify(x)}`)]) : [[undefined, []]];
   for (const setting of g.settings ?? ["text"])
     for (const model of g.models ?? [{ label: "default", backend: "openai" }])
       for (const [vName, vSet] of variants)
@@ -82,7 +97,7 @@ export function runNumbers(dir: string): RunNumbers {
     if (steps > 0 && calls === 0) return { dir, students: 0, probes: {}, error: "no model call succeeded: is the model server up?" };
     modelErrors = (sum.agents ?? []).reduce((a, x) => a + (x.llmErrors ?? 0), 0);
   }
-  const t = judge.teaching?.mean;
+  const t = judge.teaching?.mean, exam = examNumbers(dir);
   const probes: Record<string, number[]> = {};
   const csv = join(dir, "probes.csv");
   if (existsSync(csv)) {
@@ -95,10 +110,22 @@ export function runNumbers(dir: string): RunNumbers {
       if (Number.isFinite(n)) (probes[v.probe] ??= []).push(n);
     }
   }
+  const analysis = join(dir, "analysis.json");
+  const course = existsSync(analysis) ? (JSON.parse(readFileSync(analysis, "utf8")) as { course?: CourseAnalysis }).course : undefined;
   return {
+    ...(course ? { course } : {}), ...(exam ? { exam } : {}),
     dir, students: t?.n ?? 0, ...(modelErrors ? { modelErrors } : {}), post: t?.post, exactPost: t?.exactPost, shiftedPost: t?.shiftedPost, pre: t?.pre,
     probes: Object.fromEntries(Object.entries(probes).map(([k, xs]) => [k, xs.reduce((a, b) => a + b, 0) / xs.length])),
   };
+}
+
+function examNumbers(dir: string): RunNumbers["exam"] {
+  const path = join(dir, "analysis.json");
+  const x = existsSync(path) ? (JSON.parse(readFileSync(path, "utf8")) as { exam?: ExamAnalysis }).exam : undefined;
+  const last = x && x.means[x.exams.at(-1) ?? ""];
+  if (!last) return undefined;
+  const { n, score, exact, shifted, spread } = last;
+  return { students: n, ...(x.exams.length > 1 && x.means.before ? { before: x.means.before.score } : {}), score, exact, shifted, ...(x.gain !== undefined ? { gain: x.gain } : {}), spread };
 }
 
 function parseCsvLine(line: string): string[] {
@@ -118,15 +145,26 @@ function parseCsvLine(line: string): string[] {
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN);
 const f2 = (x: number) => (Number.isFinite(x) ? x.toFixed(2) : "-");
 
+/** A cell's exam numbers, weighted by the students tested. */
+function examCells<K extends "before" | "score" | "exact" | "shifted" | "gain" | "spread">(runs: RunNumbers[], cols: readonly K[]): string[] {
+  if (!cols.length) return [];
+  const xs = runs.flatMap((r) => r.exam ?? []), n = xs.reduce((s, x) => s + x.students, 0);
+  return [String(n), ...cols.map((k) => f2(n && xs.every((x) => x[k] !== undefined) ? xs.reduce((s, x) => s + x[k]! * x.students, 0) / n : NaN))];
+}
+
 /** One line per cell: runs, students, post-test and exact pads weighted by students, probe means. */
 export function table(results: { cell: Cell; runs: RunNumbers[] }[]): string {
   const probeIds = [...new Set(results.flatMap((r) => r.runs.flatMap((x) => Object.keys(x.probes))))].sort();
-  const head = ["cell", "runs", "students", "post", "exact", "shifted", ...probeIds];
+  // The exams' columns, only when a run has exams.
+  const EXAM = ["before", "score", "exact", "shifted", "gain", "spread"] as const;
+  const examCols = results.some((r) => r.runs.some((x) => x.exam)) ? EXAM : [];
+  const head = ["cell", "runs", "students", "post", "exact", "shifted", ...(examCols.length ? ["tested"] : []), ...examCols.map((k) => `exam-${k}`), ...probeIds];
   const rows = results.map(({ cell, runs }) => {
     const ok = runs.filter((r) => !r.error);
     const n = ok.reduce((s, r) => s + r.students, 0);
     const w = (k: "post" | "exactPost" | "shiftedPost") => (n ? ok.reduce((s, r) => s + (r[k] ?? 0) * r.students, 0) / n : NaN);
     return [cell.key, `${ok.length}/${runs.length}`, String(n), f2(w("post")), f2(w("exactPost")), f2(ok.every((r) => r.shiftedPost !== undefined) ? w("shiftedPost") : NaN),
+      ...examCells(ok, examCols),
       ...probeIds.map((p) => f2(avg(ok.map((r) => r.probes[p]).filter((x): x is number => x !== undefined))))];
   });
   const widths = head.map((h, i) => Math.max(h.length, ...rows.map((r) => r[i].length)));
@@ -199,8 +237,9 @@ async function main(): Promise<void> {
     if (!(await reachable(url))) { console.error(`model ${m.label}: nothing answers at ${url}/models; start the server first`); process.exit(1); }
   }
   console.log(`${all.length} cells × ${seeds.length} seeds = ${jobs.length} runs; text runs ${parallel} at a time`);
+  const numbers = (r: RunNumbers) => (r.course ? r.course.tests.map((t) => `${t.test} ${f2(t.mean?.score ?? t.teacher?.score ?? NaN)}`).join(", ") : `post ${f2(r.post ?? NaN)}, exact ${f2(r.exactPost ?? NaN)}`);
   const print = inOrder<RunNumbers>((i, r) => console.log(`  ${jobs[i].cell.key} seed ${jobs[i].seed}: ${r.error
-    ? `failed: ${r.error}` : `post ${f2(r.post ?? NaN)}, exact ${f2(r.exactPost ?? NaN)}${r.modelErrors ? `, ${r.modelErrors} steps without a model reply` : ""} (${r.dir})`}`));
+    ? `failed: ${r.error}` : `${numbers(r)}${r.exam ? `, exam ${f2(r.exam.before ?? NaN)} to ${f2(r.exam.score)}` : ""}${r.modelErrors ? `, ${r.modelErrors} steps without a model reply` : ""} (${r.dir})`}`));
   const task = (i: number) => async (): Promise<RunNumbers> => {
     const { cell, seed } = jobs[i];
     // One Node process per run (no pnpm or tsx wrapper processes): RAM is what limits --parallel.
@@ -211,9 +250,9 @@ async function main(): Promise<void> {
       ? await exec("flock", [lock, process.execPath, ...sim], cell.model.env)
       : await exec(process.execPath, sim, cell.model.env);
     const dir = /^log: (.+)$/m.exec(p.stdout)?.[1];
-    const r: RunNumbers = p.status !== 0 || !dir
+    const r: RunNumbers = { seed, ...(p.status !== 0 || !dir
       ? { dir: dir ?? "", students: 0, probes: {}, error: errorLine(p.stderr || p.stdout) }
-      : runNumbers(dir);
+      : runNumbers(dir)) };
     print(i, r);
     return r;
   };
@@ -224,7 +263,8 @@ async function main(): Promise<void> {
   minecraft.forEach((i, k) => (byJob[i] = mcRuns[k]));
   text.forEach((i, k) => (byJob[i] = textRuns[k]));
   const results = all.map((cell, c) => ({ cell, runs: byJob.slice(c * seeds.length, (c + 1) * seeds.length) }));
-  console.log("\n" + table(results));
+  const courses = results.map(({ cell, runs }) => ({ key: cell.key, total: runs.length, runs: runs.flatMap((r) => (r.course && !r.error ? [{ seed: r.seed, course: r.course }] : [])) }));
+  console.log("\n" + (courses.some((c) => c.runs.length) ? courseTables(courses) : table(results)));
   const outDir = join(home, "probes");
   mkdirSync(outDir, { recursive: true });
   const out = join(outDir, `${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
