@@ -1,0 +1,195 @@
+{
+  "scenario": "scenarios/course.json",
+  "settings": [
+    "text"
+  ],
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "models": [
+    {
+      "label": "qwen3-4b",
+      "backend": "openai",
+      "env": {
+        "LLM_BASE_URL": "http://127.0.0.1:8000/v1",
+        "LLM_MODEL": "Qwen/Qwen3-4B-AWQ"
+      }
+    }
+  ],
+  "set": [
+    "course.steps.pre=null",
+    "mind.history=changes",
+    "course.rule.level=2",
+    "course.steps.post.seconds=40"
+  ],
+  "variants": {
+    "lesson-60": {
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 60,
+          "mode": "talk"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40
+        }
+      ]
+    },
+    "lesson-60-rest": {
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 60,
+          "mode": "talk"
+        },
+        {
+          "name": "rest",
+          "kind": "rest",
+          "seconds": 60
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40
+        }
+      ]
+    },
+    "lesson-then-again": {
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 60,
+          "mode": "talk"
+        },
+        {
+          "name": "practice",
+          "kind": "practice",
+          "seconds": 60,
+          "feedback": "again"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40
+        }
+      ]
+    },
+    "lesson-then-other": {
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 60,
+          "mode": "talk"
+        },
+        {
+          "name": "practice",
+          "kind": "practice",
+          "seconds": 60,
+          "feedback": "other"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40
+        }
+      ]
+    },
+    "lesson-then-count": {
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 60,
+          "mode": "talk"
+        },
+        {
+          "name": "practice",
+          "kind": "practice",
+          "seconds": 60,
+          "feedback": "count"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40
+        }
+      ]
+    },
+    "lesson-then-answer": {
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 60,
+          "mode": "talk"
+        },
+        {
+          "name": "practice",
+          "kind": "practice",
+          "seconds": 60,
+          "feedback": "answer"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40
+        }
+      ]
+    },
+    "say-it-back-60": {
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 60,
+          "mode": "talk"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40
+        }
+      ],
+      "agents.Tomas.description": "You are patient and clear. After you say a rule, you ask each learner to say it back in full, and you correct what they got wrong."
+    },
+    "say-it-back-then-peers": {
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 60,
+          "mode": "talk"
+        },
+        {
+          "name": "peers",
+          "kind": "peers",
+          "seconds": 60,
+          "opening": "free"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40
+        }
+      ],
+      "agents.Tomas.description": "You are patient and clear. After you say a rule, you ask each learner to say it back in full, and you correct what they got wrong."
+    }
+  }
+}
