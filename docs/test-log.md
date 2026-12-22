@@ -116,3 +116,10 @@ Rule 0's two misses are empty pads: its teacher had said it did not know the rul
 
 ## 22 Dec, stopped by low memory at 19:17 (campus-lean-base; Claude teaching Qwen3-4B; Qwen3-4B on the unannounced tests)
 Another project's test run took the memory. All three had run two to four minutes and none of their runs had finished, so there is no score. 11 Claude calls were spent.
+
+## 22 Dec, Claude Haiku teaches Qwen3-4B, against Qwen3-4B teaching itself (tests the teacher is not told of)
+probes/course-unannounced.json's "unannounced" cell, rules 0 and 1, three learners a run; sand-8 / stone-7, strict (chance 0.25).
+Level 3: Claude teaches 0.31 / 0.36, none of 12 pads exact (runs 20261222-181957-course-text-openai-s0-60af and -s1-b822) | Qwen teaches 0.17 / 0.45, none exact (probes/2026-12-22T18-39-59-802Z.json).
+Level 2: Claude teaches 0.67 / 0.72, 5 of 12 exact (20261222-182810-…-s0-a9a0 and -s1-3adc) | Qwen teaches, same two rules, 0.48 / 0.55 (…182108-…-s0-56b1 and -s1-18ff; a third rule, seed 2, gave 1.00 / 0.62).
+At level 3 a stronger teacher changed nothing that two rules can show: the learner is what fails. In rule 1's run Ana had the whole rule in her notes, right, and laid the sand pad at 0.38.
+45 Claude calls for the four lessons, 1,244 of the 1,500 allowed in all; stopped there. The rest of the Qwen grid (seeds 3 to 7 at level 2, 2 to 7 at level 3) was stopped by me to leave the GPU to the campus grid.

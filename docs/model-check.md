@@ -53,3 +53,5 @@ exercise can show an effect once the minds are strong enough. That cell alone do
 teacher knows the test's pad and recites its answer. With tests the teacher is not told of (`unannounced`,
 docs/course.md), on lengths no lesson gave for sand, all six students laid the sand pad exactly and four of six the
 stone one; the two others left it empty, as their teacher had told them not to guess on stone (docs/test-log.md).
+Claude teaching Qwen3-4B does not lift it at level 3 (0.33 over both pads, against 0.31 when Qwen teaches; two rules),
+so at that level the student is the limit, not the lesson: the bar is one for the students' model.
