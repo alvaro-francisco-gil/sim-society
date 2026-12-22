@@ -33,3 +33,14 @@ measured against a floor no structure can lift.
 Against the lab server, once there is access:
 
     LLM_BASE_URL=http://<server>:<port>/v1 LLM_MODEL=<model> pnpm probe probes/model-check.json --parallel 6
+
+## With Claude
+
+Claude may be the student, the teacher or both in capped tests (AGENTS.md, "Hard stops"); it ignores seed and
+temperature, and nothing it does is a result. It does not run without a cap: `CLAUDE_CALLS`, counted over every run that
+names the same `CLAUDE_CALLS_FILE` (one line a call), and a run that meets the cap ends in an error, so no score is read
+from agents that went silent.
+
+    export CLAUDE_CALLS=300 CLAUDE_CALLS_FILE=$HOME/.cache/sim-society/claude-calls/<test>.log CLAUDE_MODEL=haiku
+    pnpm sim run scenarios/teach-skill-v2.json --setting text --backend claude                    # Claude as everyone
+    pnpm sim run scenarios/teach-skill-v2.json --setting text --agent-model Tomas=claude:haiku    # Claude teaches the local model
