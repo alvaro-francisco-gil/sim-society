@@ -28,7 +28,8 @@
     }
   ],
   "set": [
-    "mind.history=changes"
+    "mind.history=changes",
+    "course.rule.level=2"
   ],
   "variants": {
     "split-silent": {
