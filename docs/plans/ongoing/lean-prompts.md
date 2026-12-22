@@ -23,6 +23,22 @@ cut off twice by low RAM.
 - **A limit known beforehand.** Taking the `note` action away removes its wasted turns by definition; where the freed
   turns went (walks, useful actions) is read beside the score.
 
+### So far (2026-12-22, seeds 0 to 3; every run in docs/test-log.md)
+
+| Setting | Wasted | Quests of 21 | Class of 9 | Meals of 9 | Tokens a call | By the rule |
+|---|---|---|---|---|---|---|
+| the start | 12.5% | 11.3 | 8.8 | 8.5 | 3,620 | |
+| notes beside | 11.1% | 12.8 | 9.0 | 8.3 | 3,621 | undone: 1.4 points, 1.5 asked |
+| memorySteps 1 | 20.9% | 8.3 | 8.8 | 8.3 | 2,058 | undone |
+| notes beside and `mind.wastedTurns` "told" | 7.9% | 13.0 | 9.0 | 8.0 | 3,672 | kept, as a pair |
+
+- The pair came about by a miscount, since corrected, that had kept notes beside; "told" alone has not been tried.
+- One remembered step, which cost nothing over three days (below), costs quests over one: three days took every team near the ceiling.
+- These runs lost 80 to 553 turns a setting to replies that could not be read, all for one stray quote. The reader now mends it, so
+  later runs are not comparable with these, and the settling runs start and pair afresh.
+- **Next:** `probes/campus-lean-settle.json --resume` (seeds 100 to 105, about 80 minutes and 4 GB of RAM), then "told" alone on seeds 0 to 3
+  with a new start beside it.
+
 Step 2's Qwen Minecraft run: run 20261222-000136 (history "changes") against run 20261221-175824 (whole, same code
 otherwise): 3,320 input tokens a call against 3,964 (−16%), quests 2/3/4 against 3/3/4, class arrivals 23/27 against
 19/27, canteen 22/27 against 17/27, wasted turns 9% against 10%. One run each: it holds in Minecraft for this model.

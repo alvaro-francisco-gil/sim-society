@@ -139,3 +139,6 @@ Walks to the room one is in fell from 156 to 73; shelf reads that taught nothing
 1. The score missed a refused collect with a note beside it (10 of them in notes beside, 8 in told): the first count gave 10.8% and 7.6%, and on it notes beside had been kept. The fix makes the score of these settings worse, never better.
 2. Tokens a call counted unusable replies as calls without their tokens: 2,823, 2,825, 2,000 and 2,859 were printed for the figures above. Earlier campus tables from `pnpm probe` have the same fault where replies were unusable.
 **Unusable replies** are in neither the turns nor the waste, and are many: 553 at the start (432 in seed 3 alone), 389, 80 and 369. 2,780 replies could not be read, every one for the same slip, a quote left after a number (`"z":-60"}`), and a small repair in the reader recovers all of them (src/agent/actions.ts, from here on). Runs before and after that repair are not comparable.
+
+## 22 Dec, campus-lean-settle, three starts with no finished run
+The first (21:24, seeds 100 to 104 of the start) was stopped by me at 21:34 to begin again on the reader that mends stray quotes. The second (21:34) was stopped by low memory at 21:36, and the third (21:37, three runs at a time) at 21:39 with the model server. No score was read from any, so the seeds are still unseen.
