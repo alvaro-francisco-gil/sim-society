@@ -96,14 +96,14 @@ async function checkServed(backends: LlmBackend[]): Promise<void> {
 
 /** Fails before the run when a prompt of mind.promptChars and its reply do not fit the context a server
  *  serves (vLLM reports max_model_len; a server that does not is not checked). */
-async function checkContext(baseUrl: string, promptChars: number | null): Promise<void> {
+async function checkContext(baseUrl: string, promptChars: number | null, thinkTokens = 0): Promise<void> {
   if (promptChars === null) return;
   const base = baseUrl.replace(/\/$/, "");
   const body = (await (await fetch(`${base}/models`)).json()) as { data: { max_model_len?: number | null }[] };
   const served = body.data.map((m) => m.max_model_len).find((n) => typeof n === "number");
   const template = 200; // the chat template's markup, about 6 tokens a message, measured on Qwen3
-  const need = Math.ceil(promptChars / CHARS_PER_TOKEN) + template + REPLY_TOKENS;
-  if (served !== undefined && need > served) throw new Error(`${base} serves ${served} tokens of context; a prompt of mind.promptChars ${promptChars} characters with its reply may need ${need}: lower it (--set mind.promptChars=${(served - template - REPLY_TOKENS) * CHARS_PER_TOKEN}) or serve more (VLLM_MAX_LEN)`);
+  const need = Math.ceil(promptChars / CHARS_PER_TOKEN) + template + REPLY_TOKENS + thinkTokens;
+  if (served !== undefined && need > served) throw new Error(`${base} serves ${served} tokens of context; a prompt of mind.promptChars ${promptChars} characters with its reply may need ${need}: lower it (--set mind.promptChars=${(served - template - REPLY_TOKENS - thinkTokens) * CHARS_PER_TOKEN}) or serve more (VLLM_MAX_LEN)`);
 }
 
 async function main(): Promise<void> {
@@ -234,7 +234,7 @@ async function main(): Promise<void> {
     agentBackends[n] = helloPolicy({ standIn: true });
   }
   await checkServed([backend, ...Object.values(agentBackends)]);
-  for (const b of [backend, ...Object.values(agentBackends)]) if (b instanceof OpenAiCompatibleBackend) await checkContext(b.baseUrl, scenario.mind.promptChars);
+  for (const b of [backend, ...Object.values(agentBackends)]) if (b instanceof OpenAiCompatibleBackend) await checkContext(b.baseUrl, scenario.mind.promptChars, scenario.mind.think?.tokens);
   console.log(`${scenario.id} (${values.setting}): ${scenario.agents.length} agents, ${backend.id}${Object.keys(agentBackends).length ? ` (${Object.entries(agentBackends).map(([n, b]) => `${n}: ${b.id}`).join(", ")})` : ""}, up to ${scenario.budget.seconds} s`);
   if (values.setting !== "minecraft" && values.setting !== "text") throw new Error(`--setting is minecraft or text, not ${values.setting}`);
   if (values.setting === "text" && scenario.humans.length) throw new Error("people join with a Minecraft client: humans need --setting minecraft");

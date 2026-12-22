@@ -131,6 +131,9 @@ export const Scenario = z.object({
      *  action, written under the same checks while the turn goes to the action (docs/memory.md). */
     notes: z.enum(["action", "beside"]).default("action"),
     temperature: z.number().min(0).max(2).default(0.7),
+    /** Let agents think before each reply, in at most `tokens` tokens: all of them, or those named (a teacher).
+     *  For models that can (Qwen3). The text twin charges a thought no world time (docs/memory.md). */
+    think: z.object({ tokens: z.number().int().min(1), agents: z.array(z.string()).optional() }).optional(),
     /** How many characters of what was heard one observation shows, the most recent first; null: all. */
     heardChars: z.number().int().min(1).nullable().default(HEARD_CHARS),
     /** How many characters of what others were seen doing one observation shows, the most recent first;
@@ -226,6 +229,7 @@ export const Scenario = z.object({
   if (s.chain) for (const message of chainProblems(s.chain, s.agents.map((a) => a.name), s.budget.seconds)) ctx.addIssue({ code: "custom", path: ["chain"], message });
   if (s.mood) for (const message of moodProblems(s.mood, s.probes.map((p) => p.id))) ctx.addIssue({ code: "custom", path: ["mood"], message });
   if ([s.teach, s.commons, s.diffusion, s.chain].filter(Boolean).length > 1) ctx.addIssue({ code: "custom", path: ["teach"], message: "a scenario has one of a grove, a teach-skill task, a diffusion or a chain, not several" });
+  for (const n of s.mind.think?.agents ?? []) if (!names.includes(n)) ctx.addIssue({ code: "custom", path: ["mind", "think"], message: `${n} is not one of the scenario's agents` });
   if (s.lives) for (const message of livesProblems(s.lives, names, s.humans)) ctx.addIssue({ code: "custom", path: ["lives"], message });
   if (s.institution) for (const message of institutionProblems(s.institution, { agents: names, humans: s.humans, zones: s.zones.map((z) => z.name), phased: !!(s.teach || s.diffusion || s.chain), days: !!s.days, budgetSeconds: s.budget.seconds, rooms: () => scenarioRoomNames(s.buildings) })) ctx.addIssue({ code: "custom", path: ["institution"], message });
   if (s.project) for (const message of projectProblems(s.project, { periods: s.institution?.timetable.map((p) => p.name) ?? [], rooms: () => scenarioRoomNames(s.buildings) })) ctx.addIssue({ code: "custom", path: ["project"], message });

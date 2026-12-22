@@ -25,7 +25,7 @@ import { applyOverride } from "./scenario.js";
 /** One model reply as recorded: whose, which call of theirs, when, the prompt's hash, the reply. */
 export interface RecordedReply {
   agent: string; n: number; t: number; hash: string;
-  text: string; latencyMs: number; inputTokens?: number; outputTokens?: number;
+  text: string; thinking?: string; latencyMs: number; inputTokens?: number; outputTokens?: number;
 }
 
 export const REPLIES_FILE = "replies.jsonl";
@@ -44,7 +44,7 @@ export class RecordingBackend implements LlmBackend {
   async complete(req: CompletionRequest): Promise<Completion> {
     const n = this.n++, t = this.clock.now() - this.t0, hash = promptHash(req);
     const res = await this.inner.complete(req);
-    const rec: RecordedReply = { agent: this.agent, n, t, hash, text: res.text, latencyMs: res.latencyMs, inputTokens: res.inputTokens, outputTokens: res.outputTokens };
+    const rec: RecordedReply = { agent: this.agent, n, t, hash, text: res.text, ...(res.thinking ? { thinking: res.thinking } : {}), latencyMs: res.latencyMs, inputTokens: res.inputTokens, outputTokens: res.outputTokens };
     appendFileSync(this.file, JSON.stringify(rec) + "\n");
     return res;
   }
@@ -76,7 +76,7 @@ export class BranchBackend implements LlmBackend {
           const res = await this.live.complete(req);
           if (res.text !== rec.text) { this.diverge(n, t, "the scripted policy replied otherwise than in the parent"); return res; }
         }
-        return { text: rec.text, latencyMs: rec.latencyMs, inputTokens: rec.inputTokens, outputTokens: rec.outputTokens };
+        return { text: rec.text, ...(rec.thinking ? { thinking: rec.thinking } : {}), latencyMs: rec.latencyMs, inputTokens: rec.inputTokens, outputTokens: rec.outputTokens };
       }
       this.diverge(n, t, why);
     }

@@ -16,6 +16,16 @@ export interface OpenAiCompatibleOptions {
 /** The most tokens a reply may take, unless a request says otherwise. */
 export const REPLY_TOKENS = 400;
 
+/** A reply without the thinking before it. Thinking cut off by the token limit leaves an empty reply,
+ *  which the mind answers with its one retry. */
+export function splitThinking(content: string, reasoning?: string | null): { text: string; thinking?: string } {
+  const end = content.lastIndexOf("</think>");
+  const cut = end < 0 && content.trimStart().startsWith("<think>");
+  const inside = (cut ? content : content.slice(0, Math.max(0, end))).replace(/^\s*<think>/, "").trim();
+  const thinking = (reasoning ?? inside).trim();
+  return { text: cut ? "" : end < 0 ? content : content.slice(end + "</think>".length).trim(), ...(thinking ? { thinking } : {}) };
+}
+
 /** vLLM, llama.cpp server, Ollama or any server speaking /v1/chat/completions. */
 export class OpenAiCompatibleBackend implements LlmBackend {
   readonly id: string;
@@ -40,17 +50,19 @@ export class OpenAiCompatibleBackend implements LlmBackend {
           messages: [{ role: "system", content: req.system }, ...req.messages],
           temperature: req.temperature ?? 0.7,
           seed: req.seed,
-          max_tokens: req.maxTokens ?? REPLY_TOKENS,
+          max_tokens: (req.maxTokens ?? REPLY_TOKENS) + (req.thinkTokens ?? 0),
           ...this.o.extraBody,
+          ...(req.thinkTokens ? { chat_template_kwargs: { enable_thinking: true } } : {}),
         }),
       });
       if (!res.ok) throw new Error(`${this.id}: HTTP ${res.status} ${await res.text()}`);
       const body = (await res.json()) as {
-        choices: { message: { content: string | null } }[];
+        choices: { message: { content: string | null; reasoning_content?: string | null } }[];
         usage?: { prompt_tokens: number; completion_tokens: number };
       };
+      const m = body.choices[0]?.message;
       return {
-        text: body.choices[0]?.message.content ?? "",
+        ...splitThinking(m?.content ?? "", m?.reasoning_content),
         latencyMs: Date.now() - t0,
         inputTokens: body.usage?.prompt_tokens,
         outputTokens: body.usage?.completion_tokens,

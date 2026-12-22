@@ -19,6 +19,8 @@ export interface MindConfig extends PromptCaps {
   /** A note as an action of its own, or beside any action (parseDecision). */
   notes?: NotesMode;
   temperature: number;
+  /** Tokens it may think for before each reply (a model that can); none when absent. */
+  thinkTokens?: number;
   seed?: number;
   /** The actions on offer; all when absent. */
   actions?: readonly ActionName[];
@@ -83,7 +85,7 @@ export function fitPrompt(system: string, history: readonly ChatMessage[], tail:
 
 export interface MindStep {
   decision?: Decision;
-  attempts: { reply: string; error?: string; latencyMs: number; inputTokens?: number; outputTokens?: number }[];
+  attempts: { reply: string; thinking?: string; error?: string; latencyMs: number; inputTokens?: number; outputTokens?: number }[];
 }
 
 /** One agent's mind: observation in, one validated action out. Memory is the last N exchanges. */
@@ -152,7 +154,7 @@ export class LlmMind {
     for (let attempt = 0; attempt < 2 && out.value === undefined; attempt++) {
       const system = this.systemPrompt();
       const res = await this.llm.complete({
-        system, messages: fitPrompt(system, this.history, tail, this.c.promptChars, this.c.history), temperature: this.c.temperature,
+        system, messages: fitPrompt(system, this.history, tail, this.c.promptChars, this.c.history), temperature: this.c.temperature, thinkTokens: this.c.thinkTokens,
         seed: this.c.seed === undefined ? undefined : this.c.seed + 50 + attempt,
       });
       out.latencyMs += res.latencyMs; out.inputTokens += res.inputTokens ?? 0; out.outputTokens += res.outputTokens ?? 0;
@@ -213,17 +215,17 @@ export class LlmMind {
     for (let attempt = 0; attempt < 2 && !step.decision; attempt++) {
       const system = this.systemPrompt();
       const res = await this.llm.complete({
-        system, messages: fitPrompt(system, this.history, tail, this.c.promptChars, this.c.history), temperature: this.c.temperature,
+        system, messages: fitPrompt(system, this.history, tail, this.c.promptChars, this.c.history), temperature: this.c.temperature, thinkTokens: this.c.thinkTokens,
         seed: this.c.seed === undefined ? undefined : this.c.seed + attempt,
       });
       try {
         step.decision = parseDecision(res.text, this.c.actions, this.c.notes);
-        step.attempts.push({ reply: res.text, latencyMs: res.latencyMs, inputTokens: res.inputTokens, outputTokens: res.outputTokens });
+        step.attempts.push({ reply: res.text, ...(res.thinking ? { thinking: res.thinking } : {}), latencyMs: res.latencyMs, inputTokens: res.inputTokens, outputTokens: res.outputTokens });
         this.history.push(user, { role: "assistant", content: JSON.stringify({ ...step.decision.action, ...(step.decision.note ? { note: step.decision.note } : {}) }) });
         for (const p of this.c.parts ?? []) p.decided?.(o, step.decision);
       } catch (e) {
         const error = (e as Error).message;
-        step.attempts.push({ reply: res.text, error, latencyMs: res.latencyMs });
+        step.attempts.push({ reply: res.text, ...(res.thinking ? { thinking: res.thinking } : {}), error, latencyMs: res.latencyMs });
         tail.push({ role: "assistant", content: res.text }, { role: "user", content: `That reply was not usable (${error}). Answer again with one valid JSON action only.` });
       }
     }
