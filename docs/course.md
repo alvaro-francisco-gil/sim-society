@@ -9,6 +9,8 @@ refuses a course. The judge does not read these runs; `src/analysis/course.ts` d
     pnpm sim run scenarios/course.json --setting text --backend scripted    # no model: is the pipeline sound?
     pnpm probe probes/course-ways.json                                      # four ways, six rules
 
+What the grids in `probes/course-*.json` showed: [test-log.md](test-log.md).
+
 Code: `src/sim/course.ts` (settings, briefs), `course-run.ts` (phases in the text twin), `course-policy.ts` (scripted).
 
 ## The course
