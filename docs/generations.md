@@ -14,7 +14,7 @@ names the runs it was trained on, so a lineage can be followed back to the base 
     pnpm gen lineage <run-id|adapter>     # the generations behind a run
 
 Code: `src/generations/` (data, lineage, the CLI), `train/lora.py` (the trainer), `--adapter` in
-`src/sim/cli.ts`. Tests: `tests/generations.test.ts`. Plan: `docs/plans/ongoing/generations.md`.
+`src/sim/cli.ts`. Tests: `tests/generations.test.ts`.
 
 ## A generation file
 

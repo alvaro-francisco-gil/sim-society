@@ -149,7 +149,7 @@ Done and dropped directions keep their row here; their entries move verbatim to
   count, same footprint in experiment 2); hearing distance (fixed `hearing` radius, or the hall's echo is a second
   variable); zone sizes (equal open area); build time and pathfinding (agents start inside; walking time measured);
   a no-description control in every text experiment.
-- **Cost:** parametric buildings with theory-free perception lines (plan `docs/plans/ready/buildings.md`, being
+- **Cost:** parametric buildings with theory-free perception lines (`docs/buildings.md`, being
   written 2026-12-09); lives across runs for experiment 4 (the memory plan); no judge change.
 - **Expected gain:** if a described or built place moves talk or giving, buildings become a factor of every academy
   design, and the Minecraft world earns its cost for this question; if nothing moves, buildings stay scenery and the

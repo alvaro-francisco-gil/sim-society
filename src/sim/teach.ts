@@ -1,7 +1,7 @@
 /**
  * The teach-skill task: a teacher teaches students a hidden skill, and the world grades what each
  * student can lay on a pad alone, before and after the lesson. EducationQ's teacher, student and
- * test, with the world as the evaluator. Plan: docs/plans/ready/teach-skill-judge.md.
+ * test, with the world as the evaluator.
  *
  * teach-skill@1: the skill is a list, one block per slot. A Qwen3-4B teacher dictated it in one
  * line and every student copied it: teaching could not differ from dictation.

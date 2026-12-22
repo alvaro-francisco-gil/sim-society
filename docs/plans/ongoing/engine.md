@@ -432,7 +432,7 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
 The research layer was bootstrapped on 2026-12-04 (`docs/knowledge/`, `docs/experiments/`). The engine work it
 needs, in order, each its own plan in `docs/plans/ready/`:
 
-1. `teach-skill-judge.md`: built (see Done); left is its first experiment, the noise floor as a
-   record (D-teach-skill experiment 1), and a grid pad and rule-based skills for harder levels.
+1. The teach-skill judge, its noise floor (`docs/experiments/2026-12-05-noise-floor-v2.md`, `-v2b`) and rule-based
+   skills: done. A grid pad is not built; no direction asks for it.
 2. What the academy still needs once it is chosen (zones, beacons, days, probes, populations and
    joining as a player are built): rules on zones, who may enter when, with the academy's structures.
