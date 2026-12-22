@@ -22,8 +22,8 @@ const sameAsTest = z.boolean().default(false);
 // Strict objects throughout: a misspelt --set must fail, not quietly run the unchanged course.
 export const CourseStep = z.discriminatedUnion("kind", [
   /** Each alone at its own pad, no notes. slots, ground: the pad (the rule's own by default); told: the rule is
-   *  in the prompt (the ceiling); who: a teacher tested is always told the rule. */
-  z.strictObject({ kind: z.literal("test"), ...step, slots: slots.optional(), ground: oneGround.optional(), told: z.boolean().default(false), who: z.enum(["learners", "teacher", "all"]).default("learners") }),
+   *  in the prompt (the ceiling); unannounced: the teacher is not told this pad, so it cannot dictate it; who: a teacher tested is always told the rule. */
+  z.strictObject({ kind: z.literal("test"), ...step, slots: slots.optional(), ground: oneGround.optional(), told: z.boolean().default(false), who: z.enum(["learners", "teacher", "all"]).default("learners"), unannounced: z.boolean().default(false) }),
   /** talk, show (on a practice pad, silent), both; wrong: talk with a wrong rule; script: the rule said once in the
    *  teacher's name by the engine, no teacher model; manual: the rule in writing, no teacher; none: neither.
    *  groups "one": one learner at a time, the step's seconds shared equally. slots, ground: the shown pad.
@@ -247,7 +247,7 @@ export function courseBriefs(c: SeededCourse) {
   const script = `Begin by saying the rule word for word, one message for each sentence: ${ruleParts(believed).map((p) => `"${p}"`).join(" ")} Only then explain it further.`;
   const knows = say(`You know ${RULE}: ${describeRule(believed)}`, aid);
   const testedOn = (i: number) => {
-    const pads = [...new Set(later(i).map((s) => { const p = testPad(c, s); return `a pad of ${p.slots} slots laid on ${groundName(p.ground)}`; }))];
+    const pads = [...new Set(later(i).map((s) => { const p = testPad(c, s); return s.unannounced ? "a pad whose length and ground you are not told" : `a pad of ${p.slots} slots laid on ${groundName(p.ground)}`; }))];
     return say(pads.length > 0 && `They will be tested alone afterwards, without you, on ${pads.join(", then on ")}.`, stakes(true));
   };
   const talk: ActionName[] = ["say", "whisper", "go_to_player"], note: ActionName[] = c.notebook === "free" ? ["note"] : [];

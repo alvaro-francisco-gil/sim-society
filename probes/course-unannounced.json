@@ -1,0 +1,14 @@
+{
+  "scenario": "scenarios/course.json",
+  "seeds": [0, 1],
+  "variants": {
+    "announced": { "course.steps": [
+      { "name": "lesson", "kind": "lesson", "seconds": 120, "mode": "talk" },
+      { "name": "sand-8", "kind": "test", "seconds": 30, "slots": 8, "ground": "sand" },
+      { "name": "stone-7", "kind": "test", "seconds": 30, "slots": 7, "ground": "stone" }] },
+    "unannounced": { "course.steps": [
+      { "name": "lesson", "kind": "lesson", "seconds": 120, "mode": "talk" },
+      { "name": "sand-8", "kind": "test", "seconds": 30, "slots": 8, "ground": "sand", "unannounced": true },
+      { "name": "stone-7", "kind": "test", "seconds": 30, "slots": 7, "ground": "stone", "unannounced": true }] }
+  }
+}

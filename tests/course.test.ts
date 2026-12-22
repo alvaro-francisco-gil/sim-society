@@ -255,6 +255,13 @@ describe("a course, played in the text twin", () => {
     expect(a.tests[1].mean).toBeUndefined();
   });
 
+  it("does not tell the teacher an unannounced test's pad, and tells it the others", () => {
+    const steps = [LESSON, { ...TEST, name: "a", slots: 8, ground: "sand" }, { ...TEST, name: "b", slots: 7, ground: "stone", unannounced: true }];
+    const teacher = courseBriefs(withRuleSeed(scenario({ steps }).course!, 0)).lesson(0, "Tom", ["Ana"]);
+    expect(teacher).toContain("on a pad of 8 slots laid on sand, then on a pad whose length and ground you are not told.");
+    expect(teacher).not.toContain("7 slots");
+  });
+
   it("gives the teacher what teacherAid says", () => {
     const brief = (teacherAid: string) => courseBriefs(withRuleSeed(scenario({ teacherAid, steps: [LESSON, TEST] }).course!, 0)).lesson(0, "Tom", ["Ana"]);
     expect(brief("none")).not.toMatch(/examples|word for word/);

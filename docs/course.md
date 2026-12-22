@@ -39,6 +39,8 @@ Each has a `name` (its key in a path), a `kind` and `seconds`.
 - **`test`**: each alone at its own pad, no notes to write, its notebook in sight.
   - `slots`, `ground` (`stone`, `sand`): the pad. By default the rule's slots, on sand at level 3, else on stone. Another length or ground asks whether the rule carries over.
   - `told: true`: the rule is in the prompt (the ceiling).
+  - `unannounced: true`: the teacher is not told this pad. By default it is told each test's length and ground, and a
+    good teacher then dictates that very pad slot by slot, so a perfect score need not mean the rule was learned.
   - `who`: `learners`, `teacher`, `all`. A teacher tested is told the rule; its score stands beside the learners' means, not in them.
 - **`lesson`**
   - `mode`: `talk`; `show` (lays the rule on a practice pad and cannot speak); `talk-and-show`; `wrong` (talks with a wrong rule, and keeps to it in later steps); `script` (no teacher model: the engine says the exact rule once, in the teacher's name); `manual` (the rule in the learners' prompt during the lesson, no teacher); `none`.
