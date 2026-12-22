@@ -58,6 +58,8 @@ export interface Reflection extends OffTurn { before: string[]; after: string[] 
 
 const YesNo = z.object({ answer: z.enum(["yes", "no"]), why: z.string().max(400).default("") });
 const Scale = z.object({ answer: z.coerce.number().int().min(1).max(5), why: z.string().max(400).default("") });
+const WriteUp = z.object({ rule: z.union([z.string(), z.array(z.string()).transform((l) => l.join(" "))]).refine((t) => t.trim() !== "", "it is empty") });
+const Message = z.object({ text: z.string().trim().min(1).transform((t) => t.slice(0, 300)) });
 const Rewrite = z.object({ notebook: z.array(z.string()).max(40) });
 
 /**
@@ -212,6 +214,22 @@ export class LlmMind {
       Rewrite,
     );
     return { ...rest, before, after: value ? [...nb.replace(value.notebook, maxChars)] : before };
+  }
+
+  /** One message asked for out of turn, to be said to the others. */
+  async message(question: string): Promise<OffTurn & { value?: string }> {
+    const { value, ...rest } = await this.offTurn(`${question}\nReply with one JSON object only: {"text": "..."}, at most 300 characters.`, Message);
+    return { ...rest, ...(value ? { value: value.text } : {}) };
+  }
+
+  /** One question out of turn whose answer, one text of at most maxChars, replaces the notebook. Without a
+   *  usable reply the notebook stays as it was. */
+  async writeUp(question: string, maxChars: number): Promise<Reflection> {
+    const nb = this.c.notebook;
+    const before = [...(nb?.entries ?? [])];
+    if (!nb) return { before, after: before, latencyMs: 0, inputTokens: 0, outputTokens: 0, replies: [], error: "no notebook" };
+    const { value, ...rest } = await this.offTurn(`${question}\nReply with one JSON object only: {"rule": "..."}, at most ${maxChars} characters.`, WriteUp);
+    return { ...rest, before, after: value ? [...nb.replace([value.rule.trim().slice(0, maxChars)], maxChars)] : before };
   }
 
   async decide(o: Observation): Promise<MindStep> {

@@ -1,7 +1,7 @@
 /**
  * Signals read from a run's log that the judge does not report: attention, conversational
  * rhythm (Collins' mutual focus and entrainment), the spread of a skill, a transmission chain's
- * fidelity, mood contagion, how the population developed and time inside each building. Written as analysis.json after every run and by
+ * fidelity, a course's tests, mood contagion, how the population developed and time inside each building. Written as analysis.json after every run and by
  * `pnpm sim analyze <run>`. Not the frozen judge: no experiment reports these numbers until a
  * judge version takes them in (AGENTS.md, "Experiments never change src/judge/").
  */
@@ -12,6 +12,7 @@ import { AttentionAnalysis, analyzeAttention } from "./attention.js";
 import { RhythmAnalysis, analyzeRhythm } from "./rhythm.js";
 import { DiffusionAnalysis, analyzeDiffusion } from "./diffusion.js";
 import { ChainAnalysis, analyzeChain } from "./chain.js";
+import { CourseAnalysis, analyzeCourse } from "./course.js";
 import { MoodAnalysis, analyzeMood } from "./mood.js";
 import { DevelopmentTrend, development, trendOf } from "./development.js";
 import { ExamAnalysis, analyzeExam } from "./exam.js";
@@ -30,6 +31,8 @@ export interface Analysis {
   chain?: ChainAnalysis;
   /** A run with exams (src/sim/exam.ts): what each student can do alone, and who told whom of the rule. */
   exam?: ExamAnalysis;
+  /** A course: every test's grades by part, practice, and where the rule was lost (docs/course.md). */
+  course?: CourseAnalysis;
   /** A run with mood reports: each agent's series, and whether mood moved toward the company's. */
   mood?: MoodAnalysis;
   /** How the population developed, window by window: the population-level part (the replay draws the rest). */
@@ -39,10 +42,10 @@ export interface Analysis {
 }
 
 export function analyze(runId: string, events: RunEvent[]): Analysis {
-  const diffusion = analyzeDiffusion(events), chain = analyzeChain(events), exam = analyzeExam(events), mood = analyzeMood(events), buildings = analyzeBuildings(events);
+  const diffusion = analyzeDiffusion(events), chain = analyzeChain(events), course = analyzeCourse(events), exam = analyzeExam(events), mood = analyzeMood(events), buildings = analyzeBuildings(events);
   return {
     analysisVersion: ANALYSIS_VERSION, runId, attention: analyzeAttention(events), rhythm: analyzeRhythm(events), development: trendOf(development(events)),
-    ...(diffusion ? { diffusion } : {}), ...(chain ? { chain } : {}), ...(exam ? { exam } : {}), ...(mood ? { mood } : {}), ...(buildings ? { buildings } : {}),
+    ...(diffusion ? { diffusion } : {}), ...(chain ? { chain } : {}), ...(course ? { course } : {}), ...(exam ? { exam } : {}), ...(mood ? { mood } : {}), ...(buildings ? { buildings } : {}),
   };
 }
 

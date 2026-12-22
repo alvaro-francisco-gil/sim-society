@@ -1,0 +1,26 @@
+{
+  "scenario": "scenarios/course.json",
+  "settings": ["text"],
+  "seeds": [0, 1, 2, 3, 4, 5],
+  "models": [{ "label": "candidate", "backend": "openai" }],
+  "variants": {
+    "talk": {},
+    "script": { "course.steps.lesson.mode": "script" },
+    "practice": {
+      "course.steps": [
+        { "name": "pre", "kind": "test", "seconds": 60 },
+        { "name": "lesson", "kind": "lesson", "seconds": 75 },
+        { "name": "drill", "kind": "practice", "seconds": 75, "feedback": "answer" },
+        { "name": "post", "kind": "test", "seconds": 60 }
+      ]
+    },
+    "parts": {
+      "course.steps": [
+        { "name": "pre", "kind": "test", "seconds": 60 },
+        { "name": "read", "kind": "read", "seconds": 30, "parts": "split" },
+        { "name": "share", "kind": "peers", "seconds": 120, "opening": "parts" },
+        { "name": "post", "kind": "test", "seconds": 60 }
+      ]
+    }
+  }
+}

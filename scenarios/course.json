@@ -1,0 +1,24 @@
+{
+  "id": "course",
+  "description": "A course (docs/course.md): one teacher, three learners, a level-3 rule; a test, a lesson in words, a test. The base for probes, whose variants change its steps and settings with --set. The rule comes from the run's --seed. A plumbing scenario until an experiment record names it. Text twin only.",
+  "world": "You live in a village whose people lay patterns of coloured wool on pads, following the village's rule. Each pad has numbered slots, and pads differ in length and in the ground they are laid on.",
+  "agents": [
+    { "name": "Tomas", "description": "You are patient and clear." },
+    { "name": "Ana", "description": "You are curious." },
+    { "name": "Bruno", "description": "You are quiet." },
+    { "name": "Carla", "description": "You like to ask questions." }
+  ],
+  "course": {
+    "rule": { "level": 3, "slots": 9, "practiceSlots": 6, "kinds": 4 },
+    "teacher": "Tomas",
+    "learners": ["Ana", "Bruno", "Carla"],
+    "steps": [
+      { "name": "pre", "kind": "test", "seconds": 60 },
+      { "name": "lesson", "kind": "lesson", "seconds": 150, "mode": "talk" },
+      { "name": "post", "kind": "test", "seconds": 60 }
+    ]
+  },
+  "budget": { "seconds": 7200, "stepsPerAgent": 5000 },
+  "mind": { "memorySteps": 8, "temperature": 0.7 },
+  "actionTimeoutSeconds": 20
+}

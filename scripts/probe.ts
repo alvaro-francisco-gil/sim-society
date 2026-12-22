@@ -27,21 +27,28 @@
  *     "set": ["teach.condition=told", "teach.teacher=null"],   overrides every run gets
  *     "grid": { "teach.level": [1, 3], "teach.countedPad": [false, true] }   one cell per combination
  *     "variants": { "told": ["teach.condition=told", "teach.teacher=null"],     named bundles of overrides,
- *                   "taught": ["teach.condition=dialogue"] }                 crossed with the grid
+ *                   "taught": ["teach.condition=dialogue"],                 crossed with the grid; a bundle may
+ *                   "shown": { "teach.condition": "demonstration" } }       also be an object, path to value
  *   }
+ *
+ * Runs with a course (docs/course.md) print their own tables instead (scripts/course-table.ts): one column per
+ * test, with a 95 % interval over runs. The saved file keeps each run's seed and every learner's scores, so two
+ * cells can be compared seed by seed.
  */
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { freemem, homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import type { CourseAnalysis } from "../src/analysis/course.js";
 import type { ExamAnalysis } from "../src/analysis/exam.js";
 import { wholeNumber } from "../src/sim/args.js";
+import { courseTables } from "./course-table.js";
 
 export interface ProbeModel { label: string; backend: string; env?: Record<string, string>; args?: string[] }
 export interface ProbeGrid {
   scenario: string; settings?: string[]; seeds?: number[]; models?: ProbeModel[];
-  set?: string[]; grid?: Record<string, unknown[]>; variants?: Record<string, string[]>;
+  set?: string[]; grid?: Record<string, unknown[]>; variants?: Record<string, string[] | Record<string, unknown>>;
 }
 export interface Cell { key: string; setting: string; model: ProbeModel; set: string[] }
 export interface RunNumbers {
@@ -52,6 +59,10 @@ export interface RunNumbers {
   /** Steps whose model call was refused or failed: an agent that went silent part way. */
   modelErrors?: number;
   error?: string;
+  /** The run's --seed: runs of two cells with the same seed are a pair. */
+  seed?: number;
+  /** A course's analysis: every learner's scores on every test. */
+  course?: CourseAnalysis;
 }
 
 /** Every combination of the grid's values, settings and models: one cell each, in a stable order. */
@@ -60,7 +71,7 @@ export function cells(g: ProbeGrid): Cell[] {
   for (const [path, values] of Object.entries(g.grid ?? {}))
     combos = combos.flatMap((c) => values.map((v) => [...c, [path, v] as [string, unknown]]));
   const out: Cell[] = [];
-  const variants: [string | undefined, string[]][] = g.variants ? Object.entries(g.variants) : [[undefined, []]];
+  const variants: [string | undefined, string[]][] = g.variants ? Object.entries(g.variants).map(([n, v]) => [n, Array.isArray(v) ? v : Object.entries(v).map(([path, x]) => `${path}=${JSON.stringify(x)}`)]) : [[undefined, []]];
   for (const setting of g.settings ?? ["text"])
     for (const model of g.models ?? [{ label: "default", backend: "openai" }])
       for (const [vName, vSet] of variants)
@@ -99,8 +110,11 @@ export function runNumbers(dir: string): RunNumbers {
       if (Number.isFinite(n)) (probes[v.probe] ??= []).push(n);
     }
   }
+  const analysis = join(dir, "analysis.json");
+  const course = existsSync(analysis) ? (JSON.parse(readFileSync(analysis, "utf8")) as { course?: CourseAnalysis }).course : undefined;
   return {
-    dir, students: t?.n ?? 0, ...(modelErrors ? { modelErrors } : {}), post: t?.post, exactPost: t?.exactPost, shiftedPost: t?.shiftedPost, pre: t?.pre, ...(exam ? { exam } : {}),
+    ...(course ? { course } : {}), ...(exam ? { exam } : {}),
+    dir, students: t?.n ?? 0, ...(modelErrors ? { modelErrors } : {}), post: t?.post, exactPost: t?.exactPost, shiftedPost: t?.shiftedPost, pre: t?.pre,
     probes: Object.fromEntries(Object.entries(probes).map(([k, xs]) => [k, xs.reduce((a, b) => a + b, 0) / xs.length])),
   };
 }
@@ -223,8 +237,9 @@ async function main(): Promise<void> {
     if (!(await reachable(url))) { console.error(`model ${m.label}: nothing answers at ${url}/models; start the server first`); process.exit(1); }
   }
   console.log(`${all.length} cells × ${seeds.length} seeds = ${jobs.length} runs; text runs ${parallel} at a time`);
+  const numbers = (r: RunNumbers) => (r.course ? r.course.tests.map((t) => `${t.test} ${f2(t.mean?.score ?? t.teacher?.score ?? NaN)}`).join(", ") : `post ${f2(r.post ?? NaN)}, exact ${f2(r.exactPost ?? NaN)}`);
   const print = inOrder<RunNumbers>((i, r) => console.log(`  ${jobs[i].cell.key} seed ${jobs[i].seed}: ${r.error
-    ? `failed: ${r.error}` : `post ${f2(r.post ?? NaN)}, exact ${f2(r.exactPost ?? NaN)}${r.exam ? `, exam ${f2(r.exam.before ?? NaN)} to ${f2(r.exam.score)}` : ""}${r.modelErrors ? `, ${r.modelErrors} steps without a model reply` : ""} (${r.dir})`}`));
+    ? `failed: ${r.error}` : `${numbers(r)}${r.exam ? `, exam ${f2(r.exam.before ?? NaN)} to ${f2(r.exam.score)}` : ""}${r.modelErrors ? `, ${r.modelErrors} steps without a model reply` : ""} (${r.dir})`}`));
   const task = (i: number) => async (): Promise<RunNumbers> => {
     const { cell, seed } = jobs[i];
     // One Node process per run (no pnpm or tsx wrapper processes): RAM is what limits --parallel.
@@ -235,9 +250,9 @@ async function main(): Promise<void> {
       ? await exec("flock", [lock, process.execPath, ...sim], cell.model.env)
       : await exec(process.execPath, sim, cell.model.env);
     const dir = /^log: (.+)$/m.exec(p.stdout)?.[1];
-    const r: RunNumbers = p.status !== 0 || !dir
+    const r: RunNumbers = { seed, ...(p.status !== 0 || !dir
       ? { dir: dir ?? "", students: 0, probes: {}, error: errorLine(p.stderr || p.stdout) }
-      : runNumbers(dir);
+      : runNumbers(dir)) };
     print(i, r);
     return r;
   };
@@ -248,7 +263,8 @@ async function main(): Promise<void> {
   minecraft.forEach((i, k) => (byJob[i] = mcRuns[k]));
   text.forEach((i, k) => (byJob[i] = textRuns[k]));
   const results = all.map((cell, c) => ({ cell, runs: byJob.slice(c * seeds.length, (c + 1) * seeds.length) }));
-  console.log("\n" + table(results));
+  const courses = results.map(({ cell, runs }) => ({ key: cell.key, total: runs.length, runs: runs.flatMap((r) => (r.course && !r.error ? [{ seed: r.seed, course: r.course }] : [])) }));
+  console.log("\n" + (courses.some((c) => c.runs.length) ? courseTables(courses) : table(results)));
   const outDir = join(home, "probes");
   mkdirSync(outDir, { recursive: true });
   const out = join(outDir, `${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
