@@ -49,6 +49,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { CourseAnalysis } from "../src/analysis/course.js";
 import type { ExamAnalysis } from "../src/analysis/exam.js";
+import { type CampusScore, campusScore } from "../src/sim/arrivals.js";
 import { wholeNumber } from "../src/sim/args.js";
 import { env, loadEnv, simHome } from "../src/env.js";
 import { courseTables } from "./course-table.js";
@@ -64,6 +65,8 @@ export interface RunNumbers {
   probes: Record<string, number>;
   /** A run with exams (src/analysis/exam.ts): the means over the students who do not hold the rule, in the last exam. */
   exam?: { students: number; before?: number; score: number; exact: number; shifted: number; gain?: number; spread: number };
+  /** A campus run (src/sim/arrivals.ts): wasted turns, and the quests, arrivals and meals they must not cost. */
+  campus?: CampusScore & { inputPerCall: number };
   /** Steps whose model call was refused or failed: an agent that went silent part way. */
   modelErrors?: number;
   error?: string;
@@ -99,15 +102,16 @@ export function runNumbers(dir: string): RunNumbers {
   // A run whose agents never got a model reply still ends and is graded (empty pads, all zeros):
   // that is the model server gone, not a result (2026-12-09: a probe reported 0.00 everywhere).
   const sumPath = join(dir, "summary.json");
-  let modelErrors = 0;
+  let modelErrors = 0, inputPerCall = NaN;
   if (existsSync(sumPath)) {
-    const sum = JSON.parse(readFileSync(sumPath, "utf8")) as { agents?: { llmCalls?: number; steps?: number; llmErrors?: number }[] };
+    const sum = JSON.parse(readFileSync(sumPath, "utf8")) as { agents?: { llmCalls?: number; steps?: number; llmErrors?: number; inputTokens?: number }[] };
     const steps = (sum.agents ?? []).reduce((a, x) => a + (x.steps ?? 0), 0);
     const calls = (sum.agents ?? []).reduce((a, x) => a + (x.llmCalls ?? 0), 0);
+    inputPerCall = (sum.agents ?? []).reduce((a, x) => a + (x.inputTokens ?? 0), 0) / calls;
     if (steps > 0 && calls === 0) return { dir, students: 0, probes: {}, error: "no model call succeeded: is the model server up?" };
     modelErrors = (sum.agents ?? []).reduce((a, x) => a + (x.llmErrors ?? 0), 0);
   }
-  const t = judge.teaching?.mean, exam = examNumbers(dir);
+  const t = judge.teaching?.mean, exam = examNumbers(dir), campus = campusScore(dir);
   const probes: Record<string, number[]> = {};
   const csv = join(dir, "probes.csv");
   if (existsSync(csv)) {
@@ -123,7 +127,7 @@ export function runNumbers(dir: string): RunNumbers {
   const analysis = join(dir, "analysis.json");
   const course = existsSync(analysis) ? (JSON.parse(readFileSync(analysis, "utf8")) as { course?: CourseAnalysis }).course : undefined;
   return {
-    ...(course ? { course } : {}), ...(exam ? { exam } : {}),
+    ...(course ? { course } : {}), ...(exam ? { exam } : {}), ...(campus ? { campus: { ...campus, inputPerCall } } : {}),
     dir, students: t?.n ?? 0, ...(modelErrors ? { modelErrors } : {}), post: t?.post, exactPost: t?.exactPost, shiftedPost: t?.shiftedPost, pre: t?.pre,
     probes: Object.fromEntries(Object.entries(probes).map(([k, xs]) => [k, xs.reduce((a, b) => a + b, 0) / xs.length])),
   };
@@ -179,6 +183,21 @@ export function table(results: { cell: Cell; runs: RunNumbers[] }[]): string {
   });
   const widths = head.map((h, i) => Math.max(h.length, ...rows.map((r) => r[i].length)));
   return [head, ...rows].map((r) => r.map((c, i) => (i === 0 ? c.padEnd(widths[i]) : c.padStart(widths[i]))).join("  ")).join("\n");
+}
+
+/** Campus runs: a line per run and each cell's means, so a spread between seeds is seen beside a gap between cells. */
+export function campusTable(results: { cell: Cell; runs: RunNumbers[] }[]): string {
+  const line = (key: string, c: NonNullable<RunNumbers["campus"]>[]) => {
+    const m = (f: (x: (typeof c)[number]) => number) => avg(c.map(f));
+    return [key, `${(100 * m((x) => x.wasted / x.turns)).toFixed(1)}%`, `${m((x) => x.quests).toFixed(1)}/${c[0].questsOf}`, `${m((x) => x.class).toFixed(1)}/${c[0].classOf}`,
+      `${m((x) => x.meals).toFixed(1)}/${c[0].mealsOf}`, m((x) => x.turns).toFixed(0), m((x) => x.inputPerCall).toFixed(0)];
+  };
+  const rows = results.flatMap(({ cell, runs }) => {
+    const ok = runs.filter((r) => r.campus && !r.error);
+    return ok.length ? [line(cell.key, ok.map((r) => r.campus!)), ...ok.map((r) => line(`  seed ${r.seed}`, [r.campus!]))] : [];
+  });
+  const all = [["cell", "wasted", "quests", "class", "meals", "turns", "tokens a call"], ...rows], widths = all[0].map((_, i) => Math.max(...all.map((r) => r[i].length)));
+  return all.map((r) => r.map((c, i) => (i === 0 ? c.padEnd(widths[i]) : c.padStart(widths[i]))).join("  ")).join("\n");
 }
 
 const RUN_MB = 250;
@@ -314,6 +333,7 @@ async function main(): Promise<void> {
   save(false);
   const courses = results().map(({ cell, runs }) => ({ key: cell.key, total: runs.length, runs: runs.flatMap((r) => (r.course && !r.error ? [{ seed: r.seed, course: r.course }] : [])) }));
   console.log("\n" + (courses.some((c) => c.runs.length) ? courseTables(courses) : table(results())));
+  if (byJob.some((r) => r.campus)) console.log("\n" + campusTable(results()));
   console.log(`\nsaved: ${out}`);
 }
 
