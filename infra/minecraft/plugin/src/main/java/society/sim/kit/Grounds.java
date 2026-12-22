@@ -20,13 +20,17 @@ import org.bukkit.inventory.ItemStack;
  * Gathering in the grounds (src/world/grounds.ts), for every player of a run, agent or person: no block on a building's
  * footprint breaks (walls, floors, furniture, roof), a grounds block (stone, ores, logs, cane, sand) breaks at once by
  * hand and its item (stone: cobblestone) goes straight into the breaker's inventory, so gathering needs no tool and no
- * drop is chased, and no block is placed. The engine sets it
- * over RCON: `simkit grounds building <x1> <z1> <x2> <z2>`, `simkit grounds drop <block> <item>`, `simkit grounds on`,
+ * drop is chased, and no block is placed but on an exam's pads (src/world/minecraft/exam-room.ts), where blocks are laid
+ * and taken up as in plain Minecraft. The engine sets it
+ * over RCON: `simkit grounds building <x1> <z1> <x2> <z2>`, `simkit grounds drop <block> <item>`,
+ * `simkit grounds pad <x1> <y1> <z1> <x2> <y2> <z2>`, `simkit grounds on`,
  * and `simkit grounds off` at the run's end. It outlives `simkit clear`, which the people's kit sends at its own start.
  */
 final class Grounds implements Listener {
   /** x1, z1, x2, z2 of each building, inclusive. */
   private final List<int[]> buildings = new CopyOnWriteArrayList<>();
+  /** x1, y1, z1, x2, y2, z2 of each exam pad's slots, inclusive. */
+  private final List<int[]> pads = new CopyOnWriteArrayList<>();
   private final Map<Material, Material> drops = new ConcurrentHashMap<>();
   private volatile boolean on;
   /** A short reply on the player's action bar, beside a person's chat label (ChatBar). */
@@ -36,11 +40,12 @@ final class Grounds implements Listener {
 
   String command(String[] args) {
     switch (args[0]) {
-      case "off" -> { on = false; buildings.clear(); drops.clear(); }
+      case "off" -> { on = false; buildings.clear(); pads.clear(); drops.clear(); }
       case "on" -> on = true;
       case "building" -> buildings.add(new int[] { Integer.parseInt(args[1]), Integer.parseInt(args[2]), Integer.parseInt(args[3]), Integer.parseInt(args[4]) });
+      case "pad" -> pads.add(java.util.stream.IntStream.rangeClosed(1, 6).map(i -> Integer.parseInt(args[i])).toArray());
       case "drop" -> drops.put(material(args[1]), material(args[2]));
-      default -> throw new IllegalArgumentException("grounds off|on|building <x1> <z1> <x2> <z2>|drop <block> <item>");
+      default -> throw new IllegalArgumentException("grounds off|on|building <x1> <z1> <x2> <z2>|pad <x1> <y1> <z1> <x2> <y2> <z2>|drop <block> <item>");
     }
     return "ok";
   }
@@ -57,6 +62,14 @@ final class Grounds implements Listener {
     return false;
   }
 
+  /** Is a block one of a pad's slots? */
+  static boolean onPad(List<int[]> pads, int x, int y, int z) {
+    for (int[] p : pads) if (x >= p[0] && x <= p[3] && y >= p[1] && y <= p[4] && z >= p[2] && z <= p[5]) return true;
+    return false;
+  }
+
+  private boolean onPad(Block b) { return onPad(pads, b.getX(), b.getY(), b.getZ()); }
+
   private boolean protectedBlock(Block b) { return inBuilding(buildings, b.getX(), b.getZ()); }
 
   /** A grounds block outside the buildings breaks at the first hit, tool or none. */
@@ -67,7 +80,7 @@ final class Grounds implements Listener {
 
   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
   public void onBreak(BlockBreakEvent e) {
-    if (!on) return;
+    if (!on || onPad(e.getBlock())) return;
     Block b = e.getBlock();
     if (protectedBlock(b)) {
       e.setCancelled(true);
@@ -86,7 +99,7 @@ final class Grounds implements Listener {
 
   @EventHandler(ignoreCancelled = true)
   public void onPlace(BlockPlaceEvent e) {
-    if (!on) return;
+    if (!on || onPad(e.getBlock())) return;
     e.setCancelled(true);
     tell.accept(e.getPlayer(), Component.text("No placing blocks here: gather, craft and give instead", NamedTextColor.RED));
   }

@@ -1,5 +1,6 @@
 import type { Bot } from "mineflayer";
 import { Vec3 } from "vec3";
+import { type Box, fillCommands } from "../buildings.js";
 
 /** The kinds of block a pattern is made of, in a fixed order: a skill with K kinds uses the first K. */
 export const WOOL = ["red_wool", "blue_wool", "yellow_wool", "green_wool", "white_wool", "black_wool", "orange_wool", "purple_wool"] as const;
@@ -29,17 +30,21 @@ export class Pad {
 
   get center(): Vec3 { return new Vec3(this.origin.x + (this.n - 1) / 2, this.y + 1, this.origin.z); }
 
-  /** Flattens the ground around the pad at groundY and lays the strip of slots, empty. */
-  build(groundY: number): string[] {
+  /** The pad at groundY as boxes, later ones over earlier: level ground around it, and the empty strip of slots. */
+  boxes(groundY: number): Box[] {
     this.y = groundY;
     const { x, z } = this.origin, y = groundY, x2 = x + this.n - 1;
+    const around = { x1: x - 3, z1: z - 4, x2: x2 + 3, z2: z + 4 };
     return [
-      this.rcon(`fill ${x - 3} ${y + 1} ${z - 4} ${x2 + 3} ${y + 8} ${z + 4} air`),
-      this.rcon(`fill ${x - 3} ${y} ${z - 4} ${x2 + 3} ${y} ${z + 4} grass_block`),
-      this.rcon(`fill ${x - 3} ${y - 3} ${z - 4} ${x2 + 3} ${y - 1} ${z + 4} dirt`),
-      this.rcon(`fill ${x} ${y} ${z} ${x2} ${y} ${z} ${this.ground}`),
+      { ...around, y1: y + 1, y2: y + 8, block: "air" },
+      { ...around, y1: y, y2: y, block: "grass_block" },
+      { ...around, y1: y - 3, y2: y - 1, block: "dirt" },
+      { x1: x, y1: y, z1: z, x2, y2: y, z2: z, block: this.ground },
     ];
   }
+
+  /** Flattens the ground around the pad at groundY and lays the strip of slots, empty. */
+  build(groundY: number): string[] { return this.boxes(groundY).flatMap(fillCommands).map((c) => this.rcon(c)); }
 
   /** Empties every slot. */
   clear(): string {

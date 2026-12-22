@@ -11,6 +11,7 @@ import type { RunEvent } from "../src/sim/log.js";
 import { runInMinecraft } from "../src/sim/minecraft-run.js";
 import { Scenario, applyOverride } from "../src/sim/scenario.js";
 import { runInText } from "../src/sim/text-run.js";
+import { examPadOrigins, slotName } from "../src/world/minecraft/exam-room.js";
 import { restoreSimHome, TWO_ZONE, writeTwoStorey } from "./schem-fixture.js";
 
 const CAMPUS = JSON.parse(readFileSync(join(import.meta.dirname, "../scenarios/campus-life.json"), "utf8"));
@@ -48,8 +49,18 @@ describe("what an exam needs", () => {
     expect(problems({ institution: undefined, days: undefined })[0]).toContain("an exam needs an institution with a timetable");
   });
 
-  it("is refused in Minecraft before anything is touched", async () => {
-    await expect(runInMinecraft({ scenario: Scenario.parse(base), scenarioSha256: "", backend: helloPolicy(), label: "t", seed: 0, freshWorld: false })).rejects.toThrow(/exams run in the text twin only/);
+  it("is refused in Minecraft with people in the run, before anything is touched", async () => {
+    await expect(runInMinecraft({ scenario: Scenario.parse({ ...base, humans: ["Ivo"], spread: { x: 0, z: 0, radius: 2 } }), scenarioSha256: "", backend: helloPolicy(), label: "t", seed: 0, freshWorld: false })).rejects.toThrow(/exams with people in the run are not built/);
+  });
+
+  it("has in Minecraft a pad for each, near the centre and apart, and a name for every inventory slot", () => {
+    for (const n of [1, 4, 9, 30]) {
+      const at = examPadOrigins(n, { x: 100, z: -40 }, 9, 20);
+      for (const [i, a] of at.entries()) for (const b of at.slice(0, i)) expect(Math.abs(a.z - b.z) >= 20 || Math.abs(a.x - b.x) >= 9 + 20).toBe(true);
+      if (n <= 9) for (const a of at) expect(Math.max(Math.abs(a.x - 100), Math.abs(a.x + 8 - 100), Math.abs(a.z + 40))).toBeLessThan(48);
+    }
+    expect([0, 35, 100, 103, -106].map(slotName)).toEqual(["container.0", "container.35", "armor.feet", "armor.head", "weapon.offhand"]);
+    expect(() => slotName(36)).toThrow(/no inventory slot/);
   });
 });
 
