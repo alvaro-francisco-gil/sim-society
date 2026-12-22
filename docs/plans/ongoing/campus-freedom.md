@@ -27,7 +27,7 @@ purpose. He also hit the teacher and nothing happened: the server is peaceful an
    agents and people), so studying there teaches the next recipe without the teacher; the team can keep working; anyone
    can talk anywhere; a dorm is for resting. A team learns a teacher-only recipe when it is actually told it (Tomas's
    say or whisper to a member names the item's ingredients) or a member reads it on the shelf, not from any whisper to
-   Tomas whatever it says (the stand-in of campus-project step 8). No tiredness meter yet: first see what they choose.
+   Tomas whatever it says. No tiredness meter yet: first see what they choose.
 4. **Hits are seen, not judged.** No rule, fine or automatic verdict: as in life there is no certain record of what
    happened. A hit is perceived:
    - the one hit: "POWERVARO hit you";
