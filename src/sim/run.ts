@@ -86,6 +86,18 @@ export interface Phase {
   schedule?: (now: number, endsAt: number) => string | undefined;
   /** Written in every acting agent's notebook as the phase ends: what a presentation day shows (src/sim/presentation.ts). */
   remember?: string;
+  /** Nobody acts: the time passes, and `agents` start the next phase as after any other (a course's rest). */
+  idle?: boolean;
+  /** As the phase ends, each of these agents is asked once, out of turn, to write what it knows; the answer replaces its notebook. */
+  writeUp?: { agents: string[]; question: string; maxChars: number };
+  /** Written in each acting agent's notebook as the phase starts, word for word. */
+  notes?: (agent: string) => string | undefined;
+  /** What the world does part way through, `at` seconds after the phase starts (0: before anyone acts). */
+  cues?: { at: number; run: () => void }[];
+  /** Before anyone acts freely, each agent of each group is asked in turn, out of turn, for one message, and says it. */
+  round?: { groups: string[][]; question: string };
+  /** Log each acting agent's notebook as the phase starts, in the phase event. */
+  logNotebooks?: boolean;
 }
 
 export interface RunOptions {
@@ -372,7 +384,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const returning = !!lives?.starts[body.name]?.startSha, life = lives?.state(body.name);
     const notes = returning ? life?.notebook?.notes ?? [] : persona.notes ?? [];
     // A notebook when the agent can write in one, or starts with notes in it.
-    const notebook = !s.actions || s.actions.includes("note") || s.mind.notes === "beside" || phases || notes.length ? new Notebook() : undefined;
+    const notebook = s.course?.notebook === "none" ? undefined : !s.actions || s.actions.includes("note") || s.mind.notes === "beside" || phases || notes.length ? new Notebook() : undefined;
     if (returning && life?.notebook) notebook!.restore(life.notebook);
     else for (const n of notes) notebook!.add(n);
     const own = o.agentBackends?.[body.name] ?? o.backend;
@@ -569,6 +581,26 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     }));
   };
 
+  /** Each agent in turn is asked for one message and says it, in the phase's own time. */
+  const speakInTurn = async (speakers: Agent[], question: string, until: number): Promise<void> => {
+    clock.enter();
+    try {
+      for (const a of speakers) {
+        if (clock.now() >= until) break;
+        const { value, replies, ...rest } = await a.mind.message(question);
+        await clock.think([rest.latencyMs]);
+        if (clock.now() >= until) break;
+        a.sum.steps++;
+        if (value === undefined) { log.event({ type: "no_decision", agent: a.body.name, step: a.sum.steps, asked: question, error: rest.error, replies }); continue; }
+        const action = { action: "say" as const, text: value };
+        a.sum.actions.say = (a.sum.actions.say ?? 0) + 1;
+        log.event({ type: "action", agent: a.body.name, step: a.sum.steps, action, asked: true });
+        a.last = await act(a.body, action, until);
+        log.event({ type: "result", agent: a.body.name, step: a.sum.steps, ...a.last });
+      }
+    } finally { clock.leave(); }
+  };
+
   // Each loop runs under its agent's index, so a windowed clock wakes agents due together in that order.
   let phase: Phase | undefined;
   const loop = (a: Agent, until: number): Promise<void> => clock.as(agents.indexOf(a), async () => {
@@ -703,8 +735,14 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
       a.mind.setPhase({ brief: [ph.brief?.(a.body.name), teamBrief, mealBrief].filter(Boolean).join(" ") || undefined, actions: phaseActions && offer(phaseActions), keepMemory: ph.keepMemory });
       if (!morning) a.body.forget?.();
       a.last = undefined;
+      const given = ph.notes?.(a.body.name);
+      if (given && a.notebook) {
+        a.notebook.add(given);
+        log.event({ type: "note", agent: a.body.name, text: given, from: ph.name });
+      }
     }
-    log.event({ type: "phase", name: ph.name, agents: ph.agents, seconds: ph.seconds });
+    log.event({ type: "phase", name: ph.name, agents: ph.agents, seconds: ph.seconds,
+      ...(ph.logNotebooks ? { notebooks: Object.fromEntries(on.map((a) => [a.body.name, [...(a.notebook?.entries ?? [])]])) } : {}) });
     phase = ph;
     if (ph.opening) announce(ph.opening, "schedule");
     const full = clock.now() + ph.seconds * 1000, until = Math.min(deadline, full);
@@ -712,14 +750,29 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const bell = ph.bell, rings = bell && until === full ? until - bell.seconds * 1000 : undefined;
     let rung = false;
     const stopBell = rings === undefined ? () => {} : clock.every(250, () => { if (!rung && clock.now() >= rings) { rung = true; announce(bell!.ring(), "schedule"); } });
-    await Promise.all(on.map((a) => loop(a, until)));
+    const stopCues = (ph.cues ?? []).map(({ at, run }) => {
+      if (at <= 0) { run(); return () => {}; }
+      const stop = clock.every(at * 1000, () => { stop(); run(); });
+      return stop;
+    });
+    if (ph.round) await Promise.all(ph.round.groups.map((g) => {
+      const speakers = on.filter((a) => g.includes(a.body.name));
+      return speakers.length ? clock.as(agents.indexOf(speakers[0]), () => speakInTurn(speakers, ph.round!.question, until)) : undefined;
+    }));
+    if (ph.idle) { clock.enter(); await clock.sleep(until - clock.now()); clock.leave(); }
+    else await Promise.all(on.map((a) => loop(a, until)));
     stopBell();
+    for (const stop of stopCues) stop();
     phase = undefined;
     await ph.after?.();
     if (ph.remember) for (const a of on) if (a.notebook) {
       a.notebook.add(ph.remember);
       log.event({ type: "note", agent: a.body.name, text: ph.remember, from: ph.name });
     }
+    if (ph.writeUp) await Promise.all(agents.filter((a) => ph.writeUp!.agents.includes(a.body.name) && !removed.has(a.body.name)).map(async (a) => {
+      const { replies, ...rest } = await a.mind.writeUp(ph.writeUp!.question, ph.writeUp!.maxChars);
+      log.event({ type: "note", agent: a.body.name, from: ph.name, writeUp: true, text: rest.after.join(" "), ok: !rest.error, ...rest, ...(rest.error ? { replies } : {}) });
+    }));
     await askAfter(ph.name);
   }
   if (probes.length || reports.length) writeSelfReports(log.dir, reports);

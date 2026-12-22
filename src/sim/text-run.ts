@@ -23,6 +23,8 @@ import { AgentSummary, Phase, runScenario } from "./run.js";
 import { Scenario } from "./scenario.js";
 import { briefs, padView, skillFor } from "./teach.js";
 import { diffusionBriefs, diffusionSetup, homes } from "./diffusion.js";
+import { withRuleSeed } from "./course.js";
+import { coursePhases } from "./course-run.js";
 import { chainBriefs, chainSetup } from "./chain.js";
 import { createHash } from "node:crypto";
 import { BranchBackend, CHECKPOINT_FILE, Change, Divergence, REPLIES_FILE, RecordedReply, RecordingBackend, applySet } from "./branch.js";
@@ -63,7 +65,9 @@ export function startPoint(i: number, center: Point = CENTER): Point {
 }
 
 export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
-  const { scenario } = o;
+  // A course's rule comes from the run's seed unless it names one; the manifest then holds the one used.
+  const course = o.scenario.course && withRuleSeed(o.scenario.course, o.seed);
+  const scenario = course ? { ...o.scenario, course } : o.scenario;
   const timing = o.timing ?? TEXT_TIMING;
   const t0 = Date.now();
   const windowMs = scenario.twin?.windowMs ?? 0;
@@ -84,7 +88,8 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
   log.event({ type: "setup", command: "text world", output: `agents placed around ${CENTER.x} ${CENTER.z}; actions cost virtual time (src/world/text/timing.ts)` });
   const seasons = scenario.commons ? startSeasons(scenario, world, log, clock) : undefined;
   const phases = scenario.teach ? teachPhases(scenario, world, bodies, log) : scenario.diffusion ? diffusionPhases(scenario, world, bodies, log)
-    : scenario.chain ? chainPhases(scenario, world, bodies, log) : undefined;
+    : scenario.chain ? chainPhases(scenario, world, bodies, log)
+      : course ? coursePhases(course, world, bodies, log, CENTER) : undefined;
   // Buildings are described, never built: the plane has no walls (docs/buildings.md). A schematic's rooms
   // have floors, though: an agent stands on one, and a go_to there keeps its height.
   const buildings = placeAll(scenario.buildings, planZones(scenario.zones, CENTER), () => GROUND_Y);

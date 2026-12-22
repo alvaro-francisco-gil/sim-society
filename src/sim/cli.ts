@@ -3,6 +3,9 @@ import { env, loadEnv, simHome } from "../env.js";
 import { LlmBackend } from "../llm/backend.js";
 import { ClaudeCliBackend } from "../llm/claude-cli.js";
 import { OpenAiCompatibleBackend, REPLY_TOKENS } from "../llm/openai-compatible.js";
+import { coursePolicy } from "./course-policy.js";
+import { withRuleSeed } from "./course.js";
+import { courseLine } from "../analysis/course.js";
 import { helloPolicy } from "../llm/scripted.js";
 import { UNDO_FILE, runInMinecraft, stage } from "./minecraft-run.js";
 import { putBack } from "../world/minecraft/buildings.js";
@@ -48,6 +51,7 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
   --backend openai    the self-hosted model server at LLM_BASE_URL (default)
   --backend claude    Claude through the logged-in Claude Code subscription (plumbing tests only)
   --backend scripted  a fixed policy, no model: a control, and a check of the world alone
+                      (a course has its own: one learner knows the rule, one guesses, docs/course.md)
   --world <snapshot>  restore a saved world first (pnpm mc:snapshot <name>): identical starts
   --reset             start from a freshly generated world (same seed) before the run
   --setting text      run in the text twin: no Minecraft server, no body, a virtual clock
@@ -213,7 +217,7 @@ async function main(): Promise<void> {
   if (values.help || positionals[0] !== "run" || !positionals[1]) { console.log(USAGE); process.exit(values.help ? 0 : 2); }
 
   const { scenario, sha256 } = loadScenario(positionals[1], values.set);
-  const backend = backendFor(values.backend!, values.adapter);
+  const backend = values.backend === "scripted" && scenario.course ? coursePolicy(withRuleSeed(scenario.course, seed)) : backendFor(values.backend!, values.adapter);
   const agentBackends: Record<string, LlmBackend> = {};
   for (const spec of values["agent-model"]!) {
     const m = /^(\w+)=(.+)@(https?:\/\/.+)$/.exec(spec);
@@ -252,6 +256,7 @@ async function main(): Promise<void> {
   if (j.economy) console.log(`  economy: ${JSON.stringify(j.economy)}`);
   const an = analyzeRun(dir);
   if (an.chain) console.log(`  chain (${an.chain.mode}, analysis): ${an.chain.links.map((l) => `${l.agent} ${l.score}`).join(" → ")}, chance ${an.chain.summary.chance}`);
+  if (an.course) console.log(`  course (analysis): ${courseLine(an.course)}`);
   if (an.mood) console.log(`  mood (analysis): ${an.mood.samples} samples, r ${an.mood.r ?? "–"}${an.mood.baseline ? `, shuffled pairs ${an.mood.baseline.mean} [${an.mood.baseline.low}, ${an.mood.baseline.high}]` : ""}`);
   console.log(`log: ${dir}`);
   console.log(`replay: file://${writeView(dir)}`);

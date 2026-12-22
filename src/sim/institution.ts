@@ -103,7 +103,7 @@ export function institutionProblems(i: Institution, o: { agents: string[]; human
   for (const p of i.timetable) for (const r of Object.keys(p.places ?? {})) if (!o.rooms?.().includes(r)) out.push(`period ${p.name} offers ${r}, which is not a named room of the scenario's schematic buildings`);
   for (const n of Object.keys(i.roles.assigned)) if (!o.agents.includes(n) && !o.humans?.includes(n)) out.push(`role assigned to ${n}, who is neither an agent nor a person in the run`);
   for (const p of i.timetable) for (const z of p.open ?? []) if (!o.zones.includes(z)) out.push(`period ${p.name} opens ${z}, which is not a zone`);
-  if (i.timetable.length && o.phased) out.push("a timetable is the run's phases: it is not combined with teach-skill, diffusion or a chain");
+  if (i.timetable.length && o.phased) out.push("a timetable is the run's phases: it is not combined with teach-skill, diffusion, a chain or a course");
   if (new Set(i.timetable.map((p) => p.name)).size !== i.timetable.length) out.push("two periods share a name");
   const total = i.timetable.reduce((n, p) => n + p.seconds, 0);
   // With days the timetable is one day, and daysProblems checks the days against the budget.
