@@ -58,7 +58,7 @@ same in the text twin and in Minecraft. The judge does not read it.
   not listed is closed (absent `open`: all open). Zones can overlap: a point is closed if any closed zone
   holds it, so a period that opens rooms of a building must open the building's own zone too (`"open":
   ["campus", "teaching"]`). `repeat` runs the timetable again until the budget ends. A timetable is not
-  combined with teach-skill, diffusion or a chain, which have phases of their own; its students are tested by an `exam` (docs/exam.md).
+  combined with teach-skill, diffusion or a chain, which have phases of their own: an `exam` (docs/exam.md) teaches and tests teach-skill's rule inside one, in both settings.
 - **The passing bell** (`"passing": 25`, seconds; 0 or absent: none). That long before a period ends, the
   World says `The bell rings: lunch starts in 25 seconds, in the canteen.`, the next period's
   zones open beside the current ones until it starts (an `institution` event `bell`), and people hear a bell

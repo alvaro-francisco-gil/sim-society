@@ -16,4 +16,15 @@ class GroundsTest {
     assertFalse(Grounds.inBuilding(campus, 11, 0));
     assertFalse(Grounds.inBuilding(campus, 0, -21));
   }
+
+  @Test
+  void aPadIsItsSlotsAndNotTheBlocksUnderOrBesideThem() {
+    List<int[]> pads = List.<int[]>of(new int[] { 0, 281, 5, 8, 281, 5 });
+    assertTrue(Grounds.onPad(pads, 0, 281, 5));
+    assertTrue(Grounds.onPad(pads, 8, 281, 5));
+    assertFalse(Grounds.onPad(pads, 9, 281, 5));
+    assertFalse(Grounds.onPad(pads, 4, 280, 5));
+    assertFalse(Grounds.onPad(pads, 4, 64, 5));
+    assertFalse(Grounds.onPad(pads, 4, 281, 6));
+  }
 }

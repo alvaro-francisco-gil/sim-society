@@ -6,8 +6,8 @@ invented rule that only the teacher was told. Whatever a student knows of it cam
 `src/sim/exam.ts`; numbers: `src/analysis/exam.ts` (not the judge, whose `scoreTest` it uses).
 
 Absent, a run is as it was. It needs an institution with a timetable, and combines with days, a project, an economy
-and hunger. **Text twin only**: a Minecraft run with an exam is refused (its pads need the ground levelled far from the
-campus and each student's inventory and armour put back, not built).
+and hunger. It works in both settings; in Minecraft not yet with people in the run (what a person does while the students
+are tested is not decided), so that is refused.
 
 ```json
 "exam": { "seed": 3, "level": 2, "slots": 9, "kinds": 4, "holders": ["teacher"], "teach": ["class"], "seconds": 60, "eachDay": false }
@@ -34,6 +34,12 @@ nobody else; it can only lay blocks and wait, not write. Its turns are its own (
 `stepsPerAgent`, and it pays no wage unless a wage names its phase (`exam-before`, `exam-day-1`, `exam-after`). After it,
 each gets back its place, its things and its recent steps, so the night's rewriting of the notebook follows the day. A
 `mind.stream` does keep memories of the exam.
+
+**In Minecraft** (`src/world/minecraft/exam-room.ts`) the pads float at y 280 over the campus, a grid of one per agent,
+raised and undone with the buildings. The server puts a student's things and armour in barrels inside its pad's ground
+and gives them back stack by stack, wear and dye included; pads are read from the server, block by block. The kit lets
+blocks be laid and taken up on the pads' slots alone (`simkit grounds pad`). Nights and walks take real time there, so
+days can outlast the budget: the last exam is held whole all the same.
 
 **The numbers**, in `analysis.json` (`exam`) and `pnpm sim arrivals`: per student and exam the strict score, exact and the
 shifted score, with what a guess gets; the gain from `before` to the last exam; the spread (standard deviation) among

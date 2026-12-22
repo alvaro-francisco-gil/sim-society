@@ -129,7 +129,7 @@ export class ExamRules {
   private exam(which: string): Phase {
     const rules = this, b = briefs(asTeach(this.e, ["student"], "teacher", 5), this.skill);
     return {
-      name: `exam-${which}`, seconds: this.e.seconds, exam: true, keepMemory: this.e.keepMemory,
+      name: `exam-${which}`, seconds: this.e.seconds, exam: true, ...(which === "after" ? { always: true as const } : {}), keepMemory: this.e.keepMemory,
       // Read as the phase starts: phases are made before roles are set.
       get agents() { return rules.takers; },
       brief: () => this.local(which === "before" ? b.pre : b.post),

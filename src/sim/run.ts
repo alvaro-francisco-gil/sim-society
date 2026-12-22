@@ -84,6 +84,8 @@ export interface Phase {
   night?: { day: number; of: number };
   /** An exam (src/sim/exam.ts): each agent sees its pad and its notebook and nothing else, and gets back its recent steps after. */
   exam?: true;
+  /** Held whole though the budget is spent: the last exam, which every number of the run rests on. */
+  always?: true;
   /** The passing bell: `seconds` before the phase ends, ring() opens what comes next and returns what the World says. */
   bell?: { seconds: number; ring: () => string };
   /** Each agent's Timetable line at a step (now and the phase's end, in ms). */
@@ -740,7 +742,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
 
   if (!phases) await Promise.all(agents.map((a) => loop(a, deadline)));
   else for (const [i, ph] of phases.entries()) {
-    if (clock.now() >= deadline) break;
+    if (clock.now() >= deadline && !ph.always) continue;
     if (ph.night) {
       log.event({ type: "phase", name: ph.name, agents: [], seconds: 0, night: true });
       for (const a of agents) a.body.forget?.();
@@ -772,7 +774,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
       ...(ph.logNotebooks ? { notebooks: Object.fromEntries(on.map((a) => [a.body.name, [...(a.notebook?.entries ?? [])]])) } : {}) });
     phase = ph;
     if (ph.opening) announce(ph.opening, "schedule");
-    const full = clock.now() + ph.seconds * 1000, until = Math.min(deadline, full);
+    const full = clock.now() + ph.seconds * 1000, until = ph.always ? full : Math.min(deadline, full);
     // A phase the budget cuts short has no next to ring for.
     const bell = ph.bell, rings = bell && until === full ? until - bell.seconds * 1000 : undefined;
     let rung = false;
