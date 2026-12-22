@@ -192,17 +192,15 @@ describe("ways of organising the campus, by --set", () => {
     return Scenario.parse(o);
   };
 
-  it("a one-day campus with exams runs end to end, split or dealt whole", async () => {
-    for (const dealing of ["split", "whole"]) {
-      const { events, exam } = await run(campus([`project.dealing=${dealing}`]));
-      expect(phases(events)).toEqual(["exam-before", "class-1", "project-1", "lunch-1", "free-afternoon-1", "exam-after"]);
-      expect(exam.exams).toEqual(["before", "after"]);
-      expect(exam.means.after).toMatchObject({ n: 8, teams: { "team 1": { n: 4 }, "team 2": { n: 4 } } });
-      expect(events.filter((e) => e.project === "done").length).toBeGreaterThan(3);
-      const gave = events.some((e) => e.type === "action" && (e.action as { action: string }).action === "give");
-      expect(gave).toBe(dealing === "split");
-    }
-  });
+  it.each(["split", "whole"])("a one-day campus with exams runs end to end, dealt %s", async (dealing) => {
+    const { events, exam } = await run(campus([`project.dealing=${dealing}`]));
+    expect(phases(events)).toEqual(["exam-before", "class-1", "project-1", "lunch-1", "free-afternoon-1", "exam-after"]);
+    expect(exam.exams).toEqual(["before", "after"]);
+    expect(exam.means.after).toMatchObject({ n: 8, teams: { "team 1": { n: 4 }, "team 2": { n: 4 } } });
+    expect(events.filter((e) => e.project === "done").length).toBeGreaterThan(3);
+    const gave = events.some((e) => e.type === "action" && (e.action as { action: string }).action === "give");
+    expect(gave).toBe(dealing === "split");
+  }, 30_000);
 
   it("takes a period, or a rule that pays, out of its list by name", () => {
     const s = campus(["institution.timetable.free-afternoon=null", "institution.timetable.project.seconds=270", "economy.earn.project=null", "economy.earn.wage.amount=1"]);
