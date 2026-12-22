@@ -6,8 +6,9 @@ import { table, cells, runNumbers } from "../scripts/probe.js";
 import { type ExamAnalysis, analyzeExam, examLines } from "../src/analysis/exam.js";
 import type { CompletionRequest } from "../src/llm/backend.js";
 import { ScriptedBackend, helloPolicy } from "../src/llm/scripted.js";
-import { EXAM_STEPS, Exam, examSkill } from "../src/sim/exam.js";
+import { EXAM_STEPS, Exam, type ExamRoom, ExamRules, examSkill } from "../src/sim/exam.js";
 import type { RunEvent } from "../src/sim/log.js";
+import type { Phase } from "../src/sim/run.js";
 import { runInMinecraft } from "../src/sim/minecraft-run.js";
 import { Scenario, applyOverride } from "../src/sim/scenario.js";
 import { runInText } from "../src/sim/text-run.js";
@@ -31,6 +32,13 @@ const run = async (scenario: Scenario, backend = helloPolicy(), agentBackends = 
   return { dir: r.dir, events, exam: (JSON.parse(readFileSync(join(r.dir, "analysis.json"), "utf8")) as { exam: ExamAnalysis }).exam };
 };
 const phases = (events: RunEvent[]) => events.filter((e) => e.type === "phase").map((e) => e.name);
+
+it("holds the last exam past a spent budget, whichever exam that is, and no other", () => {
+  const night = (day: number) => ({ name: `night-${day}`, seconds: 1, night: { day } }) as unknown as Phase;
+  const held = (e: object) => new ExamRules(Exam.parse({ seed: 3, eachDay: true, ...e }), {} as ExamRoom, () => {}).phases([night(1), night(2)]).filter((p) => p.always).map((p) => p.name);
+  expect(held({})).toEqual(["exam-after"]);
+  expect(held({ after: false })).toEqual(["exam-day-3"]);
+});
 
 describe("what an exam needs", () => {
   const problems = (o: object) => { const r = Scenario.safeParse({ ...base, ...o }); return r.success ? [] : r.error.issues.map((i) => i.message); };

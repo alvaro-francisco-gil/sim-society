@@ -110,9 +110,9 @@ const wastedWhy = (e: RunEvent): string | undefined => (typeof e.wasted === "str
 
 /** A campus run in the numbers settings are compared by (`pnpm probe`): the share of turns that changed nothing, and what
  *  a change must not cost: quests done, arrivals at class and meals handed, each of how many. */
-export interface CampusScore { turns: number; wasted: number; quests: number; questsOf: number; class: number; classOf: number; meals: number; mealsOf: number }
+export interface CampusScore { turns: number; wasted: number; undecided: number; quests: number; questsOf: number; class: number; classOf: number; meals: number; mealsOf: number }
 
-/** The score of a finished run; undefined for one without a timetable, a team project and hunger. */
+/** The score of a finished run, and beside it the times an agent gave no usable reply (in neither turns nor wasted); undefined for one without a timetable, a team project and hunger. */
 export function campusScore(runDir: string): CampusScore | undefined {
   const read = (f: string) => (existsSync(join(runDir, f)) ? JSON.parse(readFileSync(join(runDir, f), "utf8")) : undefined);
   const project = read("project.json") as { quests?: unknown[]; teams: unknown[]; done: Record<string, number> } | undefined;
@@ -125,6 +125,7 @@ export function campusScore(runDir: string): CampusScore | undefined {
   const agents = events.filter((e) => !e.human && !e.skill), lessons = of("class"), lunches = of(hunger.meal);
   return {
     turns: agents.filter((e) => e.type === "action").length, wasted: agents.filter((e) => e.type === "result" && wastedWhy(e)).length,
+    undecided: agents.filter((e) => e.type === "no_decision").length,
     quests: total(project.done), questsOf: project.teams.length * (project.quests?.length ?? 1),
     class: lessons.reduce((n, p) => n + p.arrived, 0), classOf: lessons.reduce((n, p) => n + p.agents, 0),
     meals: total(hunger.meals), mealsOf: lunches.reduce((n, p) => n + p.agents, 0),

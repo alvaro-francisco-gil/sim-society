@@ -430,7 +430,7 @@ async function raiseExamRoom(scenario: Scenario, center: { x: number; z: number 
     if (out !== "ok") { putBack(undo, rcon); throw new Error(`the student kit refused ${c}: ${out} (pnpm mc:up rebuilds it)`); }
   }
   let removed = false;
-  return { room, remove: () => { if (!removed) { removed = true; putBack(undo, rcon); } } };
+  return { room, remove: () => { if (!removed) { removed = true; putBack(undo, rcon); log.event({ type: "world", exam: "pads removed", commands: undo.length }); } } };
 }
 
 /** Puts undo commands ahead of those already in UNDO_FILE: what went up last comes down first. */

@@ -112,6 +112,7 @@ told L3 1.00 on rules 0 and 1 (rule 0 also 0.33 before being told) | taught L3 1
 ## 22 Dec, Claude Haiku, tests the teacher is not told of (the "unannounced" cell of probes/course-unannounced.json; probes/2026-12-22T18-09-19-077Z.json)
 Level 3, rules 0 and 1, a 120 s lesson, then 8 slots on sand and 7 on stone. 127 and 143 calls.
 sand-8: 1.00, 6 of 6 exact, and no lesson gave an 8-slot sand answer. stone-7: rule 0 0.33, rule 1 1.00.
+The 7-slot stone answer was dictated in rule 0's lesson (as an example on "a normal pad"), so its one exact stone pad may be a copy; in rule 1's nobody said either, though one learner worked the 7-slot one out in its own notes.
 Rule 0's two misses are empty pads: its teacher had said it did not know the rule for stone and that nobody should guess ("I only know the rules for normal ground and sand"). The rule covers every ground that is not sand; the teacher's own instructions name only sand.
 
 ## 22 Dec, stopped by low memory at 19:17 (campus-lean-base; Claude teaching Qwen3-4B; Qwen3-4B on the unannounced tests)
@@ -123,3 +124,18 @@ Level 3: Claude teaches 0.31 / 0.36, none of 12 pads exact (runs 20261222-181957
 Level 2: Claude teaches 0.67 / 0.72, 5 of 12 exact (20261222-182810-…-s0-a9a0 and -s1-3adc) | Qwen teaches, same two rules, 0.48 / 0.55 (…182108-…-s0-56b1 and -s1-18ff; a third rule, seed 2, gave 1.00 / 0.62).
 At level 3 a stronger teacher changed nothing that two rules can show: the learner is what fails. In rule 1's run Ana had the whole rule in her notes, right, and laid the sand pad at 0.38.
 45 Claude calls for the four lessons, 1,244 of the 1,500 allowed in all; stopped there. The rest of the Qwen grid (seeds 3 to 7 at level 2, 2 to 7 at level 3) was stopped by me to leave the GPU to the campus grid.
+
+## 22 Dec, campus-life, one day, where the wasted turns go (campus-lean-base; Qwen3-4B, text twin; probes/2026-12-22T18-13-11-858Z.json)
+Seeds 0 to 3, `days.count=1`, no presentation day. Wasted share as counted properly (see the correction below), per seed; quests of 21, class of 9, meals of 9, turns, tokens a call:
+base 12.5% (13.1, 11.2, 9.5, 16.1); 11.3, 8.8, 8.5, 742, 3,620 | notes beside 11.1% (10.7, 7.9, 12.1, 13.8); 12.8, 9.0, 8.3, 726, 3,621 | memorySteps 1 20.9% (18.0, 16.1, 21.1, 28.4); 8.3, 8.8, 8.3, 1,407, 2,058.
+One day leaves quests room: 7 to 16 of 21, so they can tell settings apart. By the plan's rule both changes are undone: notes beside saves 1.4 points where 1.5 were asked, memorySteps 1 adds 8.4.
+With notes beside, 156 of the 323 wasted turns are walks to the room one is in and 118 re-read the shelf; the turns saved on notes went partly there (108 and 46 at the start).
+
+## 22 Dec, campus-life, one day, agents told that a turn changed nothing (campus-lean-told; probes/2026-12-22T19-56-13-079Z.json)
+Notes beside plus `mind.wastedTurns=told`, seeds 0 to 3: 7.9% wasted (7.4, 7.6, 7.6, 8.8); quests 13.0, class 9.0, meals 8.0, 717 turns, 3,672 tokens a call. 3.3 points under notes beside alone, on 4 of 4 seeds; 4.6 under the start, on 4 of 4. It has only been tried on top of notes beside.
+Walks to the room one is in fell from 156 to 73; shelf reads that taught nothing (118 and 98) and gathering where nothing is near (49 and 55) hardly moved.
+
+## 22 Dec, two mistakes in the two entries above, found by a review the same evening and corrected
+1. The score missed a refused collect with a note beside it (10 of them in notes beside, 8 in told): the first count gave 10.8% and 7.6%, and on it notes beside had been kept. The fix makes the score of these settings worse, never better.
+2. Tokens a call counted unusable replies as calls without their tokens: 2,823, 2,825, 2,000 and 2,859 were printed for the figures above. Earlier campus tables from `pnpm probe` have the same fault where replies were unusable.
+**Unusable replies** are in neither the turns nor the waste, and are many: 553 at the start (432 in seed 3 alone), 389, 80 and 369. 2,780 replies could not be read, every one for the same slip, a quote left after a number (`"z":-60"}`), and a small repair in the reader recovers all of them (src/agent/actions.ts, from here on). Runs before and after that repair are not comparable.

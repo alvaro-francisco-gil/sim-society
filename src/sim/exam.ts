@@ -122,14 +122,14 @@ export class ExamRules {
       if (e.eachDay && p.night?.day) out.push(this.exam(`day-${p.night.day}`));
       out.push(p);
     }
-    if (e.after) out.push(this.exam("after")); else if (e.eachDay) out.push(this.exam(`day-${nights + 1}`));
+    if (e.after) out.push(this.exam("after", true)); else if (e.eachDay) out.push(this.exam(`day-${nights + 1}`, true));
     return out;
   }
 
-  private exam(which: string): Phase {
+  private exam(which: string, last = false): Phase {
     const rules = this, b = briefs(asTeach(this.e, ["student"], "teacher", 5), this.skill);
     return {
-      name: `exam-${which}`, seconds: this.e.seconds, exam: true, ...(which === "after" ? { always: true as const } : {}), keepMemory: this.e.keepMemory,
+      name: `exam-${which}`, seconds: this.e.seconds, exam: true, ...(last ? { always: true as const } : {}), keepMemory: this.e.keepMemory,
       // Read as the phase starts: phases are made before roles are set.
       get agents() { return rules.takers; },
       brief: () => this.local(which === "before" ? b.pre : b.post),

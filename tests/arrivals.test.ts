@@ -117,10 +117,12 @@ describe("a campus run's score (pnpm probe)", () => {
       { type: "phase", t: 0, name: "class-1" },
       { type: "observation", t: 1, agent: "Ana", observation: { place: "You are in classroom 1, on floor 2" } },
       ...act("Ana", {}), ...act("Bruno", { wasted: "already there" }), ...act("Bruno", { ok: false, message: "no oak_log within 32 blocks" }),
+      ...act("Bruno", { ok: false, message: "no oak_log within 32 blocks; note not written: already in your notebook" }),
+      ...act("Bruno", { ok: true, message: "you wrote it: no oak_log within 32 blocks" }), { type: "no_decision", t: 8, agent: "Ana" },
       { type: "phase", t: 9, name: "lunch-1" },
     ].map((e) => JSON.stringify(e)).join("\n"));
     const score = campusScore(dir)!;
-    expect(score).toMatchObject({ turns: 3, wasted: 2, quests: 2, questsOf: 3, class: 1, classOf: 2, meals: 1, mealsOf: 2 });
+    expect(score).toMatchObject({ turns: 5, wasted: 3, undecided: 1, quests: 2, questsOf: 3, class: 1, classOf: 2, meals: 1, mealsOf: 2 });
   });
 
   it("is none for a run that is no campus", () => {
