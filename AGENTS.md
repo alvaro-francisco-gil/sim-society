@@ -76,8 +76,11 @@ models vLLM serves and the RAM free.
   Earlier: 2026-12-02, "we don't run any big experiment until I say so".
 - **Experiments never change `src/judge/`.** Changing it is its own reviewed PR that bumps
   `JUDGE_VERSION`, and numbers from different versions are never compared as equals.
-- **The Claude backend is for checking that pieces fit, never for results.** It bills
-  Álvaro's subscription, ignores seed and temperature, and is not an open model.
+- **The Claude backend is for tests, never for results.** It bills Álvaro's subscription, ignores
+  seed and temperature, and is not an open model. Agents may run it as students and teachers in
+  tests (Álvaro, 2026-12-22: "connect claude tokens as the students as teachers"), beside the open
+  models and second to building the simulation's tools ("i prefer to focus on making progress on the
+  tools"). Each such run is capped (days, agents, calls) and says so in the test log; no record, no finding.
 - **The research server stays on localhost.** Agents join in offline mode, so anyone who
   reaches the port can join as anyone. People from elsewhere reach it only through the gateway
   (`infra/minecraft/gateway.compose.yml`), which checks every account and is up only during a run
@@ -105,7 +108,7 @@ agent-research skills (`running-experiments`, `keeping-research-knowledge`, `dig
 | Runs on its own | Stops for Álvaro (batched) |
 |---|---|
 | Tests on this machine's GPU (open model or scripted): plumbing, engine tests, probes; no records or findings | Any recorded experiment, until a stronger model is in place (2026-12-09) |
-| | Any run on the Claude subscription beyond a plumbing check |
+| Capped tests with Claude as students or teachers; no records or findings (2026-12-22) | Any result claimed from a run on the Claude subscription |
 | Code for approved plans, merged by the PR rule | Servers other than this machine; any spend; any login |
 | Records, ledger, knowledge, papers, plans | Changing a judge or a task version; opening a held-out read beyond the budget |
 | | Opening, dropping or re-ranking a direction; changing the Phase |
@@ -120,7 +123,7 @@ rule" above: an agent builds it in a worktree, opens a pull request with `Plan: 
 body, and **merges that pull request itself once CI is green** (`gh pr merge <n> --merge
 --delete-branch`), without waiting for Álvaro (Álvaro, 2026-12-09). The hard stops and the
 "Stops for Álvaro" column still hold: a green PR does not make a recorded experiment, a judge
-change or a run on the Claude subscription beyond a plumbing check approved.
+change or a result from the Claude subscription approved.
 
 Still his, every time: ideas in `docs/plans/ideas/` (not pre-approved), servers other than this
 machine, any spend or login, and anything sent to or shared with another person.
