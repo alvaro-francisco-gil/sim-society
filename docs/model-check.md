@@ -47,3 +47,9 @@ from agents that went silent.
     export CLAUDE_CALLS=300 CLAUDE_CALLS_FILE=$HOME/.cache/sim-society/claude-calls/<test>.log CLAUDE_MODEL=haiku
     pnpm sim run scenarios/teach-skill-v2.json --setting text --backend claude                    # Claude as everyone
     pnpm sim run scenarios/teach-skill-v2.json --setting text --agent-model Tomas=claude:haiku    # Claude teaches the local model
+
+Claude Haiku against the bar (2026-12-22, two rules, three students each): taught at level 3 it scores 1.00, so the
+exercise can show an effect once the minds are strong enough. That cell alone does not prove learning, because the
+teacher knows the test's pad and recites its answer. With tests the teacher is not told of (`unannounced`,
+docs/course.md), on lengths no lesson gave for sand, all six students laid the sand pad exactly and four of six the
+stone one; the two others left it empty, as their teacher had told them not to guess on stone (docs/test-log.md).
