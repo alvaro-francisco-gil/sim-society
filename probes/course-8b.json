@@ -1,0 +1,140 @@
+{
+  "scenario": "scenarios/course.json",
+  "settings": [
+    "text"
+  ],
+  "seeds": [
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27
+  ],
+  "models": [
+    {
+      "label": "qwen3-8b",
+      "backend": "openai",
+      "env": {
+        "LLM_BASE_URL": "http://127.0.0.1:8000/v1",
+        "LLM_MODEL": "Qwen/Qwen3-8B-AWQ"
+      }
+    }
+  ],
+  "set": [
+    "course.steps.pre=null",
+    "mind.history=changes",
+    "course.rule.level=2",
+    "course.steps.post.seconds=40"
+  ],
+  "variants": {
+    "told": {
+      "course.steps": [
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40,
+          "told": true
+        }
+      ]
+    },
+    "told-L3": {
+      "course.rule.level": 3,
+      "course.steps": [
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40,
+          "told": true
+        }
+      ]
+    },
+    "keep": {
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "read",
+          "seconds": 30,
+          "keep": true
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40
+        }
+      ]
+    },
+    "lesson-120": {
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 120,
+          "mode": "talk"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40
+        }
+      ]
+    },
+    "say-it-back-120": {
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 120,
+          "mode": "talk"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40
+        }
+      ],
+      "agents.Tomas.description": "You are patient and clear. After you say a rule, you ask each learner to say it back in full, and you correct what they got wrong."
+    },
+    "lesson-120-L3": {
+      "course.rule.level": 3,
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 120,
+          "mode": "talk"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40
+        }
+      ]
+    },
+    "none": {
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 120,
+          "mode": "none"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40
+        }
+      ]
+    }
+  }
+}
