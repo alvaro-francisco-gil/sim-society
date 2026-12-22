@@ -2,11 +2,25 @@
 
 **Status:** ongoing (Álvaro, 2026-12-21: "keep iterating this experiment until we understand how to make the best use
 of the model tokens and also we make it easier for humans ... feel free to keep running experiments").
-**Next:** step 3's text-twin check (`notes-grid.json`, notes action/beside × seeds 0, 1); `mind.notes` is built (default
-`"action"`, campus-life unchanged). Step 2's Qwen Minecraft run is done: run 20261222-000136 (history "changes") against
-run 20261221-175824 (whole, same code otherwise): 3,320 input tokens a call against 3,964 (−16%), 4.66 M a run, quests
-2/3/4 against 3/3/4, class arrivals 23/27 against 19/27, canteen 22/27 against 17/27, wasted turns 9% against 10%.
-One run each: it holds in Minecraft for this model.
+**Next:** none; this round is closed (Álvaro, 2026-12-22: "just finish what we started"). Left unrun: the
+memory-changes grid (`mind.history` "changes" × memorySteps 1 and 3), cut off twice by low RAM; rerun it as is
+(`~/.cache/sim-society/probes/memory-changes-grid.json`) if the question comes back.
+
+Step 2's Qwen Minecraft run: run 20261222-000136 (history "changes") against run 20261221-175824 (whole, same code
+otherwise): 3,320 input tokens a call against 3,964 (−16%), quests 2/3/4 against 3/3/4, class arrivals 23/27 against
+19/27, canteen 22/27 against 17/27, wasted turns 9% against 10%. One run each: it holds in Minecraft for this model.
+
+Step 3's check (text twin, history "changes", memorySteps 8, seeds 0 / 1, 2026-12-22):
+
+| mind.notes | Quests done of 21 | Note turns | go_to_room turns | Wasted turns | Notes kept | Tokens a call |
+|---|---|---|---|---|---|---|
+| action | 20 / 21 | 15% / 14% | 23% / 29% | 12% / 15% | (as actions) | 2,979 / 3,056 |
+| beside | 20 / 21 | 0 / 0 | 39% / 40% | 13% / 13% | 82 / 54 written, 366 / 435 refused | 2,803 / 3,048 |
+
+Notes beside an action removed the note turns, but for this model the turns freed went to walking into rooms (most
+"already there" or "nothing new"), and the share wasted stayed the same: the waste is how the model fills a turn
+with nothing to do, not the note action. Most notes beside were refused as the notebook was put away for writing
+the same again. Quests reached the ceiling in both, so they cannot tell the two apart; campus-life stays "action".
 
 ## Where the tokens go
 
