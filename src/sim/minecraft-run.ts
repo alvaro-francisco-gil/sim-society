@@ -53,7 +53,6 @@ export interface MinecraftRunResult { runId: string; dir: string; summaries: Age
 /** One run in the Minecraft world: join, set up, place, run every agent, leave. */
 export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftRunResult> {
   const { scenario } = o;
-  if (scenario.exam && scenario.humans.length) throw new Error("exams with people in the run are not built (docs/exam.md): leave out the people, or the exam with --set exam=null");
   if (o.snapshot && o.freshWorld) throw new Error("choose a snapshot or a fresh world, not both");
   const staged = o.snapshot ? stagedFor(o.snapshot) : undefined;
   if (staged && staged.scenario !== scenario.id) throw new Error(`snapshot ${o.snapshot} was staged for ${staged.scenario}, not ${scenario.id}`);
@@ -418,19 +417,34 @@ async function raiseGrounds(scenario: Scenario, center: { x: number; z: number }
   return { placed, remove, refill };
 }
 
-/** The exam's pads (src/world/minecraft/exam-room.ts), raised and undone like a building; the kit lets blocks be laid on them. */
-async function raiseExamRoom(scenario: Scenario, center: { x: number; z: number } | undefined, bodies: MinecraftBody[], kit: boolean, log: RunLog) {
+/**
+ * The exam's pads (src/world/minecraft/exam-room.ts), raised and undone like a building. The kit lets blocks be laid on their
+ * slots alone; it is told of them when there are grounds, whose rules hold everywhere, or people, who could dig through a pad.
+ */
+async function raiseExamRoom(scenario: Scenario, center: { x: number; z: number } | undefined, bodies: MinecraftBody[], grounds: boolean, log: RunLog) {
   if (!center) throw new Error("an exam needs a placement centre: the scenario's spread");
-  const room = new MinecraftExamRoom(scenario.exam!, center, bodies, rcon);
+  const room = new MinecraftExamRoom(scenario.exam!, center, bodies, rcon, scenario.humans, (e) => log.event(e));
   const { built, undo } = await raiseBoxes(room.boxes(), bodies[0].bot, rcon);
   undoFirst(log, undo);
   log.event({ type: "setup", command: "exam pads", output: `${built.length} fill commands; ${undo.length} to undo` });
+  const kit = grounds || scenario.humans.length > 0;
   if (kit) for (const c of room.kitCommands()) {
     const out = rcon(c);
     if (out !== "ok") { putBack(undo, rcon); throw new Error(`the student kit refused ${c}: ${out} (pnpm mc:up rebuilds it)`); }
   }
   let removed = false;
-  return { room, remove: () => { if (!removed) { removed = true; putBack(undo, rcon); log.event({ type: "world", exam: "pads removed", commands: undo.length }); } } };
+  const remove = () => {
+    if (removed) return;
+    removed = true;
+    process.off("SIGINT", interrupted);
+    try { room.close(); if (kit && !grounds) rcon("simkit grounds off"); } catch { /* the server is gone */ }
+    putBack(undo, rcon);
+    log.event({ type: "world", exam: "pads removed", commands: undo.length });
+  };
+  // Ahead of the buildings' own, which ends the process.
+  const interrupted = () => { remove(); if (!process.listenerCount("SIGINT")) process.exit(130); };
+  process.prependOnceListener("SIGINT", interrupted);
+  return { room, remove };
 }
 
 /** Puts undo commands ahead of those already in UNDO_FILE: what went up last comes down first. */

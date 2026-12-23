@@ -304,6 +304,11 @@ public final class SimKit extends JavaPlugin {
           sender.sendMessage(out.toString());
           return true;
         }
+        case "close" -> {
+          // Whatever a person has on the cursor or in the crafting grid goes back to their inventory, to be put away with it.
+          Player p = Bukkit.getPlayerExact(args[1]);
+          if (p != null) p.closeInventory();
+        }
         case "clear" -> clear();
         case "status" -> {
           sender.sendMessage("people=" + String.join(",", people) + " rooms=" + rooms.size() + " labels=" + hud.labels() + " shop=" + shop.size()

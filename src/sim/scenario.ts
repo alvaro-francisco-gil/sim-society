@@ -244,7 +244,7 @@ export const Scenario = z.object({
   if (s.lives) for (const message of livesProblems(s.lives, names, s.humans)) ctx.addIssue({ code: "custom", path: ["lives"], message });
   if (s.institution) for (const message of institutionProblems(s.institution, { agents: names, humans: s.humans, zones: s.zones.map((z) => z.name), phased: !!(s.teach || s.diffusion || s.chain || s.course), days: !!s.days, budgetSeconds: s.budget.seconds, rooms: () => scenarioRoomNames(s.buildings) })) ctx.addIssue({ code: "custom", path: ["institution"], message });
   if (s.project) for (const message of projectProblems(s.project, { periods: s.institution?.timetable.map((p) => p.name) ?? [], rooms: () => scenarioRoomNames(s.buildings) })) ctx.addIssue({ code: "custom", path: ["project"], message });
-  if (s.exam) for (const message of examProblems(s.exam, { agents: names, institution: s.institution, days: s.days, budgetSeconds: s.budget.seconds })) ctx.addIssue({ code: "custom", path: ["exam"], message });
+  if (s.exam) for (const message of examProblems(s.exam, { agents: [...names, ...s.humans], institution: s.institution, days: s.days, budgetSeconds: s.budget.seconds })) ctx.addIssue({ code: "custom", path: ["exam"], message });
   if (s.hunger) for (const message of hungerProblems(s.hunger, { timetable: s.institution?.timetable ?? [], shop: s.economy?.shop })) ctx.addIssue({ code: "custom", path: ["hunger"], message });
   if (s.grounds) for (const message of groundsProblems(s.grounds, s.zones)) ctx.addIssue({ code: "custom", path: ["grounds"], message });
   if (s.buildings) for (const message of buildingsProblems(s.buildings, s.zones)) ctx.addIssue({ code: "custom", path: ["buildings"], message });

@@ -9,7 +9,6 @@ import { ScriptedBackend, helloPolicy } from "../src/llm/scripted.js";
 import { EXAM_STEPS, Exam, type ExamRoom, ExamRules, examSkill } from "../src/sim/exam.js";
 import type { RunEvent } from "../src/sim/log.js";
 import type { Phase } from "../src/sim/run.js";
-import { runInMinecraft } from "../src/sim/minecraft-run.js";
 import { Scenario, applyOverride } from "../src/sim/scenario.js";
 import { runInText } from "../src/sim/text-run.js";
 import { examPadOrigins, slotName } from "../src/world/minecraft/exam-room.js";
@@ -55,10 +54,6 @@ describe("what an exam needs", () => {
       "the rule is taught in period lab, which is not in the timetable", "Zed, who holds the rule, is neither an agent nor a role", "the exam tests role pupil, which nobody has",
     ]);
     expect(problems({ institution: undefined, days: undefined })[0]).toContain("an exam needs an institution with a timetable");
-  });
-
-  it("is refused in Minecraft with people in the run, before anything is touched", async () => {
-    await expect(runInMinecraft({ scenario: Scenario.parse({ ...base, humans: ["Ivo"], spread: { x: 0, z: 0, radius: 2 } }), scenarioSha256: "", backend: helloPolicy(), label: "t", seed: 0, freshWorld: false })).rejects.toThrow(/exams with people in the run are not built/);
   });
 
   it("has in Minecraft a pad for each, near the centre and apart, and a name for every inventory slot", () => {

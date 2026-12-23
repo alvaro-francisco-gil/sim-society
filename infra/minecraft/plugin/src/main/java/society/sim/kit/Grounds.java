@@ -21,7 +21,8 @@ import org.bukkit.inventory.ItemStack;
  * footprint breaks (walls, floors, furniture, roof), a grounds block (stone, ores, logs, cane, sand) breaks at once by
  * hand and its item (stone: cobblestone) goes straight into the breaker's inventory, so gathering needs no tool and no
  * drop is chased, and no block is placed but on an exam's pads (src/world/minecraft/exam-room.ts), where blocks are laid
- * and taken up as in plain Minecraft. The engine sets it
+ * and taken up as in plain Minecraft. Around those slots (the pad's ground, its barrels, a person's walls) nothing breaks or is
+ * laid, grounds or not: a person would dig their way out, or fall. The engine sets it
  * over RCON: `simkit grounds building <x1> <z1> <x2> <z2>`, `simkit grounds drop <block> <item>`,
  * `simkit grounds pad <x1> <y1> <z1> <x2> <y2> <z2>`, `simkit grounds on`,
  * and `simkit grounds off` at the run's end. It outlives `simkit clear`, which the people's kit sends at its own start.
@@ -68,6 +69,20 @@ final class Grounds implements Listener {
     return false;
   }
 
+  /** Is a block of a pad's own ground, air or walls (src/world/minecraft/pad.ts, boxes), the slots included? */
+  static boolean aroundPad(List<int[]> pads, int x, int y, int z) {
+    for (int[] p : pads) if (x >= p[0] - 3 && x <= p[3] + 3 && y >= p[1] - 4 && y <= p[4] + 8 && z >= p[2] - 4 && z <= p[5] + 4) return true;
+    return false;
+  }
+
+  /** Cancelled, and why on the player's action bar, when it is beside a pad's slots. */
+  private boolean besideSlots(Block b, org.bukkit.event.Cancellable e, org.bukkit.entity.Player p) {
+    if (onPad(b) || !aroundPad(pads, b.getX(), b.getY(), b.getZ())) return false;
+    e.setCancelled(true);
+    tell.accept(p, Component.text("Lay the blocks on the pad's slots", NamedTextColor.RED));
+    return true;
+  }
+
   private boolean onPad(Block b) { return onPad(pads, b.getX(), b.getY(), b.getZ()); }
 
   private boolean protectedBlock(Block b) { return inBuilding(buildings, b.getX(), b.getZ()); }
@@ -80,7 +95,7 @@ final class Grounds implements Listener {
 
   @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
   public void onBreak(BlockBreakEvent e) {
-    if (!on || onPad(e.getBlock())) return;
+    if (besideSlots(e.getBlock(), e, e.getPlayer()) || !on || onPad(e.getBlock())) return;
     Block b = e.getBlock();
     if (protectedBlock(b)) {
       e.setCancelled(true);
@@ -99,7 +114,7 @@ final class Grounds implements Listener {
 
   @EventHandler(ignoreCancelled = true)
   public void onPlace(BlockPlaceEvent e) {
-    if (!on || onPad(e.getBlock())) return;
+    if (besideSlots(e.getBlock(), e, e.getPlayer()) || !on || onPad(e.getBlock())) return;
     e.setCancelled(true);
     tell.accept(e.getPlayer(), Component.text("No placing blocks here: gather, craft and give instead", NamedTextColor.RED));
   }

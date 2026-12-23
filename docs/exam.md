@@ -6,8 +6,7 @@ invented rule that only the teacher was told. Whatever a student knows of it cam
 `src/sim/exam.ts`; numbers: `src/analysis/exam.ts` (not the judge, whose `scoreTest` it uses).
 
 Absent, a run is as it was. It needs an institution with a timetable, and combines with days, a project, an economy
-and hunger. It works in both settings; in Minecraft not yet with people in the run (what a person does while the students
-are tested is not decided), so that is refused.
+and hunger. It works in both settings, in Minecraft with people in the run too (below).
 
 ```json
 "exam": { "seed": 3, "level": 2, "slots": 9, "kinds": 4, "holders": ["teacher"], "teach": ["class"], "seconds": 60, "eachDay": false }
@@ -37,9 +36,22 @@ each gets back its place, its things and its recent steps, so the night's rewrit
 
 **In Minecraft** (`src/world/minecraft/exam-room.ts`) the pads float at y 280 over the campus, a grid of one per agent,
 raised and undone with the buildings. The server puts a student's things and armour in barrels inside its pad's ground
-and gives them back stack by stack, wear and dye included; pads are read from the server, block by block. The kit lets
+and gives them back stack by stack, wear and dye included, also when the run stops in the middle of an exam; pads are read from the server, block by block. The kit lets
 blocks be laid and taken up on the pads' slots alone (`simkit grounds pad`). Nights and walks take real time there, so
 days can outlast the budget: the last exam is held whole all the same.
+
+**People take it too** (Álvaro, 2026-12-23), whoever of them has the tested role, each on their own pad with the same rule,
+blocks and time as the agents (`src/sim/people.ts`, `exam-room.ts`). It differs only where a person is not an agent:
+
+- Their pad has plain walls, eight blocks high: a person would see the pads beside theirs, and could walk off the edge.
+- They arrive facing the pad and are told in chat which end is slot 1. They have no notebook, so nothing stays with them.
+- In survival mode, they lay and break wool on the slots; nothing else on a pad breaks (Grounds.java), in any run.
+- While an exam is on, no person in the run is heard by an agent, a teacher included, and the
+  book's trades, gifts, walks and study are closed. Two people can still whisper to each other in Minecraft's own chat.
+- Offline as it begins, a person is left out (`exam: "absent"`). Offline as it ends, they get their place and things on
+  coming back, while the run lasts; coming back after it, they have lost what they held.
+- Their score is in `students`, marked `human`, and never in the means. It is no research data (AGENTS.md), and nobody is
+  told theirs in the game, as no agent is.
 
 **The numbers**, in `analysis.json` (`exam`) and `pnpm sim arrivals`: per student and exam the strict score, exact and the
 shifted score, with what a guess gets; the gain from `before` to the last exam; the spread (standard deviation) among

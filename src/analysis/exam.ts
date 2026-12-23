@@ -18,8 +18,8 @@ export interface ExamAnalysis {
   /** The exams held, in order: "before", "day-1", "after". */
   exams: string[];
   /** Per student: its score in each exam, the last exam's less the "before" one's, and whom it first heard the rule from. */
-  students: Record<string, { team?: string; holder?: true; exams: Record<string, TestScore>; gain?: number; heardFrom?: { from: string; at: number; phase: string } }>;
-  /** Per exam, the students who do not hold the rule; withinTeams: the mean over teams of two or more of their own spread. */
+  students: Record<string, { team?: string; holder?: true; /** A person in the run: shown, and left out of the means. */ human?: true; exams: Record<string, TestScore>; gain?: number; heardFrom?: { from: string; at: number; phase: string } }>;
+  /** Per exam, the agents tested who do not hold the rule; withinTeams: the mean over teams of two or more of their own spread. */
   means: Record<string, ExamGroup & { withinTeams?: number; teams?: Record<string, ExamGroup> }>;
   /** The mean gain of the students with both a "before" exam and a later one. */
   gain?: number;
@@ -42,7 +42,8 @@ export function analyzeExam(events: RunEvent[]): ExamAnalysis | undefined {
   const teams = (events.find((e) => e.type === "world" && e.project === "teams")?.teams ?? []) as { name: string; members: string[] }[];
   const teamOf = (n: string) => teams.find((t) => t.members.includes(n))?.name;
   const students: ExamAnalysis["students"] = {}, exams: string[] = [];
-  for (const n of setup.students as string[]) students[n] = { ...(teamOf(n) ? { team: teamOf(n) } : {}), ...(holders.includes(n) ? { holder: true as const } : {}), exams: {} };
+  const people = new Set(events.filter((e) => e.type === "join" && e.human).map((e) => e.agent));
+  for (const n of setup.students as string[]) students[n] = { ...(teamOf(n) ? { team: teamOf(n) } : {}), ...(holders.includes(n) ? { holder: true as const } : {}), ...(people.has(n) ? { human: true as const } : {}), exams: {} };
   for (const e of events) if (e.type === "world" && e.exam === "pad" && e.agent && students[e.agent]) {
     const which = String(e.which);
     if (!exams.includes(which)) exams.push(which);
@@ -63,7 +64,7 @@ export function analyzeExam(events: RunEvent[]): ExamAnalysis | undefined {
     if (exams.length > 1 && s.exams.before && last) s.gain = round3(last.score - s.exams.before.score);
   }
 
-  const learners = Object.values(students).filter((s) => !s.holder);
+  const learners = Object.values(students).filter((s) => !s.holder && !s.human);
   const means: ExamAnalysis["means"] = {};
   for (const x of exams) {
     const took = learners.filter((s) => s.exams[x]);
@@ -94,7 +95,7 @@ export function examLines(events: RunEvent[]): string[] {
     row("", `a guess scores ${f(x.chance)} (shifted ${f(x.shiftedChance)}); told the rule: ${x.holders.join(", ") || "nobody"}`),
     ...Object.entries(x.means).map(([w, m]) => row(w, `score ${f(m.score)}, exact ${f(m.exact)}, shifted ${f(m.shifted)}, spread ${f(m.spread)}${m.withinTeams !== undefined ? ` (within teams ${f(m.withinTeams)})` : ""}, ${m.n} students`)),
     ...(x.gain !== undefined ? [row("gain", f(x.gain))] : []),
-    ...Object.entries(x.students).map(([n, s]) => row(n, `${s.team ? `${s.team}, ` : ""}${x.exams.flatMap((w) => (s.exams[w] ? [`${w} ${f(s.exams[w].score)}${s.exams[w].exact ? " exact" : ""}`] : [])).join(", ")}${s.holder ? "; holds the rule" : s.heardFrom ? `; first heard of it from ${s.heardFrom.from} (${s.heardFrom.phase})` : "; heard nothing of it"}`)),
+    ...Object.entries(x.students).map(([n, s]) => row(n, `${s.human ? "a person, " : ""}${s.team ? `${s.team}, ` : ""}${x.exams.flatMap((w) => (s.exams[w] ? [`${w} ${f(s.exams[w].score)}${s.exams[w].exact ? " exact" : ""}`] : [])).join(", ")}${s.holder ? "; holds the rule" : s.heardFrom ? `; first heard of it from ${s.heardFrom.from} (${s.heardFrom.phase})` : "; heard nothing of it"}`)),
     row("told", [...edges].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(", ") || "nobody told anyone two of the rule's colours"),
   ];
 }
