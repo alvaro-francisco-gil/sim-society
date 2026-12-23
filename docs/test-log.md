@@ -142,3 +142,12 @@ Walks to the room one is in fell from 156 to 73; shelf reads that taught nothing
 
 ## 22 Dec, campus-lean-settle, three starts with no finished run
 The first (21:24, seeds 100 to 104 of the start) was stopped by me at 21:34 to begin again on the reader that mends stray quotes. The second (21:34) was stopped by low memory at 21:36, and the third (21:37, three runs at a time) at 21:39 with the model server. No score was read from any, so the seeds are still unseen.
+
+## 23 Dec, the campus with exams on Qwen3-8B, first half (campus-exam-8b-a; probes/2026-12-22T22-13-55-152Z.json)
+Code 29f109a (with #115). 3 rules (7, 8, 9), one day, one run a rule and set-up, 8 students a run, level 2, chance 0.25. Before to after:
+split 0.06 to 0.76, 0.30 to 0.33, 0.40 to 0.72; whole 0.06 to 0.99, 0.30 to 0.78, 0.40 to 0.39. Three rules and one run each: split and whole are not compared.
+What separates the runs, seen after the fact: in four the teacher stated the rule in class, whole and right, and every student heard it there first; they end at 0.81
+on average. In the other two (split rule 8, whole rule 9) the teacher taught only the stone pickaxe, nobody ever named the rule, and students end at 0.36,
+where they began. The teacher's brief is the same in all six. So a campus score mixes whether the rule is taught with how well it is learned; report both.
+The second half (campus-exam-8b-b, rules 10 to 12) was stopped at 01:36 with its six runs unfinished. Restarted on 23 Dec at 11:05, all six failed at the first
+model call because the server could not be reached; the cause is not known (its log was overwritten). No result from it yet.
