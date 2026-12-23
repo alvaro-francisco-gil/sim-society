@@ -174,3 +174,11 @@ whole rule talk is not separated from time; the part not given can only come fro
 Same 12 rules, 120 s lesson. Done: examples 0.70 [0.60, 0.81] | script aid (say the rule word for word first) 0.78 [0.70, 0.86] | teacher thinks (1000 tokens) 0.89 [0.79, 0.98], 9 of 12 rules.
 Against the plain lesson of 22 Dec on the same rules (0.52), run on earlier code and in another session: +0.18 [0.02, 0.34], +0.26 [0.10, 0.42], +0.41 [0.20, 0.61].
 That plain lesson was the low one (0.64 and 0.65 on later rules), so these gains are likely too large: repeat on new rules with the plain lesson beside them.
+
+## 23 Dec, campus-life, one day, the kept pair against the start on unseen seeds (campus-lean-settle; probes/2026-12-23T20-00-21-712Z.json)
+Code c92c954, Qwen3-4B, text twin, seeds 100 to 105, 6 runs a setting, three at a time. Kept = notes beside plus `mind.wastedTurns=told`.
+Wasted: start 12.2% (14.3, 10.6, 11.1, 13.0, 11.9, 12.1), kept 7.9% (7.7, 8.4, 7.0, 6.3, 8.6, 9.3): -4.3 points [-6.3, -2.3] (t over the 6 seeds), down on 6 of 6.
+Quests 12.3 to 11.7 of 21 (-0.7 [-4.0, 2.6]; seed 103 alone 16 to 9), class 8.5 to 8.7 of 9, meals 8.3 to 8.2 of 9, turns 793 to 719 a run, tokens a call 3,618 to 3,648.
+By the rule written before the first run, the pair wins. **What it won is only the note turns.** Of the start's 577 wasted turns 273 were notes, which with notes
+beside are no turns at all. Without notes the waste is 304 of 4,237 turns (7.2%) at the start and 340 of 4,313 (7.9%) kept, and the turns that did something are as
+many (3,933 and 3,973). Shelf reads that taught nothing rose from 57 to 140, gathering where nothing is near fell from 108 to 54, walks to the room one is in stayed (139 and 146).
