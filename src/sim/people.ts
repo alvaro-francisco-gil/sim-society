@@ -38,6 +38,7 @@ import { type KitPlaces, bellCommand, boardCommand, kitAnswers, parseEaten, pars
 import { listed } from "./presentation.js";
 import type { ProjectRules } from "./project.js";
 import type { HungerRules } from "./hunger.js";
+import type { ExamRules } from "./exam.js";
 import { readInventory } from "./humans.js";
 import { ZoneGuard } from "./zone-guard.js";
 import type { ActionResult, PeopleSide } from "./run.js";
@@ -115,6 +116,12 @@ const ZONE_COLOURS = ["red", "lime", "light_blue", "yellow", "magenta", "orange"
 /** The actions that break or place blocks: without any of them, a person plays in adventure mode. */
 const BUILDING: readonly ActionName[] = ["collect", "place", "place_at", "place_pattern"];
 
+/** What the server answers to a command for a player who is not there. */
+const OFFLINE = /^No (player|entity) was found/;
+
+/** The commands that do nothing but answer, open during an exam; a public line the kit held back is answered too. */
+const IN_EXAM: readonly Command["kind"][] = ["help", "money", "role", "say", "usage"];
+
 type Pos = { x: number; y: number; z: number };
 type Part = { text: string; color?: string; clickEvent?: unknown; hoverEvent?: unknown };
 
@@ -155,6 +162,13 @@ export class PeopleRules implements PeopleSide {
   private hunger?: HungerRules;
   private timers: NodeJS.Timeout[] = [];
   private choosing?: { options: string[]; answers: Record<string, string> };
+  private exam?: ExamRules;
+  /** The exam held now, if any: nobody in the run is heard, and the people tested are at their pads (src/sim/exam.ts). */
+  private testing?: string;
+  /** The last word each person had of the exam to come, told again only when it changes. */
+  private examTold = new Map<string, string>();
+  /** Who has been told of the exam on now: one who joins during it is told then. */
+  private toldOn = new Set<string>();
   /** Where each person may stand while zones close (src/sim/zone-guard.ts). */
   private guard = new ZoneGuard(() => this.inst?.closedZones() ?? []);
   private mode = new Map<string, string>();
@@ -185,7 +199,8 @@ export class PeopleRules implements PeopleSide {
 
   private isPerson = (n: string) => this.names.includes(n);
 
-  attach(bank: Bank | undefined, inst: InstitutionRules | undefined, project?: ProjectRules, hunger?: HungerRules): void {
+  attach(bank: Bank | undefined, inst: InstitutionRules | undefined, project?: ProjectRules, hunger?: HungerRules, exam?: ExamRules): void {
+    this.exam = exam;
     this.bank = bank;
     this.inst = inst;
     this.project = project;
@@ -305,12 +320,17 @@ export class PeopleRules implements PeopleSide {
   /** For an agent's ears: does it hear this line from this player? to: the agent, for a whisper. */
   hears = (from: string, text: string, to?: string): boolean => {
     if (!this.isPerson(from)) return true;
-    if (text.startsWith("!")) return false;
+    if (text.startsWith("!") || this.testing) return false;
     return !this.inst?.check(from, to ? { action: "whisper", player: to, text } : { action: "say", text }, () => undefined);
   };
 
   /** A person spoke (say or whisper): the result an agent would get, refusals logged and told. */
   spoke(name: string, action: Extract<Action, { action: "say" | "whisper" }>): ActionResult {
+    if (this.testing) {
+      const message = "an exam is on, and nobody may talk";
+      this.tell(name, `Not heard: ${message}.`, [], "red");
+      return { ok: false, message };
+    }
     const r = this.inst?.check(name, action, () => undefined);
     if (r) {
       this.inst!.refused(name, action, r, { human: true });
@@ -325,6 +345,7 @@ export class PeopleRules implements PeopleSide {
     const c = parseCommand(text);
     if (!c) return;
     if (c.kind === "usage") return this.tell(name, `Type ${c.message}.`);
+    if (this.testing && !IN_EXAM.includes(c.kind)) return this.notify(name, "Not now: an exam is on.");
     if (c.kind === "help") return this.help(name);
     if (c.kind === "money") return this.notify(name, this.bank ? `You have ${this.bank.balance(name)} ${this.bank.e.currency}.` : "There is no money in this run.");
     if (c.kind === "goto") return this.goTo(name, c.room);
@@ -382,9 +403,13 @@ export class PeopleRules implements PeopleSide {
   }
 
   private help(name: string): void {
+    const test = this.testing && this.exam?.personTest(name, this.testing);
+    if (test) return this.tell(name, test);
     const parts = [button("my money", "!money"), button("shop", "!shop"), button("pay someone", "!pay "), button("my role", "!role")];
     this.tell(name, "Talk in chat as usual. To talk to one person only: right-click them with the book (Talk to), or the book's Talk to…; /all talks to everyone again. Commands:", parts);
     if (this.inst) this.tell(name, this.inst.briefFor(name));
+    const exam = this.exam?.personBrief(name, this.inst?.period);
+    if (exam) this.tell(name, exam);
     if (this.marked.length) this.tell(name, `Places: ${this.legend()}.`);
   }
 
@@ -530,7 +555,7 @@ export class PeopleRules implements PeopleSide {
 
   /** A person holding the project's item near the teacher finishes their team, as an agent does (src/sim/project.ts). */
   private checkProject(p: string): void {
-    if (!this.project?.teamOf(p)) return;
+    if (this.testing || !this.project?.teamOf(p)) return; // their things are put away
     this.project.observed(p, this.inventory(p), this.nearby(p));
   }
 
@@ -551,6 +576,7 @@ export class PeopleRules implements PeopleSide {
    * moved to the period's room instead, with a zone_pinned warning in the log (src/sim/zone-guard.ts).
    */
   private watchZones(): void {
+    if (this.testing) return;
     const t = Date.now();
     for (const p of this.names) {
       const now = this.position(p);
@@ -588,13 +614,14 @@ export class PeopleRules implements PeopleSide {
   /** Survival, or adventure when the person's role may neither mine nor place now. */
   private applyMode(p: string): void {
     const allowed = this.inst?.actionsFor(p);
-    const mode = !allowed || allowed.some((a) => BUILDING.includes(a)) ? "survival" : "adventure";
+    const mode = (this.testing && this.exam?.personTest(p, this.testing)) || !allowed || allowed.some((a) => BUILDING.includes(a)) ? "survival" : "adventure";
     if (this.mode.get(p) === mode) return;
-    this.mode.set(p, mode);
-    try { this.o.rcon(`gamemode ${mode} ${p}`); } catch { /* offline for a moment */ }
+    // Offline, it reached nobody: set again with the next look at them (bar).
+    try { if (!OFFLINE.test(this.o.rcon(`gamemode ${mode} ${p}`))) this.mode.set(p, mode); } catch { /* the server is busy for a moment */ }
   }
 
   private bar(): void {
+    for (const p of this.names) { this.applyMode(p); this.tellOfExam(p); }
     if (this.kit) return this.sidebar();
     for (const p of this.names) {
       const parts = [
@@ -616,14 +643,14 @@ export class PeopleRules implements PeopleSide {
       const cmd = stateCommand(p, {
         ...(team ? { team: `${team.name[0].toUpperCase()}${team.name.slice(1)}, ${roomTitle(team.room)}`, teamRoom: team.room, quest: this.project!.questWords(team), project: this.project!.page(p, this.everyone()), mates: team.members.filter((m) => m !== p) } : {}),
         ...(this.bank ? { coins: this.bank.balance(p) } : {}),
-        ...(this.inst ? { role: this.inst.roleOf(p), say: !this.inst.check(p, { action: "say", text: "" }, () => undefined) } : {}),
-        period: this.night ? "night" : this.inst?.period?.name ?? "-",
+        ...(this.inst ? { role: this.inst.roleOf(p), say: !this.testing && !this.inst.check(p, { action: "say", text: "" }, () => undefined) } : {}),
+        period: this.testing ? "exam" : this.night ? "night" : this.inst?.period?.name ?? "-",
         ...(at ? { room: whereWords(this.places?.buildings ?? [], at) } : {}),
-        ...(this.target(p) ? { target: this.target(p) } : {}),
+        ...(!this.testing && this.target(p) ? { target: this.target(p) } : {}),
         ...(this.hunger?.canTake(p, this.roomOf(at)) ? { meal: true } : {}),
       });
       try { this.o.rcon(cmd); } catch { /* the server is busy for a moment */ }
-      if (at && holding.includes(p)) this.trail(p, at);
+      if (at && !this.testing && holding.includes(p)) this.trail(p, at);
       this.unlockRecipes(p);
     }
     this.boards();
@@ -705,7 +732,13 @@ export class PeopleRules implements PeopleSide {
     if (ev.type === "institution" && ev.kind === "period") {
       this.night = false;
       this.touring = undefined;
-      for (const p of this.names) { this.tellUnlessShown(p, this.inst!.briefFor(p)); this.applyMode(p); }
+      for (const p of this.names) {
+        this.tellUnlessShown(p, this.inst!.briefFor(p));
+        this.applyMode(p);
+        // On none of the kit's panels, so in chat; a rule to teach, or that one is tested, once until it changes.
+        const line = this.exam?.personBrief(p, this.inst!.period);
+        if (line && this.examTold.get(p) !== line && this.reached(p, line)) this.examTold.set(p, line);
+      }
       const period = this.inst?.period;
       if (this.kit && period) {
         const { title, subtitle } = periodTitle(period);
@@ -714,6 +747,7 @@ export class PeopleRules implements PeopleSide {
       }
       return;
     }
+    if (ev.type === "world" && (ev.exam === "begins" || ev.exam === "ends")) return this.examTurns(ev);
     if (ev.type === "world" && ev.project === "deal" && this.project) {
       for (const p of Object.keys(ev.holds as Record<string, unknown>)) if (this.isPerson(p)) {
         this.tellUnlessShown(p, `Project: ${this.project.page(p, this.everyone()).join(" · ")}. Give your pieces from the book (My project), or type !give <name>.`);
@@ -735,6 +769,25 @@ export class PeopleRules implements PeopleSide {
     if (ev.economy === "pay" && this.isPerson(String(ev.to))) this.notify(String(ev.to), `${ev.agent} paid you ${ev.amount} ${cur}.`);
   }
 
+  /** An exam begins (before anyone is moved to a pad) or has ended (everyone is back). */
+  private examTurns(ev: RunEvent): void {
+    this.testing = ev.exam === "begins" ? String(ev.which) : undefined;
+    this.toldOn.clear();
+    if (this.testing && this.kit) try { this.o.rcon(periodCommand("exam", Number(ev.seconds), "Exam", "Alone and in silence", this.day)); } catch { /* busy */ }
+    for (const p of this.names) {
+      this.applyMode(p);
+      if (this.testing) this.tellOfExam(p);
+      else { const at = this.position(p); if (at) this.guard.placed(p, at); }
+    }
+    if (this.kit) this.sidebar();
+  }
+
+  private tellOfExam(p: string): void {
+    if (!this.testing || this.toldOn.has(p)) return;
+    const line = this.exam?.personTest(p, this.testing) ?? "The students are being tested, each alone. Until they are back nobody is heard.";
+    if (this.reached(p, line)) this.toldOn.add(p);
+  }
+
   /** A short reply or piece of news for one person: on the action bar with the kit (chat stays for people talking), else in chat. */
   private notify(name: string, text: string): void {
     // Past a line's length (a purchase's text), chat: the action bar shows a few seconds of one line.
@@ -742,9 +795,10 @@ export class PeopleRules implements PeopleSide {
     try { this.o.rcon(`title ${name} actionbar ${JSON.stringify({ text, color: "yellow" })}`); } catch { /* offline */ }
   }
 
-  /** A line from the World to one person only (agents never receive it). */
-  private tell(name: string, text: string, parts: Part[] = [], color?: "red"): void {
-    try { this.o.rcon(`tellraw ${name} ${JSON.stringify(["", { text: "[World] ", color: "gold" }, { text, ...(color ? { color } : {}) }, ...parts])}`); } catch { /* offline */ }
+  /** A line from the World to one person only (agents never receive it); reached: false when they are offline. */
+  private tell(name: string, text: string, parts: Part[] = [], color?: "red"): void { this.reached(name, text, parts, color); }
+  private reached(name: string, text: string, parts: Part[] = [], color?: "red"): boolean {
+    try { return !OFFLINE.test(this.o.rcon(`tellraw ${name} ${JSON.stringify(["", { text: "[World] ", color: "gold" }, { text, ...(color ? { color } : {}) }, ...parts])}`)); } catch { return false; }
   }
 
   /**

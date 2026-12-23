@@ -4,7 +4,8 @@
  * periods it is taught in; whatever a student knows of it came through someone. Every student is tested alone at its own
  * pad before the first day and after the last (and after each day, if asked), as teach-skill tests: the same brief,
  * actions and grading, nothing else on screen, the notebook readable. An exam leaves no trace in the campus's day: each
- * student gets back its place, its things and its recent steps. Graded by src/analysis/exam.ts, not by the judge.
+ * student gets back its place, its things and its recent steps. People in the run who have the tested role take it too, each
+ * on their own pad (src/sim/people.ts holds them to it). Graded by src/analysis/exam.ts, not by the judge.
  */
 import { z } from "zod";
 import { WOOL } from "../world/minecraft/pad.js";
@@ -86,9 +87,9 @@ export const examSkill = (e: Exam): Skill => skillFor(asTeach(e, ["student"], "t
 
 /** The world's part of an exam: a pad for each student, out of sight and earshot of everyone. */
 export interface ExamRoom {
-  /** Puts each at its own empty pad with the blocks to lay, and keeps what it held and where it stood. */
-  seat(names: readonly string[]): void | Promise<void>;
-  /** What one's pad shows; undefined for one who has left the world. */
+  /** Puts each at its own empty pad with the blocks to lay, and keeps what it held and where it stood. Returns who was left out: people who are offline. */
+  seat(names: readonly string[]): readonly string[] | Promise<readonly string[]>;
+  /** What one's pad shows; undefined for one who has left the world, or was not there to be seated. */
   read(name: string): string[] | undefined;
   /** Puts each back where it stood, with what it held. */
   leave(names: readonly string[]): void | Promise<void>;
@@ -99,6 +100,8 @@ export class ExamRules {
   readonly skill: Skill;
   private holders: string[] = [];
   private takers: string[] = [];
+  /** Tested, but not here as the exam on now began. */
+  private leftOut: readonly string[] = [];
 
   constructor(readonly e: Exam, private room: ExamRoom, private log: LogFn) { this.skill = examSkill(e); }
 
@@ -134,12 +137,25 @@ export class ExamRules {
       get agents() { return rules.takers; },
       brief: () => this.local(which === "before" ? b.pre : b.post),
       actions: () => b.actions.test,
-      before: async () => { await this.room.seat(this.takers); },
+      // Logged for the people in the run, who are told and held to it from here to "ends" (src/sim/people.ts).
+      before: async () => { this.leftOut = []; this.log({ type: "world", exam: "begins", which, seconds: this.e.seconds, students: this.takers }); this.leftOut = await this.room.seat(this.takers); },
       after: async () => {
-        for (const n of this.takers) { const pad = this.room.read(n); if (pad) this.log({ type: "world", exam: "pad", which, agent: n, pad }); }
+        for (const n of this.takers) { const pad = this.room.read(n); this.log(pad ? { type: "world", exam: "pad", which, agent: n, pad } : { type: "world", exam: "absent", which, agent: n }); }
         await this.room.leave(this.takers);
+        this.log({ type: "world", exam: "ends", which });
       },
     };
+  }
+
+  /** What a person at their pad is told: the students' brief, in the words of someone with a mouse; undefined for one not tested, or left out. */
+  personTest(name: string, which: string): string | undefined {
+    if (!this.takers.includes(name) || this.leftOut.includes(name)) return undefined;
+    return `Exam, alone: lay the ${this.e.place}'s pattern of wool on your pad, one block in each of its ${this.e.slots} slots. Slot 1 is the one on your left; the wool is in your inventory, and a block you break can be laid again. ${which === "before" ? "Nobody has taught you the rule yet: do your best." : "Nobody can help you now."} You have about ${this.e.seconds} seconds; then you are back where you were, with your things.`;
+  }
+
+  /** `brief`, for a person, who has no notebook. */
+  personBrief(name: string, period: { name: string; seconds: number } | undefined): string | undefined {
+    return this.brief(name, period)?.replace("without help: only your notebook stays with you.", "without help.");
   }
 
   private local = (text: string) => text.replaceAll("village", this.e.place);

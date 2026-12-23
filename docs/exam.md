@@ -6,8 +6,7 @@ invented rule that only the teacher was told. Whatever a student knows of it cam
 `src/sim/exam.ts`; numbers: `src/analysis/exam.ts` (not the judge, whose `scoreTest` it uses).
 
 Absent, a run is as it was. It needs an institution with a timetable, and combines with days, a project, an economy
-and hunger. It works in both settings; in Minecraft not yet with people in the run (what a person does while the students
-are tested is not decided), so that is refused.
+and hunger. It works in both settings, in Minecraft with people in the run too (below).
 
 ```json
 "exam": { "seed": 3, "level": 2, "slots": 9, "kinds": 4, "holders": ["teacher"], "teach": ["class"], "seconds": 60, "eachDay": false }
@@ -40,6 +39,21 @@ raised and undone with the buildings. The server puts a student's things and arm
 and gives them back stack by stack, wear and dye included; pads are read from the server, block by block. The kit lets
 blocks be laid and taken up on the pads' slots alone (`simkit grounds pad`). Nights and walks take real time there, so
 days can outlast the budget: the last exam is held whole all the same.
+
+**People take it too** (Álvaro, 2026-12-23), whoever of them has the tested role, each on their own pad with the same rule,
+blocks and time as the agents (`src/sim/people.ts`, `exam-room.ts`). It differs only where a person is not an agent:
+
+- Their pad has plain walls, eight blocks high: a person would see the pads beside theirs, and could walk off the edge.
+- They arrive facing the pad and are told in chat which end is slot 1. They have no notebook, so nothing stays with them.
+- In survival mode, they lay and break wool on the slots; nothing else on a pad breaks (Grounds.java), in any run.
+- While an exam is on, no person in the run is heard by anyone, agents or people, a teacher included, and the book's
+  trades, gifts, walks and study are closed.
+- The kit plugin moves them and keeps their things in one step (Exams.java), so they cannot lose any by moving them as it
+  happens. Offline as it begins, a person is left out (`exam: "absent"`). Offline as it ends (`exam: "owed"`), they get
+  their place and things on joining again, also after the run, as long as the server has not been stopped.
+  After a run that was killed, the next run, or `pnpm sim unbuild <run>`, sends back whoever is still at a pad.
+- Their score is in `students`, marked `human`, and never in the means. It is no research data (AGENTS.md), and nobody is
+  told theirs in the game, as no agent is.
 
 **The numbers**, in `analysis.json` (`exam`) and `pnpm sim arrivals`: per student and exam the strict score, exact and the
 shifted score, with what a guess gets; the gain from `before` to the last exam; the spread (standard deviation) among

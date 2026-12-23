@@ -160,7 +160,7 @@ export interface RunOptions {
 export interface PeopleSide {
   names: string[];
   /** The run's bank and rules, as soon as they exist and before any role is set. */
-  attach(bank: Bank | undefined, inst: InstitutionRules | undefined, project?: ProjectRules, hunger?: HungerRules): void;
+  attach(bank: Bank | undefined, inst: InstitutionRules | undefined, project?: ProjectRules, hunger?: HungerRules, exam?: ExamRules): void;
   /** The people's answers to the institution's chosen-role question, by name (unanswered: absent). */
   choose(question: string, options: string[], who: string[]): Promise<Record<string, string>>;
   /** Every role is set: the people are told theirs. */
@@ -379,7 +379,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   const hunger = s.hunger && mealRoom ? new HungerRules(s.hunger, mealRoom, peopleFirst, log, o.foodBars!,
     Object.fromEntries((s.economy?.shop ?? []).flatMap((x) => (x.food ? [[x.item, x.food]] : []))), () => clock.now() - o.t0) : undefined;
   const roomOf = (p: { x: number; y?: number; z: number } | undefined) => roomNameAt(o.buildings ?? [], p);
-  o.people?.attach(bank, inst, project, hunger);
+  o.people?.attach(bank, inst, project, hunger, exam);
   // Survey probes, and mood reports as one more (src/sim/mood.ts); with visible mood, others see each agent's last report.
   const probes = [...s.probes, ...(s.mood ? [moodProbe(s.mood)] : [])];
   const looks = new Demeanours();
@@ -738,7 +738,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     for (const n of everyone) inst.roles.set(n, inst.roleOf(n)); // the default, written down
     log.event({ type: "institution", kind: "roles", roles: Object.fromEntries(everyone.map((n) => [n, inst.roleOf(n)])) });
     project?.form(peopleFirst);
-    exam?.begin(s.agents.map((a) => a.name), (n) => inst.roleOf(n));
+    exam?.begin(everyone, (n) => inst.roleOf(n));
     for (const n of everyone) { const outfit = s.institution!.outfits[inst.roleOf(n)]; if (outfit) o.dress?.(n, outfit); }
     // Without a timetable the rules hold the whole run: each agent is told its role once.
     if (!s.institution!.timetable.length) for (const a of agents)
@@ -797,6 +797,8 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     }));
     if (ph.idle) { clock.enter(); await clock.sleep(until - clock.now()); clock.leave(); }
     else await Promise.all(on.map((a) => loop(a, until)));
+    // A person at an exam has its whole time, whatever the agents do with theirs.
+    if (ph.exam && people.some((p) => ph.agents.includes(p)) && clock.now() < until) { clock.enter(); await clock.sleep(until - clock.now()); clock.leave(); }
     stopBell();
     for (const stop of stopCues) stop();
     phase = undefined;
