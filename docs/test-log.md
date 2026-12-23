@@ -151,3 +151,17 @@ on average. In the other two (split rule 8, whole rule 9) the teacher taught onl
 where they began. The teacher's brief is the same in all six. So a campus score mixes whether the rule is taught with how well it is learned; report both.
 The second half (campus-exam-8b-b, rules 10 to 12) was stopped at 01:36 with its six runs unfinished. Restarted on 23 Dec at 11:05, all six failed at the first
 model call because the server could not be reached; the cause is not known (its log was overwritten). No result from it yet.
+
+## 23 Dec, Qwen3-4B, a rule split between learners (course-split; probes/2026-12-23T10-06-10-042Z.json)
+12 rules (0 to 11), 36 learners a cell, level 2, no teacher, groups of three; a level-2 rule has two parts, so two of each three hold the same one.
+30 s of reading, then 90 s of talk where the name says free or say-first, then the test.
+split-silent 0.50 [0.39, 0.59], exact 0.00 | split-free 0.83 [0.74, 0.90], 0.58 | split-say-first 0.81 [0.72, 0.90], 0.53 | all-free 0.82 [0.70, 0.92], 0.56 | all-silent 0.64 [0.54, 0.74], 0.28.
+Rule by rule: talk adds +0.33 [0.25, 0.43] to split readers (up on 12 of 12) and +0.18 [0.11, 0.25] to readers of the whole rule (up on 10, down on 0).
+Split with talk against the whole rule with talk: +0.01 [-0.11, 0.14]. Being told to open with one's part adds nothing (-0.01 [-0.12, 0.09]).
+On the part a learner was not given: 0.08 silent, 0.81 after free talk. The silent cells also have 90 s less before the test, so for readers of the
+whole rule talk is not separated from time; the part not given can only come from the talk.
+
+## 23 Dec, Qwen3-4B, help for the teacher (course-teacher-help-l2, stopped by low memory at 11:47; probes/2026-12-23T10-25-47-094Z.json, to be resumed)
+Same 12 rules, 120 s lesson. Done: examples 0.70 [0.60, 0.81] | script aid (say the rule word for word first) 0.78 [0.70, 0.86] | teacher thinks (1000 tokens) 0.89 [0.79, 0.98], 9 of 12 rules.
+Against the plain lesson of 22 Dec on the same rules (0.52), run on earlier code and in another session: +0.18 [0.02, 0.34], +0.26 [0.10, 0.42], +0.41 [0.20, 0.61].
+That plain lesson was the low one (0.64 and 0.65 on later rules), so these gains are likely too large: repeat on new rules with the plain lesson beside them.
