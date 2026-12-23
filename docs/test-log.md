@@ -16,6 +16,10 @@ One rule family (level 2 unless said), the text twin, small open models. Leads t
   rules** (+0.31, +0.19, +0.17). No part of the instruction is separated from none. On Qwen3-8B there is no room left to see it.
 - **On the campus** (Qwen3-4B, one day) taught students end about 0.09 above untaught ones; needing teammates or not made
   no visible difference, and 69 of the 71 who heard the rule heard it first from the teacher.
+- **On Qwen3-4B talk fills in a part of the rule a learner was never given** (12 rules, no teacher): groups holding a part each end where groups
+  that all read the whole rule and talked end (0.83 and 0.82); without talk, split readers stay at 0.50.
+- **On the campus with Qwen3-8B, what varies most is whether the teacher teaches the rule at all** (6 runs, seen after the fact): 0.81 where it did, 0.36
+  where it did not.
 - **Did not hold**: a short lesson beating a long one (12 rules: 0.80 against 0.52; 16 new ones: no difference). Practice
   and talk after a lesson looked good only until the short lesson alone was run beside them.
 - **For the next grid**: run the control in the same grid, and repeat on new rules before calling a gap a lead.
@@ -142,6 +146,11 @@ Walks to the room one is in fell from 156 to 73; shelf reads that taught nothing
 
 ## 22 Dec, campus-lean-settle, three starts with no finished run
 The first (21:24, seeds 100 to 104 of the start) was stopped by me at 21:34 to begin again on the reader that mends stray quotes. The second (21:34) was stopped by low memory at 21:36, and the third (21:37, three runs at a time) at 21:39 with the model server. No score was read from any, so the seeds are still unseen.
+
+## 22 Dec, earlier numbers recounted with the two fixes of #115
+Claude teaching Qwen3-4B against Qwen3-4B teaching itself: nothing changes. The eight runs had no unreadable reply and no undecided turn, and the means computed again from the pads are 0.33 against 0.31 at level 3 and 0.69 against 0.51 at level 2.
+Campus runs of 21 and 22 Dec: the wasted share moves only where notes went beside an action (three-day runs of 22 Dec: 12.6 to 12.7% and 12.8 to 13.8%). Tokens a call rise everywhere replies were unusable, so `mind.history` "changes" saves 14% a call, not 16 to 22%, and 5% in Minecraft, not 16% (docs/plans/ongoing/lean-prompts.md).
+What the mended reader would have given in those runs can not be worked out from their logs: the agents would have acted differently.
 
 ## 23 Dec, the campus with exams on Qwen3-8B, first half (campus-exam-8b-a; probes/2026-12-22T22-13-55-152Z.json)
 Code 29f109a (with #115). 3 rules (7, 8, 9), one day, one run a rule and set-up, 8 students a run, level 2, chance 0.25. Before to after:
