@@ -174,3 +174,7 @@ whole rule talk is not separated from time; the part not given can only come fro
 Same 12 rules, 120 s lesson. Done: examples 0.70 [0.60, 0.81] | script aid (say the rule word for word first) 0.78 [0.70, 0.86] | teacher thinks (1000 tokens) 0.89 [0.79, 0.98], 9 of 12 rules.
 Against the plain lesson of 22 Dec on the same rules (0.52), run on earlier code and in another session: +0.18 [0.02, 0.34], +0.26 [0.10, 0.42], +0.41 [0.20, 0.61].
 That plain lesson was the low one (0.64 and 0.65 on later rules), so these gains are likely too large: repeat on new rules with the plain lesson beside them.
+
+## 23 Dec, Qwen3-4B, help for the teacher, resumed (course-teacher-help-l2; same saved table, stopped again by low memory at 17:46)
+The teacher that thinks is now complete: 0.91 [0.83, 0.98] on the 12 rules, +0.40 [0.23, 0.56] over the plain lesson of 22 Dec (0.52; the caution above on that lesson holds).
+Learners that think: 4 of 12 rules done, not read yet; these runs are slow. Summary, one-by-one and long memory have not begun.
