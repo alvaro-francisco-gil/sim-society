@@ -167,6 +167,8 @@ export class PeopleRules implements PeopleSide {
   private testing?: string;
   /** The last word each person had of the exam to come, told again only when it changes. */
   private examTold = new Map<string, string>();
+  /** Who has been told of the exam on now: one who joins during it is told then. */
+  private toldOn = new Set<string>();
   /** Where each person may stand while zones close (src/sim/zone-guard.ts). */
   private guard = new ZoneGuard(() => this.inst?.closedZones() ?? []);
   private mode = new Map<string, string>();
@@ -619,7 +621,7 @@ export class PeopleRules implements PeopleSide {
   }
 
   private bar(): void {
-    for (const p of this.names) this.applyMode(p);
+    for (const p of this.names) { this.applyMode(p); this.tellOfExam(p); }
     if (this.kit) return this.sidebar();
     for (const p of this.names) {
       const parts = [
@@ -770,13 +772,20 @@ export class PeopleRules implements PeopleSide {
   /** An exam begins (before anyone is moved to a pad) or has ended (everyone is back). */
   private examTurns(ev: RunEvent): void {
     this.testing = ev.exam === "begins" ? String(ev.which) : undefined;
+    this.toldOn.clear();
     if (this.testing && this.kit) try { this.o.rcon(periodCommand("exam", Number(ev.seconds), "Exam", "Alone and in silence", this.day)); } catch { /* busy */ }
     for (const p of this.names) {
       this.applyMode(p);
-      if (this.testing) this.tell(p, this.exam?.personTest(p, this.testing) ?? "The students are being tested, each alone. Until they are back nobody is heard.");
+      if (this.testing) this.tellOfExam(p);
       else { const at = this.position(p); if (at) this.guard.placed(p, at); }
     }
     if (this.kit) this.sidebar();
+  }
+
+  private tellOfExam(p: string): void {
+    if (!this.testing || this.toldOn.has(p)) return;
+    const line = this.exam?.personTest(p, this.testing) ?? "The students are being tested, each alone. Until they are back nobody is heard.";
+    if (this.reached(p, line)) this.toldOn.add(p);
   }
 
   /** A short reply or piece of news for one person: on the action bar with the kit (chat stays for people talking), else in chat. */

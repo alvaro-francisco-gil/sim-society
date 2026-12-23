@@ -34,8 +34,8 @@ const scenario = Scenario.parse({
 });
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-const join1 = async () => {
-  const bot = mineflayer.createBot({ username: "Guest", host: "127.0.0.1", port: 25565, version: "1.21.1", auth: "offline" });
+const join1 = async (username = "Guest") => {
+  const bot = mineflayer.createBot({ username, host: "127.0.0.1", port: 25565, version: "1.21.1", auth: "offline" });
   await new Promise<void>((r) => bot.once("spawn", () => r()));
   return bot;
 };
@@ -57,7 +57,10 @@ describe("a person takes the exam", () => {
     seen.held = [...new Set(guest.inventory.items().map((i) => i.name))].filter((n) => n.endsWith("_wool")).sort();
     const me = guest.entity.position.floored(), yaw = guest.entity.yaw;
     seen.facesPad = Math.abs(Math.cos(yaw) - 1) < 0.1; // mineflayer's 0: north
+    const onlooker = await join1("Onlooker"), read: string[] = [];
+    onlooker.on("messagestr", (m) => { read.push(m); });
     guest.chat("blue comes first");
+    guest.chat("!blue then green");
     const strip = guest.findBlocks({ matching: guest.registry.blocksByName.smooth_stone.id, maxDistance: 12, count: 20 }).sort((a, b) => a.x - b.x);
     seen.strip = strip.length;
     for (const [i, at] of strip.entries()) {
@@ -69,6 +72,8 @@ describe("a person takes the exam", () => {
     await wait(500);
     seen.wall = wall.position;
     seen.whole = [floor, wall.position].map((p) => rcon(`execute if block ${p.x} ${p.y} ${p.z} air`));
+    seen.read = read.filter((m) => m.includes("blue"));
+    onlooker.quit();
     await until(false);
     await wait(1500);
     seen.after = things();
@@ -125,6 +130,7 @@ describe("a person takes the exam", () => {
     expect(said).toBeGreaterThan(0);
     expect(events[said + 1]).toMatchObject({ ok: false, message: "an exam is on, and nobody may talk" });
     expect(JSON.stringify(events.filter((e) => e.type === "observation" && !e.human))).not.toContain("blue comes first");
+    expect(seen.read).toEqual([]);
   });
 
   it("is back on the ground with their things, wear and dye included, also after leaving in the middle of one", () => {
@@ -140,6 +146,17 @@ describe("a person takes the exam", () => {
     // The kit is gone with the run; its book and compass were theirs as the exam began.
     expect(seen.late).toEqual(seen.after);
     expect(seen.lateY).toBeLessThan(EXAM_Y - 100);
+  });
+
+  it("left at a pad by a run that was killed, is sent back as the next run clears the kit", async () => {
+    const [x, , z] = /\[(.*)\]/.exec(rcon("data get entity Guest Pos"))![1].split(", ").map(parseFloat);
+    rcon("simkit exam on");
+    expect(rcon(`simkit exam seat Guest ${x} ${EXAM_Y} ${z} 9 red_wool`)).toMatch(/^ok/);
+    expect(things().join()).toContain("red_wool");
+    rcon("simkit clear");
+    await wait(500);
+    expect(things()).toEqual(seen.after);
+    expect(y()).toBeLessThan(EXAM_Y - 100);
   });
 
   it("leaves nothing in the sky", () => {

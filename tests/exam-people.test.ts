@@ -53,7 +53,7 @@ describe("a person at an exam's pad", () => {
 
   it("not there as the exam begins, is left out and the run goes on; a plugin that refuses stops it", async () => {
     const s = roomFor({ seat: "absent" });
-    await s.room.seat(["Me"]);
+    expect(await s.room.seat(["Me"])).toEqual(["Me"]);
     expect(s.room.read("Me")).toBeUndefined();
     await s.room.leave(["Me"]);
     expect(s.kit()).not.toContain("simkit exam back Me");
@@ -73,12 +73,12 @@ describe("a person at an exam's pad", () => {
     s.room.close();
     s.room.close();
     expect(s.kit().filter((c) => c === "simkit exam back Me")).toHaveLength(1);
-    expect(s.kit()).toContain("simkit exam off");
+    expect(s.kit().at(-1)).toBe("simkit exam off"); // which sends back whoever an unanswered "back" left at a pad (Exams.java)
   });
 });
 
 describe("a person while an exam is on", () => {
-  const setup = (role = "student", online = { is: true }) => {
+  const setup = (role = "student", online = { is: true }, leftOut: string[] = []) => {
     const log = new RunLog(mkdtempSync(join(tmpdir(), "sim-exam-people-")), 0, () => 0), sent: string[] = [];
     const records: { action: Record<string, unknown>; result: ActionResult }[] = [];
     const people = new PeopleRules({
@@ -89,7 +89,7 @@ describe("a person while an exam is on", () => {
       roles: { assigned: { Tomas: "teacher", Me: role }, default: "student" }, timetable: [{ name: "class", seconds: 60, actions: { student: ["say", "wait"] } }, { name: "free", seconds: 60 }],
     }), [], (e) => log.event(e as never));
     inst.presetRoles([{ name: "Tomas" }, { name: "Ana" }, { name: "Me" }]);
-    const room: ExamRoom = { seat() {}, read: () => undefined, leave() {} };
+    const room: ExamRoom = { seat: () => leftOut, read: () => undefined, leave() {} };
     const rules = new ExamRules(exam, room, (e) => log.event(e as never));
     people.attach(undefined, inst, undefined, undefined, rules);
     rules.begin(["Tomas", "Ana", "Me"], (n) => inst.roleOf(n));
@@ -125,6 +125,16 @@ describe("a person while an exam is on", () => {
     await s.before.after!();
     expect(s.people.hears("Me", "blue first")).toBe(true);
     expect(s.people.spoke("Me", { action: "say", text: "hi" }).ok).toBe(true);
+  });
+
+  it("joining after it began, is told an exam is on and gets no leave to build where they are", async () => {
+    const online = { is: false }, s = setup("student", online, ["Me"]);
+    s.inst.period = s.inst.inst.timetable[0];
+    await s.before.before!();
+    online.is = true;
+    for (let i = 0; i < 2; i++) (s.people as unknown as { bar(): void }).bar();
+    expect(s.told()).toEqual([expect.stringMatching(/students are being tested/)]);
+    expect(s.sent.filter((c) => c.startsWith("gamemode"))).toEqual(["gamemode adventure Me"]);
   });
 
   it("a teacher is not tested, is told the rule to teach, and is told why nobody hears them", async () => {
@@ -179,7 +189,7 @@ it("lasts its whole time for a person who is the only one tested", async () => {
   const body: Body = { name: "Tomas", quit() {}, execute: async (a) => { await clock.sleep(a.action === "wait" ? a.seconds * 1000 : 0); return { ok: true, message: "" }; }, observe: () => ({ t: 0, position: { x: 0, y: 64, z: 0 }, health: 20, food: 20, timeOfDay: 0, inventory: {}, nearbyBlocks: {}, nearbyPlayers: [], chat: [] }) };
   await runScenario({
     scenario, scenarioSha256: "x", backend: new ScriptedBackend("w", () => '{"action":"wait","seconds":5}'), bodies: [body], log, runId: "r", seed: 1, t0, world: {}, clock,
-    people: { names: ["Guest"], attach() {}, choose: async () => ({}), ready() {} }, examRoom: { seat() {}, read: () => ["empty"], leave() {} },
+    people: { names: ["Guest"], attach() {}, choose: async () => ({}), ready() {} }, examRoom: { seat: () => [], read: () => ["empty"], leave() {} },
   });
   const events: RunEvent[] = readFileSync(join(dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
   const at = (which: string, exam: string) => events.find((e) => e.which === which && e.exam === exam)!.t;

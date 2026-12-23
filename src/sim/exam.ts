@@ -87,8 +87,8 @@ export const examSkill = (e: Exam): Skill => skillFor(asTeach(e, ["student"], "t
 
 /** The world's part of an exam: a pad for each student, out of sight and earshot of everyone. */
 export interface ExamRoom {
-  /** Puts each at its own empty pad with the blocks to lay, and keeps what it held and where it stood. A person who is offline is left out. */
-  seat(names: readonly string[]): void | Promise<void>;
+  /** Puts each at its own empty pad with the blocks to lay, and keeps what it held and where it stood. Returns who was left out: people who are offline. */
+  seat(names: readonly string[]): readonly string[] | Promise<readonly string[]>;
   /** What one's pad shows; undefined for one who has left the world, or was not there to be seated. */
   read(name: string): string[] | undefined;
   /** Puts each back where it stood, with what it held. */
@@ -100,6 +100,8 @@ export class ExamRules {
   readonly skill: Skill;
   private holders: string[] = [];
   private takers: string[] = [];
+  /** Tested, but not here as the exam on now began. */
+  private leftOut: readonly string[] = [];
 
   constructor(readonly e: Exam, private room: ExamRoom, private log: LogFn) { this.skill = examSkill(e); }
 
@@ -136,7 +138,7 @@ export class ExamRules {
       brief: () => this.local(which === "before" ? b.pre : b.post),
       actions: () => b.actions.test,
       // Logged for the people in the run, who are told and held to it from here to "ends" (src/sim/people.ts).
-      before: async () => { this.log({ type: "world", exam: "begins", which, seconds: this.e.seconds, students: this.takers }); await this.room.seat(this.takers); },
+      before: async () => { this.leftOut = []; this.log({ type: "world", exam: "begins", which, seconds: this.e.seconds, students: this.takers }); this.leftOut = await this.room.seat(this.takers); },
       after: async () => {
         for (const n of this.takers) { const pad = this.room.read(n); this.log(pad ? { type: "world", exam: "pad", which, agent: n, pad } : { type: "world", exam: "absent", which, agent: n }); }
         await this.room.leave(this.takers);
@@ -145,9 +147,9 @@ export class ExamRules {
     };
   }
 
-  /** What a person at their pad is told: the students' brief, in the words of someone with a mouse; undefined for one not tested. */
+  /** What a person at their pad is told: the students' brief, in the words of someone with a mouse; undefined for one not tested, or left out. */
   personTest(name: string, which: string): string | undefined {
-    if (!this.takers.includes(name)) return undefined;
+    if (!this.takers.includes(name) || this.leftOut.includes(name)) return undefined;
     return `Exam, alone: lay the ${this.e.place}'s pattern of wool on your pad, one block in each of its ${this.e.slots} slots. Slot 1 is the one on your left; the wool is in your inventory, and a block you break can be laid again. ${which === "before" ? "Nobody has taught you the rule yet: do your best." : "Nobody can help you now."} You have about ${this.e.seconds} seconds; then you are back where you were, with your things.`;
   }
 

@@ -22,7 +22,7 @@ import org.bukkit.inventory.ItemStack;
  * put at their pad, and back, in one step here, never slot by slot over RCON: what they hold, wear, have on the cursor and
  * in the crafting grid is kept while they are away. One who is offline when sent back gets it all on joining, also after
  * the run, for as long as the server is up. `simkit exam on|off`: while on, no person's words reach anyone (Chat).
- * It outlives `simkit clear`, as the grounds do.
+ * `off`, and `simkit clear` at a run's start, also send back whoever is still away: a killed run leaves nobody at a pad.
  */
 final class Exams implements Listener {
   private record Kept(Location at, ItemStack[] contents, List<ItemStack> loose, boolean[] due) {}
@@ -39,7 +39,7 @@ final class Exams implements Listener {
   String command(String[] args) {
     switch (args[0]) {
       case "on" -> on = true;
-      case "off" -> on = false;
+      case "off" -> over();
       case "seat" -> { return seat(args[1], Double.parseDouble(args[2]), Double.parseDouble(args[3]), Double.parseDouble(args[4]), Integer.parseInt(args[5]), Arrays.copyOfRange(args, 6, args.length)); }
       case "back" -> { return back(args[1]); }
       default -> throw new IllegalArgumentException("exam on|off|seat <name> <x> <y> <z> <count> <block>...|back <name>");
@@ -78,6 +78,12 @@ final class Exams implements Listener {
     if (p == null || p.isDead()) { k.due()[0] = true; return "later"; }
     giveBack(p, k);
     return "ok";
+  }
+
+  /** No exam is on: everyone still away is sent back. */
+  void over() {
+    on = false;
+    for (String n : List.copyOf(kept.keySet())) back(n);
   }
 
   private void giveBack(Player p, Kept k) {

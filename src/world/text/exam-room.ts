@@ -24,6 +24,7 @@ export function textExamRoom(e: Exam, world: TextWorld, names: readonly string[]
         me.pads = [pad];
         me.worldStatus = () => [`your pad: ${padView(pad.read(), e.countedPad)}`];
       }
+      return who.filter((n) => !kept.has(n));
     },
     read: (n) => (world.body(n) ? pads.get(n)?.read() : undefined),
     leave(who) {

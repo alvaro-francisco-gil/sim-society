@@ -337,6 +337,7 @@ public final class SimKit extends JavaPlugin {
 
   /** The run is over: every kit, label, sidebar and bar taken away, and the people forgotten. */
   void clear() {
+    if (exams != null) exams.over();
     List<Player> were = hud == null ? List.of() : hud.people();
     if (hud != null) hud.clear();
     if (food != null) food.clear();

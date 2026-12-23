@@ -51,6 +51,7 @@ blocks and time as the agents (`src/sim/people.ts`, `exam-room.ts`). It differs 
 - The kit plugin moves them and keeps their things in one step (Exams.java), so they cannot lose any by moving them as it
   happens. Offline as it begins, a person is left out (`exam: "absent"`). Offline as it ends (`exam: "owed"`), they get
   their place and things on joining again, also after the run, as long as the server has not been stopped.
+  After a run that was killed, the next run, or `pnpm sim unbuild <run>`, sends back whoever is still at a pad.
 - Their score is in `students`, marked `human`, and never in the means. It is no research data (AGENTS.md), and nobody is
   told theirs in the game, as no agent is.
 

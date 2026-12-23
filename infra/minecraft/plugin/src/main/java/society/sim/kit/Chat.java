@@ -88,7 +88,12 @@ final class Chat implements Listener {
     Player p = e.getPlayer();
     if (!kit.isPerson(p)) return;
     String text = PlainTextComponentSerializer.plainText().serialize(e.message()), to = kit.talkingTo.get(p.getName());
-    Route r = kit.exams.on && !text.startsWith("!") ? Route.HELD : route(text, to, kit.state(p.getName()).say);
+    if (kit.exams.on) { // a "!" line too: the engine answers it, and nobody reads it
+      e.setCancelled(true);
+      if (text.startsWith("!")) kit.outbox.add(p.getName() + " " + text); else heldInExam(p, text);
+      return;
+    }
+    Route r = route(text, to, kit.state(p.getName()).say);
     if (r == Route.PUBLIC) return;
     e.setCancelled(true);
     if (r == Route.HELD) { kit.outbox.add(p.getName() + " !say " + text); return; }

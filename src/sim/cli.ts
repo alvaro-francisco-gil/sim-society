@@ -179,6 +179,7 @@ async function main(): Promise<void> {
   }
   if (positionals[0] === "unbuild" && positionals[1]) {
     const undo = readFileSync(join(runDir(positionals[1]), UNDO_FILE), "utf8").trim().split("\n");
+    rcon("simkit exam off"); // people at an exam's pads go back before the pads do
     putBack(undo, rcon);
     console.log(`put back the blocks under the run's buildings (${undo.length} commands)`);
     return;

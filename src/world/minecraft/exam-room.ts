@@ -115,7 +115,7 @@ export class MinecraftExamRoom implements ExamRoom {
     });
   }
 
-  async seat(names: readonly string[]): Promise<void> {
+  async seat(names: readonly string[]): Promise<readonly string[]> {
     const { slots, kinds, countedPad } = this.e, blocks = WOOL.slice(0, kinds);
     this.seated.clear();
     if (this.people.length) this.do("simkit exam on", /^ok/);
@@ -143,6 +143,7 @@ export class MinecraftExamRoom implements ExamRoom {
       const me = this.body(n), pad = this.pads.get(n)!;
       return me.bot.entity.position.distanceTo(pad.front) < 2 && blocks.every((k) => me.count(k) === slots) && pad.read(me.bot).every((b) => b === "empty");
     });
+    return names.filter((n) => !this.seated.has(n));
   }
 
   read(name: string): string[] | undefined {
