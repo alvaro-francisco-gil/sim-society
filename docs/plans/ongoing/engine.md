@@ -2,10 +2,8 @@
 
 **Priority:** high
 **Gate:** none
-**Next:** held for Álvaro. AGENTS.md's hard stop stands: no recorded experiment until a stronger model is in place. His later
-decision of 2026-12-09 (below, "Decisions") let D-place start without one, and was never carried into AGENTS.md or
-directions.md. Until he says which holds, nothing is pre-registered. If D-place may start: experiment 1 (field, shed, hall
-and no description, social measures) in the text twin on the local GPU, with the hard stop narrowed in the same change.
+**Next:** the steps below. No recorded experiment, in D-place or any other direction, until a stronger open model is in place
+(AGENTS.md, "Hard stops"); tests on this machine's GPU go on.
 
 **Goal.** A world where N open-model agents live, talk and work, with every observation,
 prompt and action logged, cheap to reset and rerun, so agent-research experiments can sit
@@ -422,7 +420,7 @@ on top. No experiment beyond plumbing checks until Álvaro says so.
 
 ## Decisions
 
-- **Álvaro, 2026-12-09** (/advance decision 8): the research is decided enough to start, and **D-place goes first, in the text twin**; recorded experiments may start. Agents pre-register D-place experiment 1 (field vs shed vs hall, social measures) and run it on the local GPU, with the kill criterion already in directions.md. The hard stop narrows to «experiments in a chosen direction». D-academy stays the research's main direction (decided earlier the same day) and still waits for a stronger model on the lab server; D-place's social measures do not wait on student models.
+- **Álvaro, 2026-12-23:** recorded runs wait for the stronger model, D-place's included, and AGENTS.md stands. This replaces his decision 8 of 2026-12-09, which had let D-place start on the local GPU. D-place experiment 1 (field, shed, hall and no description, social measures, in the text twin) stays the first one proposed for when they may start.
 
 ## Known rough edges
 
