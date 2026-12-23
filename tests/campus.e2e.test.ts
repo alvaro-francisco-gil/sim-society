@@ -1,5 +1,5 @@
 // pnpm test:e2e tests/campus.e2e.test.ts: needs Docker, the accepted EULA and SIM_HOME/schematics/campus.schem
-// (never in the repo: docs/plans/ongoing/campus-life.md, "Licence"); skipped without it.
+// (never in the repo: docs/buildings.md, "Schematic buildings"); skipped without it.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";

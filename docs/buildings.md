@@ -150,7 +150,11 @@ not experiments.
 
 ## Schematic buildings
 
-A `list` entry may name a downloaded build instead of parameters (plan `campus-life`):
+The campus is the University Campus (abfielder.com, RadiantCityOfficial), chosen on 2026-12-19 for its many furnished rooms:
+221 indoor spaces, about 190 beds and 378 lecterns. It stands alone, and its own `hall` is the hall: a second build beside it
+(UNIHelios, one large galleried hall) was dropped as too hall-like (Álvaro, 2026-12-23).
+
+A `list` entry may name a downloaded build instead of parameters:
 
 ```json
 "zones": [{ "name": "campus", "x1": -48, "z1": -49, "x2": 48, "z2": 49 }],
@@ -158,7 +162,9 @@ A `list` entry may name a downloaded build instead of parameters (plan `campus-l
 ```
 
 - **The file**: a Sponge schematic (`.schem`, version 2 or 3, as WorldEdit saves it) in
-  `SIM_HOME/schematics/`, never in the repo: downloaded builds carry no open licence. The `world` event and
+  `SIM_HOME/schematics/`, never in the repo, and so is everything derived from its blocks (`<file>.rooms.json`):
+  downloaded builds carry no open licence. Fine for tests; before a recorded experiment uses one, Álvaro decides
+  whether to ask its authors (a message to a person: his). The `world` event and
   the manifest record the file's sha256 as the building's `sha256`, with its `size` and `ground`, so a run
   names the exact build. A legacy MCEdit `.schematic` is converted to `.schem` first.
 - **The zone is its footprint**: the zone must be exactly the schematic's width (x) by length (z), checked
