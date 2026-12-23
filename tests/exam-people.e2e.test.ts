@@ -83,6 +83,10 @@ describe("a person takes the exam", () => {
     await until(false);
     await wait(1500);
     seen.back = things();
+    // The last exam: gone again, and back only when the run is over.
+    await until(true);
+    await wait(3000);
+    guest.quit();
   };
 
   beforeAll(async () => {
@@ -95,6 +99,10 @@ describe("a person takes the exam", () => {
       backend: new ScriptedBackend("people", () => '{"action":"wait","seconds":2}'),
     });
     await playing;
+    guest = await join1();
+    await wait(1500);
+    seen.late = things();
+    seen.lateY = y();
     dir = run.dir;
     events = readFileSync(join(dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
     exam = (JSON.parse(readFileSync(join(dir, "analysis.json"), "utf8")) as { exam: ExamAnalysis }).exam;
@@ -119,13 +127,19 @@ describe("a person takes the exam", () => {
     expect(JSON.stringify(events.filter((e) => e.type === "observation" && !e.human))).not.toContain("blue comes first");
   });
 
-  it("is back on the ground with their things, wear and dye included, also after leaving in the middle", () => {
+  it("is back on the ground with their things, wear and dye included, also after leaving in the middle of one", () => {
     expect(seen.y).toBeLessThan(EXAM_Y - 100);
     const all = (seen.after as string[]).join("\n");
     for (const what of ["oak_log", "count: 5", "damage\": 7", "5978665"]) expect(all).toContain(what);
     expect(all).not.toContain("wool");
     expect(seen.back).toEqual(seen.after);
-    expect(events.filter((e) => e.exam === "owed").map((e) => e.agent)).toEqual(["Guest"]);
+    expect(events.filter((e) => e.exam === "owed").map((e) => e.agent)).toEqual(["Guest", "Guest"]);
+  });
+
+  it("back only after the run, still gets their place and things", () => {
+    // The kit is gone with the run; its book and compass were theirs as the exam began.
+    expect(seen.late).toEqual(seen.after);
+    expect(seen.lateY).toBeLessThan(EXAM_Y - 100);
   });
 
   it("leaves nothing in the sky", () => {

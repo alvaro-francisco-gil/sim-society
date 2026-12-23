@@ -1,5 +1,4 @@
 import { Vec3 } from "vec3";
-import { parsePos } from "../../sim/people.js";
 import { type Exam, type ExamRoom, examSkill } from "../../sim/exam.js";
 import { padView } from "../../sim/teach.js";
 import type { Box } from "../buildings.js";
@@ -38,7 +37,7 @@ const WALL = "smooth_quartz";
 const WALL_HEIGHT = 8;
 
 type Rcon = (cmd: string) => string;
-type Kept = { at: Vec3; turn?: string; held: string; slots: string[]; pads?: Pad[]; worldStatus?: () => string[] };
+type Kept = { at: Vec3; held: string; slots: string[]; pads: Pad[]; worldStatus?: () => string[] };
 type Log = (e: { type: "world" } & Record<string, unknown>) => void;
 
 /** What a body's own client says it holds (hotbar and main), to compare with the server's word. */
@@ -47,18 +46,16 @@ const holds = (b: MinecraftBody): string => b.bot.inventory.items().map((i) => `
 /**
  * The exam's pads in the world (src/sim/exam.ts). What a student holds and wears waits in two barrels inside its pad's
  * ground, copied stack by stack by the server, so it comes back as it was, damage and dye included. People have no body here:
- * they are seated, read and sent back by the server alone, on a pad with walls. One who is offline as an exam ends gets
- * their things on coming back, while the run lasts.
+ * the kit plugin seats them on a pad with walls and sends them back, each in one step (Exams.java), so nothing they do
+ * meanwhile loses a thing. One who is offline as an exam ends gets place and things on joining again.
  */
 export class MinecraftExamRoom implements ExamRoom {
   private readonly pads: Map<string, Pad>;
   private readonly kept = new Map<string, Kept>();
-  /** People who were offline as their exam ended: looked for until they are back. */
-  private owed?: NodeJS.Timeout;
   private seated = new Set<string>();
 
   constructor(private e: Exam, center: { x: number; z: number }, private bodies: readonly MinecraftBody[], private rcon: Rcon,
-    private people: readonly string[] = [], private log: Log = () => {}, private lookMs = 1000) {
+    private people: readonly string[] = [], private log: Log = () => {}) {
     const names = [...bodies.map((b) => b.name), ...people];
     const ground = examSkill(e).testGround, at = examPadOrigins(names.length, center, e.slots, e.spacing);
     this.pads = new Map(names.map((n, i) => [n, new Pad(`exam-${n}`, at[i], e.slots, rcon, ground)]));
@@ -66,7 +63,7 @@ export class MinecraftExamRoom implements ExamRoom {
 
   /** What to build, barrels included, to be raised and undone as a building is. */
   boxes(): Box[] {
-    return [...this.pads].flatMap(([n, p]) => [...p.boxes(EXAM_Y), ...(this.isPerson(n) ? this.walls(p) : []), ...this.barrels(p).map(([x, y, z]) => ({ x1: x, y1: y, z1: z, x2: x, y2: y, z2: z, block: "barrel" }))]);
+    return [...this.pads].flatMap(([n, p]) => [...p.boxes(EXAM_Y), ...(this.isPerson(n) ? this.walls(p) : this.barrels(p).map(([x, y, z]) => ({ x1: x, y1: y, z1: z, x2: x, y2: y, z2: z, block: "barrel" })))]);
   }
 
   /** The edge of the pad's own ground, walled. */
@@ -119,35 +116,32 @@ export class MinecraftExamRoom implements ExamRoom {
   }
 
   async seat(names: readonly string[]): Promise<void> {
-    const { slots, kinds, countedPad } = this.e;
-    this.giveOwed();
+    const { slots, kinds, countedPad } = this.e, blocks = WOOL.slice(0, kinds);
     this.seated.clear();
+    if (this.people.length) this.do("simkit exam on", /^ok/);
     for (const n of names) {
-      const pad = this.pads.get(n)!, me = this.isPerson(n) ? undefined : this.body(n);
-      if (me) {
-        me.halt(); // a walk going on would take it off its pad
-        this.kept.set(n, { at: me.bot.entity.position.clone(), ...this.store(n), pads: me.pads, worldStatus: me.worldStatus });
-      } else {
-        // Still owed their things, or not here: their barrels are left alone.
-        const at = this.kept.has(n) ? undefined : this.where(n);
-        if (!at) continue;
-        this.rcon(`simkit close ${n}`); // what they hold on the cursor or in the crafting grid goes back to their inventory
-        const turn = /\[(-?[\d.]+)f, (-?[\d.]+)f\]/.exec(this.rcon(`data get entity ${n} Rotation`));
-        this.kept.set(n, { at, ...(turn ? { turn: `${turn[1]} ${turn[2]}` } : {}), ...this.store(n) });
+      const pad = this.pads.get(n)!, front = pad.front.offset(0.5, 0, 0.5);
+      pad.clear();
+      if (this.isPerson(n)) {
+        // They arrive looking at the pad, slot 1 on their left.
+        const cmd = `simkit exam seat ${n} ${front.x} ${front.y} ${front.z} ${slots} ${blocks.join(" ")}`, out = this.rcon(cmd).trim();
+        if (out === "ok") this.seated.add(n);
+        else if (out !== "absent") throw new Error(`exam: ${cmd}: ${out}`);
+        continue;
       }
+      const me = this.body(n);
+      me.halt(); // a walk going on would take it off its pad
+      this.kept.set(n, { at: me.bot.entity.position.clone(), ...this.store(n), pads: me.pads, worldStatus: me.worldStatus });
       this.seated.add(n);
       this.rcon(`clear ${n}`);
-      pad.clear();
-      for (const k of WOOL.slice(0, kinds)) this.rcon(`give ${n} ${k} ${slots}`);
-      // People arrive looking at the pad, slot 1 on their left.
-      this.tp(n, pad.front.offset(0.5, 0, 0.5), me ? undefined : "180 40");
-      if (!me) continue;
+      for (const k of blocks) this.rcon(`give ${n} ${k} ${slots}`);
+      this.tp(n, front);
       me.pads = [pad];
       me.worldStatus = () => [`your pad: ${padView(pad.read(me.bot), countedPad)}`];
     }
     await this.settled(names, "at its empty pad with its blocks", (n) => {
       const me = this.body(n), pad = this.pads.get(n)!;
-      return me.bot.entity.position.distanceTo(pad.front) < 2 && WOOL.slice(0, kinds).every((k) => me.count(k) === slots) && pad.read(me.bot).every((b) => b === "empty");
+      return me.bot.entity.position.distanceTo(pad.front) < 2 && blocks.every((k) => me.count(k) === slots) && pad.read(me.bot).every((b) => b === "empty");
     });
   }
 
@@ -169,45 +163,30 @@ export class MinecraftExamRoom implements ExamRoom {
       me.halt();
       this.restore(n, was.slots);
       this.tp(n, was.at);
-      me.pads = was.pads!;
+      me.pads = was.pads;
       me.worldStatus = was.worldStatus;
     }
-    this.giveOwed();
-    for (const n of this.kept.keys()) if (this.isPerson(n)) this.log({ type: "world", exam: "owed", agent: n, holds: this.kept.get(n)!.held });
-    if ([...this.kept.keys()].some(this.isPerson)) this.owed ??= setInterval(() => this.giveOwed(), this.lookMs);
+    this.sendPeopleBack();
     await this.settled(bodies, "back where it was with what it held", (n) => { const was = this.kept.get(n), me = this.body(n); return !was || (me.bot.entity.position.distanceTo(was.at) < 2 && holds(me) === was.held); });
-    for (const n of bodies) this.kept.delete(n);
+    this.kept.clear();
   }
 
-  /** Every person still at a pad, or back after leaving the world from one, goes back where they stood with their things. */
-  private giveOwed(): void {
-    for (const [n, was] of [...this.kept]) if (this.isPerson(n)) {
-      try {
-        if (!this.where(n)) continue;
-        this.rcon(`simkit close ${n}`);
-        this.restore(n, was.slots);
-        this.tp(n, was.at, was.turn);
-        this.kept.delete(n);
-        const { x, z } = this.pads.get(n)!.origin; // wool they dropped would fall on the campus, or be there in the next exam
-        this.rcon(`kill @e[type=item,x=${x - 3},y=${EXAM_Y},z=${z - 4},dx=${this.e.slots + 5},dy=${WALL_HEIGHT},dz=8]`);
-      } catch (e) { this.log({ type: "world", exam: "not given back", agent: n, message: (e as Error).message }); }
+  private sendPeopleBack(): void {
+    if (!this.people.length) return;
+    for (const n of this.seated) if (this.isPerson(n)) {
+      this.seated.delete(n);
+      const out = this.rcon(`simkit exam back ${n}`).trim();
+      if (out !== "ok") this.log({ type: "world", exam: "owed", agent: n, message: out === "later" ? "offline: gets place and things on joining again" : out });
+      const { x, z } = this.pads.get(n)!.origin; // wool they dropped would fall on the campus, or be there in the next exam
+      this.rcon(`kill @e[type=item,x=${x - 3},y=${EXAM_Y},z=${z - 4},dx=${this.e.slots + 5},dy=${WALL_HEIGHT},dz=8]`);
     }
-    if (this.owed && ![...this.kept.keys()].some(this.isPerson)) { clearInterval(this.owed); this.owed = undefined; }
+    this.rcon("simkit exam off");
   }
 
   /** The run ends, or stops in the middle of an exam, and the pads go: nobody is left standing on air without their things. */
-  close(): void {
-    this.giveOwed();
-    if (this.owed) clearInterval(this.owed);
-    this.owed = undefined;
-  }
+  close(): void { this.sendPeopleBack(); }
 
-  private where(n: string): Vec3 | undefined {
-    const p = parsePos(this.rcon(`data get entity ${n} Pos`));
-    return p && new Vec3(p.x, p.y, p.z);
-  }
-
-  private tp(n: string, p: Vec3, turn?: string): void { this.do(`tp ${n} ${p.x.toFixed(3)} ${p.y.toFixed(3)} ${p.z.toFixed(3)}${turn ? ` ${turn}` : ""}`, /^Teleported/); }
+  private tp(n: string, p: Vec3): void { this.do(`tp ${n} ${p.x.toFixed(3)} ${p.y.toFixed(3)} ${p.z.toFixed(3)}`, /^Teleported/); }
 
   /** Waits for the bodies' own clients to see it: their next look must be true. */
   private async settled(everyone: readonly string[], what: string, done: (name: string) => boolean): Promise<void> {

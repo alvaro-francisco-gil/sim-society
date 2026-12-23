@@ -275,7 +275,7 @@ bookshelves), `canteen` (3-29, 3 cooking blocks and 5 tables on classroom 1's fl
 
 **The Rooms line.** With named rooms, every observation also lists them, numbered runs as ranges:
 
-    Rooms: canteen, classroom-1 to classroom-4, dorm-1 to dorm-10, hall, lecture-hall, library
+    Rooms: canteen, classroom-1 to classroom-4, dorm-1 to dorm-9, hall, library
 
 and `go_to_room` (`{"action":"go_to_room","room":"library"}`) is offered wherever `go_to` is. The runner
 walks the body to the room's entry cell (its cell nearest the middle of its bounds) as a `go_to`, and the

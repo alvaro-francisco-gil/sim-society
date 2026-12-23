@@ -797,6 +797,8 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     }));
     if (ph.idle) { clock.enter(); await clock.sleep(until - clock.now()); clock.leave(); }
     else await Promise.all(on.map((a) => loop(a, until)));
+    // A person at an exam has its whole time, whatever the agents do with theirs.
+    if (ph.exam && people.some((p) => ph.agents.includes(p)) && clock.now() < until) { clock.enter(); await clock.sleep(until - clock.now()); clock.leave(); }
     stopBell();
     for (const stop of stopCues) stop();
     phase = undefined;

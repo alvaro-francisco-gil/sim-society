@@ -116,6 +116,9 @@ const ZONE_COLOURS = ["red", "lime", "light_blue", "yellow", "magenta", "orange"
 /** The actions that break or place blocks: without any of them, a person plays in adventure mode. */
 const BUILDING: readonly ActionName[] = ["collect", "place", "place_at", "place_pattern"];
 
+/** What the server answers to a command for a player who is not there. */
+const OFFLINE = /^No (player|entity) was found/;
+
 /** The commands that do nothing but answer, open during an exam; a public line the kit held back is answered too. */
 const IN_EXAM: readonly Command["kind"][] = ["help", "money", "role", "say", "usage"];
 
@@ -403,6 +406,8 @@ export class PeopleRules implements PeopleSide {
     const parts = [button("my money", "!money"), button("shop", "!shop"), button("pay someone", "!pay "), button("my role", "!role")];
     this.tell(name, "Talk in chat as usual. To talk to one person only: right-click them with the book (Talk to), or the book's Talk to…; /all talks to everyone again. Commands:", parts);
     if (this.inst) this.tell(name, this.inst.briefFor(name));
+    const exam = this.exam?.personBrief(name, this.inst?.period);
+    if (exam) this.tell(name, exam);
     if (this.marked.length) this.tell(name, `Places: ${this.legend()}.`);
   }
 
@@ -609,11 +614,12 @@ export class PeopleRules implements PeopleSide {
     const allowed = this.inst?.actionsFor(p);
     const mode = (this.testing && this.exam?.personTest(p, this.testing)) || !allowed || allowed.some((a) => BUILDING.includes(a)) ? "survival" : "adventure";
     if (this.mode.get(p) === mode) return;
-    this.mode.set(p, mode);
-    try { this.o.rcon(`gamemode ${mode} ${p}`); } catch { /* offline for a moment */ }
+    // Offline, it reached nobody: set again with the next look at them (bar).
+    try { if (!OFFLINE.test(this.o.rcon(`gamemode ${mode} ${p}`))) this.mode.set(p, mode); } catch { /* the server is busy for a moment */ }
   }
 
   private bar(): void {
+    for (const p of this.names) this.applyMode(p);
     if (this.kit) return this.sidebar();
     for (const p of this.names) {
       const parts = [
@@ -729,7 +735,7 @@ export class PeopleRules implements PeopleSide {
         this.applyMode(p);
         // On none of the kit's panels, so in chat; a rule to teach, or that one is tested, once until it changes.
         const line = this.exam?.personBrief(p, this.inst!.period);
-        if (line && this.examTold.get(p) !== line) { this.examTold.set(p, line); this.tell(p, line); }
+        if (line && this.examTold.get(p) !== line && this.reached(p, line)) this.examTold.set(p, line);
       }
       const period = this.inst?.period;
       if (this.kit && period) {
@@ -780,9 +786,10 @@ export class PeopleRules implements PeopleSide {
     try { this.o.rcon(`title ${name} actionbar ${JSON.stringify({ text, color: "yellow" })}`); } catch { /* offline */ }
   }
 
-  /** A line from the World to one person only (agents never receive it). */
-  private tell(name: string, text: string, parts: Part[] = [], color?: "red"): void {
-    try { this.o.rcon(`tellraw ${name} ${JSON.stringify(["", { text: "[World] ", color: "gold" }, { text, ...(color ? { color } : {}) }, ...parts])}`); } catch { /* offline */ }
+  /** A line from the World to one person only (agents never receive it); reached: false when they are offline. */
+  private tell(name: string, text: string, parts: Part[] = [], color?: "red"): void { this.reached(name, text, parts, color); }
+  private reached(name: string, text: string, parts: Part[] = [], color?: "red"): boolean {
+    try { return !OFFLINE.test(this.o.rcon(`tellraw ${name} ${JSON.stringify(["", { text: "[World] ", color: "gold" }, { text, ...(color ? { color } : {}) }, ...parts])}`)); } catch { return false; }
   }
 
   /**

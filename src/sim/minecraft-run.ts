@@ -207,6 +207,8 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     return { runId, dir: log.dir, summaries };
   } finally {
     leaving = true;
+    // First, as what comes next takes back things a person has with them: the kit, an outfit.
+    try { exam?.room.close(); } catch { /* the server is gone */ }
     for (const n of dressed) for (const c of outfitCommands(n)) try { rcon(c); } catch { /* gone */ }
     humans?.end();
     for (const b of bodies) b.quit();
