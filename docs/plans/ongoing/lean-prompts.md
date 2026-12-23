@@ -3,7 +3,7 @@
 **Status:** ongoing (Álvaro, 2026-12-21: "keep iterating this experiment until we understand how to make the best use
 of the model tokens and also we make it easier for humans ... feel free to keep running experiments").
 **Next:** the round Álvaro reopened on 2026-12-22, as tests only (he had closed it earlier that day: "just finish what
-we started"): the search below. Also unrun: the memory-changes grid (`mind.history` "changes" × memorySteps 1 and 3),
+we started"), has settled (2026-12-23, below); what is left of it is "told" alone. Also unrun: the memory-changes grid (`mind.history` "changes" × memorySteps 1 and 3),
 cut off twice by low RAM.
 
 ## The reopened round: a score, written before its first run (2026-12-22)
@@ -36,9 +36,22 @@ cut off twice by low RAM.
 - One remembered step, which cost nothing over three days (below), costs quests over one: three days took every team near the ceiling.
 - These runs lost 80 to 553 turns a setting to replies that could not be read, all for one stray quote. The reader now mends it, so
   later runs are not comparable with these, and the settling runs start and pair afresh.
-- **Next:** `pnpm probe probes/campus-lean-settle.json --parallel 1 --resume` (seeds 100 to 105, about 80 minutes and 4 GB of RAM with
-  the model server; one run at a time keeps every finished run, so a stop costs minutes), then "told" alone on seeds 0 to 3
-  with a new start beside it.
+
+### Settled (2026-12-23, seeds 100 to 105, 6 runs a setting)
+
+| Setting | Wasted | Quests of 21 | Class of 9 | Meals of 9 | Turns a run | Tokens a call |
+|---|---|---|---|---|---|---|
+| the start | 12.2% | 12.3 | 8.5 | 8.3 | 793 | 3,618 |
+| notes beside and "told" | 7.9% | 11.7 | 8.7 | 8.2 | 719 | 3,648 |
+
+- **The pair wins by the rule:** -4.3 points [-6.3, -2.3], down on 6 of 6 seeds, nothing broken on average.
+- **The win is the limit known beforehand:** all of it is note turns that no longer exist. Without notes the share is 7.2% at the
+  start and 7.9% kept, and the turns that did something are as many. No more gets done, and a call costs the same.
+- On these seeds "told" moved the waste more than it cut it: fewer tries to gather where nothing is near, more shelf reads that
+  taught nothing. The fall it showed on seeds 0 to 3 (walks to the room one is in) did not come back.
+- campus-life keeps its settings: the pair makes agents tidier, not more able. Both stay as settings.
+- **Next:** "told" alone on seeds 0 to 3 with a new start beside it, if a later round wants to know what it does by itself. A
+  score that notes cannot move (wasted turns among those that are not notes) should be written first.
 
 Step 2's Qwen Minecraft run: run 20261222-000136 (history "changes") against run 20261221-175824 (whole, same code
 otherwise): 3,856 input tokens a call against 4,061 (−5%), quests 2/3/4 against 3/3/4, class arrivals 23/27 against
