@@ -178,3 +178,10 @@ That plain lesson was the low one (0.64 and 0.65 on later rules), so these gains
 ## 23 Dec, Qwen3-4B, help for the teacher, resumed (course-teacher-help-l2; same saved table, stopped again by low memory at 17:46)
 The teacher that thinks is now complete: 0.91 [0.83, 0.98] on the 12 rules, +0.40 [0.23, 0.56] over the plain lesson of 22 Dec (0.52; the caution above on that lesson holds).
 Learners that think: 4 of 12 rules done, not read yet; these runs are slow. Summary, one-by-one and long memory have not begun.
+
+## 24 Dec, Qwen3-4B, "say it back" on the campus (campus-teacher-habit; probes/2026-12-24T01-21-20-432Z.json)
+Code 29f109a (with #115). 6 rules (7 to 12), one day, one run a rule and set-up, 8 students a run, level 2, chance 0.25. The same campus with the plain teacher and with one told
+to have students say the rule back and to correct them. Mean exam gain over the day: plain +0.04, asks-and-corrects +0.09; difference +0.05 [-0.03, +0.15],
+nearly all of it one rule (11: -0.03 against +0.25). No visible effect with six rules. Students who heard the rule named: 22 of 48 and 33 of 48, always first from the teacher;
+4 of 96 laid an exact pad. So on this model most of a campus day's loss comes before and after the teacher's habit: many never hear the rule, and most who hear it do not gain.
+On 24 Dec at 02:20 Qwen3-8B could not load for campus-exam-8b-b: other programs held 3.5 GB of the card, which left too little for its cache. Still to be run.
