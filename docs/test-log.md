@@ -5,7 +5,7 @@ no finding (AGENTS.md, "Hard stops"). Each entry says the model, the settings, h
 numbers with a 95 % interval over rules, and the saved table under `~/.cache/sim-society/probes/`. Oldest first; add at the end.
 The grids are `probes/<name>.json`.
 
-## What the tests say so far (2026-12-22)
+## What the tests say so far (2026-12-24)
 
 One rule family (level 2 unless said), the text twin, small open models. Leads to test properly, not findings.
 
@@ -14,6 +14,9 @@ One rule family (level 2 unless said), the text twin, small open models. Leads t
   scores 0.97, a lesson 0.52 to 0.65. The usual slip turns "repeat A, B, C; the last is D" into a cycle of four.
 - **A teacher told to have learners say the rule back, and to correct them, beat the plain teacher in three sets of new
   rules** (+0.31, +0.19, +0.17). No part of the instruction is separated from none. On Qwen3-8B there is no room left to see it.
+- **A teacher given 1000 tokens to think before it speaks** has the best lesson so far on Qwen3-4B (0.91 on 12 rules, beside 0.52 for a plain lesson run
+  in another session): to be repeated on new rules. Learners that think gain less; teaching one learner at a time gains nothing.
+- **Telling the teacher to have students say the rule back shows no visible effect on a campus day** (Qwen3-4B, 6 rules): most who hear the rule do not gain.
 - **On the campus** (Qwen3-4B, one day) taught students end about 0.09 above untaught ones; needing teammates or not made
   no visible difference, and 69 of the 71 who heard the rule heard it first from the teacher.
 - **On Qwen3-4B talk fills in a part of the rule a learner was never given** (12 rules, no teacher): groups holding a part each end where groups
@@ -182,3 +185,21 @@ Quests 12.3 to 11.7 of 21 (-0.7 [-4.0, 2.6]; seed 103 alone 16 to 9), class 8.5 
 By the rule written before the first run, the pair wins. **What it won is only the note turns.** Of the start's 577 wasted turns 273 were notes, which with notes
 beside are no turns at all. Without notes the waste is 304 of 4,237 turns (7.2%) at the start and 340 of 4,313 (7.9%) kept, and the turns that did something are as
 many (3,933 and 3,973). Shelf reads that taught nothing rose from 57 to 140, gathering where nothing is near fell from 108 to 54, walks to the room one is in stayed (139 and 146).
+
+## 23 Dec, Qwen3-4B, help for the teacher, resumed (course-teacher-help-l2; same saved table, stopped again by low memory at 17:46)
+The teacher that thinks is now complete: 0.91 [0.83, 0.98] on the 12 rules, +0.40 [0.23, 0.56] over the plain lesson of 22 Dec (0.52; the caution above on that lesson holds).
+Learners that think: 4 of 12 rules done, not read yet; these runs are slow. Summary, one-by-one and long memory have not begun.
+
+## 24 Dec, Qwen3-4B, "say it back" on the campus (campus-teacher-habit; probes/2026-12-24T01-21-20-432Z.json)
+Code 29f109a (with #115). 6 rules (7 to 12), one day, one run a rule and set-up, 8 students a run, level 2, chance 0.25. The same campus with the plain teacher and with one told
+to have students say the rule back and to correct them. Mean exam gain over the day: plain +0.04, asks-and-corrects +0.09; difference +0.05 [-0.03, +0.15],
+nearly all of it one rule (11: -0.03 against +0.25). No visible effect with six rules. Students who heard the rule named: 22 of 48 and 33 of 48, always first from the teacher;
+4 of 96 laid an exact pad. So on this model most of a campus day's loss comes before and after the teacher's habit: many never hear the rule, and most who hear it do not gain.
+On 24 Dec at 02:20 Qwen3-8B could not load for campus-exam-8b-b: other programs held 3.5 GB of the card, which left too little for its cache. Still to be run.
+
+## 24 Dec, Qwen3-4B, help for the teacher, complete (course-teacher-help-l2; probes/2026-12-23T10-25-47-094Z.json)
+12 rules (0 to 11), 36 learners a cell, 120 s lesson, level 2. Strict score, exact, and the gain over the plain lesson of 22 Dec on the same rules (0.52, earlier code, another session):
+teacher thinks 0.91 [0.83, 0.98], 0.78, +0.40 [0.23, 0.56] | script aid 0.78 [0.70, 0.86], 0.64, +0.26 [0.09, 0.42] | examples 0.70 [0.60, 0.81], 0.36, +0.18 [0.02, 0.34] |
+learners think 0.68 [0.52, 0.83], 0.53, +0.16 [0.05, 0.28] | summary 0.68 [0.55, 0.82], 0.31, +0.16 [-0.01, 0.33] | long memory 0.59 [0.46, 0.73], 0.31, +0.07 [-0.03, 0.18] | one by one 0.55 [0.45, 0.66], 0.28, +0.03 [-0.08, 0.15].
+There is no plain lesson in this grid, and that one was low (0.64 and 0.65 on later rules): the order of the cells is firmer than the gains.
+Thinking helps more in the teacher than in the learners. Teaching one learner at a time does not help. Being repeated on 16 new rules (44 to 59) beside a plain lesson: course-teacher-thinks-l2.
