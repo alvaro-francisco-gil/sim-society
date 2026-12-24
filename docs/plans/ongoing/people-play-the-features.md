@@ -85,7 +85,13 @@ Geyser or MCXboxBroadcast build will undo that. Proven route for a Switch on 26.
 hostname and HTTPS port; the server is Geyser with HTTPS signaling and a public certificate for that hostname. For us
 that needs a hostname pointing at the house's public IP, TCP 19132 (signaling) and UDP 19132 forwarded on the
 Livebox 6 (Álvaro's logins), and a Let's Encrypt certificate. Servers already on HTTPS also broke with Door/83 and
-no UDP from the console (GeyserMC/Geyser#6988, closed as not Geyser's), so it is likely, not sure. MCXboxBroadcast
+no UDP from the console (GeyserMC/Geyser#6988, closed as not Geyser's), so it is likely, not sure. But the public
+BCMain bots are gone: removed in May 2026, "not coming back until further notice" (Pugmatt/BedrockConnect#670); the
+#746 reports used their own bot (MCXboxBroadcast Standalone) or a community instance (README table, e.g. HasanBC1).
+Tried 2026-12-24: requests to BCMain/1/2/3 were never accepted. A playit.gg "Minecraft Bedrock" tunnel gives HTTPS
+signaling with a valid `*.tun.ply.gg` certificate on port 19132 in front of Geyser's plain HTTP, with no port
+forwarding (checked from the PC: `/v1/join` answers 200); `mc.alvaro.md` and its Let's Encrypt certificate are
+unused, and its `_acme-challenge.mc` TXT record at Netim can go. MCXboxBroadcast
 relays offers over Xbox signaling itself, so its friends route is not the one Mojang closed; why it fails is
 unknown. Same-LAN Switch joins (UDP 7551) work only with an unmerged Cloudburst patch (GeyserMC/Geyser#6853). A run stopped with a signal while
 waiting for a person left the gateway up and the allow-list on (closed by hand); the run must close them on
