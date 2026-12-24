@@ -1,0 +1,102 @@
+{
+  "scenario": "scenarios/course.json",
+  "settings": [
+    "text"
+  ],
+  "seeds": [
+    74,
+    75,
+    76,
+    77,
+    78,
+    79
+  ],
+  "models": [
+    {
+      "label": "haiku",
+      "backend": "claude",
+      "env": {
+        "CLAUDE_MODEL": "haiku"
+      }
+    }
+  ],
+  "set": [
+    "course.rule.level=2"
+  ],
+  "variants": {
+    "one-read": {
+      "course.steps": [
+        {
+          "name": "read",
+          "kind": "read",
+          "seconds": 20,
+          "keep": true,
+          "who": [
+            "Ana"
+          ]
+        },
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 120,
+          "mode": "wrong"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": true
+        }
+      ]
+    },
+    "two-read": {
+      "course.steps": [
+        {
+          "name": "read",
+          "kind": "read",
+          "seconds": 20,
+          "keep": true,
+          "who": [
+            "Ana",
+            "Bruno"
+          ]
+        },
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 120,
+          "mode": "wrong"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": true
+        }
+      ]
+    },
+    "nobody-read-then-tries": {
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 120,
+          "mode": "wrong"
+        },
+        {
+          "name": "tries",
+          "kind": "practice",
+          "seconds": 90,
+          "feedback": "slots",
+          "teacher": false
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": true
+        }
+      ]
+    }
+  }
+}

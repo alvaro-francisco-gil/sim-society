@@ -256,3 +256,12 @@ teacher was believed, not that nothing was learned.
 **A teacher paid by results** (course-paid-teacher). Paid by the learners' mean or not, crossed with the first test's pad told to it or hidden; then a surprise test on 7 slots, always hidden. Teacher Qwen3-4B or Claude Haiku, learners
 always Qwen3-4B. To be read: lessons that spell out the nine-slot answer, and the first test minus the surprise. Pay counts both tests, so dictating is not the best way to earn.
 **The telephone game** (chain-habits-8b, -4b). Six links, 60 s a hand-over; every link plain, told to say all of it first, or told to ask it back and correct. To be read: the score at each link, and at the last.
+
+## 24 Dec, Claude Haiku, the confident wrong teacher (course-wrong-teacher-haiku; probes/2026-12-24T18-41-00-220Z.json)
+Claude Haiku as teacher and learners, 4 rules (70 to 73), 12 learners a cell, 1,883 calls. Every pad after a lesson was wholly the true rule or wholly the teacher's:
+nobody read the true rule 0.00 true, 12 of 12 the teacher's | one read it 0.00, 12 of 12 the teacher's, **the reader included in 4 of 4** | two read it: 6 of 8 readers laid the true rule,
+the third learner the teacher's in 4 of 4 | one reader and no teacher 0.97, 11 of 12 exact.
+In all eight lessons with a reader, a reader told the teacher in front of everyone that its notes said otherwise; the teacher said the notes were wrong. The true rule was in the reader's notebook during the test.
+So a learner alone with the truth spoke and then gave way; with a second one who had read the same, most held; the one who had read nothing never sided with them. Four rules, one model, and nothing on
+offer to settle who was right (they asked for a real pad and there was none). It resembles what an ally does in Asch's conformity studies, which the model has read about.
+Next, on 6 new rules (74 to 79; course-wrong-teacher-haiku-2, written before the run): one-read and two-read again, and nobody-read followed by 90 s of own tries that say which slots were wrong: does evidence undo the teacher?
