@@ -192,3 +192,13 @@ teacher thinks 0.91 [0.83, 0.98], 0.78, +0.40 [0.23, 0.56] | script aid 0.78 [0.
 learners think 0.68 [0.52, 0.83], 0.53, +0.16 [0.05, 0.28] | summary 0.68 [0.55, 0.82], 0.31, +0.16 [-0.01, 0.33] | long memory 0.59 [0.46, 0.73], 0.31, +0.07 [-0.03, 0.18] | one by one 0.55 [0.45, 0.66], 0.28, +0.03 [-0.08, 0.15].
 There is no plain lesson in this grid, and that one was low (0.64 and 0.65 on later rules): the order of the cells is firmer than the gains.
 Thinking helps more in the teacher than in the learners. Teaching one learner at a time does not help. Being repeated on 16 new rules (44 to 59) beside a plain lesson: course-teacher-thinks-l2.
+
+## 24 Dec, Qwen3-4B, the best help for the teacher repeated on new rules (course-teacher-thinks-l2; probes/2026-12-24T04-20-49-116Z.json)
+16 new rules (44 to 59), 48 learners a cell, level 2, 120 s, plain lesson in the same grid (stopped once by low memory, resumed).
+plain 0.62 [0.48, 0.76], exact 0.42 | asks-and-corrects 0.85 [0.77, 0.92], 0.67 | script aid 0.82 [0.72, 0.91], 0.60 | teacher thinks 0.94 [0.86, 1.00], 0.85.
+Rule by rule over plain: asks-and-corrects +0.23 [0.10, 0.34] (up on 12, down on 3), script aid +0.20 [0.08, 0.33] (11, 4), teacher thinks +0.32 [0.14, 0.49] (12, 3).
+Teacher thinks over asks-and-corrects: +0.09 [-0.00, 0.19]. All three hold on new rules.
+**But the thinking teacher partly teaches to the test.** The teacher's brief names the test pad's length (9), and in 9 of its 16 lessons it spelled out nine blocks in a row, the
+test's answer (plain 1, asks-and-corrects 1, script aid 3; a word search over the messages). In 4 of 16 it never named the last-slot rule as such. The same grid with
+the test hidden from the teacher is running: course-unannounced-l2.
+Qwen3-8B failed to load again at 06:04 for want of room on the card (8.4 GB free): campus-exam-8b-b still to be run.
