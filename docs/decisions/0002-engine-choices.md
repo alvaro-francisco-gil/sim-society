@@ -1,6 +1,6 @@
 # 0002 — Engine choices: Minecraft first, own thin layer on Mineflayer, actions as JSON text
 
-**Summary:** Minecraft 1.21.1 first (a Paper server since 0004), our own thin mind on Mineflayer (not Mindcraft), actions as one validated JSON object, self-hosted vLLM; Claude only for plumbing.
+**Summary:** Minecraft 1.21.1 first (a Paper server since 0004), our own thin mind on Mineflayer (not Mindcraft), actions as one validated JSON object, self-hosted vLLM; Claude on the subscription as a second, capped backend (widened 2026-12-24: AGENTS.md, "Hard stops").
 **Binds:** infra/minecraft/compose.yml, src/agent/actions.ts, src/llm/**, package.json
 **Date:** 2026-12-02 · **Decided by:** Álvaro (Minecraft first, vLLM, Claude for plumbing);
 the agent (the rest, open to change)

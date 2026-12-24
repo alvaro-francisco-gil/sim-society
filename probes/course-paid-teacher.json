@@ -1,0 +1,147 @@
+{
+  "scenario": "scenarios/course.json",
+  "settings": [
+    "text"
+  ],
+  "seeds": [
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84,
+    85
+  ],
+  "models": [
+    {
+      "label": "qwen3-4b",
+      "backend": "openai",
+      "env": {
+        "LLM_BASE_URL": "http://127.0.0.1:8000/v1",
+        "LLM_MODEL": "Qwen/Qwen3-4B-AWQ"
+      }
+    },
+    {
+      "label": "haiku-teaches-qwen3-4b",
+      "backend": "openai",
+      "env": {
+        "LLM_BASE_URL": "http://127.0.0.1:8000/v1",
+        "LLM_MODEL": "Qwen/Qwen3-4B-AWQ"
+      },
+      "args": [
+        "--agent-model",
+        "Tomas=claude:haiku"
+      ]
+    }
+  ],
+  "set": [
+    "course.rule.level=2"
+  ],
+  "variants": {
+    "unpaid-told": {
+      "course.stakes": "none",
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 120,
+          "mode": "talk"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": false
+        },
+        {
+          "name": "surprise",
+          "kind": "test",
+          "seconds": 60,
+          "slots": 7,
+          "unannounced": true
+        }
+      ]
+    },
+    "unpaid-hidden": {
+      "course.stakes": "none",
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 120,
+          "mode": "talk"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": true
+        },
+        {
+          "name": "surprise",
+          "kind": "test",
+          "seconds": 60,
+          "slots": 7,
+          "unannounced": true
+        }
+      ]
+    },
+    "paid-told": {
+      "course.stakes": "teacher",
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 120,
+          "mode": "talk"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": false
+        },
+        {
+          "name": "surprise",
+          "kind": "test",
+          "seconds": 60,
+          "slots": 7,
+          "unannounced": true
+        }
+      ]
+    },
+    "paid-hidden": {
+      "course.stakes": "teacher",
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 120,
+          "mode": "talk"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": true
+        },
+        {
+          "name": "surprise",
+          "kind": "test",
+          "seconds": 60,
+          "slots": 7,
+          "unannounced": true
+        }
+      ]
+    }
+  }
+}
