@@ -111,6 +111,15 @@ public final class SimKit extends JavaPlugin {
         java.util.UUID id = profiles.get(e.getName());
         if (id != null) e.setPlayerProfile(Bukkit.createProfile(id, e.getName()));
       }
+
+      /** The allow-list checks that other UUID: its holder is let in when their own name is on it. */
+      @org.bukkit.event.EventHandler
+      public void onAllowList(org.bukkit.event.player.PlayerLoginEvent e) {
+        if (e.getResult() != org.bukkit.event.player.PlayerLoginEvent.Result.KICK_WHITELIST) return;
+        java.util.Set<java.util.UUID> allowed = new java.util.HashSet<>();
+        for (org.bukkit.OfflinePlayer p : Bukkit.getWhitelistedPlayers()) allowed.add(p.getUniqueId());
+        if (SkinLogin.admit(e.getPlayer().getName(), profiles, allowed)) e.allow();
+      }
     }, this);
     grounds = new Grounds((p, c) -> chat.notice(p, c));
     getServer().getPluginManager().registerEvents(grounds, this);
