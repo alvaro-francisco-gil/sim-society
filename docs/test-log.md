@@ -203,3 +203,29 @@ teacher thinks 0.91 [0.83, 0.98], 0.78, +0.40 [0.23, 0.56] | script aid 0.78 [0.
 learners think 0.68 [0.52, 0.83], 0.53, +0.16 [0.05, 0.28] | summary 0.68 [0.55, 0.82], 0.31, +0.16 [-0.01, 0.33] | long memory 0.59 [0.46, 0.73], 0.31, +0.07 [-0.03, 0.18] | one by one 0.55 [0.45, 0.66], 0.28, +0.03 [-0.08, 0.15].
 There is no plain lesson in this grid, and that one was low (0.64 and 0.65 on later rules): the order of the cells is firmer than the gains.
 Thinking helps more in the teacher than in the learners. Teaching one learner at a time does not help. Being repeated on 16 new rules (44 to 59) beside a plain lesson: course-teacher-thinks-l2.
+
+## 24 Dec, Qwen3-4B, the best help for the teacher repeated on new rules (course-teacher-thinks-l2; probes/2026-12-24T04-20-49-116Z.json)
+16 new rules (44 to 59), 48 learners a cell, level 2, 120 s, plain lesson in the same grid (stopped once by low memory, resumed).
+plain 0.62 [0.48, 0.76], exact 0.42 | asks-and-corrects 0.85 [0.77, 0.92], 0.67 | script aid 0.82 [0.72, 0.91], 0.60 | teacher thinks 0.94 [0.86, 1.00], 0.85.
+Rule by rule over plain: asks-and-corrects +0.23 [0.10, 0.34] (up on 12, down on 3), script aid +0.20 [0.08, 0.33] (11, 4), teacher thinks +0.32 [0.14, 0.49] (12, 3).
+Teacher thinks over asks-and-corrects: +0.09 [-0.00, 0.19]. All three hold on new rules.
+**But the thinking teacher partly teaches to the test.** The teacher's brief names the test pad's length (9), and in 9 of its 16 lessons it spelled out nine blocks in a row, the
+test's answer (plain 1, asks-and-corrects 1, script aid 3; a word search over the messages). In 4 of 16 it never named the last-slot rule as such. The same grid with
+the test hidden from the teacher is running: course-unannounced-l2.
+Qwen3-8B failed to load again at 06:04 for want of room on the card (8.4 GB free): campus-exam-8b-b still to be run.
+
+## 24 Dec, Qwen3-4B, the same four lessons with the test hidden from the teacher (course-unannounced-l2; probes/2026-12-24T05-05-38-497Z.json)
+Same 16 rules (44 to 59), 48 learners a cell; the teacher is told only that a test follows, not the pad's length and ground (`unannounced`).
+plain 0.60 [0.49, 0.71], exact 0.35 | asks-and-corrects 0.84 [0.74, 0.92], 0.67 | script aid 0.85 [0.75, 0.93], 0.65 | teacher thinks 0.83 [0.72, 0.92], 0.60.
+Rule by rule over plain: +0.24 [0.12, 0.37], +0.25 [0.12, 0.38], +0.23 [0.13, 0.33]. Teacher thinks over asks-and-corrects: -0.01 [-0.12, 0.08].
+Hidden minus told: plain -0.02 [-0.18, 0.15], asks-and-corrects -0.01 [-0.10, 0.08], script aid +0.03 [-0.02, 0.09], teacher thinks -0.12 [-0.25, 0.01].
+Lessons where the teacher spelled out nine blocks: 1 of 64, against 14 of 64 when told (thinking teacher 0 against 9). So the thinking teacher's lead went with dictating the test:
+without it the three helps are level, each about 0.24 above a plain lesson. From here on, hide the test from the teacher.
+
+## 24 Dec, the campus with exams on Qwen3-8B, complete (campus-exam-8b-a and -b; second half probes/2026-12-22T23-45-41-603Z.json)
+Code 29f109a for both halves. 6 rules (7 to 12), one day, one run a rule and set-up, 8 students a run, level 2, chance 0.25. Second half, before to after:
+split 0.22 to 0.82, 0.21 to 0.22, 0.40 to 0.71; whole 0.22 to 0.92, 0.21 to 0.19, 0.40 to 0.44.
+All six rules: split 0.27 to 0.59, gain +0.33 [0.12, 0.54]; whole 0.27 to 0.62, gain +0.35 [0.08, 0.66]; split minus whole -0.02 [-0.23, 0.19]. No visible difference, and six runs a side would only show a large one.
+**The split seen after the fact in the first half came back in the second**: in the 7 runs where the teacher named the rule in class all 8 students heard it, from the teacher, and end at
+0.81 [0.75, 0.89] (0.71 to 0.99); in the 5 where it never did, nobody named it all day, and they end at 0.32 [0.23, 0.40], about where they began (0.30). The brief is the same in all
+twelve. Not a randomised comparison: the teacher's own choice made the groups. Before comparing campuses again, make sure the rule is taught in every one, or count its teaching as an outcome.
