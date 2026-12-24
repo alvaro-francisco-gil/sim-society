@@ -299,6 +299,11 @@ window (`humanJoinSeconds`) time for everyone.
 What differs from a computer: the kit's resource pack does not reach Bedrock, so the schedule is the sidebar's
 `Now` line only; chat buttons (`!help`, `!shop`) cannot be clicked, so type the commands; the book's menus,
 the compass, the boss bar and titles come through Geyser. The Switch likely needs Nintendo Switch Online.
+Geyser sends the Switch a Bedrock pack of our own instead (`src/world/minecraft/bedrock-pack.ts`, written to
+Geyser's `packs` at each gateway start): the sidebar sits in the top-right corner, below the boss bar, and the
+chat stays in the top-left corner with only the last few messages (`SIM_BEDROCK_CHAT_LINES` in `.env`, 1 to 20,
+default 4). It is untested on a console until the next join (2026-12-24); if the screen looks unchanged, accept the
+download prompt on joining, then check Geyser's log for the pack.
 
 ## The rules, as they hold for you
 
