@@ -265,3 +265,10 @@ In all eight lessons with a reader, a reader told the teacher in front of everyo
 So a learner alone with the truth spoke and then gave way; with a second one who had read the same, most held; the one who had read nothing never sided with them. Four rules, one model, and nothing on
 offer to settle who was right (they asked for a real pad and there was none). It resembles what an ally does in Asch's conformity studies, which the model has read about.
 Next, on 6 new rules (74 to 79; course-wrong-teacher-haiku-2, written before the run): one-read and two-read again, and nobody-read followed by 90 s of own tries that say which slots were wrong: does evidence undo the teacher?
+
+## 24 Dec, Claude Haiku, the confident wrong teacher repeated on 6 new rules (course-wrong-teacher-haiku-2; probes/2026-12-24T19-21-15-266Z.json)
+Rules 74 to 79, one run a rule and cell. Stopped at its cap of 2,800 calls with 4 of the 6 own-tries runs undone; those are being run with the cap raised to 4,400.
+**The ally effect of the first four rules did not come back.** One read it: the reader laid the true rule in 4 of 6 (0 of 4 before). Two read it: 8 of 12 readers did (6 of 8 before).
+All ten rules: a reader alone 4 of 10, a reader with another 14 of 20; rule by rule +0.30 [-0.05, 0.65], and 0.00 on the six new ones. So whether an ally helps is open, and "a reader alone gives way" is wrong as a rule.
+What did hold on all ten: the reader alone said in front of everyone that its notes differed, and those who had read nothing went with the teacher (one reader: 19 of 20; two readers: 10 of 10). The one exception followed the reader (rule 78).
+Own tries after the wrong lesson, 2 rules only so far: 3 of 6 learners wholly the true rule, 1 still wholly the teacher's.
