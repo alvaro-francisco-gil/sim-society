@@ -7,7 +7,8 @@
 # Up only while a run with Bedrock people is open: the run starts it and stops it
 # (src/world/minecraft/gateway.ts), and meanwhile the research server admits only that run's
 # agents and people. Java's port listens on 127.0.0.1 only; only Geyser's UDP 19132 faces the
-# network, and the firewall opens it to the home network alone (docs/playing.md). Shares the host's
+# network, and the firewall opens it to the home network alone (docs/playing.md); from elsewhere a Switch
+# comes through the play world's playit.gg Bedrock tunnel (SIM_GATEWAY_ADVERTISE). Shares the host's
 # network for the same reason as the play world: NetherNet must offer this PC's real addresses.
 name: sim-society-gateway
 services:

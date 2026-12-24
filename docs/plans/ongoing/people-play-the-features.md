@@ -74,26 +74,16 @@ The Switch (Bedrock 1.26.71, NetherNet) fails with "Door", InitialConnection-115
   broadcaster, even after restarting Minecraft. Suspect: a same-LAN client tries NetherNet LAN discovery
   (UDP 7551), which Geyser does not serve yet (GeyserMC/Geyser#6853); the firewall would also drop it.
 - The firewall logged no blocked unicast packet from the Switch during any try.
-Found upstream the next day (2026-12-21): consoles on Bedrock 26.70 fail the same way against self-hosted Geyser,
-with our exact setup (Geyser built-in HTTP signaling, MCXboxBroadcast build 167): a PS5 gets "Door",
-InitialConnection-115 through MCXboxBroadcast and BedrockTogether alike, and its packet capture shows a parallel TLS
-ClientHello that plain-HTTP signaling refuses (GeyserMC/Geyser#6973). Settled 2026-12-23: a Geyser maintainer closed
-#6973 with "Mojang has updated the console versions of the game to block connections to HTTP (unsecure) signaling
-servers"; consoles need HTTPS signaling with a trusted certificate (geysermc.org/wiki/geyser/nethernet-https). No
-Geyser or MCXboxBroadcast build will undo that. Proven route for a Switch on 26.70 (Pugmatt/BedrockConnect#746,
-2026-12-15, two reports): add the public BedrockConnect bot (BCMain) as a friend, join its world, type the server's
-hostname and HTTPS port; the server is Geyser with HTTPS signaling and a public certificate for that hostname. For us
-that needs a hostname pointing at the house's public IP, TCP 19132 (signaling) and UDP 19132 forwarded on the
-Livebox 6 (Álvaro's logins), and a Let's Encrypt certificate. Servers already on HTTPS also broke with Door/83 and
-no UDP from the console (GeyserMC/Geyser#6988, closed as not Geyser's), so it is likely, not sure. But the public
-BCMain bots are gone: removed in May 2026, "not coming back until further notice" (Pugmatt/BedrockConnect#670); the
-#746 reports used their own bot (MCXboxBroadcast Standalone) or a community instance (README table, e.g. HasanBC1).
-Tried 2026-12-24: requests to BCMain/1/2/3 were never accepted. A playit.gg "Minecraft Bedrock" tunnel gives HTTPS
-signaling with a valid `*.tun.ply.gg` certificate on port 19132 in front of Geyser's plain HTTP, with no port
-forwarding (checked from the PC: `/v1/join` answers 200); `mc.alvaro.md` and its Let's Encrypt certificate are
-unused, and its `_acme-challenge.mc` TXT record at Netim can go. MCXboxBroadcast
-relays offers over Xbox signaling itself, so its friends route is not the one Mojang closed; why it fails is
-unknown. Same-LAN Switch joins (UDP 7551) work only with an unmerged Cloudburst patch (GeyserMC/Geyser#6853). A run stopped with a signal while
+**Solved 2026-12-24:** the Switch (away from home, Bedrock 26.71) joined a run through the world's own friend bot
+(Schoolyard6031, "Another Geyser server"); Geyser logged "Relayed bedrock client PowerVaro … to target server". What
+changed: Geyser advertises the UDP address of a playit.gg "Minecraft Bedrock" tunnel to local 19132
+(`SIM_GATEWAY_ADVERTISE`, written by `src/world/minecraft/gateway.ts`). Earlier joins looped on "connecting"
+because Geyser advertised the house's addresses, which the router does not forward. The detour on the way, kept
+only so nobody repeats it: consoles on 26.70 refuse plain-HTTP signaling servers (GeyserMC/Geyser#6973, closed
+2026-12-23), but MCXboxBroadcast relays offers over Xbox signaling, so the friend route needs no HTTPS; BedrockConnect's
+public BCMain bots are gone (Pugmatt/BedrockConnect#670); `mc.alvaro.md`, its Let's Encrypt certificate and its
+`_acme-challenge.mc` TXT record at Netim are unused and can go. Left: the gateway should start the playit tunnel
+itself (started by hand from the play world's compose on 2026-12-24). Same-LAN Switch joins (UDP 7551) work only with an unmerged Cloudburst patch (GeyserMC/Geyser#6853). A run stopped with a signal while
 waiting for a person left the gateway up and the allow-list on (closed by hand); the run must close them on
 SIGINT too.
 
