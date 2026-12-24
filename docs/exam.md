@@ -17,6 +17,8 @@ and hunger. It works in both settings, in Minecraft with people in the run too (
 | `seed`, `level`, `slots`, `kinds` | -, 2, 9, 4 | The rule, of the teach-skill@2 family (`src/sim/teach.ts`): a repeating sequence; from level 2 an end block; at level 3 reversed on sand. Dev seeds only (below 1000) |
 | `holders` | `["teacher"]` | Who is told the rule: roles, or agents by name. A student who holds it is tested too, and left out of the means |
 | `teach` | `["class"]` | The periods whose brief tells the holders the rule and to teach it. `[]`: nobody is ever told it, a control |
+| `teacherAid` | `"none"` | `"script"`: the holders are asked to begin with the rule, word for word. Without it a teacher with quests to teach too may never name the rule: 5 of 12 one-day runs on Qwen3-8B (docs/test-log.md, 24 Dec) |
+| `unannounced` | false | The holders are not told the exam pad's length and ground, so they cannot dictate it. Use it in new tests |
 | `role` | `"student"` | Who is tested |
 | `before`, `after`, `eachDay` | true, true, false | Before the first day (and the presentation day), after the last, and as each day ends, before its night |
 | `seconds` | 60 | One exam's length. The budget must hold every exam, plus 1 s a phase for actions that end late; the scenario is refused otherwise, with the budget it needs |

@@ -230,3 +230,10 @@ All six rules: split 0.27 to 0.59, gain +0.33 [0.12, 0.54]; whole 0.27 to 0.62, 
 **The split seen after the fact in the first half came back in the second**: in the 7 runs where the teacher named the rule in class all 8 students heard it, from the teacher, and end at
 0.81 [0.75, 0.89] (0.71 to 0.99); in the 5 where it never did, nobody named it all day, and they end at 0.32 [0.23, 0.40], about where they began (0.30). The brief is the same in all
 twelve. Not a randomised comparison: the teacher's own choice made the groups. Before comparing campuses again, make sure the rule is taught in every one, or count its teaching as an outcome.
+
+## 24 Dec, written before the first run: does a campus teacher asked to say the rule first change the day? (campus-rule-first-8b, campus-rule-first-4b)
+Why the rule went untaught (read in the logs of campus-exam-8b-b): up to six of the eight students asked for it in the first seconds of class, and the teacher went on with the stone pickaxe,
+which its Project line orders it to teach. New settings: `exam.teacherAid=script` (say the rule word for word first) and `exam.unannounced` (the pad hidden from the teacher; on in every cell).
+8 new rules (60 to 67), one day, one run a rule and set-up, level 2, chance 0.25. Qwen3-8B: split-plain, split-rule-first, whole-rule-first. Qwen3-4B: the first two.
+To be read, rule by rule: (1) rule-first minus plain, gain over the day, both split; (2) split minus whole, both rule-first; (3) in how many runs the rule is named in class.
+(2) can only show a loss of about 0.15 or more, and may be hidden by a ceiling near 0.9. Quests finished are read too: saying the rule takes time from them.

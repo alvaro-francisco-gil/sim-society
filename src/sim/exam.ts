@@ -25,6 +25,10 @@ export const Exam = z.object({
   holders: z.array(z.string()).min(1).default(["teacher"]),
   /** The timetable's periods whose brief tells the holders the rule; none: nobody is ever told it (a control). */
   teach: z.array(z.string()).default(["class"]),
+  /** script: the holders are asked to say the rule word for word first, before anything else the period is for. */
+  teacherAid: z.enum(["none", "script"]).default("none"),
+  /** The holders are not told the exam pad's length and ground, so they cannot dictate it. */
+  unannounced: z.boolean().default(false),
   /** The role tested. */
   role: z.string().default("student"),
   /** When: before the first day (and before a presentation day), after the last, and as each day ends, before its night. */
@@ -113,7 +117,7 @@ export class ExamRules {
     this.log({
       type: "world", exam: "setup", level: e.level, seed: e.seed, slots: e.slots, kinds: e.kinds, blocks: WOOL.slice(0, e.kinds), rule: this.skill.text,
       sequence: rule.sequence, ...(rule.end ? { end: rule.end } : {}), testGround: this.skill.testGround, pattern: this.skill.pattern,
-      holders: this.holders, teach: e.teach, students: this.takers,
+      holders: this.holders, teach: e.teach, teacherAid: e.teacherAid, unannounced: e.unannounced, students: this.takers,
     });
   }
 
@@ -164,7 +168,7 @@ export class ExamRules {
   brief(name: string, period: { name: string; seconds: number } | undefined): string | undefined {
     if (!period) return undefined;
     const now = this.e.teach.includes(period.name), holds = this.holders.includes(name), others = this.takers.filter((n) => n !== name);
-    if (now && holds && others.length) return this.local(briefs(asTeach(this.e, others, name, period.seconds), this.skill).teacher);
+    if (now && holds && others.length) return this.local(briefs(asTeach(this.e, others, name, period.seconds), this.skill, { script: this.e.teacherAid === "script", unannounced: this.e.unannounced }).teacher);
     if (!this.takers.includes(name)) return undefined;
     const rule = `the ${this.e.place}'s rule for laying wool on a pad`, who = listed(this.holders.filter((n) => n !== name));
     const when = this.e.eachDay ? "At the end of each day" : this.e.after ? "At the end of the last day" : undefined;

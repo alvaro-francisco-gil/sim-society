@@ -39,6 +39,21 @@ it("holds the last exam past a spent budget, whichever exam that is, and no othe
   expect(held({ after: false })).toEqual(["exam-day-3"]);
 });
 
+it("asks a holder to say the rule first, and hides the pad from it, only when told to", () => {
+  const brief = (e: object) => {
+    const rules = new ExamRules(Exam.parse({ seed: 3, ...e }), {} as ExamRoom, () => {});
+    rules.begin(["Tomas", "Ana"], (n) => (n === "Tomas" ? "teacher" : "student"));
+    return { teacher: rules.brief("Tomas", { name: "class", seconds: 90 })!, student: rules.brief("Ana", { name: "class", seconds: 90 })! };
+  };
+  const plain = brief({}), aided = brief({ teacherAid: "script", unannounced: true });
+  expect(plain.teacher).toContain("a pad of 9 slots");
+  expect(plain.teacher).not.toContain("word for word");
+  expect(aided.teacher).toContain("Begin by saying the rule word for word");
+  expect(aided.teacher).toContain("a pad whose length and ground you are not told");
+  expect(aided.teacher).not.toMatch(/9 slots|village/);
+  expect(aided.student).toBe(plain.student);
+});
+
 describe("what an exam needs", () => {
   const problems = (o: object) => { const r = Scenario.safeParse({ ...base, ...o }); return r.success ? [] : r.error.issues.map((i) => i.message); };
 
