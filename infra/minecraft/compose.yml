@@ -17,6 +17,8 @@ services:
       DIFFICULTY: peaceful
       MODE: survival
       SPAWN_PROTECTION: "0"
+      # A Switch player crosses Geyser with lag; the anti-fly check kicked one mid-teleport ("floating too long", 2026-12-24).
+      ALLOW_FLIGHT: "TRUE"
       VIEW_DISTANCE: "6"
       SIMULATION_DISTANCE: "6"
       MAX_PLAYERS: "64"
