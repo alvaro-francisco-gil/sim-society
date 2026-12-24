@@ -210,3 +210,11 @@ Rule by rule over plain: +0.24 [0.12, 0.37], +0.25 [0.12, 0.38], +0.23 [0.13, 0.
 Hidden minus told: plain -0.02 [-0.18, 0.15], asks-and-corrects -0.01 [-0.10, 0.08], script aid +0.03 [-0.02, 0.09], teacher thinks -0.12 [-0.25, 0.01].
 Lessons where the teacher spelled out nine blocks: 1 of 64, against 14 of 64 when told (thinking teacher 0 against 9). So the thinking teacher's lead went with dictating the test:
 without it the three helps are level, each about 0.24 above a plain lesson. From here on, hide the test from the teacher.
+
+## 24 Dec, the campus with exams on Qwen3-8B, complete (campus-exam-8b-a and -b; second half probes/2026-12-22T23-45-41-603Z.json)
+Code 29f109a for both halves. 6 rules (7 to 12), one day, one run a rule and set-up, 8 students a run, level 2, chance 0.25. Second half, before to after:
+split 0.22 to 0.82, 0.21 to 0.22, 0.40 to 0.71; whole 0.22 to 0.92, 0.21 to 0.19, 0.40 to 0.44.
+All six rules: split 0.27 to 0.59, gain +0.33 [0.12, 0.54]; whole 0.27 to 0.62, gain +0.35 [0.08, 0.66]; split minus whole -0.02 [-0.23, 0.19]. No visible difference, and six runs a side would only show a large one.
+**The split seen after the fact in the first half came back in the second**: in the 7 runs where the teacher named the rule in class all 8 students heard it, from the teacher, and end at
+0.81 [0.75, 0.89] (0.71 to 0.99); in the 5 where it never did, nobody named it all day, and they end at 0.32 [0.23, 0.40], about where they began (0.30). The brief is the same in all
+twelve. Not a randomised comparison: the teacher's own choice made the groups. Before comparing campuses again, make sure the rule is taught in every one, or count its teaching as an outcome.
