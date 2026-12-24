@@ -738,7 +738,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     for (const n of everyone) inst.roles.set(n, inst.roleOf(n)); // the default, written down
     log.event({ type: "institution", kind: "roles", roles: Object.fromEntries(everyone.map((n) => [n, inst.roleOf(n)])) });
     project?.form(peopleFirst);
-    exam?.begin(everyone, (n) => inst.roleOf(n));
+    exam?.begin(everyone, (n) => inst.roleOf(n), project?.teams.map((t) => t.members));
     for (const n of everyone) { const outfit = s.institution!.outfits[inst.roleOf(n)]; if (outfit) o.dress?.(n, outfit); }
     // Without a timetable the rules hold the whole run: each agent is told its role once.
     if (!s.institution!.timetable.length) for (const a of agents)

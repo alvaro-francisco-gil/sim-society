@@ -147,6 +147,9 @@ export function ruleParts(rule: Rule): string[] {
 /** The rule in plain words, as a teacher knows it and a manual writes it. */
 export const describeRule = (rule: Rule): string => ruleParts(rule).join(" ");
 
+/** Asks a teacher to open with the rule itself. One message a sentence: the whole rule at level 3 is longer than a message may be. */
+export const sayRuleFirst = (rule: Rule): string => `Begin by saying the rule word for word, one message for each sentence: ${ruleParts(rule).map((p) => `"${p}"`).join(" ")} Only then explain it further.`;
+
 /** The wrong teacher's rule: every kind shifted to the next, so every slot is wrong. */
 export function wrongRule(rule: Rule, kinds: number): Rule {
   return { ...rule, sequence: rule.sequence.map((b) => shift(b, kinds)), ...(rule.end ? { end: shift(rule.end, kinds) } : {}) };
@@ -184,8 +187,9 @@ export function skillFor(t: Teach): Skill {
   };
 }
 
-/** What each role is told, and may do, in each phase. Plain words, no theory vocabulary. */
-export function briefs(t: Teach, skill: Skill) {
+/** What each role is told, and may do, in each phase. Plain words, no theory vocabulary. For a teacher who talks: script asks
+ *  it to say the rule first, unannounced hides the test pad's length and ground from it. */
+export function briefs(t: Teach, skill: Skill, teacherIs: { script?: boolean; unannounced?: boolean } = {}) {
   const v2 = skill.version === 2;
   const what = v2 ? "the village's rule" : "the pattern";
   const kinds = WOOL.slice(0, t.kinds).join(", ");
@@ -215,13 +219,13 @@ export function briefs(t: Teach, skill: Skill) {
   const taughtSaid = v2 ? skill.taughtText : `${skill.taughtText}.`;
   const known = `You know the village's ${v2 ? "rule" : "pattern"}: ${taughtSaid}`;
   const tested = v2
-    ? `They will be tested alone afterwards, without you, each on a pad of ${t.slots} slots laid on ${groundName(skill.testGround)}, and keep only their notebooks.`
+    ? `They will be tested alone afterwards, without you, each on ${teacherIs.unannounced ? "a pad whose length and ground you are not told" : `a pad of ${t.slots} slots laid on ${groundName(skill.testGround)}`}, and keep only their notebooks.`
     : "They will be tested alone afterwards, without you, and keep only their notebooks.";
   const teacher = t.condition === "demonstration"
     ? v2
       ? `${known} Show it to ${t.students.join(", ")} by laying it on ${practice} in front of you with place_at: there it is ${describePattern(skill.taughtExample)}. You cannot speak now. ${tested} You have about ${t.teachSeconds} seconds.`
       : `${known} Show it to ${t.students.join(", ")} by laying it on the practice pad in front of you with place_at; you cannot speak now. They will be tested alone afterwards, without you. You have about ${t.teachSeconds} seconds.`
-    : `${known} Teach it to ${t.students.join(", ")} by talking with them. ${tested} You have about ${t.teachSeconds} seconds.`;
+    : `${known} Teach it to ${t.students.join(", ")} by talking with them. ${teacherIs.script && skill.rule ? `${sayRuleFirst(skill.rule)} ` : ""}${tested} You have about ${t.teachSeconds} seconds.`;
   const actions = {
     test: [t.placePattern ? "place_pattern" : "place_at", ...(t.notesInTests ? ["note"] : []), "wait"] as ActionName[],
     student: ["say", "whisper", "go_to_player", "note", "wait"] as ActionName[],

@@ -9,7 +9,7 @@ import { z } from "zod";
 import type { ActionName } from "../agent/actions.js";
 import { scoreTest } from "../judge/metrics.js";
 import { WOOL } from "../world/minecraft/pad.js";
-import { Ground, Rule, SEALED_FROM, Skill, Teach, applyRule, briefs, describePattern, describeRule, groundName, ruleFor, ruleParts, skillFor, wrongRule } from "./teach.js";
+import { Ground, Rule, SEALED_FROM, Skill, Teach, applyRule, briefs, describePattern, describeRule, groundName, ruleFor, ruleParts, sayRuleFirst, skillFor, wrongRule } from "./teach.js";
 
 const slots = z.number().int().min(2).max(16);
 const oneGround = z.enum(["stone", "sand"]), grounds = z.enum(["stone", "sand", "both"]);
@@ -243,8 +243,6 @@ export function courseBriefs(c: SeededCourse) {
   const ahead = (i: number) => say(later(i).length > 0 && "Afterwards you will be tested alone, without help, on a pad that may differ from any you see here.", stakes(false), keeps);
   const aid = c.teacherAid === "examples"
     ? `Two pads laid right, to use as examples: ${examplePads(c).map((p) => `a pad of ${p.slots} slots on ${groundName(p.ground)}: ${describePattern(applyRule(believed, p.slots, p.ground))}`).join("; and ")}.` : "";
-  // One message a sentence: the whole rule at level 3 is longer than a message may be.
-  const script = `Begin by saying the rule word for word, one message for each sentence: ${ruleParts(believed).map((p) => `"${p}"`).join(" ")} Only then explain it further.`;
   const knows = say(`You know ${RULE}: ${describeRule(believed)}`, aid);
   const testedOn = (i: number) => {
     const pads = [...new Set(later(i).map((s) => { const p = testPad(c, s); return s.unannounced ? "a pad whose length and ground you are not told" : `a pad of ${p.slots} slots laid on ${groundName(p.ground)}`; }))];
@@ -268,7 +266,7 @@ export function courseBriefs(c: SeededCourse) {
       const practice = pads.length > 1 ? `practice pads (${pads.map(padWords).join(", then ")})` : `the practice pad (${padWords(pads[0])})`;
       if (n === c.teacher) {
         const how = talks && shows(s) ? `by talking with them and by laying it on ${practice} in front of you with place_at` : talks ? "by talking with them" : `by laying it on ${practice} in front of you with place_at; you cannot speak now`;
-        return say(knows, `Teach it to ${list(group)} ${how}.`, shows(s) && pads.map((p) => `On the pad of ${padWords(p)} it is ${describePattern(applyRule(believed, p.slots, p.ground))}.`).join(" "), talks && c.teacherAid === "script" && script, testedOn(i), time);
+        return say(knows, `Teach it to ${list(group)} ${how}.`, shows(s) && pads.map((p) => `On the pad of ${padWords(p)} it is ${describePattern(applyRule(believed, p.slots, p.ground))}.`).join(" "), talks && c.teacherAid === "script" && sayRuleFirst(believed), testedOn(i), time);
       }
       const what = s.mode === "manual" ? `LESSON. A written manual describes ${RULE}: ${text} You will not have the manual afterwards.`
         : s.mode === "none" ? `PAUSE. Nobody is here to teach you ${RULE}.`
