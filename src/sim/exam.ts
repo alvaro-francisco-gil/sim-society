@@ -9,6 +9,7 @@
  */
 import { z } from "zod";
 import { WOOL } from "../world/minecraft/pad.js";
+import { PARTS, type Part, dealParts, groupsOf, splitParts } from "./course.js";
 import type { Days } from "./days.js";
 import type { Institution, LogFn } from "./institution.js";
 import { TOUR_STOP_SECONDS, listed, tourStops } from "./presentation.js";
@@ -21,8 +22,11 @@ export const Exam = z.object({
   level: z.number().int().min(1).max(3).default(2),
   slots: z.number().int().min(3).max(16).default(9),
   kinds: z.number().int().min(2).max(WOOL.length).default(4),
-  /** Who is told the rule: roles, or agents by name. */
-  holders: z.array(z.string()).min(1).default(["teacher"]),
+  /** Who is told the rule: roles, or agents by name; [] for nobody. */
+  holders: z.array(z.string()).default(["teacher"]),
+  /** What the students are given to read in the periods in `teach`, in their brief. whole: the rule; parts: its parts, dealt
+   *  among a team's members (without a project, among groups of three), so that only a team together holds it. */
+  written: z.enum(["none", "whole", "parts"]).default("none"),
   /** The timetable's periods whose brief tells the holders the rule; none: nobody is ever told it (a control). */
   teach: z.array(z.string()).default(["class"]),
   /** script: the holders are asked to say the rule word for word first, before anything else the period is for. */
@@ -72,6 +76,8 @@ export function examProblems(e: Exam, s: { agents: string[]; institution?: Insti
     for (const h of e.holders) if (!s.agents.includes(h) && !roles.has(h)) out.push(`${h}, who holds the rule, is neither an agent nor a role`);
     if (!roles.has(e.role)) out.push(`the exam tests role ${e.role}, which nobody has`);
   }
+  if (e.written !== "none" && !e.teach.length) out.push("the students read the rule in the periods in teach, and there are none");
+  if (e.written === "parts" && e.level < 2) out.push("a rule of level 1 has one part: it can not be dealt out");
   const days = s.days?.count ?? 1, stops = s.days?.presentation ? tourStops(tt).length : 0, exams = examCount(e, days);
   const base = days * tt.reduce((n, p) => n + p.seconds, 0) + stops * TOUR_STOP_SECONDS;
   const late = (days * tt.length + stops + exams) * LATE_SECONDS;
@@ -104,20 +110,28 @@ export class ExamRules {
   readonly skill: Skill;
   private holders: string[] = [];
   private takers: string[] = [];
+  /** What each student is given to read: which parts of the rule, and with whom the rest was dealt. */
+  private given = new Map<string, { parts: Part[]; text: string; mates: string[] }>();
   /** Tested, but not here as the exam on now began. */
   private leftOut: readonly string[] = [];
 
   constructor(readonly e: Exam, private room: ExamRoom, private log: LogFn) { this.skill = examSkill(e); }
 
   /** Every role is set: who holds the rule and who is tested, logged with what the pads are graded against. */
-  begin(names: readonly string[], roleOf: (name: string) => string): void {
+  begin(names: readonly string[], roleOf: (name: string) => string, teams: readonly (readonly string[])[] = []): void {
     const e = this.e, rule = this.skill.rule!;
     this.holders = names.filter((n) => e.holders.includes(n) || e.holders.includes(roleOf(n)));
     this.takers = names.filter((n) => roleOf(n) === e.role);
+    if (e.written !== "none") {
+      const parts = e.written === "parts" ? splitParts(rule) : [this.skill.text];
+      for (const g of teams.length ? teams.map((t) => t.filter((n) => this.takers.includes(n))) : groupsOf(this.takers, 3)) for (const [n, mine] of dealParts(g, Math.max(1, g.length), parts.length))
+        this.given.set(n, { parts: e.written === "parts" ? mine.map((p) => PARTS[p]) : PARTS.slice(0, splitParts(rule).length), text: mine.map((p) => parts[p]).join(" "), mates: g.filter((x) => x !== n) });
+    }
     this.log({
       type: "world", exam: "setup", level: e.level, seed: e.seed, slots: e.slots, kinds: e.kinds, blocks: WOOL.slice(0, e.kinds), rule: this.skill.text,
       sequence: rule.sequence, ...(rule.end ? { end: rule.end } : {}), testGround: this.skill.testGround, pattern: this.skill.pattern,
       holders: this.holders, teach: e.teach, teacherAid: e.teacherAid, unannounced: e.unannounced, students: this.takers,
+      ...(this.given.size ? { written: e.written, given: Object.fromEntries([...this.given].map(([n, g]) => [n, g.parts])) } : {}),
     });
   }
 
@@ -164,6 +178,15 @@ export class ExamRules {
 
   private local = (text: string) => text.replaceAll("village", this.e.place);
 
+  /** The rule or the part of it a student is given to read now, and later whose the parts were, never what they say. */
+  private reading(name: string, now: boolean): string {
+    const g = this.given.get(name), rule = `the ${this.e.place}'s rule for laying wool on a pad`;
+    if (!g) return "";
+    const whole = g.parts.length === splitParts(this.skill.rule!).length, mates = listed(g.mates);
+    if (now) return `Here is ${whole ? "" : "a part of "}${rule}, in writing: ${g.text} ${whole ? "" : `The rest was given to your team: ${mates}. `}You will not have this text afterwards. `;
+    return whole ? "" : `You and ${mates} were each given a part of ${rule} in ${listed(this.e.teach)}. `;
+  }
+
   /** What one is told of the rule and the exam as a period starts. Only a holder, in a period it is taught in, is told the rule. */
   brief(name: string, period: { name: string; seconds: number } | undefined): string | undefined {
     if (!period) return undefined;
@@ -172,9 +195,10 @@ export class ExamRules {
     if (!this.takers.includes(name)) return undefined;
     const rule = `the ${this.e.place}'s rule for laying wool on a pad`, who = listed(this.holders.filter((n) => n !== name));
     const when = this.e.eachDay ? "At the end of each day" : this.e.after ? "At the end of the last day" : undefined;
+    const read = this.reading(name, now);
     const know = !who || !this.e.teach.length || holds ? "" : now
       ? `${who} know${this.holders.length > 1 ? "" : "s"} ${rule} and can teach it to you now. `
       : `${who} teach${this.holders.length > 1 ? "" : "es"} ${rule} in ${listed(this.e.teach)}. `;
-    return `${know}${when ? `${when} you are tested alone on ${rule}, without help: only your notebook stays with you.` : ""}`.trim() || undefined;
+    return `${read}${know}${when ? `${when} you are tested alone on ${rule}, without help: only your notebook stays with you.` : ""}`.trim() || undefined;
   }
 }

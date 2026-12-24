@@ -237,3 +237,10 @@ which its Project line orders it to teach. New settings: `exam.teacherAid=script
 8 new rules (60 to 67), one day, one run a rule and set-up, level 2, chance 0.25. Qwen3-8B: split-plain, split-rule-first, whole-rule-first. Qwen3-4B: the first two.
 To be read, rule by rule: (1) rule-first minus plain, gain over the day, both split; (2) split minus whole, both rule-first; (3) in how many runs the rule is named in class.
 (2) can only show a loss of about 0.15 or more, and may be hidden by a ceiling near 0.9. Quests finished are read too: saying the rule takes time from them.
+
+## 24 Dec, written before the first run: a rule split among teammates, in a whole campus day (campus-dealt-rule-8b, campus-dealt-rule-4b)
+In a short talk with nothing else to do, a rule split between learners reached those not given a part (0.08 to 0.81, course-split, 23 Dec). Does it on a campus, where nobody arranges the talk?
+New setting `exam.written`: in class each student reads the whole rule (whole-written), or one part of it with the rest dealt to its team (parts-written); nobody-told is the floor. The teacher
+is told nothing in all three (`exam.holders=[]`). Rules 60 to 67, one day, one run a rule and set-up, level 2, chance 0.25.
+To be read, rule by rule: (1) the part not given, parts-written minus nobody-told's score on the same part; (2) the whole pad, parts-written minus whole-written; (3) whole-written minus nobody-told.
+The search for who told whom counts messages naming two colours, so it misses the last-slot part said alone.

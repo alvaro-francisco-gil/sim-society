@@ -4,8 +4,11 @@
  * naming two or more of its colours (carriesRule), so a wrong retelling counts too. Not the judge.
  */
 import { type TestScore, scoreTest, shiftedChance } from "../judge/metrics.js";
+import { PARTS, type Part } from "../sim/course.js";
 import { colour } from "../sim/diffusion.js";
 import type { RunEvent } from "../sim/log.js";
+import type { Ground, Rule } from "../sim/teach.js";
+import { padParts } from "./course.js";
 import { carriesRule } from "./diffusion.js";
 import { messagesOf } from "./rhythm.js";
 
@@ -18,11 +21,13 @@ export interface ExamAnalysis {
   /** The exams held, in order: "before", "day-1", "after". */
   exams: string[];
   /** Per student: its score in each exam, the last exam's less the "before" one's, and whom it first heard the rule from. */
-  students: Record<string, { team?: string; holder?: true; /** A person in the run: shown, and left out of the means. */ human?: true; exams: Record<string, TestScore>; gain?: number; heardFrom?: { from: string; at: number; phase: string } }>;
+  students: Record<string, { team?: string; holder?: true; /** A person in the run: shown, and left out of the means. */ human?: true; exams: Record<string, TestScore>; gain?: number; heardFrom?: { from: string; at: number; phase: string }; /** The parts of the rule it was given to read, and in the last exam its mean over those and over the others. */ given?: Part[]; own?: number; notGiven?: number }>;
   /** Per exam, the agents tested who do not hold the rule; withinTeams: the mean over teams of two or more of their own spread. */
   means: Record<string, ExamGroup & { withinTeams?: number; teams?: Record<string, ExamGroup> }>;
   /** The mean gain of the students with both a "before" exam and a later one. */
   gain?: number;
+  /** Where the rule was given in parts: the students' mean in the last exam over the parts each read, and over those it did not. */
+  parts?: { own: number; notGiven?: number };
   /** Each message carrying the rule: from whom, who heard it, when. */
   told: { from: string; to: string[]; at: number; phase: string; via: "say" | "whisper" }[];
 }
@@ -64,6 +69,19 @@ export function analyzeExam(events: RunEvent[]): ExamAnalysis | undefined {
     if (exams.length > 1 && s.exams.before && last) s.gain = round3(last.score - s.exams.before.score);
   }
 
+  const given = setup.given as Record<string, Part[]> | undefined, rule: Rule = {
+    level: Number(setup.level), sequence: setup.sequence as string[], ...(setup.end ? { end: String(setup.end) } : {}), reverseOnSand: Number(setup.level) >= 3,
+  };
+  for (const [n, parts] of Object.entries(given ?? {})) {
+    const s = students[n], pad = events.findLast((e) => e.type === "world" && e.exam === "pad" && e.agent === n && e.which === exams.at(-1))?.pad as string[] | undefined;
+    s.given = parts;
+    if (!pad) continue;
+    const got = padParts(rule, setup.testGround as Ground, pad), over = (ps: readonly Part[]) => ps.flatMap((p) => (got[p] === undefined ? [] : Number(got[p])));
+    const own = over(parts), rest = over(PARTS.filter((p) => !parts.includes(p)));
+    if (own.length) s.own = round3(mean(own));
+    if (rest.length) s.notGiven = round3(mean(rest));
+  }
+
   const learners = Object.values(students).filter((s) => !s.holder && !s.human);
   const means: ExamAnalysis["means"] = {};
   for (const x of exams) {
@@ -74,11 +92,12 @@ export function analyzeExam(events: RunEvent[]): ExamAnalysis | undefined {
     const shared = Object.values(byTeam).filter((g) => g.n > 1);
     means[x] = { ...group(took.map((s) => s.exams[x])), ...(shared.length ? { withinTeams: round3(mean(shared.map((g) => g.spread))) } : {}), ...(names.length ? { teams: byTeam } : {}) };
   }
+  const own = learners.flatMap((s) => s.own ?? []), rest = learners.flatMap((s) => s.notGiven ?? []);
   const gains = learners.flatMap((s) => s.gain ?? []);
   return {
     rule: String(setup.rule), level: Number(setup.level), seed: Number(setup.seed), slots: pattern.length, kinds,
     chance: round3(1 / kinds), shiftedChance: shiftedChance(pattern, setup.blocks as string[]),
-    holders, exams, students, means, ...(gains.length ? { gain: round3(mean(gains)) } : {}), told,
+    holders, exams, students, means, ...(gains.length ? { gain: round3(mean(gains)) } : {}), ...(own.length ? { parts: { own: round3(mean(own)), ...(rest.length ? { notGiven: round3(mean(rest)) } : {}) } } : {}), told,
   };
 }
 
@@ -95,6 +114,7 @@ export function examLines(events: RunEvent[]): string[] {
     row("", `a guess scores ${f(x.chance)} (shifted ${f(x.shiftedChance)}); told the rule: ${x.holders.join(", ") || "nobody"}`),
     ...Object.entries(x.means).map(([w, m]) => row(w, `score ${f(m.score)}, exact ${f(m.exact)}, shifted ${f(m.shifted)}, spread ${f(m.spread)}${m.withinTeams !== undefined ? ` (within teams ${f(m.withinTeams)})` : ""}, ${m.n} students`)),
     ...(x.gain !== undefined ? [row("gain", f(x.gain))] : []),
+    ...(x.parts ? [row("parts", `the parts each read ${f(x.parts.own)}${x.parts.notGiven !== undefined ? `, those it did not ${f(x.parts.notGiven)}` : ""}`)] : []),
     ...Object.entries(x.students).map(([n, s]) => row(n, `${s.human ? "a person, " : ""}${s.team ? `${s.team}, ` : ""}${x.exams.flatMap((w) => (s.exams[w] ? [`${w} ${f(s.exams[w].score)}${s.exams[w].exact ? " exact" : ""}`] : [])).join(", ")}${s.holder ? "; holds the rule" : s.heardFrom ? `; first heard of it from ${s.heardFrom.from} (${s.heardFrom.phase})` : "; heard nothing of it"}`)),
     row("told", [...edges].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(", ") || "nobody told anyone two of the rule's colours"),
   ];

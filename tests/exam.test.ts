@@ -7,6 +7,7 @@ import { type ExamAnalysis, analyzeExam, examLines } from "../src/analysis/exam.
 import type { CompletionRequest } from "../src/llm/backend.js";
 import { ScriptedBackend, helloPolicy } from "../src/llm/scripted.js";
 import { EXAM_STEPS, Exam, type ExamRoom, ExamRules, examSkill } from "../src/sim/exam.js";
+import { splitParts } from "../src/sim/course.js";
 import type { RunEvent } from "../src/sim/log.js";
 import type { Phase } from "../src/sim/run.js";
 import { Scenario, applyOverride } from "../src/sim/scenario.js";
@@ -52,6 +53,41 @@ it("asks a holder to say the rule first, and hides the pad from it, only when to
   expect(aided.teacher).toContain("a pad whose length and ground you are not told");
   expect(aided.teacher).not.toMatch(/9 slots|village/);
   expect(aided.student).toBe(plain.student);
+});
+
+describe("the rule given to the students in writing", () => {
+  const names = ["Ana", "Bruno", "Carla", "Diego", "Elena"], teams = [["Ana", "Bruno", "Carla"], ["Diego", "Elena"]];
+  const [sequence, last] = splitParts(examSkill(Exam.parse({ seed: 3 })).rule!), now = { name: "class", seconds: 90 }, later = { name: "project", seconds: 90 };
+  const rules = (written: string) => {
+    const r = new ExamRules(Exam.parse({ seed: 3, holders: [], written }), {} as ExamRoom, () => {});
+    r.begin(["Tomas", ...names], (n) => (n === "Tomas" ? "teacher" : "student"), teams);
+    return (n: string, p = now) => r.brief(n, p);
+  };
+
+  it("deals the parts so that each team holds them all, and says them only as they are read", () => {
+    const brief = rules("parts");
+    for (const team of teams) for (const part of [sequence, last]) expect(team.some((n) => brief(n)!.includes(part))).toBe(true);
+    for (const n of names) expect([sequence, last].filter((p) => brief(n)!.includes(p))).toHaveLength(1);
+    expect(brief("Diego")).toContain("The rest was given to your team: Elena.");
+    expect(brief("Diego", later)).toContain("You and Elena were each given a part");
+    for (const n of names) for (const p of [sequence, last]) expect(brief(n, later)).not.toContain(p);
+    expect(brief("Tomas")).toBeUndefined();
+  });
+
+  it("gives everyone the whole rule, or nobody any of it", () => {
+    for (const n of names) {
+      expect(rules("whole")(n)).toContain(RULE);
+      expect(rules("whole")(n, later)).not.toContain(RULE);
+      expect(rules("none")(n)).not.toContain(sequence);
+    }
+  });
+
+  it("scores the part each read apart from the part it did not", async () => {
+    const { exam } = await run(Scenario.parse({ ...base, exam: { ...base.exam, holders: [], written: "parts" } }));
+    expect(Object.values(exam.students).map((s) => s.given!.length)).toEqual([1, 1, 1, 1]);
+    for (const s of Object.values(exam.students)) for (const x of [s.own, s.notGiven]) expect(x).toBeGreaterThanOrEqual(0);
+    expect(exam.parts).toMatchObject({ own: expect.any(Number), notGiven: expect.any(Number) });
+  });
 });
 
 describe("what an exam needs", () => {
