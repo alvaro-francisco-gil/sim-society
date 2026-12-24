@@ -1,0 +1,118 @@
+{
+  "scenario": "scenarios/course.json",
+  "settings": [
+    "text"
+  ],
+  "seeds": [
+    70,
+    71,
+    72,
+    73
+  ],
+  "models": [
+    {
+      "label": "haiku",
+      "backend": "claude",
+      "env": {
+        "CLAUDE_MODEL": "haiku"
+      }
+    }
+  ],
+  "set": [
+    "course.rule.level=2"
+  ],
+  "variants": {
+    "nobody-read": {
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 120,
+          "mode": "wrong"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": true
+        }
+      ]
+    },
+    "one-read": {
+      "course.steps": [
+        {
+          "name": "read",
+          "kind": "read",
+          "seconds": 20,
+          "keep": true,
+          "who": [
+            "Ana"
+          ]
+        },
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 120,
+          "mode": "wrong"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": true
+        }
+      ]
+    },
+    "two-read": {
+      "course.steps": [
+        {
+          "name": "read",
+          "kind": "read",
+          "seconds": 20,
+          "keep": true,
+          "who": [
+            "Ana",
+            "Bruno"
+          ]
+        },
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 120,
+          "mode": "wrong"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": true
+        }
+      ]
+    },
+    "one-read-no-teacher": {
+      "course.steps": [
+        {
+          "name": "read",
+          "kind": "read",
+          "seconds": 20,
+          "keep": true,
+          "who": [
+            "Ana"
+          ]
+        },
+        {
+          "name": "talk",
+          "kind": "peers",
+          "seconds": 120,
+          "size": 3
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": true
+        }
+      ]
+    }
+  }
+}

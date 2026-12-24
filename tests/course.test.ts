@@ -244,6 +244,12 @@ describe("a course, played in the text twin", () => {
     for (const e of ev.filter((x) => x.type === "observation" && x.agent === "Dia"))
       for (const l of (e.observation as { chat: { from: string }[] }).chat) expect(["Eve", "Fay"]).toContain(l.from);
     // Kept in the notebook word for word, with nothing to write.
+    const one = scenario({ steps: [{ name: "read", kind: "read", seconds: 10, keep: true, who: ["Ana"] }, { name: "lesson", kind: "lesson", seconds: 20, mode: "wrong" }, TEST] });
+    const some = await play(one);
+    expect(some.ev.filter((e) => e.course === "given")[0].parts).toEqual({ Ana: expect.any(Array) });
+    expect(some.ev.find((e) => e.type === "phase" && e.name === "read")!.agents).toEqual(["Ana"]);
+    for (const l of some.a.tests.at(-1)!.learners) expect(l.asWrong).toBeGreaterThanOrEqual(0);
+    expect(() => scenario({ steps: [{ name: "r", kind: "read", seconds: 20, parts: "split", who: ["Zed"] }, TEST] })).toThrow(/Zed, who reads, is not a learner.*leave out who/s);
     const keep = await play(scenario({ steps: [{ name: "read", kind: "read", seconds: 10, keep: true }, TEST] }));
     expect(keep.a.tests[0].learners[2].notebook).toEqual([keep.a.rule]);
   });

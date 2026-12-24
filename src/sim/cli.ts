@@ -50,7 +50,7 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
                     [--adapter name] [--agent-adapter Name=name]... [--stand-in Name]
 
   --backend openai    the self-hosted model server at LLM_BASE_URL (default)
-  --backend claude    Claude through the logged-in Claude Code subscription (tests only, never a result);
+  --backend claude    Claude through the logged-in Claude Code subscription (it ignores seed and temperature);
                       CLAUDE_MODEL (haiku), and a cap it does not run without: CLAUDE_CALLS=<n>, over every run
                       naming the same CLAUDE_CALLS_FILE; a run that meets the cap ends in an error
   --backend scripted  a fixed policy, no model: a control, and a check of the world alone

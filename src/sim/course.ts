@@ -34,8 +34,9 @@ export const CourseStep = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("practice"), ...step, feedback: z.enum(["none", "again", "other", "count", "slots", "answer"]).default("slots"), teacher: z.boolean().default(false), slots: z.array(slots).min(1).optional(), ground: grounds.optional(), sameAsTest }),
   /** Learners talk without the teacher, in groups out of each other's earshot. opening "parts": first each is asked, in turn, to say what it has. */
   z.strictObject({ kind: z.literal("peers"), ...step, size: z.number().int().min(2).default(3), opening: z.enum(["free", "parts"]).default("free") }),
-  /** The rule in writing: all of it, or its parts dealt out within each group of `size`. keep: it is put in the notebook too, word for word. */
-  z.strictObject({ kind: z.literal("read"), ...step, parts: z.enum(["all", "split"]).default("all"), size: z.number().int().min(2).default(3), keep: z.boolean().default(false) }),
+  /** The rule in writing: all of it, or its parts dealt out within each group of `size`. keep: it is put in the notebook too, word for word.
+   *  who: only these learners read; the others wait and are told nothing of it. */
+  z.strictObject({ kind: z.literal("read"), ...step, parts: z.enum(["all", "split"]).default("all"), size: z.number().int().min(2).default(3), keep: z.boolean().default(false), who: z.array(z.string()).min(1).optional() }),
   /** Time passes and recent memory is cleared, whatever keepMemory says. */
   z.strictObject({ kind: z.literal("rest"), ...step }),
 ]);
@@ -169,6 +170,10 @@ export function courseProblems(c: Course, agents: { name: string; notes?: string
     if (!c.teacher && needs) out.push(`step ${s.name} needs a teacher`);
     if (s.kind === "test" && s.seconds < 10) out.push(`step ${s.name}: a test takes at least 10 s`);
     if (s.kind === "read" && s.keep && c.notebook !== "free") out.push(`step ${s.name}: keep writes in the notebook, so it needs notebook "free"`);
+    if (s.kind === "read" && s.who) {
+      for (const n of s.who) if (!c.learners.includes(n)) out.push(`step ${s.name}: ${n}, who reads, is not a learner`);
+      if (s.parts === "split") out.push(`step ${s.name}: parts are dealt to every learner: leave out who`);
+    }
     if (s.kind === "practice" && s.feedback === "other" && c.learners.length < 2) out.push(`step ${s.name}: a comment on another learner's pad needs another learner`);
     if (s.kind === "lesson") {
       if (s.recap && s.mode === "wrong") out.push(`step ${s.name}: a recap says the true rule, which a wrong lesson contradicts`);
@@ -293,6 +298,7 @@ export function courseBriefs(c: SeededCourse) {
     read(i: number, n: string): string {
       const s = c.steps[i] as StepOf<"read">, g = this.given(i, n);
       return say(`READING. Here is ${g.text === text ? "" : "a part of "}${RULE}, in writing: ${g.text}`, g.text !== text && "Others were given the other parts.",
+        !!s.who && s.who.length < c.learners.length && (s.who.length > 1 ? `Only ${list(s.who)} are given it.` : "Only you are given it."),
         s.keep ? "It is written in your notebook too." : "You will not have this text afterwards.", ahead(i), about(s.seconds));
     },
     opening: `Before you talk freely, each of you speaks once. In one message, tell the others what you have been given or know of ${RULE}.`,

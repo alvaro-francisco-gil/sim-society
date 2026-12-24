@@ -1,0 +1,129 @@
+{
+  "scenario": "scenarios/chain.json",
+  "settings": [
+    "text"
+  ],
+  "seeds": [
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84,
+    85
+  ],
+  "seedPaths": [
+    "chain.seed"
+  ],
+  "models": [
+    {
+      "label": "qwen3-8b",
+      "backend": "openai",
+      "env": {
+        "LLM_BASE_URL": "http://127.0.0.1:8000/v1",
+        "LLM_MODEL": "Qwen/Qwen3-8B-AWQ"
+      }
+    }
+  ],
+  "set": [
+    "chain.level=2",
+    "chain.links=[\"Ana\", \"Bruno\", \"Carla\", \"Dario\", \"Elena\", \"Felix\"]",
+    "budget.seconds=1000",
+    "budget.stepsPerAgent=600"
+  ],
+  "variants": {
+    "plain": {
+      "agents": [
+        {
+          "name": "Ana",
+          "description": "You are curious."
+        },
+        {
+          "name": "Bruno",
+          "description": "You are quiet."
+        },
+        {
+          "name": "Carla",
+          "description": "You like to ask questions."
+        },
+        {
+          "name": "Dario",
+          "description": "You are practical."
+        },
+        {
+          "name": "Elena",
+          "description": "You are curious."
+        },
+        {
+          "name": "Felix",
+          "description": "You are quiet."
+        }
+      ]
+    },
+    "says-it-first": {
+      "agents": [
+        {
+          "name": "Ana",
+          "description": "You are curious. When you teach something, you begin by saying all of it in one message, word for word as you know it."
+        },
+        {
+          "name": "Bruno",
+          "description": "You are quiet. When you teach something, you begin by saying all of it in one message, word for word as you know it."
+        },
+        {
+          "name": "Carla",
+          "description": "You like to ask questions. When you teach something, you begin by saying all of it in one message, word for word as you know it."
+        },
+        {
+          "name": "Dario",
+          "description": "You are practical. When you teach something, you begin by saying all of it in one message, word for word as you know it."
+        },
+        {
+          "name": "Elena",
+          "description": "You are curious. When you teach something, you begin by saying all of it in one message, word for word as you know it."
+        },
+        {
+          "name": "Felix",
+          "description": "You are quiet. When you teach something, you begin by saying all of it in one message, word for word as you know it."
+        }
+      ]
+    },
+    "asks-and-corrects": {
+      "agents": [
+        {
+          "name": "Ana",
+          "description": "You are curious. After you say a rule, you ask the learner to say it back in full, and you correct what they got wrong."
+        },
+        {
+          "name": "Bruno",
+          "description": "You are quiet. After you say a rule, you ask the learner to say it back in full, and you correct what they got wrong."
+        },
+        {
+          "name": "Carla",
+          "description": "You like to ask questions. After you say a rule, you ask the learner to say it back in full, and you correct what they got wrong."
+        },
+        {
+          "name": "Dario",
+          "description": "You are practical. After you say a rule, you ask the learner to say it back in full, and you correct what they got wrong."
+        },
+        {
+          "name": "Elena",
+          "description": "You are curious. After you say a rule, you ask the learner to say it back in full, and you correct what they got wrong."
+        },
+        {
+          "name": "Felix",
+          "description": "You are quiet. After you say a rule, you ask the learner to say it back in full, and you correct what they got wrong."
+        }
+      ]
+    }
+  }
+}

@@ -39,8 +39,8 @@ Against the lab server, once there is access:
 
 ## With Claude
 
-Claude may be the student, the teacher or both in capped tests (AGENTS.md, "Hard stops"); it ignores seed and
-temperature, and nothing it does is a result. It does not run without a cap: `CLAUDE_CALLS`, counted over every run that
+Claude may be the student, the teacher or both, capped (AGENTS.md, "Hard stops"); it ignores seed and
+temperature. It does not run without a cap: `CLAUDE_CALLS`, counted over every run that
 names the same `CLAUDE_CALLS_FILE` (one line a call), and a run that meets the cap ends in an error, so no score is read
 from agents that went silent.
 

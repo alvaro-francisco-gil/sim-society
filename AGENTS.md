@@ -24,7 +24,7 @@ Each decision opens with a `**Summary:**` / `**Binds:**` / `**Recheck:**` block;
 
 | Path | What |
 |---|---|
-| `src/llm/` | Model backends behind one interface: `openai-compatible` (vLLM, self-hosted), `claude-cli` (the Claude subscription, plumbing tests only), `scripted` (tests and controls) |
+| `src/llm/` | Model backends behind one interface: `openai-compatible` (vLLM, self-hosted), `claude-cli` (the Claude subscription, capped), `scripted` (tests and controls) |
 | `src/agent/` | The mind: observation → prompt → one JSON action, validated (`actions.ts`), with a retry and bounded memory; what it keeps beyond that: `docs/memory.md` |
 | `src/world/minecraft/` | The body (Mineflayer: perceive, act) and the server control (Docker, RCON) |
 | `src/world/text/` | The text twin: the same scenarios with no body, on a virtual clock (`pnpm sim run <scenario> --setting text`; `docs/text-twin.md`) |
@@ -76,11 +76,10 @@ models vLLM serves and the RAM free.
   Earlier: 2026-12-02, "we don't run any big experiment until I say so".
 - **Experiments never change `src/judge/`.** Changing it is its own reviewed PR that bumps
   `JUDGE_VERSION`, and numbers from different versions are never compared as equals.
-- **The Claude backend is for tests, never for results.** It bills Álvaro's subscription, ignores
-  seed and temperature, and is not an open model. Agents may run it as students and teachers in
-  tests (Álvaro, 2026-12-22: "connect claude tokens as the students as teachers"), beside the open
-  models and second to building the simulation's tools ("i prefer to focus on making progress on the
-  tools"). Each such run is capped (days, agents, calls) and says so in the test log; no record, no finding.
+- **Claude may be a teacher or a student in experiments** (Álvaro, 2026-12-24: "feel free to use claude for some
+  experiments if you want, that is not a restriction anymore"). It bills his subscription, ignores seed and
+  temperature, and is not an open model, so every such run is capped in calls, every number from it names the model,
+  and a claim that rests on Claude alone says so. Recorded experiments still wait, as above.
 - **The research server stays on localhost.** Agents join in offline mode, so anyone who
   reaches the port can join as anyone. People from elsewhere reach it only through the gateway
   (`infra/minecraft/gateway.compose.yml`), which checks every account and is up only during a run
@@ -108,7 +107,7 @@ agent-research skills (`running-experiments`, `keeping-research-knowledge`, `dig
 | Runs on its own | Stops for Álvaro (batched) |
 |---|---|
 | Tests on this machine's GPU (open model or scripted): plumbing, engine tests, probes; no records or findings | Any recorded experiment, until a stronger model is in place (2026-12-09) |
-| Capped tests with Claude as students or teachers; no records or findings (2026-12-22) | Any result claimed from a run on the Claude subscription |
+| Capped tests with Claude as students or teachers, each number naming the model (2026-12-24); no records or findings | |
 | Code for approved plans, merged by the PR rule | Servers other than this machine; any spend; any login |
 | Records, ledger, knowledge, papers, plans | Changing a judge or a task version; opening a held-out read beyond the budget |
 | | Opening, dropping or re-ranking a direction; changing the Phase |
@@ -122,8 +121,8 @@ A plan in `docs/plans/ready/` or `docs/plans/ongoing/` is approved for what it s
 rule" above: an agent builds it in a worktree, opens a pull request with `Plan: <slug>` in its
 body, and **merges that pull request itself once CI is green** (`gh pr merge <n> --merge
 --delete-branch`), without waiting for Álvaro (Álvaro, 2026-12-09). The hard stops and the
-"Stops for Álvaro" column still hold: a green PR does not make a recorded experiment, a judge
-change or a result from the Claude subscription approved.
+"Stops for Álvaro" column still hold: a green PR does not make a recorded experiment or a judge
+change approved.
 
 Still his, every time: ideas in `docs/plans/ideas/` (not pre-approved), servers other than this
 machine, any spend or login, and anything sent to or shared with another person.
@@ -146,7 +145,7 @@ The world and the model, when you want a live run:
     uv tool install --python 3.12 vllm    # once per machine (homelab records it)
     pnpm model:serve              # in its own terminal: Qwen3-4B AWQ on the GPU, port 8000; takes gpu.lock itself
     pnpm sim run scenarios/hello-world.json --backend openai
-    pnpm sim run scenarios/hello-world.json --backend claude     # plumbing via the subscription
+    pnpm sim run scenarios/hello-world.json --backend claude     # Claude, on the subscription; needs CLAUDE_CALLS=<n>
     pnpm sim run scenarios/hello-world.json --backend scripted   # no model at all
     pnpm mc:reset                 # fresh world, same seed
     pnpm mc:snapshot base         # save the world as it is (no players)

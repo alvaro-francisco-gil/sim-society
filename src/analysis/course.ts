@@ -7,7 +7,7 @@
 import { scoreTest } from "../judge/metrics.js";
 import { PARTS, Part } from "../sim/course.js";
 import type { RunEvent } from "../sim/log.js";
-import { Ground, Rule, applyRule, rng } from "../sim/teach.js";
+import { Ground, Rule, applyRule, rng, wrongRule } from "../sim/teach.js";
 import { WOOL } from "../world/minecraft/pad.js";
 import { TeacherTrace, Trace, traceTeacher, traceText } from "./course-trace.js";
 
@@ -17,8 +17,8 @@ export interface PadParts { sequence: number; last?: boolean; direction?: boolea
 export const PARTIALS = ["whole", "not reversed", "no end block", "end block in the cycle", "practice pad copied", "wrong order"] as const;
 export type Partial = (typeof PARTIALS)[number] | "none";
 
-export interface TestedPad extends PadParts { agent: string; score: number; exact: boolean; shifted: number; closest: Partial; pad: string[]; notebook: string[]; trace: Trace; /** The mean over the parts it was never given to read, where parts were dealt. */ notGiven?: number }
-export interface TestMeans { n: number; score: number; exact: number; shifted: number; sequence: number; last?: number; direction?: number; notGiven?: number }
+export interface TestedPad extends PadParts { agent: string; score: number; exact: boolean; shifted: number; closest: Partial; pad: string[]; notebook: string[]; trace: Trace; /** The mean over the parts it was never given to read, where parts were dealt. */ notGiven?: number; /** After a lesson by a wrong teacher: the share of the pad as that teacher's rule lays it. */ asWrong?: number }
+export interface TestMeans { n: number; score: number; exact: number; shifted: number; sequence: number; last?: number; direction?: number; notGiven?: number; asWrong?: number }
 export interface CourseTest {
   test: string; slots: number; ground: string;
   learners: TestedPad[];
@@ -29,7 +29,7 @@ export interface CourseTest {
   /** Of the learners not exact, how many laid the very same pad as another of them (they learned the same wrong thing). */
   missed: { n: number; same: number; share?: number };
   /** What guessing scores, and what each partial rule scores by itself on this pad. */
-  chance: Omit<TestMeans, "n" | "notGiven">;
+  chance: Omit<TestMeans, "n" | "notGiven" | "asWrong">;
   partials: Record<string, number>;
   points?: Record<string, number>;
 }
@@ -93,13 +93,13 @@ export function closestPartial(pads: Map<Partial, string[][]>, pad: readonly str
   return best;
 }
 
-type Graded = PadParts & { score: number; exact: boolean; shifted?: number; notGiven?: number };
+type Graded = PadParts & { score: number; exact: boolean; shifted?: number; notGiven?: number; asWrong?: number };
 function means(xs: Graded[]): TestMeans {
   const m = (f: (x: Graded) => number | boolean | undefined) => { const v = xs.map(f).filter((x) => x !== undefined).map(Number); return v.length ? round3(mean(v)) : undefined; };
-  const last = m((x) => x.last), direction = m((x) => x.direction), notGiven = m((x) => x.notGiven);
+  const last = m((x) => x.last), direction = m((x) => x.direction), notGiven = m((x) => x.notGiven), asWrong = m((x) => x.asWrong);
   return {
     n: xs.length, score: m((x) => x.score)!, exact: m((x) => x.exact)!, shifted: m((x) => x.shifted)!, sequence: m((x) => x.sequence)!,
-    ...(last !== undefined ? { last } : {}), ...(direction !== undefined ? { direction } : {}), ...(notGiven !== undefined ? { notGiven } : {}),
+    ...(last !== undefined ? { last } : {}), ...(direction !== undefined ? { direction } : {}), ...(notGiven !== undefined ? { notGiven } : {}), ...(asWrong !== undefined ? { asWrong } : {}),
   };
 }
 
@@ -118,6 +118,7 @@ export function analyzeCourse(events: RunEvent[]): CourseAnalysis | undefined {
   if (!setup) return undefined;
   const rule: Rule = { level: Number(setup.level), sequence: setup.sequence as string[], ...(setup.end ? { end: String(setup.end) } : {}), reverseOnSand: !!setup.reverseOnSand };
   const kinds = WOOL.slice(0, Number(setup.kinds));
+  const wrong = (setup.steps as { mode?: string }[]).some((s) => s.mode === "wrong") ? wrongRule(rule, kinds.length) : undefined;
   const tests: CourseTest[] = [], practice = new Map<string, { step: string; agent: string; scores: number[] }>();
   const given = new Map<string, Set<Part>>();
   let notebooks: Record<string, string[]> = {}, phase = "";
@@ -147,6 +148,7 @@ export function analyzeCourse(events: RunEvent[]): CourseAnalysis | undefined {
     const notebook = notebooks[name] ?? [];
     const tested: TestedPad = {
       agent: name, score, exact, shifted: shifted!, ...parts, ...(missing.length ? { notGiven: round3(mean(missing.map((p) => Number(parts[p])))) } : {}),
+      ...(wrong ? { asWrong: scoreTest(applyRule(wrong, pattern.length, ground), pad).score } : {}),
       closest: closestPartial(partial, pad), pad, notebook, trace: traceText(rule, notebook.join("\n"), kinds),
     };
     if (e.teacher) t.teacher = tested; else t.learners.push(tested);

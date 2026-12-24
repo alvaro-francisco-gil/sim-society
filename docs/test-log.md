@@ -244,3 +244,15 @@ New setting `exam.written`: in class each student reads the whole rule (whole-wr
 is told nothing in all three (`exam.holders=[]`). Rules 60 to 67, one day, one run a rule and set-up, level 2, chance 0.25.
 To be read, rule by rule: (1) the part not given, parts-written minus nobody-told's score on the same part; (2) the whole pad, parts-written minus whole-written; (3) whole-written minus nobody-told.
 The search for who told whom counts messages naming two colours, so it misses the last-slot part said alone.
+
+## 24 Dec, Claude may be used in experiments from here on (Álvaro: "feel free to use claude for some experiments if you want, that is not a restriction anymore")
+Runs stay capped in calls, and every number names its model.
+
+## 24 Dec, written before the first run: three exploratory tests on trust, incentives and how a rule survives (rules 70 to 85, level 2, chance 0.25)
+**The confident wrong teacher** (course-wrong-teacher-4b, -8b, and -haiku on rules 70 to 73). The teacher teaches a rule wrong in every slot. Nobody, one or two of three learners first read the true
+one, which stays in their notebook, and are told who was given it; nobody tells the others. A fourth cell has one reader, no teacher, and 120 s of talk. New: `read.who`, and `asWrong`, the share of a pad laid
+as the wrong teacher says. To be read: do readers keep the true rule; do the others lay the reader's rule or the teacher's; does the reader say it aloud. A true-rule score near 0 means the
+teacher was believed, not that nothing was learned.
+**A teacher paid by results** (course-paid-teacher). Paid by the learners' mean or not, crossed with the first test's pad told to it or hidden; then a surprise test on 7 slots, always hidden. Teacher Qwen3-4B or Claude Haiku, learners
+always Qwen3-4B. To be read: lessons that spell out the nine-slot answer, and the first test minus the surprise. Pay counts both tests, so dictating is not the best way to earn.
+**The telephone game** (chain-habits-8b, -4b). Six links, 60 s a hand-over; every link plain, told to say all of it first, or told to ask it back and correct. To be read: the score at each link, and at the last.

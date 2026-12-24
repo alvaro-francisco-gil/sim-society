@@ -6,8 +6,8 @@ import { simHome } from "../env.js";
 
 /**
  * Claude through the logged-in Claude Code CLI (`claude -p`), so it bills the subscription,
- * not an API key. For checking that the pieces fit, not for experiments: it is slow per call,
- * ignores seed and temperature, and is not an open model (decision 0002).
+ * not an API key. Slow per call, ignores seed and temperature, and is not an open model (decision 0002;
+ * where it may be used: AGENTS.md, "Hard stops").
  */
 export class ClaudeCliBackend implements LlmBackend {
   readonly id: string;

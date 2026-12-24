@@ -8,6 +8,6 @@ open the file for the why. `decisions-index.js --for` lists the decisions a bran
 | Decision | Summary | Binds | Recheck |
 |---|---|---|---|
 | [0001-three-layers](0001-three-layers.md) | Three layers: agent-research is the installed method plugin; engine and research share this repo until a second project needs the engine. |  |  |
-| [0002-engine-choices](0002-engine-choices.md) | Minecraft 1.21.1 first (a Paper server since 0004), our own thin mind on Mineflayer (not Mindcraft), actions as one validated JSON object, self-hosted vLLM; Claude only for plumbing. | `infra/minecraft/compose.yml`, `src/agent/actions.ts`, `src/llm/**`, `package.json` |  |
+| [0002-engine-choices](0002-engine-choices.md) | Minecraft 1.21.1 first (a Paper server since 0004), our own thin mind on Mineflayer (not Mindcraft), actions as one validated JSON object, self-hosted vLLM; Claude as a capped second backend. | `infra/minecraft/compose.yml`, `src/agent/actions.ts`, `src/llm/**`, `package.json` |  |
 | [0003-second-model-family](0003-second-model-family.md) | The second model family is Llama 3.2 3B Instruct AWQ, served by vLLM on port 8001 beside Qwen3-4B AWQ on 8000. | `infra/models/serve-vllm.sh` |  |
-| [0004-paper-server](0004-paper-server.md) | The research server is Paper 1.21.1 (build pinned), not vanilla, so our plugin can give people in a run a kit of items and menus; agents see the same world. | `infra/minecraft/compose.yml` |  |
+| [0004-paper-server](0004-paper-server.md) | The research server is Paper 1.21.1 (build pinned), not vanilla, so our plugin can give people in a run a kit of items and menus; agents see the same world. | `infra/minecraft/compose.yml`, `infra/minecraft/plugin/**` |  |
