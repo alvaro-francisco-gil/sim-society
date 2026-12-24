@@ -202,3 +202,11 @@ Teacher thinks over asks-and-corrects: +0.09 [-0.00, 0.19]. All three hold on ne
 test's answer (plain 1, asks-and-corrects 1, script aid 3; a word search over the messages). In 4 of 16 it never named the last-slot rule as such. The same grid with
 the test hidden from the teacher is running: course-unannounced-l2.
 Qwen3-8B failed to load again at 06:04 for want of room on the card (8.4 GB free): campus-exam-8b-b still to be run.
+
+## 24 Dec, Qwen3-4B, the same four lessons with the test hidden from the teacher (course-unannounced-l2; probes/2026-12-24T05-05-38-497Z.json)
+Same 16 rules (44 to 59), 48 learners a cell; the teacher is told only that a test follows, not the pad's length and ground (`unannounced`).
+plain 0.60 [0.49, 0.71], exact 0.35 | asks-and-corrects 0.84 [0.74, 0.92], 0.67 | script aid 0.85 [0.75, 0.93], 0.65 | teacher thinks 0.83 [0.72, 0.92], 0.60.
+Rule by rule over plain: +0.24 [0.12, 0.37], +0.25 [0.12, 0.38], +0.23 [0.13, 0.33]. Teacher thinks over asks-and-corrects: -0.01 [-0.12, 0.08].
+Hidden minus told: plain -0.02 [-0.18, 0.15], asks-and-corrects -0.01 [-0.10, 0.08], script aid +0.03 [-0.02, 0.09], teacher thinks -0.12 [-0.25, 0.01].
+Lessons where the teacher spelled out nine blocks: 1 of 64, against 14 of 64 when told (thinking teacher 0 against 9). So the thinking teacher's lead went with dictating the test:
+without it the three helps are level, each about 0.24 above a plain lesson. From here on, hide the test from the teacher.
