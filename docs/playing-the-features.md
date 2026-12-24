@@ -286,6 +286,14 @@ world's `tunnel` service, and its **UDP** address in `SIM_GATEWAY_ADVERTISE` in 
 start writes it into Geyser's `advertise-addresses`; unset, Geyser offers this PC's own addresses, which only
 reach it from the home network. The very first start writes Geyser's defaults, so the setting holds from the
 second start on. Public bots such as BedrockConnect's BCMain are gone (Pugmatt/BedrockConnect#670) and not needed.
+The research server allows flight (`ALLOW_FLIGHT`): Bedrock movement through Geyser lags, and Paper's anti-fly check
+kicked the Switch 14 s after joining, mid-teleport ("floating too long", 2026-12-24); after such a kick the friend
+invite went stale, so restart Minecraft (or the run) before trying again.
+
+Several Switches (not tried yet): one `.Gamertag` per person in `humans` and a dorm each in `days.homes`; each
+person has their own Xbox account, sends one friend request to the world's account, and has Minecraft and
+Nintendo Switch Online on their own console. The run starts only when all of them have joined, so give the
+window (`humanJoinSeconds`) time for everyone.
 
 What differs from a computer: the kit's resource pack does not reach Bedrock, so the schedule is the sidebar's
 `Now` line only; chat buttons (`!help`, `!shop`) cannot be clicked, so type the commands; the book's menus,
