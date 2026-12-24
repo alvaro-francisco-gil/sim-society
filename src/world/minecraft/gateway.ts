@@ -62,6 +62,17 @@ export function allowListCommands(current: string[], names: string[]): string[] 
   ];
 }
 
+/**
+ * Geyser's `advertise-addresses` line from `SIM_GATEWAY_ADVERTISE` (comma-separated `host:port`): the
+ * addresses the Switch sends its game traffic to. Away from home that is the playit.gg Bedrock tunnel's UDP
+ * address; empty, Geyser offers this PC's own and its STUN-found public address, which the router drops.
+ */
+export function advertiseLine(value: string): string {
+  const addrs = value.split(",").map((s) => s.trim()).filter(Boolean);
+  for (const a of addrs) if (!/^[\w.\-]+(:\d+)?$|^\[[0-9a-f:]+\](:\d+)?$/i.test(a)) throw new Error(`SIM_GATEWAY_ADVERTISE: not an address: ${a}`);
+  return `    advertise-addresses: [${addrs.map((a) => `'${a}'`).join(", ")}]`;
+}
+
 /** The names in `whitelist list`: "There are 2 whitelisted player(s): Ana, .Pow" or "There are no whitelisted players". */
 export function parseAllowList(out: string): string[] {
   const i = out.indexOf(":");
@@ -88,20 +99,22 @@ function dirs(): { data: string; play: string; xbox: string } {
  * configuration, Geyser's (Floodgate checks the Xbox sign-in; Geyser writes the rest itself), and
  * the broadcaster, fetched again each start as Bedrock moves; a failed fetch keeps the old one.
  */
-function prepare(data: string, play: string, toml: string): void {
+function prepare(data: string, play: string, toml: string, advertise: string): void {
   const script = [
     "set -e",
     `mkdir -p /play/${XBOX} /server/plugins/Geyser-Velocity/extensions/mcxboxbroadcast`,
     'printf %s "$1" > /server/velocity.toml',
     "cd /server/plugins/Geyser-Velocity",
     "[ -f config.yml ] || printf 'java:\\n  auth-type: floodgate\\n' > config.yml",
+    // Geyser writes the key on its first start; from then on each start sets it.
+    'sed -i "s|^    advertise-addresses:.*|$2|" config.yml',
     `if wget -q -O extensions/broadcaster.tmp ${BROADCASTER}; then mv extensions/broadcaster.tmp extensions/MCXboxBroadcastExtension.jar;`,
     "elif [ -f extensions/MCXboxBroadcastExtension.jar ]; then echo 'MCXboxBroadcast not updated: keeping the one there.' >&2;",
     "else echo 'could not fetch MCXboxBroadcast' >&2; exit 1; fi",
     "rm -f extensions/broadcaster.tmp",
     `chown -R 1000:1000 /server /play/${XBOX}`,
   ].join("\n");
-  const r = spawnSync("docker", ["run", "--rm", "-v", `${data}:/server`, "-v", `${play}:/play`, "alpine:3", "sh", "-c", script, "sh", toml], { stdio: ["ignore", "ignore", "inherit"] });
+  const r = spawnSync("docker", ["run", "--rm", "-v", `${data}:/server`, "-v", `${play}:/play`, "alpine:3", "sh", "-c", script, "sh", toml, advertise], { stdio: ["ignore", "ignore", "inherit"] });
   if (r.status !== 0) throw new Error(`preparing the gateway failed (${BROADCASTER})`);
 }
 
@@ -131,7 +144,7 @@ export function xboxSignIn(): string | undefined {
 export async function gatewayUp(timeoutMs = 180_000): Promise<void> {
   if (container(PLAY) === "running") throw new Error("the play world is up and holds the Switch's port and Xbox account: pnpm play:down first");
   const { data, play } = dirs();
-  prepare(data, play, velocityToml({ port: Number(env("SIM_GATEWAY_PORT", "25567")), backend: Number(env("MINECRAFT_PORT", "25565")) }));
+  prepare(data, play, velocityToml({ port: Number(env("SIM_GATEWAY_PORT", "25567")), backend: Number(env("MINECRAFT_PORT", "25565")) }), advertiseLine(env("SIM_GATEWAY_ADVERTISE", "")));
   const t0 = Date.now(), since = new Date(t0 - 2000).toISOString();
   compose("up", "-d");
   while (!/\[geyser\]: Done/.test(logs(since))) {

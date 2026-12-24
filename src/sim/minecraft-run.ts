@@ -115,6 +115,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
         if (signIn) console.log(`  first, the world's Xbox account signs in once (not your own account): ${signIn}`);
       });
       if (missing.length) throw new Error(`${missing.join(", ")} did not join within ${scenario.humanJoinSeconds} s`);
+      console.log(`${scenario.humans.join(", ")} joined: the run starts`);
     }
     if (staged) log.event({ type: "setup", command: `staged snapshot ${o.snapshot}: agents rejoin where it left them` });
     const center = staged ? staged.center : await place(scenario, log);

@@ -274,7 +274,18 @@ Each time, the village with you on the Switch:
 
     pnpm sim run scenarios/play-features.json --backend openai --set 'humans=[".YourGamertag"]' --set institution.roles.assigned.POWERVARO=null
 
-Then on the Switch: Minecraft → Play → Friends → the world, under Joinable Friends. The run waits 5 minutes.
+Then on the Switch: Minecraft → Play → Friends → the world (the world's own friend bot, shown as "Another Geyser
+server"), under Joinable Friends. The first join asks to download the server's resources: accept. The run waits 5
+minutes (`--set humanJoinSeconds=1800` for longer) and prints `… joined: the run starts`.
+
+Away from home (or with the Switch on another network), the Switch sends its game traffic to the address Geyser
+advertises, and the house's router drops it. What works (2026-12-24, a Switch on Bedrock 26.71 away from home):
+a playit.gg tunnel of type "Minecraft Bedrock" (Bedrock Dedicated Server) to local 19132, running as the play
+world's `tunnel` service, and its **UDP** address in `SIM_GATEWAY_ADVERTISE` in `.env` (for example
+`SIM_GATEWAY_ADVERTISE=147.185.221.221:56389`, from the tunnel's page; comma-separated for several). Each gateway
+start writes it into Geyser's `advertise-addresses`; unset, Geyser offers this PC's own addresses, which only
+reach it from the home network. The very first start writes Geyser's defaults, so the setting holds from the
+second start on. Public bots such as BedrockConnect's BCMain are gone (Pugmatt/BedrockConnect#670) and not needed.
 
 What differs from a computer: the kit's resource pack does not reach Bedrock, so the schedule is the sidebar's
 `Now` line only; chat buttons (`!help`, `!shop`) cannot be clicked, so type the commands; the book's menus,

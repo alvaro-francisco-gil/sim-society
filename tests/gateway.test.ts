@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowListCommands, isBedrock, parseAllowList, velocityToml } from "../src/world/minecraft/gateway.js";
+import { advertiseLine, allowListCommands, isBedrock, parseAllowList, velocityToml } from "../src/world/minecraft/gateway.js";
 import { Scenario } from "../src/sim/scenario.js";
 
 describe("the gateway for Switch players", () => {
@@ -30,5 +30,11 @@ describe("the gateway for Switch players", () => {
     expect(Scenario.parse({ ...s, humans: [".Powervaro_123"] }).humans).toEqual([".Powervaro_123"]);
     expect(() => Scenario.parse({ ...s, humans: [".Too_long_gamertag"] })).toThrow();
     expect(() => Scenario.parse({ ...s, humans: ["a.b"] })).toThrow();
+  });
+  it("advertises the tunnel's address to the Switch, or nothing (Geyser's own then)", () => {
+    expect(advertiseLine("147.185.221.221:56389")).toBe("    advertise-addresses: ['147.185.221.221:56389']");
+    expect(advertiseLine(" a.example:1, [2001:db8::1]:19133 ")).toBe("    advertise-addresses: ['a.example:1', '[2001:db8::1]:19133']");
+    expect(advertiseLine("")).toBe("    advertise-addresses: []");
+    expect(() => advertiseLine("x|y")).toThrow(/not an address/);
   });
 });
