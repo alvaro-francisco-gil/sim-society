@@ -87,7 +87,7 @@ public BCMain bots are gone (Pugmatt/BedrockConnect#670); `mc.alvaro.md`, its Le
 waiting for a person left the gateway up and the allow-list on (twice, closed by hand); a signal now closes them
 (`src/sim/on-stop.ts`). Also learnt on 2026-12-24 (fixed): a role's skin swaps its holder's UUID, which the
 allow-list refused until the kit admitted it (#127); Paper's anti-fly check kicked the Switch, so the server allows
-flight (#128). Next: try several Switches at once (docs/playing-the-features.md, "Several Switches").
+flight (#128). Built, untested on a console: a Bedrock pack that moves the sidebar top-right and keeps N chat messages top-left (Álvaro, 2026-12-24); check it at the next join. Next: try several Switches at once (docs/playing-the-features.md, "Several Switches").
 
 ## Logging people
 
