@@ -11,7 +11,8 @@ no teacher.
 ## Data and protocol
 1,089 Chinese university-entrance questions in seven subjects. Student: Qwen2.5-7B-Instruct. Twelve teacher
 configurations, up to 30 turns, three teaching sessions, 64 answers a session. The dialogue stays in the
-student's context at the test.
+student's context at the test. All twelve taught maths only; three taught the other six subjects, and three were
+tried with worked problems.
 
 ## Reported numbers (selected)
 - Maths, first-answer accuracy: untaught 60.5; the text alone 64.9; after a teacher 66.5 to 68.2. The student's own
@@ -20,7 +21,7 @@ student's context at the test.
   +3.3, Claude 4 Opus from +7.1 to +2.7. The authors read the dialogues as drifting from the topic to correcting one
   example.
 - Physics and chemistry: students did worse after teaching (GPT-5 -3.1 and -5.7), and worse with the text alone
-  (-5.2 in both).
+  (-5.2 in both). Biology and geography fell too, by less (GPT-5 -0.6 and -2.6); history and politics rose.
 
 ## Discrepancies
 - "Substantially larger" gains from teaching are 1.6 to 3.3 points above the text alone, with no intervals.

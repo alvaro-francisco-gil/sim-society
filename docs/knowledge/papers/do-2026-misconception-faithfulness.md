@@ -1,5 +1,5 @@
 # Simulating Students or Sycophantic Problem Solving? On Misconception Faithfulness of LLM Simulators (Do, 2026)
-- **Link:** https://arxiv.org/abs/2605.12748 (v1) | **Read:** main text; appendices not read | **Date read:** 2026-12-22
+- **Link:** https://arxiv.org/abs/2605.12748 (v1) | **Read:** full text, appendices included | **Date read:** 2026-12-22
 - **Licences:** paper CC BY 4.0; code and data not checked
 - **Task:** teach-skill (validity of LLM students; what feedback does to them)
 
@@ -11,15 +11,21 @@ the other two; near zero means the comment's content did no work.
 
 ## Data and protocol
 Arithmetic problems with labelled error patterns and real multiple-choice maths questions with labelled
-misconceptions; 200-210 test items each. Seven models, Qwen3-4B to GPT-OSS-120B; two prompts. Feedback is written by a model.
+misconceptions; about 1,000 problems each, of which 210 and 200 are held out to test the trained models. Seven models,
+Qwen3-4B to GPT-OSS-120B; two prompts. A model (GPT-OSS-120B) writes the aimed and misaimed comments; "that is wrong" is one
+fixed sentence that also asks for another try. A model also sorts the replies.
 
 ## Reported numbers (selected)
 - **Qwen3-4B** on the arithmetic set corrected itself after 94% of aimed, 93% of misaimed and 92% of "that is wrong"
   comments (score +0.01). All seven models scored between 0 and +0.14.
-- Stronger models were less selective. Having the student first explain its wrong answer did not help.
-- Fine-tuning on selective behaviour raised Qwen3-4B's score to +0.555 on the arithmetic set.
+- The more a model corrected itself after "that is wrong" alone, the less selective it was (r = -0.94 over the seven). The
+  paper calls that capability, but it is not size: Qwen3-4B, the smallest, is among the least selective.
+- Having the student first explain its wrong answer did not help.
+- Fine-tuning on selective behaviour raised Qwen3-4B's score by 0.555 on the arithmetic set, from 0.03 to 0.58, and by
+  0.250 on the multiple-choice set.
 
 ## Discrepancies
+- The paper does not say how many problems the seven-model table uses, or whether they are the held-out ones.
 - The student is told only its wrong answer, not the misconception behind it, so a strict reader could say it was
   never given a wrong belief to hold.
 - These are maths items the models can solve, so any signal to look again is enough. The high rates measure prior

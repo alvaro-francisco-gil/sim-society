@@ -18,17 +18,19 @@ alone on new tasks.
 
 ## Reported numbers (selected)
 - Held-out success, mean of four runs: untaught 75.0%, agnostic 81.0%, aware 86.5%.
-- Qwen3-8B taught by Qwen3-14B: 38.3% untaught, 33.3% agnostic, 53.3% aware. **Qwen3-1.7B stayed at 11.7% in every
-  condition**, and Qwen2.5-3B barely moved.
+- Qwen3-8B taught by Qwen3-14B: 38.3% untaught, 33.3% agnostic, 53.3% aware; taught by Qwen3-32B: 38.3, 45.0, 50.0.
+  **Qwen3-1.7B stayed at 11.7% in every condition** and kept no learned procedure; Qwen2.5-3B barely moved.
+- Strong students (GPT-5.4-Mini, Gemini-3.8-Flash, near 88% untaught) gained at most 5 points, and aware teaching did
+  not beat agnostic.
 - A teacher given a false picture of its student: none of 48 procedures passed the admission test.
 - Delivery mattered as much as content: Qwen3-8B never picked a procedure from a menu (gain 0) and gained 15 points
   when the same library was put in its prompt; Qwen2.5-7B lost 14.2 points when given the whole library at once.
 
 ## Discrepancies
-- "Aware wins every primary run" includes a margin of 0.8 points in one run; margins range from 0.8 to 10.
+- "Aware teaching wins every primary run" includes a margin of 0.8 points in one run; margins range from 0.8 to 10.
 - Aware teaching also gets probes, which are extra evidence about the student, so "a model of the learner" and "more
-  observations" are not separated. The authors say no control isolates it. Ablations are one run each, with their own
-  baselines.
+  observations" are not separated. The authors say no single control isolates it. Ablations are one run each, with
+  their own baselines.
 
 ## What it means for us
 - There is a floor: below some model size, teaching changes nothing. Before comparing ways of teaching, check that
