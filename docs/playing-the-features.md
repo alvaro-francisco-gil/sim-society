@@ -76,6 +76,12 @@ says what is next and where, so you can walk there in time if you want to. Then 
 falls and everyone is moved into their dorm. You join as a student, with dorm 5 as your home. About 28
 minutes in all, building included.
 
+**Exams** (docs/exam.md), only in a run started with one: add `--set 'exam={"seed":3}'` to the command below. Before the first day
+and after the last you are moved to a walled pad high over the campus, alone, with four colours of wool and a minute on the
+bar. Chat says what to do: lay the campus's rule for wool on the nine slots, slot 1 on your left. The first time nobody has
+told you the rule, so guess; Tomas teaches it in class. Nobody hears you meanwhile, and the book's shop, gifts and walks are
+closed. Then you are back where you stood, with your things. Your score is in `pnpm sim arrivals last`, not in the game.
+
 Step by step, from a terminal (each command is one line; press Enter after it):
 
 1. Go to the repo: `cd ~/githubs/sim-society`

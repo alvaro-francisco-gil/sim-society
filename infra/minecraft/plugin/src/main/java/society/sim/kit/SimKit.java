@@ -81,6 +81,7 @@ public final class SimKit extends JavaPlugin {
   Commands commands;
   Food food;
   Grounds grounds;
+  final Exams exams = new Exams(this);
   Pack pack;
   /** The pack is served: people are asked to take it, and the panel is drawn for those who did. */
   boolean packServed;
@@ -113,6 +114,7 @@ public final class SimKit extends JavaPlugin {
     }, this);
     grounds = new Grounds((p, c) -> chat.notice(p, c));
     getServer().getPluginManager().registerEvents(grounds, this);
+    getServer().getPluginManager().registerEvents(exams, this);
     food = new Food(this);
     getServer().getPluginManager().registerEvents(food, this);
     getServer().getScheduler().runTaskTimer(this, food::tick, 1, 1);
@@ -123,6 +125,7 @@ public final class SimKit extends JavaPlugin {
 
   @Override
   public void onDisable() {
+    exams.close();
     clear();
     if (pack != null) pack.stop();
   }
@@ -304,6 +307,10 @@ public final class SimKit extends JavaPlugin {
           sender.sendMessage(out.toString());
           return true;
         }
+        case "exam" -> {
+          sender.sendMessage(exams.command(Arrays.copyOfRange(args, 1, args.length)));
+          return true;
+        }
         case "clear" -> clear();
         case "status" -> {
           sender.sendMessage("people=" + String.join(",", people) + " rooms=" + rooms.size() + " labels=" + hud.labels() + " shop=" + shop.size()
@@ -330,6 +337,7 @@ public final class SimKit extends JavaPlugin {
 
   /** The run is over: every kit, label, sidebar and bar taken away, and the people forgotten. */
   void clear() {
+    if (exams != null) exams.over();
     List<Player> were = hud == null ? List.of() : hud.people();
     if (hud != null) hud.clear();
     if (food != null) food.clear();

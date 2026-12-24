@@ -3,7 +3,7 @@
 `pnpm probe probes/model-check.json` answers it in about ten minutes, in the text twin, with whichever model
 `LLM_BASE_URL` and `LLM_MODEL` name. A test, not an experiment: no record, no finding.
 
-It crosses two ways a student meets teach-skill@2's rule with two levels, two seeds each, three students a run:
+It crosses two ways a student meets teach-skill@2's rule with two levels, two seeds each (two different rules), three students a run:
 
 - **told**: the rule is written in the student's instructions. Can the model follow a rule at all?
 - **taught**: a teacher agent of the same model explains it in conversation. Can the model pass a rule on and
@@ -16,6 +16,9 @@ A run that gets no model reply is reported as failed, not as zeros, and the prob
 server does not answer.
 
 ## Qwen3-4B AWQ, this machine (2026-12-09)
+
+Read with care: until 2026-12-22 both seeds of a cell had the same rule, and rules differ more than models do. Over 16
+rules the told cell at level 3 is 0.60, not 1.00 (docs/test-log.md).
 
 | | level 2 | level 3 |
 |---|---|---|
@@ -33,3 +36,22 @@ measured against a floor no structure can lift.
 Against the lab server, once there is access:
 
     LLM_BASE_URL=http://<server>:<port>/v1 LLM_MODEL=<model> pnpm probe probes/model-check.json --parallel 6
+
+## With Claude
+
+Claude may be the student, the teacher or both in capped tests (AGENTS.md, "Hard stops"); it ignores seed and
+temperature, and nothing it does is a result. It does not run without a cap: `CLAUDE_CALLS`, counted over every run that
+names the same `CLAUDE_CALLS_FILE` (one line a call), and a run that meets the cap ends in an error, so no score is read
+from agents that went silent.
+
+    export CLAUDE_CALLS=300 CLAUDE_CALLS_FILE=$HOME/.cache/sim-society/claude-calls/<test>.log CLAUDE_MODEL=haiku
+    pnpm sim run scenarios/teach-skill-v2.json --setting text --backend claude                    # Claude as everyone
+    pnpm sim run scenarios/teach-skill-v2.json --setting text --agent-model Tomas=claude:haiku    # Claude teaches the local model
+
+Claude Haiku against the bar (2026-12-22, two rules, three students each): taught at level 3 it scores 1.00, so the
+exercise can show an effect once the minds are strong enough. That cell alone does not prove learning, because the
+teacher knows the test's pad and recites its answer. With tests the teacher is not told of (`unannounced`,
+docs/course.md), on lengths no lesson gave for sand, all six students laid the sand pad exactly and four of six the
+stone one (one of the four may have copied an example); the two others left it empty, as their teacher had told them not to guess on stone (docs/test-log.md).
+Claude teaching Qwen3-4B does not lift it at level 3 (0.33 over both pads, against 0.31 when Qwen teaches; two rules),
+so at that level the student is the limit, not the lesson: the bar is one for the students' model.

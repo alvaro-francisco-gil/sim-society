@@ -35,7 +35,7 @@ Each decision opens with a `**Summary:**` / `**Binds:**` / `**Recheck:**` block;
 | `src/judge/` | **The frozen judge**: every reported number, computed from a run's log alone (`judge.json` per run, `pnpm sim judge <run>`) |
 | `src/generations/` | Learning in the weights: a generation's runs → a training set (replayed prompts, a selection rule) → a LoRA adapter the next generation thinks with; lineage in every manifest (`pnpm gen`, `docs/generations.md`) |
 | `train/` | The LoRA trainer (Python, uv): QLoRA on the base model, under the GPU lock (`pnpm gen train`) |
-| `src/sim/` | Scenario schema, the runner (one loop per agent, budgets), the Minecraft run and staging, the run log, run comparison, the CLI; people in a run (`humans.ts` records them, `people.ts` holds them to the bank and rules, `zone-guard.ts` where they may stand as zones close, `kit.ts` drives their student kit: `docs/playing-the-features.md`); a team project, the jigsaw classroom (`project.ts`, `docs/institutions.md`); the smoke check a Minecraft run with grounds passes before it starts (`smoke.ts`) |
+| `src/sim/` | Scenario schema, the runner (one loop per agent, budgets), the Minecraft run and staging, the run log, run comparison, the CLI; people in a run (`humans.ts` records them, `people.ts` holds them to the bank and rules, `zone-guard.ts` where they may stand as zones close, `kit.ts` drives their student kit: `docs/playing-the-features.md`); a team project, the jigsaw classroom (`project.ts`, `docs/institutions.md`); a course, a lesson plan as configuration: tests, lessons, practice, peer talk, reading and rests in any order (`course*.ts`, `scenarios/course.json`, `docs/course.md`; text twin only); exams, each student alone on an invented rule before and after a run's days (`exam.ts`, `docs/exam.md`); the smoke check a Minecraft run with grounds passes before it starts (`smoke.ts`) |
 | `scenarios/` | Scenario files. `hello-world.json`, `grove-commons.json` (GovSim's regrowing commons as a grove of trees), `teach-skill.json` (a teacher, three students, a dev skill) and `place-field`/`place-shed`/`place-hall`/`place-none.json` (one society in three buildings, and told nothing) are plumbing checks until an experiment record names them, as is `campus-life.json` (a teacher and eight students living three days on the campus: docs/playing-the-features.md); `rooms/` holds the names of a schematic's rooms (`docs/buildings.md`, "Rooms as places") |
 | `infra/minecraft/compose.yml` | The research server: Paper 1.21.1, localhost only (`docs/decisions/0004-paper-server.md`) |
 | `infra/minecraft/plugin/` | The student kit, our Paper plugin (Java 21, Maven, unit tests in `src/test`): menus, compass, the schedule and profile panels (sidebar without the pack), chat as people read it with a label saying where theirs goes, only the campus's slash commands, boss bar, labels and team blackboards for people in a run, the grounds' rules for every player (Grounds.java), driven by `src/sim/kit.ts` over RCON; `pnpm mc:up` builds and mounts it |
@@ -76,8 +76,11 @@ models vLLM serves and the RAM free.
   Earlier: 2026-12-02, "we don't run any big experiment until I say so".
 - **Experiments never change `src/judge/`.** Changing it is its own reviewed PR that bumps
   `JUDGE_VERSION`, and numbers from different versions are never compared as equals.
-- **The Claude backend is for checking that pieces fit, never for results.** It bills
-  Álvaro's subscription, ignores seed and temperature, and is not an open model.
+- **The Claude backend is for tests, never for results.** It bills Álvaro's subscription, ignores
+  seed and temperature, and is not an open model. Agents may run it as students and teachers in
+  tests (Álvaro, 2026-12-22: "connect claude tokens as the students as teachers"), beside the open
+  models and second to building the simulation's tools ("i prefer to focus on making progress on the
+  tools"). Each such run is capped (days, agents, calls) and says so in the test log; no record, no finding.
 - **The research server stays on localhost.** Agents join in offline mode, so anyone who
   reaches the port can join as anyone. People from elsewhere reach it only through the gateway
   (`infra/minecraft/gateway.compose.yml`), which checks every account and is up only during a run
@@ -105,7 +108,7 @@ agent-research skills (`running-experiments`, `keeping-research-knowledge`, `dig
 | Runs on its own | Stops for Álvaro (batched) |
 |---|---|
 | Tests on this machine's GPU (open model or scripted): plumbing, engine tests, probes; no records or findings | Any recorded experiment, until a stronger model is in place (2026-12-09) |
-| | Any run on the Claude subscription beyond a plumbing check |
+| Capped tests with Claude as students or teachers; no records or findings (2026-12-22) | Any result claimed from a run on the Claude subscription |
 | Code for approved plans, merged by the PR rule | Servers other than this machine; any spend; any login |
 | Records, ledger, knowledge, papers, plans | Changing a judge or a task version; opening a held-out read beyond the budget |
 | | Opening, dropping or re-ranking a direction; changing the Phase |
@@ -120,7 +123,7 @@ rule" above: an agent builds it in a worktree, opens a pull request with `Plan: 
 body, and **merges that pull request itself once CI is green** (`gh pr merge <n> --merge
 --delete-branch`), without waiting for Álvaro (Álvaro, 2026-12-09). The hard stops and the
 "Stops for Álvaro" column still hold: a green PR does not make a recorded experiment, a judge
-change or a run on the Claude subscription beyond a plumbing check approved.
+change or a result from the Claude subscription approved.
 
 Still his, every time: ideas in `docs/plans/ideas/` (not pre-approved), servers other than this
 machine, any spend or login, and anything sent to or shared with another person.
@@ -153,6 +156,8 @@ The world and the model, when you want a live run:
     pnpm sim run scenarios/teach-skill-v2.json --setting text --backend scripted   # no server: the text twin
     pnpm probe grid.json          # a grid of test runs in one table (format: top of scripts/probe.ts)
     pnpm probe grid.json --parallel 3   # text runs 3 at a time (default 6, fewer when RAM is short)
+    pnpm probe grid.json --resume       # go on after a stop: only the runs not done yet (same grid, same code)
+    pnpm probe probes/course-ways.json  # ways of organising learning compared (docs/course.md)
     pnpm gpu:status               # who holds gpu.lock and server.lock, the GPU, vLLM, free RAM
     (cd train && uv sync)         # once per machine: the LoRA trainer's Python (torch, CUDA wheels)
     pnpm gen data g1.json         # a generation's training set from its runs (docs/generations.md)

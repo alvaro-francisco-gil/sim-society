@@ -34,7 +34,7 @@ const scenario = () => Scenario.parse({
   actions: ["say", "whisper", "go_to", "wait"],
   zones: [{ name: "campus", x1: -48, z1: -49, x2: 48, z2: 49 }],
   buildings: { list: [{ zone: "campus", schematic: "campus.schem", names: "rooms/campus.names.json" }] },
-  days: { count: 2, dayMinutes: 1, reflection: false, homes: { Tomas: "dorm-10", Tester: "dorm-5" } },
+  days: { count: 2, dayMinutes: 1, reflection: false, homes: { Tomas: "dorm-9", Tester: "dorm-5" } },
   economy: { start: 10, pay: { radius: 200 }, shop: [{ item: "notes", price: 4, text: "a stone pickaxe takes 3 cobblestone" }] },
   institution: {
     roles: { assigned: { Tomas: "teacher" }, default: "student" },

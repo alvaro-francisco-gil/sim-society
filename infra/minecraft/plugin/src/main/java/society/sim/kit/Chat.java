@@ -88,6 +88,11 @@ final class Chat implements Listener {
     Player p = e.getPlayer();
     if (!kit.isPerson(p)) return;
     String text = PlainTextComponentSerializer.plainText().serialize(e.message()), to = kit.talkingTo.get(p.getName());
+    if (kit.exams.on) { // a "!" line too: the engine answers it, and nobody reads it
+      e.setCancelled(true);
+      if (text.startsWith("!")) kit.outbox.add(p.getName() + " " + text); else heldInExam(p, text);
+      return;
+    }
     Route r = route(text, to, kit.state(p.getName()).say);
     if (r == Route.PUBLIC) return;
     e.setCancelled(true);
@@ -146,17 +151,22 @@ final class Chat implements Listener {
     return List.of("teammsg", "tm").contains(word.replaceFirst("^minecraft:", "").toLowerCase(Locale.ROOT));
   }
 
+  /** During an exam a person's line reaches nobody, people included: the engine refuses it, says why and logs it. */
+  private void heldInExam(Player p, String text) { if (!text.isBlank()) kit.outbox.add(p.getName() + " !say " + text.strip()); }
+
   /** "/msg Ana hello" (or /tell, /w) to a person: the person gets it coloured. A whisper to an agent goes as before. */
   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
   public void onCommand(PlayerCommandPreprocessEvent e) {
     String[] t = e.getMessage().substring(1).split(" ", 2);
     if (isTeamCommand(t[0]) && kit.isPerson(e.getPlayer())) {
       e.setCancelled(true);
-      if (t.length > 1 && !t[1].isBlank()) toTeam(e.getPlayer(), t[1].strip());
+      if (kit.exams.on) heldInExam(e.getPlayer(), t.length > 1 ? t[1] : "");
+      else if (t.length > 1 && !t[1].isBlank()) toTeam(e.getPlayer(), t[1].strip());
       return;
     }
     String[] w = e.getMessage().substring(1).split(" ", 3);
     if (w.length < 3 || !List.of("msg", "tell", "w").contains(w[0].replaceFirst("^minecraft:", "").toLowerCase(Locale.ROOT))) return;
+    if (kit.exams.on && kit.isPerson(e.getPlayer())) { e.setCancelled(true); heldInExam(e.getPlayer(), w[2]); return; }
     Player to = Bukkit.getPlayerExact(w[1]);
     if (to == null || !kit.isPerson(to) || to.equals(e.getPlayer())) return;
     e.setCancelled(true);

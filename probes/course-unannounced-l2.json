@@ -1,0 +1,88 @@
+{
+  "scenario": "scenarios/course.json",
+  "settings": [
+    "text"
+  ],
+  "seeds": [
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59
+  ],
+  "models": [
+    {
+      "label": "qwen3-4b",
+      "backend": "openai",
+      "env": {
+        "LLM_BASE_URL": "http://127.0.0.1:8000/v1",
+        "LLM_MODEL": "Qwen/Qwen3-4B-AWQ"
+      }
+    }
+  ],
+  "set": [
+    "course.steps.pre=null",
+    "course.steps.lesson.seconds=120",
+    "course.steps.post.seconds=40",
+    "mind.history=changes",
+    "course.rule.level=2",
+    "course.steps.post.unannounced=true"
+  ],
+  "variants": {
+    "plain": {
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 120,
+          "mode": "talk"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40,
+          "unannounced": true
+        }
+      ]
+    },
+    "asks-and-corrects": {
+      "course.steps": [
+        {
+          "name": "lesson",
+          "kind": "lesson",
+          "seconds": 120,
+          "mode": "talk"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40,
+          "unannounced": true
+        }
+      ],
+      "agents.Tomas.description": "You are patient and clear. After you say a rule, you ask each learner to say it back in full, and you correct what they got wrong."
+    },
+    "script-aid": {
+      "course.teacherAid": "script"
+    },
+    "teacher-thinks": {
+      "mind.think": {
+        "tokens": 1000,
+        "agents": [
+          "Tomas"
+        ]
+      }
+    }
+  }
+}

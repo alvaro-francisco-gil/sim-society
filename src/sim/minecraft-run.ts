@@ -15,6 +15,7 @@ import { analyzeRun } from "../analysis/index.js";
 import { AgentSummary, Phase, runScenario } from "./run.js";
 import { Scenario } from "./scenario.js";
 import { Pad, WOOL } from "../world/minecraft/pad.js";
+import { MinecraftExamRoom } from "../world/minecraft/exam-room.js";
 import { briefs, padView, skillFor } from "./teach.js";
 import { HumanRecorder } from "./humans.js";
 import { PeopleRules } from "./people.js";
@@ -56,6 +57,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   const staged = o.snapshot ? stagedFor(o.snapshot) : undefined;
   if (staged && staged.scenario !== scenario.id) throw new Error(`snapshot ${o.snapshot} was staged for ${staged.scenario}, not ${scenario.id}`);
   const snapshotHash = o.snapshot ? await restore(o.snapshot) : undefined;
+  if (scenario.course) throw new Error("a course runs in the text twin only for now (docs/course.md): --setting text");
   if (scenario.chain) throw new Error("a transmission chain runs in the text twin only for now (docs/chains.md): --setting text");
   if (o.freshWorld) await reset();
   if (health() !== "healthy") throw new Error("the Minecraft server is not running: pnpm mc:up");
@@ -74,6 +76,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   const alive = () => { if (lost) throw lost; };
   let buildings: Awaited<ReturnType<typeof raise>> | undefined;
   let grounds: Awaited<ReturnType<typeof raiseGrounds>> | undefined;
+  let exam: Awaited<ReturnType<typeof raiseExamRoom>> | undefined;
   const switchPeople = scenario.humans.filter(isBedrock);
   const dressed = new Set<string>();
   try {
@@ -142,6 +145,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       for (let i = 0; body && i < 30 && has() === had; i++) await sleep(100);
     };
     if (grounds) await smokeBeforeRun(scenario, bodies.at(-1)!, grounds, hand, giveFood, namedRoomsOf(buildings?.placed ?? []), log);
+    exam = scenario.exam ? await raiseExamRoom(scenario, center, bodies, !!grounds, log) : undefined;
     const seasons = scenario.commons ? await startSeasons(scenario, center, bodies, log) : undefined;
     const phases = scenario.teach ? await teachPhases(scenario, center, bodies, log) : scenario.diffusion ? await diffusionPhases(scenario, center, bodies, log) : undefined;
     alive();
@@ -163,6 +167,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       buildings: scenario.buildings?.describe ? buildings?.placed : undefined,
       grounds: grounds?.placed,
       refillGrounds: grounds?.refill,
+      examRoom: exam?.room,
       moveTo: async (name, p) => {
         const body = bodies.find((b) => b.name === name);
         body?.halt(); // a walk going on would take it back the way it came
@@ -202,9 +207,12 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     return { runId, dir: log.dir, summaries };
   } finally {
     leaving = true;
+    // First, as what comes next takes back things a person has with them: the kit, an outfit.
+    try { exam?.room.close(); } catch { /* the server is gone */ }
     for (const n of dressed) for (const c of outfitCommands(n)) try { rcon(c); } catch { /* gone */ }
     humans?.end();
     for (const b of bodies) b.quit();
+    exam?.remove();
     grounds?.remove();
     buildings?.remove();
     if (switchPeople.length) closeGateway(log);
@@ -312,8 +320,7 @@ export function tableSpots(room: PlacedRoom): { x: number; y: number; z: number 
 async function markZones(people: PeopleRules, zones: Zone[], eye: Bot, log: RunLog): Promise<void> {
   await people.markZones(zones, async (boxes) => (await raiseBoxes(boxes, eye, rcon)).undo, (x, z) => groundY(eye, x, z, true));
   if (!people.unmarkCommands.length) return;
-  const file = join(log.dir, UNDO_FILE);
-  writeFileSync(file, [...people.unmarkCommands, ...(existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : [])].join("\n") + "\n");
+  undoFirst(log, people.unmarkCommands);
 }
 
 /** The commands that put back what a run's buildings and zone fences changed, in its run folder (`pnpm sim unbuild`). */
@@ -383,8 +390,7 @@ async function raiseGrounds(scenario: Scenario, center: { x: number; z: number }
   const placed = placeGrounds(scenario.grounds, center, (x, z) => groundY(eye, x, z), buildings);
   log.event({ type: "world", grounds: groundsRecord(placed) });
   const { built, undo } = await raiseBoxes(groundsBoxes(placed), eye, rcon);
-  const file = join(log.dir, UNDO_FILE);
-  writeFileSync(file, [...undo, ...(existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : [])].join("\n") + "\n");
+  undoFirst(log, undo);
   log.event({ type: "setup", command: `grounds ${placed.map((p) => p.name).join(", ")}`, output: `${built.length} fill commands; ${undo.length} to undo` });
   for (const b of bodies) b.inBuilding = (p) => inBuilding(buildings, p);
   let removed = false;
@@ -411,6 +417,42 @@ async function raiseGrounds(scenario: Scenario, center: { x: number; z: number }
     return { blocks: r.blocks, onPlayer: r.onPlayer };
   });
   return { placed, remove, refill };
+}
+
+/**
+ * The exam's pads (src/world/minecraft/exam-room.ts), raised and undone like a building. The kit lets blocks be laid on their
+ * slots alone; it is told of them when there are grounds, whose rules hold everywhere, or people, who could dig through a pad.
+ */
+async function raiseExamRoom(scenario: Scenario, center: { x: number; z: number } | undefined, bodies: MinecraftBody[], grounds: boolean, log: RunLog) {
+  if (!center) throw new Error("an exam needs a placement centre: the scenario's spread");
+  const room = new MinecraftExamRoom(scenario.exam!, center, bodies, rcon, scenario.humans, (e) => log.event(e));
+  const { built, undo } = await raiseBoxes(room.boxes(), bodies[0].bot, rcon);
+  undoFirst(log, undo);
+  log.event({ type: "setup", command: "exam pads", output: `${built.length} fill commands; ${undo.length} to undo` });
+  const kit = grounds || scenario.humans.length > 0;
+  if (kit) for (const c of room.kitCommands()) {
+    const out = rcon(c);
+    if (out !== "ok") { putBack(undo, rcon); throw new Error(`the student kit refused ${c}: ${out} (pnpm mc:up rebuilds it)`); }
+  }
+  let removed = false;
+  const remove = () => {
+    if (removed) return;
+    removed = true;
+    process.off("SIGINT", interrupted);
+    try { room.close(); if (kit && !grounds) rcon("simkit grounds off"); } catch { /* the server is gone */ }
+    putBack(undo, rcon);
+    log.event({ type: "world", exam: "pads removed", commands: undo.length });
+  };
+  // Ahead of the buildings' own, which ends the process.
+  const interrupted = () => { remove(); if (!process.listenerCount("SIGINT")) process.exit(130); };
+  process.prependOnceListener("SIGINT", interrupted);
+  return { room, remove };
+}
+
+/** Puts undo commands ahead of those already in UNDO_FILE: what went up last comes down first. */
+function undoFirst(log: RunLog, undo: readonly string[]): void {
+  const file = join(log.dir, UNDO_FILE);
+  writeFileSync(file, [...undo, ...(existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : [])].join("\n") + "\n");
 }
 
 /**

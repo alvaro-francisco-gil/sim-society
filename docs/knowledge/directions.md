@@ -16,7 +16,7 @@ Until then, tests on this GPU only, as before (2026-12-05).
 | Rank | Direction | Status | Budget | Kill criterion |
 |---|---|---|---|---|
 | 1 | D-academy | decided (2026-12-09); waits for a stronger model | to set with Álvaro | to set with Álvaro |
-| 2 | D-place | proposed (Álvaro, 2026-12-09), gated on buildings | 6 experiments, local GPU, text twin first | no place condition moves a social measure beyond seed spread in 2 experiments (see entry) |
+| 2 | D-place | proposed (Álvaro, 2026-12-09); buildings are built; recorded runs wait for a stronger model (Álvaro, 2026-12-23) | 6 experiments, local GPU, text twin first | no place condition moves a social measure beyond seed spread in 2 experiments (see entry) |
 | 3 | D-teach-skill | the academy's measure; blocked until a stronger model (told ceiling at chance at 4B) | 12 experiments, local GPU | the scripted controls cannot separate (see entry) |
 | 4 | D-embodiment | one check inside D-academy (2026-12-09); the text twin is built | 6 experiments | Minecraft and text rank conditions alike in 3 experiments |
 
@@ -106,7 +106,7 @@ Done and dropped directions keep their row here; their entries move verbatim to
 - **Progress:** (none yet)
 
 ### D-place: does the built environment an agent lives and learns in shape how it learns, talks and treats others, and does the effect last after it leaves?
-- **Status:** proposed (2026-12-09); gated on parametric buildings and on Álvaro deciding the research
+- **Status:** proposed (2026-12-09); buildings are built; recorded runs wait for a stronger model, as every direction's (Álvaro, 2026-12-23)
 - **Approved:** - (asked for by Álvaro, 2026-12-09: "where we are located also influences the people that we are
   ... I think we need to take into account buildings. I want you to open a interesting question or path, research
   path over this line"; runs wait for his decision on the research, 2026-12-05)
@@ -149,7 +149,7 @@ Done and dropped directions keep their row here; their entries move verbatim to
   count, same footprint in experiment 2); hearing distance (fixed `hearing` radius, or the hall's echo is a second
   variable); zone sizes (equal open area); build time and pathfinding (agents start inside; walking time measured);
   a no-description control in every text experiment.
-- **Cost:** parametric buildings with theory-free perception lines (plan `docs/plans/ready/buildings.md`, being
+- **Cost:** parametric buildings with theory-free perception lines (`docs/buildings.md`, being
   written 2026-12-09); lives across runs for experiment 4 (the memory plan); no judge change.
 - **Expected gain:** if a described or built place moves talk or giving, buildings become a factor of every academy
   design, and the Minecraft world earns its cost for this question; if nothing moves, buildings stay scenery and the

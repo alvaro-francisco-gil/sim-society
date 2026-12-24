@@ -105,9 +105,21 @@ export const ACTION_DOCS = actionDocs();
 /** A note is set beside the action only with notes "beside". */
 export interface Decision { action: Action; thought?: string; note?: string }
 
-/** The first JSON object in a model's reply, a <think> block skipped. Throws with a reason. */
+/** A quote left after a number ("z":-60"}): Qwen3-4B's one slip in 2,780 of 2,780 unterminated replies (campus runs, 2026-12-22). */
+const QUOTE_AFTER_NUMBER = /(:\s*-?\d+(?:\.\d+)?)"(?=\s*[,}])/g;
+
+/** The first JSON object in a model's reply, a <think> block skipped; one that does not read is tried again without
+ *  quotes left after numbers. Throws with a reason. */
 export function firstJsonObject(text: string): Record<string, unknown> {
   const cleaned = text.replace(/<think>[\s\S]*?<\/think>/g, "");
+  try { return readObject(cleaned); } catch (e) {
+    const mended = cleaned.replace(QUOTE_AFTER_NUMBER, "$1");
+    if (mended === cleaned) throw e;
+    try { return readObject(mended); } catch { throw e; }
+  }
+}
+
+function readObject(cleaned: string): Record<string, unknown> {
   const start = cleaned.indexOf("{");
   if (start < 0) throw new Error("no JSON object in the reply");
   let depth = 0, inStr = false, esc = false;

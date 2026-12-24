@@ -1,7 +1,7 @@
 /**
  * The teach-skill task: a teacher teaches students a hidden skill, and the world grades what each
  * student can lay on a pad alone, before and after the lesson. EducationQ's teacher, student and
- * test, with the world as the evaluator. Plan: docs/plans/ready/teach-skill-judge.md.
+ * test, with the world as the evaluator.
  *
  * teach-skill@1: the skill is a list, one block per slot. A Qwen3-4B teacher dictated it in one
  * line and every student copied it: teaching could not differ from dictation.
@@ -136,13 +136,16 @@ export function applyRule(rule: Rule, n: number, ground: Ground): string[] {
   return rule.reverseOnSand && ground === "sand" ? p.reverse() : p;
 }
 
-/** The rule in plain words, as a teacher knows it and a manual writes it. */
-export function describeRule(rule: Rule): string {
+/** The rule in plain words, a sentence per part: the sequence, the last slot, the pad on sand. */
+export function ruleParts(rule: Rule): string[] {
   const out = [`Starting at slot 1, repeat the sequence ${rule.sequence.join(", ")} over and over, up to the last slot.`];
   if (rule.end) out.push(`The last slot always gets ${rule.end} instead.`);
   if (rule.reverseOnSand) out.push(`On a pad laid on sand, lay the whole pattern in reverse: the sequence starts at the last slot and runs back toward slot 1${rule.end ? `, and ${rule.end} goes in slot 1` : ""}.`);
-  return out.join(" ");
+  return out;
 }
+
+/** The rule in plain words, as a teacher knows it and a manual writes it. */
+export const describeRule = (rule: Rule): string => ruleParts(rule).join(" ");
 
 /** The wrong teacher's rule: every kind shifted to the next, so every slot is wrong. */
 export function wrongRule(rule: Rule, kinds: number): Rule {

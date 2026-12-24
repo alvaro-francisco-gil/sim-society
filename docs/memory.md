@@ -15,7 +15,14 @@ in your notebook (5 notes)`, `; note not written: already in your notebook`), an
 it went. Each such note is logged as a `note` event with `beside: true` and, when refused, `refused` ("already
 written", "restates", "notebook away"); `pnpm sim arrivals` counts them on a line of their own, apart from wasted turns.
 Code: `parseDecision`/`actionDocs` in `src/agent/actions.ts`, `noteBeside` in `src/sim/run.ts`; tests:
-`tests/notes-beside.test.ts`. Each feature here is opt-in
+`tests/notes-beside.test.ts`.
+
+What a wasted turn is told is `mind.wastedTurns`. `"plain"` (the default): the result alone, such as "you are already in
+classroom 3". `"told"`: the result, then "That turn changed nothing, the 3rd in a row: choose a different action now".
+Only the words change: the same turns count as wasted either way (`tellWasted` in `src/sim/run.ts`,
+`tests/wasted-told.test.ts`). A collect with nothing near is not told, since only its message says it was wasted.
+
+Each feature here is opt-in
 per scenario, and a scenario without it runs, and prompts, exactly as before.
 
 How a remembered turn is shown is `mind.history`. `"whole"` (the default, and every run recorded before it): each
@@ -25,6 +32,12 @@ Heard and Seen; the lines left out are named once, `(unchanged: Rooms, Hunger, M
 observation is always whole. Fewer characters a turn let `mind.promptChars` hold more of the `memorySteps` turns.
 Code: `observationChanges` in `src/agent/observation.ts`, `fitPrompt` in `src/agent/mind.ts`; tests:
 `tests/history-changes.test.ts`.
+
+Whether an agent thinks before it answers is `mind.think`, off by default: `{ "tokens": 1000 }` lets a model that can
+(Qwen3) reason in up to that many tokens before each reply; `"agents": ["Tomas"]` keeps it to those named. The thought
+is logged with the call (`thinking` on `llm` events), is never remembered and never said. It costs GPU time but no world
+time in the text twin, and one cut off by the limit leaves no reply, so the call is retried once. The served context
+must hold it (`VLLM_MAX_LEN`; the run checks). Tests: `tests/thinking.test.ts`.
 
 A presentation day (`days.presentation`, docs/institutions.md) writes each room of the tour in every agent's
 notebook as the tour reaches it (`Presentation day: the library is on floor 4, above the hall; study is held

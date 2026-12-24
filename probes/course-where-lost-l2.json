@@ -1,0 +1,63 @@
+{
+  "scenario": "scenarios/course.json",
+  "settings": [
+    "text"
+  ],
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "models": [
+    {
+      "label": "qwen3-4b",
+      "backend": "openai",
+      "env": {
+        "LLM_BASE_URL": "http://127.0.0.1:8000/v1",
+        "LLM_MODEL": "Qwen/Qwen3-4B-AWQ"
+      }
+    }
+  ],
+  "set": [
+    "course.steps.pre=null",
+    "course.steps.lesson.seconds=120",
+    "course.steps.post.seconds=40",
+    "mind.history=changes",
+    "course.rule.level=2"
+  ],
+  "variants": {
+    "told": {
+      "course.steps.post.told": true
+    },
+    "keep": {
+      "course.steps.lesson": {
+        "name": "lesson",
+        "kind": "read",
+        "seconds": 30,
+        "keep": true
+      }
+    },
+    "manual": {
+      "course.steps.lesson.mode": "manual"
+    },
+    "script": {
+      "course.steps.lesson.mode": "script"
+    },
+    "talk": {},
+    "talk-recap": {
+      "course.steps.lesson.recap": true
+    },
+    "none": {
+      "course.steps.lesson.mode": "none"
+    }
+  }
+}

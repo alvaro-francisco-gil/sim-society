@@ -1,0 +1,129 @@
+{
+  "scenario": "scenarios/course.json",
+  "settings": [
+    "text"
+  ],
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "models": [
+    {
+      "label": "qwen3-4b",
+      "backend": "openai",
+      "env": {
+        "LLM_BASE_URL": "http://127.0.0.1:8000/v1",
+        "LLM_MODEL": "Qwen/Qwen3-4B-AWQ"
+      }
+    }
+  ],
+  "set": [
+    "mind.history=changes",
+    "course.rule.level=2"
+  ],
+  "variants": {
+    "split-silent": {
+      "course.steps": [
+        {
+          "name": "read",
+          "kind": "read",
+          "seconds": 30,
+          "parts": "split"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40
+        }
+      ]
+    },
+    "split-free": {
+      "course.steps": [
+        {
+          "name": "read",
+          "kind": "read",
+          "seconds": 30,
+          "parts": "split"
+        },
+        {
+          "name": "share",
+          "kind": "peers",
+          "seconds": 90,
+          "opening": "free"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40
+        }
+      ]
+    },
+    "split-say-first": {
+      "course.steps": [
+        {
+          "name": "read",
+          "kind": "read",
+          "seconds": 30,
+          "parts": "split"
+        },
+        {
+          "name": "share",
+          "kind": "peers",
+          "seconds": 90,
+          "opening": "parts"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40
+        }
+      ]
+    },
+    "all-free": {
+      "course.steps": [
+        {
+          "name": "read",
+          "kind": "read",
+          "seconds": 30,
+          "parts": "all"
+        },
+        {
+          "name": "share",
+          "kind": "peers",
+          "seconds": 90,
+          "opening": "free"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40
+        }
+      ]
+    },
+    "all-silent": {
+      "course.steps": [
+        {
+          "name": "read",
+          "kind": "read",
+          "seconds": 30,
+          "parts": "all"
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 40
+        }
+      ]
+    }
+  }
+}

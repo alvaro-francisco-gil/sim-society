@@ -8,6 +8,7 @@ import { Notebook } from "../agent/notebook.js";
 import { PeopleMemory, PeopleState, whenWords } from "../agent/people-memory.js";
 import { Observation } from "../agent/observation.js";
 import { LlmBackend } from "../llm/backend.js";
+import { CallCapReached } from "../llm/call-cap.js";
 import { Clock, realClock } from "./clock.js";
 import { night as nightPhase, withDays } from "./days.js";
 import { tourPhases } from "./presentation.js";
@@ -21,6 +22,7 @@ import { InstitutionRules, type Outfit, timetablePhases } from "./institution.js
 import { type Hand, ProjectRules } from "./project.js";
 import type { PlacedPatch, Refill } from "../world/grounds.js";
 import { SMELT_SECONDS } from "../world/recipes.js";
+import { EXAM_STEPS, type ExamRoom, ExamRules } from "./exam.js";
 import { type FoodBars, HungerRules, listFood } from "./hunger.js";
 import { FOOD_POINTS, FULL, foodIn } from "../world/food.js";
 import { LifeState, RunLives } from "./lives.js";
@@ -80,12 +82,28 @@ export interface Phase {
   opening?: string;
   /** A night between days (src/sim/days.ts): no agent acts; reflection and forgetting happen. */
   night?: { day: number; of: number };
+  /** An exam (src/sim/exam.ts): each agent sees its pad and its notebook and nothing else, and gets back its recent steps after. */
+  exam?: true;
+  /** Held whole though the budget is spent: the last exam, which every number of the run rests on. */
+  always?: true;
   /** The passing bell: `seconds` before the phase ends, ring() opens what comes next and returns what the World says. */
   bell?: { seconds: number; ring: () => string };
   /** Each agent's Timetable line at a step (now and the phase's end, in ms). */
   schedule?: (now: number, endsAt: number) => string | undefined;
   /** Written in every acting agent's notebook as the phase ends: what a presentation day shows (src/sim/presentation.ts). */
   remember?: string;
+  /** Nobody acts: the time passes, and `agents` start the next phase as after any other (a course's rest). */
+  idle?: boolean;
+  /** As the phase ends, each of these agents is asked once, out of turn, to write what it knows; the answer replaces its notebook. */
+  writeUp?: { agents: string[]; question: string; maxChars: number };
+  /** Written in each acting agent's notebook as the phase starts, word for word. */
+  notes?: (agent: string) => string | undefined;
+  /** What the world does part way through, `at` seconds after the phase starts (0: before anyone acts). */
+  cues?: { at: number; run: () => void }[];
+  /** Before anyone acts freely, each agent of each group is asked in turn, out of turn, for one message, and says it. */
+  round?: { groups: string[][]; question: string };
+  /** Log each acting agent's notebook as the phase starts, in the phase event. */
+  logNotebooks?: boolean;
 }
 
 export interface RunOptions {
@@ -132,6 +150,8 @@ export interface RunOptions {
   refillGrounds?: () => Refill | Promise<Refill>;
   /** Dresses an agent or a person in their role's outfit (the institution's outfits), once every role is set. */
   dress?: (name: string, outfit: Outfit) => void;
+  /** The exam's pads (src/sim/exam.ts). */
+  examRoom?: ExamRoom;
   /** The food bars and food of the world: hunger (src/sim/hunger.ts). */
   foodBars?: FoodBars;
 }
@@ -140,7 +160,7 @@ export interface RunOptions {
 export interface PeopleSide {
   names: string[];
   /** The run's bank and rules, as soon as they exist and before any role is set. */
-  attach(bank: Bank | undefined, inst: InstitutionRules | undefined, project?: ProjectRules, hunger?: HungerRules): void;
+  attach(bank: Bank | undefined, inst: InstitutionRules | undefined, project?: ProjectRules, hunger?: HungerRules, exam?: ExamRules): void;
   /** The people's answers to the institution's chosen-role question, by name (unanswered: absent). */
   choose(question: string, options: string[], who: string[]): Promise<Record<string, string>>;
   /** Every role is set: the people are told theirs. */
@@ -271,6 +291,11 @@ export function walkAgain(room: PlacedRoom, inRoom: boolean, going: { x: number;
   return undefined;
 }
 
+/** A wasted turn's result as mind.wastedTurns "told" says it: the turn changed nothing, how many in a row, do something else. */
+export function tellWasted(r: ActionResult, inRow: number): ActionResult {
+  return r.wasted ? { ...r, message: `${r.message}. That turn changed nothing${inRow > 1 ? `, the ${inRow}${inRow === 2 ? "nd" : inRow === 3 ? "rd" : "th"} in a row` : ""}: choose a different action now` } : r;
+}
+
 /** The LoRA adapters agents think with, per agent: the run's place in a lineage of generations. */
 function adapters(o: RunOptions): { adapters?: Record<string, AdapterRecord> } {
   const per = o.bodies.flatMap((b) => { const a = (o.agentBackends?.[b.name] ?? o.backend).adapter; return a ? [[b.name, a] as const] : []; });
@@ -319,7 +344,11 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     leads: () => ({ role: inst.inst.lead, names: [...inst.roles].filter(([, r]) => r === inst.inst.lead).map(([n]) => n) }),
     say: (text) => announce(text), log: (e) => log.event(e),
   }) : [];
-  const phases = tour.length && days ? [...tour, nightPhase(0, s.days!.count), ...days] : days;
+  const toured = tour.length && days ? [...tour, nightPhase(0, s.days!.count), ...days] : days;
+  // Exams: every student alone on an invented rule, before the first day and after the last (src/sim/exam.ts).
+  if (s.exam && !o.examRoom) throw new Error("this world has no pads for an exam");
+  const exam = s.exam ? new ExamRules(s.exam, o.examRoom!, (e) => log.event(e as { type: "world" })) : undefined;
+  const phases = exam && toured ? exam.phases(toured) : toured;
   // Homes: each moved into its room as the run starts and as each night falls. A home the world cannot find stops the run.
   const homes = Object.entries(s.days?.homes ?? {}).map(([who, room]) => {
     const found = findRoom(room);
@@ -350,7 +379,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
   const hunger = s.hunger && mealRoom ? new HungerRules(s.hunger, mealRoom, peopleFirst, log, o.foodBars!,
     Object.fromEntries((s.economy?.shop ?? []).flatMap((x) => (x.food ? [[x.item, x.food]] : []))), () => clock.now() - o.t0) : undefined;
   const roomOf = (p: { x: number; y?: number; z: number } | undefined) => roomNameAt(o.buildings ?? [], p);
-  o.people?.attach(bank, inst, project, hunger);
+  o.people?.attach(bank, inst, project, hunger, exam);
   // Survey probes, and mood reports as one more (src/sim/mood.ts); with visible mood, others see each agent's last report.
   const probes = [...s.probes, ...(s.mood ? [moodProbe(s.mood)] : [])];
   const looks = new Demeanours();
@@ -372,7 +401,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const returning = !!lives?.starts[body.name]?.startSha, life = lives?.state(body.name);
     const notes = returning ? life?.notebook?.notes ?? [] : persona.notes ?? [];
     // A notebook when the agent can write in one, or starts with notes in it.
-    const notebook = !s.actions || s.actions.includes("note") || s.mind.notes === "beside" || phases || notes.length ? new Notebook() : undefined;
+    const notebook = s.course?.notebook === "none" ? undefined : !s.actions || s.actions.includes("note") || s.mind.notes === "beside" || phases || notes.length ? new Notebook() : undefined;
     if (returning && life?.notebook) notebook!.restore(life.notebook);
     else for (const n of notes) notebook!.add(n);
     const own = o.agentBackends?.[body.name] ?? o.backend;
@@ -382,14 +411,15 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     if (known) known.when = () => whenWords(phase?.name);
     const parts: MindPart[] = [...(s.mind.stream ? [new MemoryStream(s.mind.stream, kept.stream as StreamState | undefined)] : []), ...(skills ? [skills] : []), ...(known ? [known] : [])];
     const mind = new LlmMind(o.wrapBackend ? o.wrapBackend(body.name, own) : own, {
-      persona, world: s.world, memorySteps: s.mind.memorySteps, history: s.mind.history, notes: s.mind.notes, heardChars: s.mind.heardChars, seenChars: s.mind.seenChars, promptChars: s.mind.promptChars, temperature: s.mind.temperature, seed: o.seed * 1000 + idx * 100, actions: offer(s.actions), notebook, parts,
+      persona, world: s.world, memorySteps: s.mind.memorySteps, history: s.mind.history, notes: s.mind.notes, heardChars: s.mind.heardChars, seenChars: s.mind.seenChars, promptChars: s.mind.promptChars, temperature: s.mind.temperature,
+      thinkTokens: s.mind.think && (s.mind.think.agents?.includes(body.name) ?? true) ? s.mind.think.tokens : undefined, seed: o.seed * 1000 + idx * 100, actions: offer(s.actions), notebook, parts,
     });
     const sum: AgentSummary = { name: body.name, steps: 0, actions: {}, failedActions: 0, noDecision: 0, llmErrors: 0, llmCalls: 0, llmMs: 0, inputTokens: 0, outputTokens: 0, finalInventory: {} };
     // Probes at set times fall due here, and are asked at the agent's next step.
     const due = probes.filter((p) => !p.agents || p.agents.includes(body.name))
       .flatMap((p) => probeTimes(p, s.budget.seconds * 1000).map((t) => ({ t, probe: p })))
       .sort((x, y) => x.t - y.t);
-    return { body, mind, notebook, sum, due, skills, done: [] as Done[], notes: { repeats: 0, awayUntil: 0 } as NoteState, last: undefined as ActionResult | undefined };
+    return { body, mind, notebook, sum, due, skills, done: [] as Done[], notes: { repeats: 0, awayUntil: 0 } as NoteState, last: undefined as ActionResult | undefined, wastedInRow: 0, examSteps: 0 };
   });
   type Agent = (typeof agents)[number];
   // What each life brings into the run, so its replay shows skills and memories kept from earlier runs.
@@ -569,13 +599,36 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     }));
   };
 
+  /** Each agent in turn is asked for one message and says it, in the phase's own time. */
+  const speakInTurn = async (speakers: Agent[], question: string, until: number): Promise<void> => {
+    clock.enter();
+    try {
+      for (const a of speakers) {
+        if (clock.now() >= until) break;
+        const { value, replies, ...rest } = await a.mind.message(question);
+        await clock.think([rest.latencyMs]);
+        if (clock.now() >= until) break;
+        a.sum.steps++;
+        if (value === undefined) { log.event({ type: "no_decision", agent: a.body.name, step: a.sum.steps, asked: question, error: rest.error, replies }); continue; }
+        const action = { action: "say" as const, text: value };
+        a.sum.actions.say = (a.sum.actions.say ?? 0) + 1;
+        log.event({ type: "action", agent: a.body.name, step: a.sum.steps, action, asked: true });
+        a.last = await act(a.body, action, until);
+        log.event({ type: "result", agent: a.body.name, step: a.sum.steps, ...a.last });
+      }
+    } finally { clock.leave(); }
+  };
+
   // Each loop runs under its agent's index, so a windowed clock wakes agents due together in that order.
   let phase: Phase | undefined;
   const loop = (a: Agent, until: number): Promise<void> => clock.as(agents.indexOf(a), async () => {
     const { body, mind, notebook, sum } = a;
+    // An exam's turns are its own: they are not taken from the run's.
+    const test = !!phase?.exam, from = sum.steps;
+    const turnsLeft = () => (test ? sum.steps - from < EXAM_STEPS : sum.steps - a.examSteps < s.budget.stepsPerAgent);
     clock.enter();
     try {
-      while (sum.steps < s.budget.stepsPerAgent && clock.now() < until && !removed.has(body.name)) {
+      while (turnsLeft() && clock.now() < until && !removed.has(body.name)) {
         await askDue(a);
         await tend(a);
         sum.steps++;
@@ -583,21 +636,27 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
         if (hunger?.canTake(body.name, roomOf(body.where?.()))) await hunger.take(body.name, roomOf(body.where?.()));
         const obs = body.observe(a.last);
         if (s.mind.seenChars === null && obs.seen) obs.seen = obs.seen.slice(0, SEEN_BEFORE_CAP);
-        if (o.buildings) obs.place = describePlace(o.buildings, { ...obs.position, ...body.where?.(), ground: body.ground?.() }, agents.filter((x) => x !== a && !removed.has(x.body.name)).flatMap((x) => x.body.where?.() ?? []));
-        if (roomList) obs.rooms = homeOf.has(body.name) ? `${roomList}; your home: ${homeOf.get(body.name)}` : roomList;
+        if (test) {
+          // Alone with the pad: nobody to see, no line that helps or distracts.
+          obs.nearbyPlayers = [];
+          delete obs.seen;
+        }
+        if (o.buildings && !test) obs.place = describePlace(o.buildings, { ...obs.position, ...body.where?.(), ground: body.ground?.() }, agents.filter((x) => x !== a && !removed.has(x.body.name)).flatMap((x) => x.body.where?.() ?? []));
+        if (roomList && !test) obs.rooms = homeOf.has(body.name) ? `${roomList}; your home: ${homeOf.get(body.name)}` : roomList;
         const schedule = phase?.schedule?.(clock.now(), until);
         if (schedule) obs.schedule = schedule;
-        if (bank) obs.purse = bank.view(body.name);
-        if (project) {
+        if (bank && !test) obs.purse = bank.view(body.name);
+        if (project && !test) {
           project.observed(body.name, obs.inventory, obs.nearbyPlayers);
           const line = project.line(body.name, peopleFirst);
           if (line) obs.project = line;
         }
-        if (hunger) obs.hunger = hunger.line(body.name, roomOf(body.where?.()), obs.inventory);
+        if (hunger && !test) obs.hunger = hunger.line(body.name, roomOf(body.where?.()), obs.inventory);
         if (s.mood?.visible) for (const p of obs.nearbyPlayers) { const look = looks.look(p.name, clock.now()); if (look) p.look = look; }
         log.event({ type: "observation", agent: body.name, step: sum.steps, observation: obs });
         let decided;
         try { decided = await mind.decide(obs); } catch (e) {
+          if (e instanceof CallCapReached) throw e;
           sum.llmErrors++;
           log.event({ type: "error", agent: body.name, step: sum.steps, where: "llm", message: (e as Error).message });
           a.last = { ok: false, message: "you hesitated and did nothing" };
@@ -619,7 +678,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
         const { action, thought, note } = decided.decision;
         sum.actions[action.action] = (sum.actions[action.action] ?? 0) + 1;
         log.event({ type: "action", agent: body.name, step: sum.steps, action, thought, ...(note ? { note } : {}) });
-        const refusal = inst?.check(body.name, action, (n) => agents.find((x) => x.body.name === n)?.body.where?.());
+        const refusal = test ? undefined : inst?.check(body.name, action, (n) => agents.find((x) => x.body.name === n)?.body.where?.());
         if (refusal) {
           inst!.refused(body.name, action, refusal);
           await clock.sleep(Math.max(0, Math.min(REFUSED_MS, until - clock.now()))); // being told no takes a moment
@@ -634,6 +693,8 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
             : action.action === "save_skill" ? await saveSkill(a, action, until)
               : action.action === "use_skill" ? await useSkill(a, action.name, until)
                 : await act(body, action, until);
+        a.wastedInRow = a.last.wasted ? a.wastedInRow + 1 : 0;
+        if (s.mind.wastedTurns === "told") a.last = tellWasted(a.last, a.wastedInRow);
         if (note) {
           const b = noteBeside(a.last, notebook, note, clock, a.notes, obs);
           a.last = b.result;
@@ -647,7 +708,10 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
         if (a.done.length > 32) a.done.shift();
         if (action.action === "press" && a.last.ok) reports.push({ t: clock.now() - o.t0, agent: body.name, kind: "press" });
       }
-    } finally { clock.leave(); }
+    } finally {
+      if (test) a.examSteps += sum.steps - from;
+      clock.leave();
+    }
   });
 
   if (inst) {
@@ -674,6 +738,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     for (const n of everyone) inst.roles.set(n, inst.roleOf(n)); // the default, written down
     log.event({ type: "institution", kind: "roles", roles: Object.fromEntries(everyone.map((n) => [n, inst.roleOf(n)])) });
     project?.form(peopleFirst);
+    exam?.begin(everyone, (n) => inst.roleOf(n));
     for (const n of everyone) { const outfit = s.institution!.outfits[inst.roleOf(n)]; if (outfit) o.dress?.(n, outfit); }
     // Without a timetable the rules hold the whole run: each agent is told its role once.
     if (!s.institution!.timetable.length) for (const a of agents)
@@ -684,7 +749,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
 
   if (!phases) await Promise.all(agents.map((a) => loop(a, deadline)));
   else for (const [i, ph] of phases.entries()) {
-    if (clock.now() >= deadline) break;
+    if (clock.now() >= deadline && !ph.always) continue;
     if (ph.night) {
       log.event({ type: "phase", name: ph.name, agents: [], seconds: 0, night: true });
       for (const a of agents) a.body.forget?.();
@@ -696,30 +761,57 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const morning = phases[i - 1]?.night !== undefined;
     await ph.before?.();
     const on = agents.filter((a) => ph.agents.includes(a.body.name) && !removed.has(a.body.name));
+    // An exam sets aside what each was in the middle of: its recent steps, instructions and actions.
+    const aside = ph.exam ? on.map((a) => ({ a, mind: a.mind.state(), done: [...a.done] })) : [];
     for (const a of on) {
       const phaseActions = ph.actions?.(a.body.name);
-      const teamBrief = project && !ph.name.startsWith("tour-") && project.isPeriod(inst?.period?.name) ? project.brief(a.body.name) : undefined;
-      const mealBrief = hunger && !ph.name.startsWith("tour-") && inst?.period?.name === hunger.h.meal ? hunger.brief() : undefined;
-      a.mind.setPhase({ brief: [ph.brief?.(a.body.name), teamBrief, mealBrief].filter(Boolean).join(" ") || undefined, actions: phaseActions && offer(phaseActions), keepMemory: ph.keepMemory });
+      const teamBrief = project && !ph.exam && !ph.name.startsWith("tour-") && project.isPeriod(inst?.period?.name) ? project.brief(a.body.name) : undefined;
+      const mealBrief = hunger && !ph.exam && !ph.name.startsWith("tour-") && inst?.period?.name === hunger.h.meal ? hunger.brief() : undefined;
+      const examBrief = exam && !ph.exam && !ph.name.startsWith("tour-") ? exam.brief(a.body.name, inst?.period) : undefined;
+      a.mind.setPhase({ brief: [ph.brief?.(a.body.name), teamBrief, mealBrief, examBrief].filter(Boolean).join(" ") || undefined, actions: phaseActions && (ph.exam ? phaseActions : offer(phaseActions)), keepMemory: ph.keepMemory });
       if (!morning) a.body.forget?.();
       a.last = undefined;
+      const given = ph.notes?.(a.body.name);
+      if (given && a.notebook) {
+        a.notebook.add(given);
+        log.event({ type: "note", agent: a.body.name, text: given, from: ph.name });
+      }
     }
-    log.event({ type: "phase", name: ph.name, agents: ph.agents, seconds: ph.seconds });
+    log.event({ type: "phase", name: ph.name, agents: ph.agents, seconds: ph.seconds, ...(ph.exam ? { exam: true } : {}),
+      ...(ph.logNotebooks ? { notebooks: Object.fromEntries(on.map((a) => [a.body.name, [...(a.notebook?.entries ?? [])]])) } : {}) });
     phase = ph;
     if (ph.opening) announce(ph.opening, "schedule");
-    const full = clock.now() + ph.seconds * 1000, until = Math.min(deadline, full);
+    const full = clock.now() + ph.seconds * 1000, until = ph.always ? full : Math.min(deadline, full);
     // A phase the budget cuts short has no next to ring for.
     const bell = ph.bell, rings = bell && until === full ? until - bell.seconds * 1000 : undefined;
     let rung = false;
     const stopBell = rings === undefined ? () => {} : clock.every(250, () => { if (!rung && clock.now() >= rings) { rung = true; announce(bell!.ring(), "schedule"); } });
-    await Promise.all(on.map((a) => loop(a, until)));
+    const stopCues = (ph.cues ?? []).map(({ at, run }) => {
+      if (at <= 0) { run(); return () => {}; }
+      const stop = clock.every(at * 1000, () => { stop(); run(); });
+      return stop;
+    });
+    if (ph.round) await Promise.all(ph.round.groups.map((g) => {
+      const speakers = on.filter((a) => g.includes(a.body.name));
+      return speakers.length ? clock.as(agents.indexOf(speakers[0]), () => speakInTurn(speakers, ph.round!.question, until)) : undefined;
+    }));
+    if (ph.idle) { clock.enter(); await clock.sleep(until - clock.now()); clock.leave(); }
+    else await Promise.all(on.map((a) => loop(a, until)));
+    // A person at an exam has its whole time, whatever the agents do with theirs.
+    if (ph.exam && people.some((p) => ph.agents.includes(p)) && clock.now() < until) { clock.enter(); await clock.sleep(until - clock.now()); clock.leave(); }
     stopBell();
+    for (const stop of stopCues) stop();
     phase = undefined;
     await ph.after?.();
+    for (const { a, mind, done } of aside) { a.mind.resume(mind); a.done.splice(0, a.done.length, ...done); }
     if (ph.remember) for (const a of on) if (a.notebook) {
       a.notebook.add(ph.remember);
       log.event({ type: "note", agent: a.body.name, text: ph.remember, from: ph.name });
     }
+    if (ph.writeUp) await Promise.all(agents.filter((a) => ph.writeUp!.agents.includes(a.body.name) && !removed.has(a.body.name)).map(async (a) => {
+      const { replies, ...rest } = await a.mind.writeUp(ph.writeUp!.question, ph.writeUp!.maxChars);
+      log.event({ type: "note", agent: a.body.name, from: ph.name, writeUp: true, text: rest.after.join(" "), ok: !rest.error, ...rest, ...(rest.error ? { replies } : {}) });
+    }));
     await askAfter(ph.name);
   }
   if (probes.length || reports.length) writeSelfReports(log.dir, reports);

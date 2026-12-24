@@ -16,7 +16,7 @@ const names = z.array(z.string()).min(1).optional();
 /** What earns the currency. agents: who it applies to (all agents when absent). */
 export const EarnRule = z.discriminatedUnion("kind", [
   /** A wage for taking part in a phase: amount per phase, or perMinute of the phase's length.
-   *  Paid as the phase starts. phases: which (all when absent); a run without phases is one. */
+   *  Paid as the phase starts. phases: which (all but exams when absent); a run without phases is one. */
   z.object({ kind: z.literal("wage"), agents: names, phases: names, amount: z.number().int().min(0).default(0), perMinute: z.number().int().min(0).default(0) }),
   /** For a test laid on a pad (the teach task's pre/post tests, a diffusion's test): perSlot for each
    *  slot right, or only for each slot above what guessing gets (aboveChance); exact for a whole
@@ -130,7 +130,7 @@ export class Bank {
   private onEvent(ev: RunEvent): void {
     if (ev.type === "phase" && !ev.night) {
       const phase = String(ev.name), on = (ev.agents as string[]) ?? [];
-      for (const r of this.e.earn) if (r.kind === "wage" && (!r.phases || r.phases.includes(phase)))
+      for (const r of this.e.earn) if (r.kind === "wage" && (r.phases ? r.phases.includes(phase) : !ev.exam))
         for (const a of on) if (this.applies(r, a)) this.credit(a, r.amount + Math.floor((r.perMinute * Number(ev.seconds)) / 60), `for taking part in ${phase}`, { rule: "wage", phase });
       return;
     }

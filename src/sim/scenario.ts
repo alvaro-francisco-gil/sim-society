@@ -8,11 +8,13 @@ import { Probe } from "./probes.js";
 import { Teach, teachProblems } from "./teach.js";
 import { Diffusion, diffusionProblems } from "./diffusion.js";
 import { Chain, chainProblems } from "./chain.js";
+import { Course, courseProblems } from "./course.js";
 import { Mood, moodProblems } from "./mood.js";
 import { drawPopulation, Population, populationProblems } from "./population.js";
 import { Institution, institutionProblems } from "./institution.js";
 import { tourStops } from "./presentation.js";
 import { Project, projectProblems } from "./project.js";
+import { Exam, examProblems } from "./exam.js";
 import { Hunger, hungerProblems } from "./hunger.js";
 import { Lives, livesProblems } from "./lives.js";
 import { StreamConfig } from "../agent/memory-stream.js";
@@ -130,7 +132,13 @@ export const Scenario = z.object({
     /** Where a note is written: "action", the note action, a turn of its own; or "beside", an optional "note" on any
      *  action, written under the same checks while the turn goes to the action (docs/memory.md). */
     notes: z.enum(["action", "beside"]).default("action"),
+    /** A turn that changed nothing (ActionResult.wasted): its result alone, "plain"; or "told", with how many such turns
+     *  in a row that makes and to do something else (docs/memory.md). */
+    wastedTurns: z.enum(["plain", "told"]).default("plain"),
     temperature: z.number().min(0).max(2).default(0.7),
+    /** Let agents think before each reply, in at most `tokens` tokens: all of them, or those named (a teacher).
+     *  For models that can (Qwen3). The text twin charges a thought no world time (docs/memory.md). */
+    think: z.object({ tokens: z.number().int().min(1), agents: z.array(z.string()).optional() }).optional(),
     /** How many characters of what was heard one observation shows, the most recent first; null: all. */
     heardChars: z.number().int().min(1).nullable().default(HEARD_CHARS),
     /** How many characters of what others were seen doing one observation shows, the most recent first;
@@ -144,7 +152,7 @@ export const Scenario = z.object({
     skills: SkillsConfig.optional(),
     /** What each agent keeps of each other person: hits felt and seen (src/agent/people-memory.ts, docs/memory.md). */
     people: PeopleConfig.optional(),
-  }).default({ memorySteps: 8, history: "whole", notes: "action", temperature: 0.7, heardChars: HEARD_CHARS, seenChars: SEEN_CHARS, promptChars: PROMPT_CHARS }),
+  }).default({ memorySteps: 8, history: "whole", notes: "action", wastedTurns: "plain", temperature: 0.7, heardChars: HEARD_CHARS, seenChars: SEEN_CHARS, promptChars: PROMPT_CHARS }),
   actionTimeoutSeconds: z.number().min(5).default(60),
   /** How fast agents speak: a say or whisper holds its speaker its length over this many characters a
    *  second (at least SPEECH_MIN_MS); talk is never refused, only paced. null: speech takes no time. */
@@ -174,6 +182,8 @@ export const Scenario = z.object({
   diffusion: Diffusion.optional(),
   /** A transmission chain (src/sim/chain.ts): a rule passed A → B → C, each link tested alone. Text twin only. */
   chain: Chain.optional(),
+  /** A course (src/sim/course.ts, docs/course.md): lessons, practice, talk, reading, rests and tests in any order. Text twin only. */
+  course: Course.optional(),
   /** Mood as state (src/sim/mood.ts): agents report their energy out of turn; others near them may see it. */
   mood: Mood.optional(),
   /** Named areas: boxes in blocks relative to the placement centre (x1..x2, z1..z2, optionally y1..y2
@@ -201,6 +211,8 @@ export const Scenario = z.object({
   institution: Institution.optional(),
   /** A team project, the jigsaw classroom: teams, pieces, and a reward when a team shows what it made (src/sim/project.ts). */
   project: Project.optional(),
+  /** Every student tested alone on an invented rule before the first day and after the last (src/sim/exam.ts, docs/exam.md). Text twin only. */
+  exam: Exam.optional(),
   /** The food bar, drained by the clock and filled by a meal in the meal period's room (src/sim/hunger.ts). */
   hunger: Hunger.optional(),
   /** Patches of the grounds outside the buildings, where students gather a quest's materials (src/world/grounds.ts). */
@@ -225,10 +237,14 @@ export const Scenario = z.object({
   if (s.economy) for (const message of economyProblems(s.economy, [...names, ...s.humans], { teach: !!s.teach, teacher: s.teach?.teacher, diffusion: !!s.diffusion, project: !!s.project })) ctx.addIssue({ code: "custom", path: ["economy"], message });
   if (s.chain) for (const message of chainProblems(s.chain, s.agents.map((a) => a.name), s.budget.seconds)) ctx.addIssue({ code: "custom", path: ["chain"], message });
   if (s.mood) for (const message of moodProblems(s.mood, s.probes.map((p) => p.id))) ctx.addIssue({ code: "custom", path: ["mood"], message });
-  if ([s.teach, s.commons, s.diffusion, s.chain].filter(Boolean).length > 1) ctx.addIssue({ code: "custom", path: ["teach"], message: "a scenario has one of a grove, a teach-skill task, a diffusion or a chain, not several" });
+  if (s.course) for (const message of courseProblems(s.course, s.agents, s.budget.seconds)) ctx.addIssue({ code: "custom", path: ["course"], message });
+  if (s.course && s.days) ctx.addIssue({ code: "custom", path: ["days"], message: "days are not combined with a course: its steps are the run's phases (a rest lets time pass)" });
+  if ([s.teach, s.commons, s.diffusion, s.chain, s.course].filter(Boolean).length > 1) ctx.addIssue({ code: "custom", path: ["teach"], message: "a scenario has one of a grove, a teach-skill task, a diffusion, a chain or a course, not several" });
+  for (const n of s.mind.think?.agents ?? []) if (!names.includes(n)) ctx.addIssue({ code: "custom", path: ["mind", "think"], message: `${n} is not one of the scenario's agents` });
   if (s.lives) for (const message of livesProblems(s.lives, names, s.humans)) ctx.addIssue({ code: "custom", path: ["lives"], message });
-  if (s.institution) for (const message of institutionProblems(s.institution, { agents: names, humans: s.humans, zones: s.zones.map((z) => z.name), phased: !!(s.teach || s.diffusion || s.chain), days: !!s.days, budgetSeconds: s.budget.seconds, rooms: () => scenarioRoomNames(s.buildings) })) ctx.addIssue({ code: "custom", path: ["institution"], message });
+  if (s.institution) for (const message of institutionProblems(s.institution, { agents: names, humans: s.humans, zones: s.zones.map((z) => z.name), phased: !!(s.teach || s.diffusion || s.chain || s.course), days: !!s.days, budgetSeconds: s.budget.seconds, rooms: () => scenarioRoomNames(s.buildings) })) ctx.addIssue({ code: "custom", path: ["institution"], message });
   if (s.project) for (const message of projectProblems(s.project, { periods: s.institution?.timetable.map((p) => p.name) ?? [], rooms: () => scenarioRoomNames(s.buildings) })) ctx.addIssue({ code: "custom", path: ["project"], message });
+  if (s.exam) for (const message of examProblems(s.exam, { agents: [...names, ...s.humans], institution: s.institution, days: s.days, budgetSeconds: s.budget.seconds })) ctx.addIssue({ code: "custom", path: ["exam"], message });
   if (s.hunger) for (const message of hungerProblems(s.hunger, { timetable: s.institution?.timetable ?? [], shop: s.economy?.shop })) ctx.addIssue({ code: "custom", path: ["hunger"], message });
   if (s.grounds) for (const message of groundsProblems(s.grounds, s.zones)) ctx.addIssue({ code: "custom", path: ["grounds"], message });
   if (s.buildings) for (const message of buildingsProblems(s.buildings, s.zones)) ctx.addIssue({ code: "custom", path: ["buildings"], message });
@@ -249,7 +265,8 @@ export function recordedScenario(raw: unknown): Scenario {
 /**
  * Reads a scenario file, with overrides "path=value" (e.g. "teach.condition=manual",
  * "teach.seed=3"; the value is read as JSON, else as text), so one file serves an experiment's
- * conditions. With overrides the hash is of the scenario as run, and the manifest holds it whole.
+ * conditions. A key into a list is a position or, where its items have names, a name
+ * ("course.steps.lesson.mode=show"). With overrides the hash is of the scenario as run, and the manifest holds it whole.
  */
 export function loadScenario(path: string, overrides: string[] = []): { scenario: Scenario; sha256: string } {
   const raw = readFileSync(path, "utf8");
@@ -260,7 +277,16 @@ export function loadScenario(path: string, overrides: string[] = []): { scenario
   return { scenario: Scenario.parse(obj), sha256: createHash("sha256").update(final).digest("hex") };
 }
 
-/** One override, "path=value" (the value read as JSON, else as text; null deletes), applied in place. */
+/** The key of a path's step in a list: its index, or the element of that name or kind ("timetable.lunch", "earn.wage"). */
+function listKey(at: unknown, k: string, o: string): string {
+  if (!Array.isArray(at) || /^\d+$/.test(k)) return k;
+  const named = (f: "name" | "kind") => at.findIndex((x) => (x as Record<string, unknown> | null)?.[f] === k);
+  const i = named("name") >= 0 ? named("name") : named("kind");
+  if (i < 0) throw new Error(`${o}: the list has no ${k}`);
+  return String(i);
+}
+
+/** One override, "path=value" (the value read as JSON, else as text; null deletes, and takes an element out of a list), applied in place. */
 export function applyOverride(obj: Record<string, unknown>, o: string): void {
   const eq = o.indexOf("=");
   if (eq < 1) throw new Error(`an override is path=value, not ${o}`);
@@ -268,9 +294,11 @@ export function applyOverride(obj: Record<string, unknown>, o: string): void {
   let value: unknown;
   try { value = JSON.parse(text); } catch { value = text; }
   let at = obj;
-  for (const k of keys.slice(0, -1)) {
+  for (const step of keys.slice(0, -1)) {
+    const k = listKey(at, step, o);
     if (typeof at[k] !== "object" || at[k] === null) throw new Error(`${o}: the scenario has no ${k}`);
     at = at[k] as Record<string, unknown>;
   }
-  if (value === null) delete at[keys.at(-1)!]; else at[keys.at(-1)!] = value;
+  const last = listKey(at, keys.at(-1)!, o);
+  if (value !== null) at[last] = value; else if (Array.isArray(at)) at.splice(Number(last), 1); else delete at[last];
 }

@@ -1,0 +1,232 @@
+# Test log
+
+What was tried on this machine's GPU, and what it showed. Tests, not experiments: no pre-registration, no ledger row,
+no finding (AGENTS.md, "Hard stops"). Each entry says the model, the settings, how many rules (seeds) and learners, the
+numbers with a 95 % interval over rules, and the saved table under `~/.cache/sim-society/probes/`. Oldest first; add at the end.
+The grids are `probes/<name>.json`.
+
+## What the tests say so far (2026-12-24)
+
+One rule family (level 2 unless said), the text twin, small open models. Leads to test properly, not findings.
+
+- **The model matters most.** Same 16 rules, a plain two-minute lesson: Qwen3-4B 0.65, Qwen3-8B 0.96. Untaught, Qwen3-8B scores 0.25 on them: chance.
+- **On Qwen3-4B the loss is in what learners write down**, not in what the teacher says: the exact rule in the notebook
+  scores 0.97, a lesson 0.52 to 0.65. The usual slip turns "repeat A, B, C; the last is D" into a cycle of four.
+- **A teacher told to have learners say the rule back, and to correct them, beat the plain teacher on four sets of new rules** (+0.31, +0.19, +0.17,
+  +0.23, and +0.24 on the last set with the test hidden). On Qwen3-8B there is no room left to see it.
+- **With the test hidden from the teacher, three helps are level on Qwen3-4B** (16 rules): say-it-back 0.84, saying the rule word for word first 0.85, 1000 tokens to
+  think 0.83, plain 0.60. Told the test pad's length, the thinking teacher scored 0.94, and in 9 of 16 lessons dictated the answer. Hide the test (`unannounced`).
+  Learners that think gain less; teaching one learner at a time gains nothing (12 rules).
+- **Telling the teacher to have students say the rule back shows no visible effect on a campus day** (Qwen3-4B, 6 rules): most who hear the rule do not gain.
+- **On the campus** (Qwen3-4B, one day) taught students end about 0.09 above untaught ones; needing teammates or not made
+  no visible difference, and 69 of the 71 who heard the rule heard it first from the teacher.
+- **On Qwen3-4B talk fills in a part of the rule a learner was never given** (12 rules, no teacher): groups holding a part each end where groups
+  that all read the whole rule and talked end (0.83 and 0.82); without talk, split readers stay at 0.50.
+- **On the campus with Qwen3-8B, what varies most is whether the teacher teaches the rule at all** (12 runs; seen after the fact in six, again in the next six):
+  0.81 in the 7 where it did, 0.32 in the 5 where it did not. Needing teammates or not made no visible difference (+0.33 and +0.35).
+- **Did not hold**: a short lesson beating a long one (12 rules: 0.80 against 0.52; 16 new ones: no difference). Practice
+  and talk after a lesson looked good only until the short lesson alone was run beside them.
+- **For the next grid**: run the control in the same grid, and repeat on new rules before calling a gap a lead.
+  Level 3 measures nothing yet: with the rule in view Qwen3-4B scores 0.60 and Qwen3-8B 0.41.
+
+## 2026-12-09, written up 2026-12-22 from the saved probes: can an agent teach a level-3 rule to three others?
+
+teach-skill-v2, dialogue, text twin, teach.seed 0 to 5 (six rules), one run a rule, three learners a run. Chance 0.25.
+
+| Model | Strict post-test per rule | Mean |
+|---|---|---|
+| Qwen3-4B AWQ | 0.22 0.07 0.81 0.18 0.56 0.15 | 0.33 |
+| Qwen3-8B AWQ | 0.37 0.37 0.85 0.37 0.18 0.22 | 0.39 |
+| Llama 3.1 8B AWQ | 0.41 0.22 0.26 0.44 0.11 0.48 | 0.32 |
+
+- An 8B model did not pass the check (0.8) either. This was never written down.
+- Rules differ far more than models do. `probes/model-check.json` varies the run seed but keeps one rule, so its
+  "two seeds" are one rule sampled twice.
+- Three lessons read by eye. Qwen3-4B, rule 1: the teacher said the end block goes last and is also reversed; all
+  three wrote that down. Qwen3-8B, rule 1: the teacher said the rule right, then worked an example with two colours
+  swapped; two of three laid exactly that example. Qwen3-4B, rule 2: the rule said word for word, two of three exact.
+  So part of the loss is the teacher's, copied faithfully.
+
+## 22 Dec, Qwen3-4B, how well it applies a rule it is told (course-ceiling, stopped before the thinking cells ended)
+Test only, rule in the prompt, 12 rules, 3 learners each. L1 0.99, L2 0.99, L3 0.70 (per rule 0.22 to 1.00). L2 with thinking: 6 rules, all 1.00.
+Before it, `told` at L3 after a 120 s talk lesson: 11 rules, mean 0.42 (course-where-lost, stopped at 11 runs). So at L3 the test caps what a lesson can show; the grids move to L2.
+Thinking is slow (about 10 min a run): each run's agents take turns, so speed comes from more runs at once.
+
+## 22 Dec, Qwen3-4B, where a level-2 rule is lost (course-where-lost-l2; probes/2026-12-22T03-40-44-369Z.json)
+12 rules, 36 learners a cell; strict score [95 % over runs], exact pads. Chance 0.25.
+told 0.95 [0.91, 0.99] 0.83 | keep (exact rule put in the notebook) 0.97 [0.95, 0.99] 0.78 | script 0.77 [0.65, 0.87] 0.42 | manual 0.73 [0.64, 0.83] 0.50 | talk 0.52 [0.39, 0.66] 0.25 | talk-recap 0.52 [0.39, 0.67] 0.25 | none 0.25 [0.17, 0.33] 0.
+The teacher said both parts right in 12 of 12 lessons, so at this level the loss is in what learners write. Read by eye: "repeat A, B, C, and end with D" becomes a cycle of four. Hearing the exact rule again 30 s before the end changed nothing.
+Among learners of `talk` whose notes the tracer calls right: 24, mean 0.63; the other 12: 0.30.
+
+## 22 Dec, Qwen3-4B, notes, saying it back, practice, peers at level 2 (course-notes-order-l2; probes/2026-12-22T04-50-42-241Z.json)
+Same 12 rules, 36 learners a cell, 120 s of learning in all. `talk` (120 s) was 0.52 [0.39, 0.66].
+say-it-back 0.83 [0.67, 0.95] exact 0.64 | lesson 60 s then peers 60 s 0.82 [0.71, 0.92] 0.61 | practice then lesson 0.76 [0.64, 0.86] 0.58 | lesson then practice 0.73 [0.61, 0.85] 0.50 | worked-note 0.56 [0.49, 0.64] | word-for-word 0.53 [0.39, 0.68] | practice alone (told which slots were wrong) 0.25 [0.16, 0.33].
+Gap in the design: the cells with 60 s lessons have no 60 s lesson alone beside them, so a shorter lesson could itself be the gain. course-after-lesson-l2 adds it.
+Practice alone teaches nothing, so course-feedback-l2 (practice with no lesson) was dropped after 28 of 60 runs: other 0.23, again 0.25 (12 rules each), count 0.14 (4 rules). Feedback kinds are now compared after a lesson.
+Stopped by low memory around 05:00 to 06:27; nothing finished was lost.
+
+## 22 Dec, Qwen3-4B, what follows a 60 s lesson (course-after-lesson-l2; probes/2026-12-22T06-40-18-144Z.json)
+Same 12 rules, 36 learners a cell. The 60 s lesson alone: 0.80 [0.69, 0.90]. Then rest 0.77, practice with "try again" 0.79, a comment on another's pad 0.78, how many right 0.79, the right answer 0.76. Say-it-back 60 s 0.81, then peers 0.86 [0.79, 0.93].
+So nothing added after the lesson shows a gain, and the gains read earlier for practice and peers were the shorter lesson's.
+Limit: runs with the same seed and the same first step can share the same lesson, so these cells are not independent repeats of "60 s". The length is repeated on 16 new rules (course-lesson-length-l2).
+Teacher's wording: in `talk` (120 s) runs where it says the whole clause ("over and over, up to the last slot") average 0.66 (5 rules), the rest 0.42 (7); say-it-back teachers nearly always say it whole (10 of 12, 12 of 12, 12 of 12). A pattern search written after seeing the runs: a lead, not a result.
+
+## 22 Dec, Qwen3-4B, how long the lesson lasts, on 16 new rules (course-lesson-length-l2; probes/2026-12-22T07-13-01-565Z.json)
+48 learners a cell. 30 s 0.63 [0.51, 0.75] | 60 s 0.71 [0.59, 0.81] | 120 s 0.65 [0.54, 0.76] | 240 s 0.72 [0.61, 0.82] | say-it-back 120 s 0.84 [0.78, 0.89].
+Rule by rule: 60 s minus 120 s +0.06 [-0.07, 0.18]. The first 12 rules' gap (0.80 against 0.52) did not repeat: no effect of length shown.
+Say-it-back minus the plain 120 s lesson: +0.19 [0.09, 0.28], higher on 11 rules, lower on 3, same on 2. Second time it holds (0.83 against 0.52 on the first 12). Next: which part of that instruction does it (course-teacher-habit-l2, rules 28 to 43).
+
+## 22 Dec, Qwen3-4B, one-day campus with exams (campus-exam; probes/2026-12-22T09-43-04-527Z.json)
+6 rules (0, 1, 3, 4, 5, 6), one run a rule and set-up, 8 students a run, level 2, chance 0.25. Mean of runs, before to after: split 0.30 to 0.39, whole 0.30 to 0.37, nobody taught 0.30 to 0.29.
+Taught campuses end about 0.09 above the untaught one; split and whole do not differ to speak of. Six runs a set-up. About 2.5 h for 18 runs, nine at a time.
+Where it is lost on the taught campuses (split and whole, 96 students): 25 never had the rule named to them, gain 0.01; 29 heard it and never wrote it whole, gain 0.00; 42 wrote it whole (all colours), gain 0.19, 8 of them an exact pad. First source: the teacher for 69 of 71, another student for 2. Hearing is counted by the exam analysis (a message naming two or more of the rule's colours); writing by a word search made after the runs.
+
+## 22 Dec, Qwen3-4B, which habit of the teacher helps (course-teacher-habit-l2; probes/2026-12-22T10-17-55-191Z.json)
+16 new rules (28 to 43), 48 learners a cell, 120 s lessons. plain 0.64 [0.54, 0.75] | says it whole, word for word 0.75 [0.63, 0.87] | asks each to say it back 0.75 [0.65, 0.85] | corrects 0.66 [0.57, 0.75] | asks and corrects 0.81 [0.71, 0.90].
+Rule by rule against plain: whole +0.11 [-0.05, 0.28], asks +0.11 [-0.06, 0.27], corrects +0.02 [-0.15, 0.18], asks and corrects +0.17 [-0.00, 0.32].
+Asks-and-corrects has beaten plain in all three sets (44 rules: +0.31, +0.19, +0.17), its interval touching zero in this one. No single part is separated from none.
+What teachers did (word search): the whole clause was said in 7 of 16 plain runs, 14 whole, 14 asks, 7 corrects, 16 asks-and-corrects; the teacher asked for it back 1.5 times a run and learners said it back 1.4 times.
+
+## 22 Dec, Qwen3-8B, rule given (course-8b, stopped by low memory at about 11:42; no saved table, the lines are in night/old/course-8b-part1.out)
+16 rules (12 to 27), 3 learners each. told L2 0.98 | keep L2 0.97 | told L3 0.41 (per rule 0.07 to 0.63). Qwen3-4B's told L3 was 0.70 on other rules (0 to 11), so the two are not yet comparable. The lesson cells run again in smaller grids.
+
+## 22 Dec, Qwen3-8B, lessons at level 2 (course-8b-lessons; probes/2026-12-22T11-47-53-293Z.json)
+16 rules (12 to 27), 48 learners a cell, 120 s. Plain lesson 0.96 [0.92, 1.00], exact 0.94 | asks-and-corrects 1.00 [0.99, 1.00], exact 0.96.
+Same rules, Qwen3-4B: 0.65 and 0.84. Rule by rule, 8B minus 4B: plain +0.31 [0.20, 0.44] (higher on 15, lower on 0); asks-and-corrects +0.16 [0.10, 0.22].
+On 8B, asks-and-corrects minus plain is +0.03 [-0.00, 0.07]: almost no room above the plain lesson, so the habit can not be tested at this level on 8B.
+The 9 Dec comparison of the two models (0.33 and 0.39) was at level 3, where even a rule in view is badly followed.
+
+## 22 Dec, Qwen3-4B, level-3 rule in view, the rules Qwen3-8B had (course-ceiling-l3-more; probes/2026-12-22T11-53-56-443Z.json)
+16 rules (12 to 27): 0.60 [0.45, 0.75], exact 0.27. Qwen3-8B on the same rules: 0.41. Neither follows a level-3 rule well even when it is in the prompt, so level 3 does not measure a lesson on either.
+
+## 22 Dec, the campus with exams on Qwen3-8B (campus-exam-8b-a)
+Stopped by low memory a minute or so after it began (12:55). No result yet.
+
+## 22 Dec, Qwen3-8B, nobody taught, level 2 (course-8b-rest; no saved table, scores from the runs of 14:10 to 14:20 UTC)
+16 rules (12 to 27), no lesson: 0.25 [0.18, 0.33], which is chance. The plain lesson's 0.96 on the same rules comes from the lesson.
+The other half of the grid (a 120 s lesson at level 3) was stopped by low memory at 15:25 with none of its runs finished. Not to be
+rerun first: level 3 does not measure a lesson on this model (0.41 with the rule in view).
+
+## 22 Dec, exams in Minecraft (tests/exam.e2e.test.ts on the research server, four runs; then one campus day)
+Run 1 failed: a student back from the pad was "not seen" with its things, because the check trusted the body's own, late view of its inventory. Run 2 was cut off by its own time limit, no result. Run 3 passed 1 of 3: two waits were cut at the end of a phase and counted as failures, and a long server reply was truncated. Run 4, after those fixes: 3 of 3.
+Then campus-life, scripted, one day, exam of rule 3 for 30 s before and after (run 20261222-180247-campus-life-scripted-s0-b11d): 11 min, eight students each alone on a pad at y 280, 16 of 16 pads recorded and scored, the wool gone from everyone afterwards, the pads gone from the world. Scripted agents lay at random, so the scores say nothing.
+As the campus was being taken down after the run was written, four clients printed "client timed out": the commands that take it down hold the process for about 40 s.
+
+## 22 Dec, Claude Haiku as teacher and students (the model check's cells, one or two rules each; probes/2026-12-22T17-54-10-892Z.json and -917Z.json)
+teach-skill-v2, text twin, tests of 30 s, three students a run. A test of the exercise, not a result: Claude ignores seed and temperature.
+told L3 1.00 on rules 0 and 1 (rule 0 also 0.33 before being told) | taught L3 1.00 on rules 0 and 1 | taught L2 1.00 on rules 0 and 1; every pad exact. 135, 87, 174, 163, 172 and 187 calls. told L2 was not run: nothing is left to learn from it.
+**The taught scores do not show the rule was learned.** The teacher knows what pad the test will use, and in every lesson it said the nine-slot answer out loud slot by slot; the students could copy it.
+
+## 22 Dec, Claude Haiku, tests the teacher is not told of (the "unannounced" cell of probes/course-unannounced.json; probes/2026-12-22T18-09-19-077Z.json)
+Level 3, rules 0 and 1, a 120 s lesson, then 8 slots on sand and 7 on stone. 127 and 143 calls.
+sand-8: 1.00, 6 of 6 exact, and no lesson gave an 8-slot sand answer. stone-7: rule 0 0.33, rule 1 1.00.
+The 7-slot stone answer was dictated in rule 0's lesson (as an example on "a normal pad"), so its one exact stone pad may be a copy; in rule 1's nobody said either, though one learner worked the 7-slot one out in its own notes.
+Rule 0's two misses are empty pads: its teacher had said it did not know the rule for stone and that nobody should guess ("I only know the rules for normal ground and sand"). The rule covers every ground that is not sand; the teacher's own instructions name only sand.
+
+## 22 Dec, stopped by low memory at 19:17 (campus-lean-base; Claude teaching Qwen3-4B; Qwen3-4B on the unannounced tests)
+Another project's test run took the memory. All three had run two to four minutes and none of their runs had finished, so there is no score. 11 Claude calls were spent.
+
+## 22 Dec, Claude Haiku teaches Qwen3-4B, against Qwen3-4B teaching itself (tests the teacher is not told of)
+probes/course-unannounced.json's "unannounced" cell, rules 0 and 1, three learners a run; sand-8 / stone-7, strict (chance 0.25).
+Level 3: Claude teaches 0.31 / 0.36, none of 12 pads exact (runs 20261222-181957-course-text-openai-s0-60af and -s1-b822) | Qwen teaches 0.17 / 0.45, none exact (probes/2026-12-22T18-39-59-802Z.json).
+Level 2: Claude teaches 0.67 / 0.72, 5 of 12 exact (20261222-182810-…-s0-a9a0 and -s1-3adc) | Qwen teaches, same two rules, 0.48 / 0.55 (…182108-…-s0-56b1 and -s1-18ff; a third rule, seed 2, gave 1.00 / 0.62).
+At level 3 a stronger teacher changed nothing that two rules can show: the learner is what fails. In rule 1's run Ana had the whole rule in her notes, right, and laid the sand pad at 0.38.
+45 Claude calls for the four lessons, 1,244 of the 1,500 allowed in all; stopped there. The rest of the Qwen grid (seeds 3 to 7 at level 2, 2 to 7 at level 3) was stopped by me to leave the GPU to the campus grid.
+
+## 22 Dec, campus-life, one day, where the wasted turns go (campus-lean-base; Qwen3-4B, text twin; probes/2026-12-22T18-13-11-858Z.json)
+Seeds 0 to 3, `days.count=1`, no presentation day. Wasted share as counted properly (see the correction below), per seed; quests of 21, class of 9, meals of 9, turns, tokens a call:
+base 12.5% (13.1, 11.2, 9.5, 16.1); 11.3, 8.8, 8.5, 742, 3,620 | notes beside 11.1% (10.7, 7.9, 12.1, 13.8); 12.8, 9.0, 8.3, 726, 3,621 | memorySteps 1 20.9% (18.0, 16.1, 21.1, 28.4); 8.3, 8.8, 8.3, 1,407, 2,058.
+One day leaves quests room: 7 to 16 of 21, so they can tell settings apart. By the plan's rule both changes are undone: notes beside saves 1.4 points where 1.5 were asked, memorySteps 1 adds 8.4.
+With notes beside, 156 of the 323 wasted turns are walks to the room one is in and 118 re-read the shelf; the turns saved on notes went partly there (108 and 46 at the start).
+
+## 22 Dec, campus-life, one day, agents told that a turn changed nothing (campus-lean-told; probes/2026-12-22T19-56-13-079Z.json)
+Notes beside plus `mind.wastedTurns=told`, seeds 0 to 3: 7.9% wasted (7.4, 7.6, 7.6, 8.8); quests 13.0, class 9.0, meals 8.0, 717 turns, 3,672 tokens a call. 3.3 points under notes beside alone, on 4 of 4 seeds; 4.6 under the start, on 4 of 4. It has only been tried on top of notes beside.
+Walks to the room one is in fell from 156 to 73; shelf reads that taught nothing (118 and 98) and gathering where nothing is near (49 and 55) hardly moved.
+
+## 22 Dec, two mistakes in the two entries above, found by a review the same evening and corrected
+1. The score missed a refused collect with a note beside it (10 of them in notes beside, 8 in told): the first count gave 10.8% and 7.6%, and on it notes beside had been kept. The fix makes the score of these settings worse, never better.
+2. Tokens a call counted unusable replies as calls without their tokens: 2,823, 2,825, 2,000 and 2,859 were printed for the figures above. Earlier campus tables from `pnpm probe` have the same fault where replies were unusable.
+**Unusable replies** are in neither the turns nor the waste, and are many: 553 at the start (432 in seed 3 alone), 389, 80 and 369. 2,780 replies could not be read, every one for the same slip, a quote left after a number (`"z":-60"}`), and a small repair in the reader recovers all of them (src/agent/actions.ts, from here on). Runs before and after that repair are not comparable.
+
+## 22 Dec, campus-lean-settle, three starts with no finished run
+The first (21:24, seeds 100 to 104 of the start) was stopped by me at 21:34 to begin again on the reader that mends stray quotes. The second (21:34) was stopped by low memory at 21:36, and the third (21:37, three runs at a time) at 21:39 with the model server. No score was read from any, so the seeds are still unseen.
+
+## 22 Dec, earlier numbers recounted with the two fixes of #115
+Claude teaching Qwen3-4B against Qwen3-4B teaching itself: nothing changes. The eight runs had no unreadable reply and no undecided turn, and the means computed again from the pads are 0.33 against 0.31 at level 3 and 0.69 against 0.51 at level 2.
+Campus runs of 21 and 22 Dec: the wasted share moves only where notes went beside an action (three-day runs of 22 Dec: 12.6 to 12.7% and 12.8 to 13.8%). Tokens a call rise everywhere replies were unusable, so `mind.history` "changes" saves 14% a call, not 16 to 22%, and 5% in Minecraft, not 16% (docs/plans/ongoing/lean-prompts.md).
+What the mended reader would have given in those runs can not be worked out from their logs: the agents would have acted differently.
+
+## 23 Dec, the campus with exams on Qwen3-8B, first half (campus-exam-8b-a; probes/2026-12-22T22-13-55-152Z.json)
+Code 29f109a (with #115). 3 rules (7, 8, 9), one day, one run a rule and set-up, 8 students a run, level 2, chance 0.25. Before to after:
+split 0.06 to 0.76, 0.30 to 0.33, 0.40 to 0.72; whole 0.06 to 0.99, 0.30 to 0.78, 0.40 to 0.39. Three rules and one run each: split and whole are not compared.
+What separates the runs, seen after the fact: in four the teacher stated the rule in class, whole and right, and every student heard it there first; they end at 0.81
+on average. In the other two (split rule 8, whole rule 9) the teacher taught only the stone pickaxe, nobody ever named the rule, and students end at 0.36,
+where they began. The teacher's brief is the same in all six. So a campus score mixes whether the rule is taught with how well it is learned; report both.
+The second half (campus-exam-8b-b, rules 10 to 12) was stopped at 01:36 with its six runs unfinished. Restarted on 23 Dec at 11:05, all six failed at the first
+model call because the server could not be reached; the cause is not known (its log was overwritten). No result from it yet.
+
+## 23 Dec, Qwen3-4B, a rule split between learners (course-split; probes/2026-12-23T10-06-10-042Z.json)
+12 rules (0 to 11), 36 learners a cell, level 2, no teacher, groups of three; a level-2 rule has two parts, so two of each three hold the same one.
+30 s of reading, then 90 s of talk where the name says free or say-first, then the test.
+split-silent 0.50 [0.39, 0.59], exact 0.00 | split-free 0.83 [0.74, 0.90], 0.58 | split-say-first 0.81 [0.72, 0.90], 0.53 | all-free 0.82 [0.70, 0.92], 0.56 | all-silent 0.64 [0.54, 0.74], 0.28.
+Rule by rule: talk adds +0.33 [0.25, 0.43] to split readers (up on 12 of 12) and +0.18 [0.11, 0.25] to readers of the whole rule (up on 10, down on 0).
+Split with talk against the whole rule with talk: +0.01 [-0.11, 0.14]. Being told to open with one's part adds nothing (-0.01 [-0.12, 0.09]).
+On the part a learner was not given: 0.08 silent, 0.81 after free talk. The silent cells also have 90 s less before the test, so for readers of the
+whole rule talk is not separated from time; the part not given can only come from the talk.
+
+## 23 Dec, Qwen3-4B, help for the teacher (course-teacher-help-l2, stopped by low memory at 11:47; probes/2026-12-23T10-25-47-094Z.json, to be resumed)
+Same 12 rules, 120 s lesson. Done: examples 0.70 [0.60, 0.81] | script aid (say the rule word for word first) 0.78 [0.70, 0.86] | teacher thinks (1000 tokens) 0.89 [0.79, 0.98], 9 of 12 rules.
+Against the plain lesson of 22 Dec on the same rules (0.52), run on earlier code and in another session: +0.18 [0.02, 0.34], +0.26 [0.10, 0.42], +0.41 [0.20, 0.61].
+That plain lesson was the low one (0.64 and 0.65 on later rules), so these gains are likely too large: repeat on new rules with the plain lesson beside them.
+
+## 23 Dec, campus-life, one day, the kept pair against the start on unseen seeds (campus-lean-settle; probes/2026-12-23T20-00-21-712Z.json)
+Code c92c954, Qwen3-4B, text twin, seeds 100 to 105, 6 runs a setting, three at a time. Kept = notes beside plus `mind.wastedTurns=told`.
+Wasted: start 12.2% (14.3, 10.6, 11.1, 13.0, 11.9, 12.1), kept 7.9% (7.7, 8.4, 7.0, 6.3, 8.6, 9.3): -4.3 points [-6.3, -2.3] (t over the 6 seeds), down on 6 of 6.
+Quests 12.3 to 11.7 of 21 (-0.7 [-4.0, 2.6]; seed 103 alone 16 to 9), class 8.5 to 8.7 of 9, meals 8.3 to 8.2 of 9, turns 793 to 719 a run, tokens a call 3,618 to 3,648.
+By the rule written before the first run, the pair wins. **What it won is only the note turns.** Of the start's 577 wasted turns 273 were notes, which with notes
+beside are no turns at all. Without notes the waste is 304 of 4,237 turns (7.2%) at the start and 340 of 4,313 (7.9%) kept, and the turns that did something are as
+many (3,933 and 3,973). Shelf reads that taught nothing rose from 57 to 140, gathering where nothing is near fell from 108 to 54, walks to the room one is in stayed (139 and 146).
+
+## 23 Dec, Qwen3-4B, help for the teacher, resumed (course-teacher-help-l2; same saved table, stopped again by low memory at 17:46)
+The teacher that thinks is now complete: 0.91 [0.83, 0.98] on the 12 rules, +0.40 [0.23, 0.56] over the plain lesson of 22 Dec (0.52; the caution above on that lesson holds).
+Learners that think: 4 of 12 rules done, not read yet; these runs are slow. Summary, one-by-one and long memory have not begun.
+
+## 24 Dec, Qwen3-4B, "say it back" on the campus (campus-teacher-habit; probes/2026-12-24T01-21-20-432Z.json)
+Code 29f109a (with #115). 6 rules (7 to 12), one day, one run a rule and set-up, 8 students a run, level 2, chance 0.25. The same campus with the plain teacher and with one told
+to have students say the rule back and to correct them. Mean exam gain over the day: plain +0.04, asks-and-corrects +0.09; difference +0.05 [-0.03, +0.15],
+nearly all of it one rule (11: -0.03 against +0.25). No visible effect with six rules. Students who heard the rule named: 22 of 48 and 33 of 48, always first from the teacher;
+4 of 96 laid an exact pad. So on this model most of a campus day's loss comes before and after the teacher's habit: many never hear the rule, and most who hear it do not gain.
+On 24 Dec at 02:20 Qwen3-8B could not load for campus-exam-8b-b: other programs held 3.5 GB of the card, which left too little for its cache. Still to be run.
+
+## 24 Dec, Qwen3-4B, help for the teacher, complete (course-teacher-help-l2; probes/2026-12-23T10-25-47-094Z.json)
+12 rules (0 to 11), 36 learners a cell, 120 s lesson, level 2. Strict score, exact, and the gain over the plain lesson of 22 Dec on the same rules (0.52, earlier code, another session):
+teacher thinks 0.91 [0.83, 0.98], 0.78, +0.40 [0.23, 0.56] | script aid 0.78 [0.70, 0.86], 0.64, +0.26 [0.09, 0.42] | examples 0.70 [0.60, 0.81], 0.36, +0.18 [0.02, 0.34] |
+learners think 0.68 [0.52, 0.83], 0.53, +0.16 [0.05, 0.28] | summary 0.68 [0.55, 0.82], 0.31, +0.16 [-0.01, 0.33] | long memory 0.59 [0.46, 0.73], 0.31, +0.07 [-0.03, 0.18] | one by one 0.55 [0.45, 0.66], 0.28, +0.03 [-0.08, 0.15].
+There is no plain lesson in this grid, and that one was low (0.64 and 0.65 on later rules): the order of the cells is firmer than the gains.
+Thinking helps more in the teacher than in the learners. Teaching one learner at a time does not help. Being repeated on 16 new rules (44 to 59) beside a plain lesson: course-teacher-thinks-l2.
+
+## 24 Dec, Qwen3-4B, the best help for the teacher repeated on new rules (course-teacher-thinks-l2; probes/2026-12-24T04-20-49-116Z.json)
+16 new rules (44 to 59), 48 learners a cell, level 2, 120 s, plain lesson in the same grid (stopped once by low memory, resumed).
+plain 0.62 [0.48, 0.76], exact 0.42 | asks-and-corrects 0.85 [0.77, 0.92], 0.67 | script aid 0.82 [0.72, 0.91], 0.60 | teacher thinks 0.94 [0.86, 1.00], 0.85.
+Rule by rule over plain: asks-and-corrects +0.23 [0.10, 0.34] (up on 12, down on 3), script aid +0.20 [0.08, 0.33] (11, 4), teacher thinks +0.32 [0.14, 0.49] (12, 3).
+Teacher thinks over asks-and-corrects: +0.09 [-0.00, 0.19]. All three hold on new rules.
+**But the thinking teacher partly teaches to the test.** The teacher's brief names the test pad's length (9), and in 9 of its 16 lessons it spelled out nine blocks in a row, the
+test's answer (plain 1, asks-and-corrects 1, script aid 3; a word search over the messages). In 4 of 16 it never named the last-slot rule as such. The same grid with
+the test hidden from the teacher is running: course-unannounced-l2.
+Qwen3-8B failed to load again at 06:04 for want of room on the card (8.4 GB free): campus-exam-8b-b still to be run.
+
+## 24 Dec, Qwen3-4B, the same four lessons with the test hidden from the teacher (course-unannounced-l2; probes/2026-12-24T05-05-38-497Z.json)
+Same 16 rules (44 to 59), 48 learners a cell; the teacher is told only that a test follows, not the pad's length and ground (`unannounced`).
+plain 0.60 [0.49, 0.71], exact 0.35 | asks-and-corrects 0.84 [0.74, 0.92], 0.67 | script aid 0.85 [0.75, 0.93], 0.65 | teacher thinks 0.83 [0.72, 0.92], 0.60.
+Rule by rule over plain: +0.24 [0.12, 0.37], +0.25 [0.12, 0.38], +0.23 [0.13, 0.33]. Teacher thinks over asks-and-corrects: -0.01 [-0.12, 0.08].
+Hidden minus told: plain -0.02 [-0.18, 0.15], asks-and-corrects -0.01 [-0.10, 0.08], script aid +0.03 [-0.02, 0.09], teacher thinks -0.12 [-0.25, 0.01].
+Lessons where the teacher spelled out nine blocks: 1 of 64, against 14 of 64 when told (thinking teacher 0 against 9). So the thinking teacher's lead went with dictating the test:
+without it the three helps are level, each about 0.24 above a plain lesson. From here on, hide the test from the teacher.
+
+## 24 Dec, the campus with exams on Qwen3-8B, complete (campus-exam-8b-a and -b; second half probes/2026-12-22T23-45-41-603Z.json)
+Code 29f109a for both halves. 6 rules (7 to 12), one day, one run a rule and set-up, 8 students a run, level 2, chance 0.25. Second half, before to after:
+split 0.22 to 0.82, 0.21 to 0.22, 0.40 to 0.71; whole 0.22 to 0.92, 0.21 to 0.19, 0.40 to 0.44.
+All six rules: split 0.27 to 0.59, gain +0.33 [0.12, 0.54]; whole 0.27 to 0.62, gain +0.35 [0.08, 0.66]; split minus whole -0.02 [-0.23, 0.19]. No visible difference, and six runs a side would only show a large one.
+**The split seen after the fact in the first half came back in the second**: in the 7 runs where the teacher named the rule in class all 8 students heard it, from the teacher, and end at
+0.81 [0.75, 0.89] (0.71 to 0.99); in the 5 where it never did, nobody named it all day, and they end at 0.32 [0.23, 0.40], about where they began (0.30). The brief is the same in all
+twelve. Not a randomised comparison: the teacher's own choice made the groups. Before comparing campuses again, make sure the rule is taught in every one, or count its teaching as an outcome.

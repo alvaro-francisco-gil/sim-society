@@ -3,6 +3,7 @@
  * observations during it places it in that period's room, and its arrival is the first such one, in seconds
  * from the period's start. People are left out. A check of the campus's wayfinding, not the judge; with hunger, the
  * meals handed out, the food eaten and the time each was hungry follow, and with a team project, how far each team climbed its quests.
+ * With exams (src/sim/exam.ts), what each student could lay alone and who told whom of the rule.
  * With grounds, what agents gathered and where, the shelf's reads and quests finished with a gathered piece.
  * Then each agent's turns: how many went to walking into rooms and to notes, and how many changed nothing (a walk already
  * under way or into the room one is in, a note already written or restating a line shown every turn: ActionResult.wasted; a collect
@@ -13,6 +14,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { nameWords } from "../world/buildings.js";
 import { NOTHING_NEAR, dropOf } from "../world/grounds.js";
+import { examLines } from "../analysis/exam.js";
 import type { RunEvent } from "./log.js";
 
 export interface PeriodArrivals { phase: string; room: string; agents: number; arrived: number; seconds: number[] }
@@ -103,6 +105,33 @@ export function questLines(events: readonly RunEvent[], runDir: string): string[
   })];
 }
 
+/** Why a result's turn changed nothing, when it did not. */
+const wastedWhy = (e: RunEvent): string | undefined => (typeof e.wasted === "string" ? e.wasted : !e.ok && NOTHING_NEAR.test(String(e.message ?? "")) ? "nothing to gather near" : undefined);
+
+/** A campus run in the numbers settings are compared by (`pnpm probe`): the share of turns that changed nothing, and what
+ *  a change must not cost: quests done, arrivals at class and meals handed, each of how many. */
+export interface CampusScore { turns: number; wasted: number; undecided: number; quests: number; questsOf: number; class: number; classOf: number; meals: number; mealsOf: number }
+
+/** The score of a finished run, and beside it the times an agent gave no usable reply (in neither turns nor wasted); undefined for one without a timetable, a team project and hunger. */
+export function campusScore(runDir: string): CampusScore | undefined {
+  const read = (f: string) => (existsSync(join(runDir, f)) ? JSON.parse(readFileSync(join(runDir, f), "utf8")) : undefined);
+  const project = read("project.json") as { quests?: unknown[]; teams: unknown[]; done: Record<string, number> } | undefined;
+  const hunger = read("hunger.json") as { meal: string; meals: Record<string, number> } | undefined;
+  const manifest = read("manifest.json") as Manifest | undefined;
+  if (!project || !hunger || !manifest?.scenario.institution) return undefined;
+  const events = readFileSync(join(runDir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as RunEvent);
+  const total = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0);
+  const of = (name: string) => arrivals(events, manifest).filter((p) => p.phase.replace(/-\d+$/, "") === name);
+  const agents = events.filter((e) => !e.human && !e.skill), lessons = of("class"), lunches = of(hunger.meal);
+  return {
+    turns: agents.filter((e) => e.type === "action").length, wasted: agents.filter((e) => e.type === "result" && wastedWhy(e)).length,
+    undecided: agents.filter((e) => e.type === "no_decision").length,
+    quests: total(project.done), questsOf: project.teams.length * (project.quests?.length ?? 1),
+    class: lessons.reduce((n, p) => n + p.arrived, 0), classOf: lessons.reduce((n, p) => n + p.agents, 0),
+    meals: total(hunger.meals), mealsOf: lunches.reduce((n, p) => n + p.agents, 0),
+  };
+}
+
 /** Each agent's turns: all, go_to_room, note, and wasted ones by why; a total line with shares of all turns. Notes
  *  beside an action follow, written and refused by why, when there are any. */
 export function turnLines(events: readonly RunEvent[]): string[] {
@@ -121,7 +150,7 @@ export function turnLines(events: readonly RunEvent[]): string[] {
       if (typeof e.refused === "string") t.refused[e.refused] = (t.refused[e.refused] ?? 0) + 1;
       else t.beside++;
     } else if (e.type === "result") {
-      const why = typeof e.wasted === "string" ? e.wasted : !e.ok && NOTHING_NEAR.test(String(e.message ?? "")) ? "nothing to gather near" : undefined;
+      const why = wastedWhy(e);
       if (!why) continue;
       const w = of(String(e.agent)).wasted;
       w[why] = (w[why] ?? 0) + 1;
@@ -222,6 +251,7 @@ export function arrivalsReport(runDir: string): string {
     ...[...byRoom(periods)].map(([room, r]) => `${room.padEnd(14)} ${r.arrived}/${r.agents}`),
     ...hungerLines(events, runDir),
     ...questLines(events, runDir),
+    ...examLines(events),
     ...groundsLines(events, manifest),
     ...turnLines(events),
     ...hitLines(events),

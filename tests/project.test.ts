@@ -305,6 +305,49 @@ describe("the grounds, the shelf and starting over", () => {
   });
 });
 
+describe("a project dealt whole", () => {
+  const everyone = ["Tomas", "Ana", "Bruno"];
+  const setup = () => {
+    const log = new RunLog(mkdtempSync(join(tmpdir(), "sim-whole-")), 0, () => 0);
+    const handed: { name: string; give: Record<string, number>; take: Record<string, number> }[] = [];
+    const rules = new ProjectRules({ ...project(["classroom-2"], QUESTS, "library"), dealing: "whole" }, log, (name, give, take) => { handed.push({ name, give, take }); }, (n) => (n === "Tomas" ? "teacher" : "student"));
+    const bank = new Bank({ currency: "coins", start: 0, earn: [{ kind: "project", amount: 5 }], shop: [] }, everyone, log);
+    rules.form(everyone);
+    log.event({ type: "institution", kind: "period", name: "project" });
+    return { rules, bank, handed };
+  };
+
+  it("hands every member every piece and the recipe, a quest only the teacher knows included, and pays the same", () => {
+    const { rules, bank, handed } = setup();
+    expect(handed.map((h) => [h.name, h.give])).toEqual([["Ana", { cobblestone: 3, stick: 2 }], ["Bruno", { cobblestone: 3, stick: 2 }]]);
+    for (const [i, q] of QUESTS.entries()) {
+      for (const m of ["Ana", "Bruno"]) {
+        const line = rules.line(m, everyone)!;
+        expect(line).toContain(`Quest ${i + 1} of 7`);
+        expect(line).toContain(`You know the recipe: ${recipeWords(q)}`);
+        expect(line).toMatch(/Next: (craft|smelt)/);
+        expect(line).not.toMatch(/ask|needs your|from (Ana|Bruno)|Only Tomas/);
+      }
+      rules.observed(i % 2 ? "Ana" : "Bruno", { [q.make]: 1 }, [{ name: "Tomas", distance: 3 }]);
+      expect(bank.all()).toEqual({ Tomas: 0, Ana: 5 * (i + 1), Bruno: 5 * (i + 1) });
+    }
+  });
+
+  it("counts only one's own set as missing, and starts only that over", () => {
+    const { rules, handed } = setup();
+    rules.observed("Ana", { stick: 2 }, []);
+    expect(rules.line("Ana", everyone)).toContain("You no longer hold 3 cobblestone");
+    expect(rules.line("Bruno", everyone)).toContain("Next: craft 1 stone_pickaxe");
+    const before = handed.length;
+    expect(rules.restart("Ana").message).toContain("what you made from your pieces was taken back");
+    expect(handed.slice(before).map((h) => [h.name, h.give])).toEqual([["Ana", { cobblestone: 3, stick: 2 }]]);
+    expect(rules.restart("Ana").message).toBe("you already started quest 1 over this period; you can again next period");
+    expect(rules.restart("Bruno").ok).toBe(true);
+    expect(rules.page("Ana", everyone)).toContain("Each of you holds every piece");
+    expect(rules.board(rules.teams[0], everyone)[1]).toBe("Each of you makes it alone");
+  });
+});
+
 describe("the scripted policy on a team project, in the text twin", () => {
   const prev = process.env.SIM_HOME;
   let names: string;

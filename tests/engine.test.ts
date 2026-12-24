@@ -33,6 +33,12 @@ describe("parseDecision", () => {
   it("handles braces inside strings", () => {
     expect(parseDecision('{"action":"say","text":"a } b {"}').action).toEqual({ action: "say", text: "a } b {" });
   });
+  it("reads a reply with a quote left after a number, and no other broken one", () => {
+    expect(parseDecision('{"action":"go_to","x":-12,"y":60,"z":-60"}').action).toEqual({ action: "go_to", x: -12, y: 60, z: -60 });
+    expect(parseDecision('{"action":"wait","seconds":5" }').action).toEqual({ action: "wait", seconds: 5 });
+    expect(parseDecision('{"action":"say","text":"slot:3\\", then"}').action).toEqual({ action: "say", text: 'slot:3", then' });
+    expect(() => parseDecision('{"action":"say","text":"hi')).toThrow(/unterminated/);
+  });
   it("rejects unknown actions and bad fields", () => {
     expect(() => parseDecision('{"action":"fly"}')).toThrow(/invalid action/);
     expect(() => parseDecision('{"action":"collect","block":"oak_log","count":99}')).toThrow(/count/);

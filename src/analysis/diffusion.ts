@@ -27,9 +27,10 @@ export interface DiffusionAnalysis {
 const round3 = (x: number) => Math.round(x * 1000) / 1000;
 const mean = (xs: number[]) => (xs.length ? round3(xs.reduce((a, b) => a + b, 0) / xs.length) : undefined);
 
+/** Colours count as said, "red", or as the block, "red_wool". */
 export function carriesRule(text: string, colours: string[]): boolean {
   const t = text.toLowerCase();
-  return colours.filter((c) => new RegExp(`\\b${c.replace(/ /g, "[ _]")}\\b`).test(t)).length >= COLOURS_TO_CARRY;
+  return colours.filter((c) => new RegExp(`(?<![a-z])${c.replace(/ /g, "[ _]")}(?![a-z])`).test(t)).length >= COLOURS_TO_CARRY;
 }
 
 export function analyzeDiffusion(events: RunEvent[]): DiffusionAnalysis | undefined {

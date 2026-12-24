@@ -26,7 +26,7 @@ Code: `src/sim/economy.ts`. The economy lives in the engine, not in the world, s
 ```
 
 - **`start`**: one amount for everyone, or an amount per agent (anyone not named starts at 0).
-- **`wage`** pays for taking part in a phase. `amount` is per phase. `perMinute` is per minute of the phase's length, which makes it a wage per hour present. It is paid as the phase starts, to the agents who act in it. Without phases, the whole run is one phase.
+- **`wage`** pays for taking part in a phase. `amount` is per phase. `perMinute` is per minute of the phase's length, which makes it a wage per hour present. It is paid as the phase starts, to the agents who act in it. Without phases, the whole run is one phase. An exam (docs/exam.md) pays only a wage that names its phase.
 - **`test`** pays for a test laid on a pad: the teach task's `pre` and `post` tests, or a diffusion's test.
   - `perSlot` pays for each slot right.
   - With `aboveChance`, it pays only for slots above what guessing gets: slots ÷ kinds.

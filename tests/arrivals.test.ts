@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { arrivals, byRoom, groundsLines, hitLines, questLines, turnLines } from "../src/sim/arrivals.js";
+import { arrivals, byRoom, campusScore, groundsLines, hitLines, questLines, turnLines } from "../src/sim/arrivals.js";
 import type { RunEvent } from "../src/sim/log.js";
 
 const manifest = {
@@ -101,5 +101,31 @@ describe("arrivals: the grounds", () => {
       ev({ type: "world", grounds: "refill", night: 2, placed: 30, blocks: { oak_log: 29, stone: 1 }, onPlayer: 1 }),
     ], { scenario: {} });
     expect(lines).toContain("refilled      night 1 12, night 2 30 (1 under someone)");
+  });
+});
+
+describe("a campus run's score (pnpm probe)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "campus-score-"));
+  const write = (f: string, v: unknown) => writeFileSync(join(dir, f), JSON.stringify(v));
+  const act = (agent: string, result: object) => [{ type: "action", t: 1, agent, action: { action: "wait" } }, { type: "result", t: 2, agent, ok: true, ...result }];
+
+  it("counts the turns that changed nothing beside the quests, classes and meals a change must not cost", () => {
+    write("manifest.json", { scenario: { agents: [{ name: "Ana" }, { name: "Bruno" }], institution: { timetable: [{ name: "class", room: "classroom-1" }, { name: "lunch", room: "canteen" }] } } });
+    write("project.json", { quests: [{}, {}, {}], teams: [{ name: "team 1" }], done: { "team 1": 2 } });
+    write("hunger.json", { meal: "lunch", meals: { Ana: 1, Bruno: 0 } });
+    writeFileSync(join(dir, "events.jsonl"), [
+      { type: "phase", t: 0, name: "class-1" },
+      { type: "observation", t: 1, agent: "Ana", observation: { place: "You are in classroom 1, on floor 2" } },
+      ...act("Ana", {}), ...act("Bruno", { wasted: "already there" }), ...act("Bruno", { ok: false, message: "no oak_log within 32 blocks" }),
+      ...act("Bruno", { ok: false, message: "no oak_log within 32 blocks; note not written: already in your notebook" }),
+      ...act("Bruno", { ok: true, message: "you wrote it: no oak_log within 32 blocks" }), { type: "no_decision", t: 8, agent: "Ana" },
+      { type: "phase", t: 9, name: "lunch-1" },
+    ].map((e) => JSON.stringify(e)).join("\n"));
+    const score = campusScore(dir)!;
+    expect(score).toMatchObject({ turns: 5, wasted: 3, undecided: 1, quests: 2, questsOf: 3, class: 1, classOf: 2, meals: 1, mealsOf: 2 });
+  });
+
+  it("is none for a run that is no campus", () => {
+    expect(campusScore(mkdtempSync(join(tmpdir(), "no-campus-")))).toBeUndefined();
   });
 });
