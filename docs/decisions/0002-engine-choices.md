@@ -1,6 +1,6 @@
 # 0002 — Engine choices: Minecraft first, own thin layer on Mineflayer, actions as JSON text
 
-**Summary:** Minecraft 1.21.1 first (a Paper server since 0004), our own thin mind on Mineflayer (not Mindcraft), actions as one validated JSON object, self-hosted vLLM; Claude on the subscription as a second, capped backend (widened 2026-12-24: AGENTS.md, "Hard stops").
+**Summary:** Minecraft 1.21.1 first (a Paper server since 0004), our own thin mind on Mineflayer (not Mindcraft), actions as one validated JSON object, self-hosted vLLM; Claude as a capped second backend.
 **Binds:** infra/minecraft/compose.yml, src/agent/actions.ts, src/llm/**, package.json
 **Date:** 2026-12-02 · **Decided by:** Álvaro (Minecraft first, vLLM, Claude for plumbing);
 the agent (the rest, open to change)
@@ -21,6 +21,7 @@ the agent (the rest, open to change)
   a bigger server later. vLLM over Ollama for batching many agents at once.
 - **Claude via the logged-in Claude Code CLI** (Álvaro: test with the subscription "just to
   make sure the pieces fit"): `claude -p` with no tools, no settings, no MCP and an empty
-  working directory. Never for results (AGENTS.md, hard stops).
+  working directory. Where it may be used: AGENTS.md, hard stops (widened
+  2026-12-24).
 - **TypeScript on Node 24** for the engine, because Mineflayer is JavaScript. Analysis and
   the agent-research checks may be Python later.
