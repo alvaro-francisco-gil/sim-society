@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advertiseLine, allowListCommands, isBedrock, parseAllowList, velocityToml } from "../src/world/minecraft/gateway.js";
+import { advertiseLine, allowListCommands, isBedrock, parseAllowList, velocityToml, wantsTunnel } from "../src/world/minecraft/gateway.js";
 import { Scenario } from "../src/sim/scenario.js";
 
 describe("the gateway for Switch players", () => {
@@ -36,5 +36,14 @@ describe("the gateway for Switch players", () => {
     expect(advertiseLine(" a.example:1, [2001:db8::1]:19133 ")).toBe("    advertise-addresses: ['a.example:1', '[2001:db8::1]:19133']");
     expect(advertiseLine("")).toBe("    advertise-addresses: []");
     expect(() => advertiseLine("x|y")).toThrow(/not an address/);
+  });
+
+  it("brings its playit.gg tunnel only for a Switch away from home, with a key, and not beside the play world's", () => {
+    const away = { advertise: "147.185.221.221:56389", key: "k", playTunnel: "" };
+    expect(wantsTunnel(away)).toBe(true);
+    expect(wantsTunnel({ ...away, advertise: "" })).toBe(false);
+    expect(wantsTunnel({ ...away, key: "" })).toBe(false);
+    expect(wantsTunnel({ ...away, playTunnel: "running" })).toBe(false);
+    expect(wantsTunnel({ ...away, playTunnel: "exited" })).toBe(true);
   });
 });
