@@ -267,8 +267,17 @@ offer to settle who was right (they asked for a real pad and there was none). It
 Next, on 6 new rules (74 to 79; course-wrong-teacher-haiku-2, written before the run): one-read and two-read again, and nobody-read followed by 90 s of own tries that say which slots were wrong: does evidence undo the teacher?
 
 ## 24 Dec, Claude Haiku, the confident wrong teacher repeated on 6 new rules (course-wrong-teacher-haiku-2; probes/2026-12-24T19-21-15-266Z.json)
-Rules 74 to 79, one run a rule and cell. Stopped at its cap of 2,800 calls with 4 of the 6 own-tries runs undone; those are being run with the cap raised to 4,400.
+Rules 74 to 79, one run a rule and cell. Stopped at its cap of 2,800 calls with 4 of the 6 own-tries runs undone; two more were run with the cap raised to 4,400, which was spent too; rules 78 and 79 of that cell were left out.
 **The ally effect of the first four rules did not come back.** One read it: the reader laid the true rule in 4 of 6 (0 of 4 before). Two read it: 8 of 12 readers did (6 of 8 before).
 All ten rules: a reader alone 4 of 10, a reader with another 14 of 20; rule by rule +0.30 [-0.05, 0.65], and 0.00 on the six new ones. So whether an ally helps is open, and "a reader alone gives way" is wrong as a rule.
 What did hold on all ten: the reader alone said in front of everyone that its notes differed, and those who had read nothing went with the teacher (one reader: 19 of 20; two readers: 10 of 10). The one exception followed the reader (rule 78).
-Own tries after the wrong lesson, 2 rules only so far: 3 of 6 learners wholly the true rule, 1 still wholly the teacher's.
+The own tries: next entry.
+
+## 24 Dec, Claude Haiku, does evidence undo the wrong teacher? (nobody-read-then-tries in course-wrong-teacher-haiku-2; same file)
+4 rules (74 to 77), 12 learners. After the wrong lesson, 90 s alone on 5 to 7-slot pads; after each finished pad the learner is told which slots were wrong, not the right colour. Then the 9-slot test.
+At the test 3 of 12 laid the true rule whole, 6 something in between (true-rule score 0.33 to 0.89), **3 the teacher's rule whole**. Mean 0.59 [0.38, 0.82]. For comparison, not in the same runs: with
+no tries, all 12 learners on rules 70 to 73 laid the teacher's rule whole.
+The three who kept it (Carla on 74, Bruno and Carla on 76) laid it on every one of their 16 finished pads, and were told each time that every slot was wrong. The message is in what they were shown; the
+thoughts sampled go on reciting the teacher's rule and do not mention it. The fourth learner to repeat it long, Ana on 76, left it after 8 such pads and ended at 0.89.
+Leaving the teacher's rule was not the same as finding the true one: the commonest remaining error was the last slot. Not separated here: trust in the teacher from a habit of
+laying the same pad again (a control would give the same wrong rule in a source the learner has no reason to trust, such as a stranger's note), and one model only.
