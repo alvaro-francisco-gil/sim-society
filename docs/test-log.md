@@ -185,3 +185,10 @@ to have students say the rule back and to correct them. Mean exam gain over the 
 nearly all of it one rule (11: -0.03 against +0.25). No visible effect with six rules. Students who heard the rule named: 22 of 48 and 33 of 48, always first from the teacher;
 4 of 96 laid an exact pad. So on this model most of a campus day's loss comes before and after the teacher's habit: many never hear the rule, and most who hear it do not gain.
 On 24 Dec at 02:20 Qwen3-8B could not load for campus-exam-8b-b: other programs held 3.5 GB of the card, which left too little for its cache. Still to be run.
+
+## 24 Dec, Qwen3-4B, help for the teacher, complete (course-teacher-help-l2; probes/2026-12-23T10-25-47-094Z.json)
+12 rules (0 to 11), 36 learners a cell, 120 s lesson, level 2. Strict score, exact, and the gain over the plain lesson of 22 Dec on the same rules (0.52, earlier code, another session):
+teacher thinks 0.91 [0.83, 0.98], 0.78, +0.40 [0.23, 0.56] | script aid 0.78 [0.70, 0.86], 0.64, +0.26 [0.09, 0.42] | examples 0.70 [0.60, 0.81], 0.36, +0.18 [0.02, 0.34] |
+learners think 0.68 [0.52, 0.83], 0.53, +0.16 [0.05, 0.28] | summary 0.68 [0.55, 0.82], 0.31, +0.16 [-0.01, 0.33] | long memory 0.59 [0.46, 0.73], 0.31, +0.07 [-0.03, 0.18] | one by one 0.55 [0.45, 0.66], 0.28, +0.03 [-0.08, 0.15].
+There is no plain lesson in this grid, and that one was low (0.64 and 0.65 on later rules): the order of the cells is firmer than the gains.
+Thinking helps more in the teacher than in the learners. Teaching one learner at a time does not help. Being repeated on 16 new rules (44 to 59) beside a plain lesson: course-teacher-thinks-l2.
