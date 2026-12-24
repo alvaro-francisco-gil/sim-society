@@ -32,6 +32,7 @@ import { forServer, putBack, raiseBoxes, withLoaded } from "../world/minecraft/b
 import { routesFor } from "../world/minecraft/routes.js";
 import { watchHits } from "../world/minecraft/hits.js";
 import { outfitCommands } from "../world/minecraft/outfit.js";
+import { onStop } from "./on-stop.js";
 import { skinCommands, skinProfiles } from "../world/minecraft/skins.js";
 import { allowListCommands, gatewayDown, gatewayUp, isBedrock, parseAllowList, xboxSignIn } from "../world/minecraft/gateway.js";
 
@@ -79,6 +80,8 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   let exam: Awaited<ReturnType<typeof raiseExamRoom>> | undefined;
   const switchPeople = scenario.humans.filter(isBedrock);
   const dressed = new Set<string>();
+  // A signal skips the finally: the gateway and the allow-list would stay up (twice by 2026-12-24).
+  const stopHandled = switchPeople.length ? onStop(() => closeGateway(log)) : () => {};
   try {
     await openGateway(scenario, switchPeople, log);
     wearSkins(scenario, log);
@@ -216,6 +219,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     exam?.remove();
     grounds?.remove();
     buildings?.remove();
+    stopHandled();
     if (switchPeople.length) closeGateway(log);
   }
 }

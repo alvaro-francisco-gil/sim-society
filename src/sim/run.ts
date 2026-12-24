@@ -707,6 +707,9 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
         if (action.action !== "save_skill" && action.action !== "use_skill") a.done.push(did(action, a.last));
         if (a.done.length > 32) a.done.shift();
         if (action.action === "press" && a.last.ok) reports.push({ t: clock.now() - o.t0, agent: body.name, kind: "press" });
+        // A turn that settles at once (a scripted mind failing a craft) loops in microtasks and starves the sockets:
+        // no keep-alive answered for 30 s, and the server timed out every body at once (2026-12-24).
+        await new Promise((r) => setImmediate(r));
       }
     } finally {
       if (test) a.examSteps += sum.steps - from;

@@ -82,10 +82,10 @@ because Geyser advertised the house's addresses, which the router does not forwa
 only so nobody repeats it: consoles on 26.70 refuse plain-HTTP signaling servers (GeyserMC/Geyser#6973, closed
 2026-12-23), but MCXboxBroadcast relays offers over Xbox signaling, so the friend route needs no HTTPS; BedrockConnect's
 public BCMain bots are gone (Pugmatt/BedrockConnect#670); `mc.alvaro.md`, its Let's Encrypt certificate and its
-`_acme-challenge.mc` TXT record at Netim are unused and can go. Left: the gateway should start the playit tunnel
-itself (started by hand from the play world's compose on 2026-12-24). Same-LAN Switch joins (UDP 7551) work only with an unmerged Cloudburst patch (GeyserMC/Geyser#6853). A run stopped with a signal while
-waiting for a person left the gateway up and the allow-list on (closed by hand, again on 2026-12-24); the run must
-close them on SIGINT too. Also learnt on 2026-12-24 (fixed): a role's skin swaps its holder's UUID, which the
+`_acme-challenge.mc` TXT record at Netim are unused and can go. The gateway starts its playit tunnel itself (since
+2026-12-24). Same-LAN Switch joins (UDP 7551) work only with an unmerged Cloudburst patch (GeyserMC/Geyser#6853). A run stopped with a signal while
+waiting for a person left the gateway up and the allow-list on (twice, closed by hand); a signal now closes them
+(`src/sim/on-stop.ts`). Also learnt on 2026-12-24 (fixed): a role's skin swaps its holder's UUID, which the
 allow-list refused until the kit admitted it (#127); Paper's anti-fly check kicked the Switch, so the server allows
 flight (#128). Next: try several Switches at once (docs/playing-the-features.md, "Several Switches").
 

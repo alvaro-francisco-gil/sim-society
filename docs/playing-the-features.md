@@ -280,10 +280,11 @@ minutes (`--set humanJoinSeconds=1800` for longer) and prints `… joined: the r
 
 Away from home (or with the Switch on another network), the Switch sends its game traffic to the address Geyser
 advertises, and the house's router drops it. What works (2026-12-24, a Switch on Bedrock 26.71 away from home):
-a playit.gg tunnel of type "Minecraft Bedrock" (Bedrock Dedicated Server) to local 19132, running as the play
-world's `tunnel` service, and its **UDP** address in `SIM_GATEWAY_ADVERTISE` in `.env` (for example
+a playit.gg tunnel of type "Minecraft Bedrock" (Bedrock Dedicated Server) to local 19132, made once on playit.gg
+with the play world's agent (`PLAYIT_SECRET_KEY`), and its **UDP** address in `SIM_GATEWAY_ADVERTISE` in `.env` (for example
 `SIM_GATEWAY_ADVERTISE=147.185.221.221:56389`, from the tunnel's page; comma-separated for several). Each gateway
-start writes it into Geyser's `advertise-addresses`; unset, Geyser offers this PC's own addresses, which only
+start writes it into Geyser's `advertise-addresses` and starts the tunnel beside the gateway (`sim-society-gateway-tunnel`,
+stopped with it; not when the play world's tunnel is already up); unset, Geyser offers this PC's own addresses, which only
 reach it from the home network. The very first start writes Geyser's defaults, so the setting holds from the
 second start on. Public bots such as BedrockConnect's BCMain are gone (Pugmatt/BedrockConnect#670) and not needed.
 The research server allows flight (`ALLOW_FLIGHT`): Bedrock movement through Geyser lags, and Paper's anti-fly check

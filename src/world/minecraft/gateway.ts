@@ -13,6 +13,9 @@ import { env, simHome } from "../../env.js";
 const COMPOSE = resolve(import.meta.dirname, "../../../infra/minecraft/gateway.compose.yml");
 export const GATEWAY = "sim-society-gateway";
 const PLAY = "sim-society-play";
+const TUNNEL = "sim-society-gateway-tunnel";
+/** The play world's tunnel, on the same playit.gg account: when it is up (started by hand), it already carries the Switch. */
+const PLAY_TUNNEL = "sim-society-play-tunnel";
 const BROADCASTER = "https://github.com/MCXboxBroadcast/Broadcaster/releases/latest/download/MCXboxBroadcastExtension.jar";
 
 /** Floodgate names a Bedrock player by their gamertag behind this prefix; no Java name can start with it. */
@@ -118,9 +121,17 @@ function prepare(data: string, play: string, toml: string, advertise: string): v
   if (r.status !== 0) throw new Error(`preparing the gateway failed (${BROADCASTER})`);
 }
 
-function compose(...args: string[]): void {
+/**
+ * Whether the gateway brings its playit.gg tunnel: only for a Switch away from home (an advertised address),
+ * with a playit.gg key, and when the play world's tunnel on the same account is not already up.
+ */
+export function wantsTunnel(o: { advertise: string; key: string; playTunnel: string }): boolean {
+  return o.advertise.trim() !== "" && o.key !== "" && o.playTunnel !== "running";
+}
+
+function compose(profiles: string[], ...args: string[]): void {
   const { data, xbox } = dirs();
-  const r = spawnSync("docker", ["compose", "--progress", "quiet", "-f", COMPOSE, ...args], {
+  const r = spawnSync("docker", ["compose", "--progress", "quiet", "-f", COMPOSE, ...profiles.flatMap((p) => ["--profile", p]), ...args], {
     stdio: ["ignore", "ignore", "inherit"],
     env: { ...process.env, SIM_GATEWAY_DATA: data, SIM_GATEWAY_XBOX: xbox },
   });
@@ -146,7 +157,8 @@ export async function gatewayUp(timeoutMs = 180_000): Promise<void> {
   const { data, play } = dirs();
   prepare(data, play, velocityToml({ port: Number(env("SIM_GATEWAY_PORT", "25567")), backend: Number(env("MINECRAFT_PORT", "25565")) }), advertiseLine(env("SIM_GATEWAY_ADVERTISE", "")));
   const t0 = Date.now(), since = new Date(t0 - 2000).toISOString();
-  compose("up", "-d");
+  const tunnel = wantsTunnel({ advertise: env("SIM_GATEWAY_ADVERTISE", ""), key: env("PLAYIT_SECRET_KEY", ""), playTunnel: container(PLAY_TUNNEL) });
+  compose(tunnel ? ["tunnel"] : [], "up", "-d");
   while (!/\[geyser\]: Done/.test(logs(since))) {
     if (container(GATEWAY) !== "running") throw new Error(`the gateway stopped while starting (docker logs ${GATEWAY})`);
     if (Date.now() - t0 > timeoutMs) throw new Error(`the gateway did not start within ${timeoutMs / 1000} s (docker logs ${GATEWAY})`);
@@ -155,5 +167,5 @@ export async function gatewayUp(timeoutMs = 180_000): Promise<void> {
 }
 
 export function gatewayDown(): void {
-  if (container(GATEWAY) !== "") compose("down");
+  if (container(GATEWAY) !== "" || container(TUNNEL) !== "") compose(["tunnel"], "down");
 }

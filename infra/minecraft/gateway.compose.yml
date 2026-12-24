@@ -8,8 +8,9 @@
 # (src/world/minecraft/gateway.ts), and meanwhile the research server admits only that run's
 # agents and people. Java's port listens on 127.0.0.1 only; only Geyser's UDP 19132 faces the
 # network, and the firewall opens it to the home network alone (docs/playing.md); from elsewhere a Switch
-# comes through the play world's playit.gg Bedrock tunnel (SIM_GATEWAY_ADVERTISE). Shares the host's
-# network for the same reason as the play world: NetherNet must offer this PC's real addresses.
+# comes through a playit.gg Bedrock tunnel (the `tunnel` profile, started with the gateway when
+# SIM_GATEWAY_ADVERTISE is set). Shares the host's network for the same reason as the play world:
+# NetherNet must offer this PC's real addresses.
 name: sim-society-gateway
 services:
   gateway:
@@ -28,4 +29,15 @@ services:
       - ${SIM_GATEWAY_DATA:?run through a run with Bedrock people}:/server
       # The world's Xbox account, signed in once and shared with the play world (never both up at once).
       - ${SIM_GATEWAY_XBOX:?run through a run with Bedrock people}:/server/plugins/Geyser-Velocity/extensions/mcxboxbroadcast
+    restart: "no"
+
+  # playit.gg, the same account as the play world's tunnel (never both up at once): its "Minecraft Bedrock"
+  # tunnel points at 127.0.0.1:19132, and its UDP address is SIM_GATEWAY_ADVERTISE.
+  tunnel:
+    image: ghcr.io/playit-cloud/playit-agent:0.15
+    container_name: sim-society-gateway-tunnel
+    profiles: [tunnel]
+    network_mode: host
+    environment:
+      SECRET_KEY: ${PLAYIT_SECRET_KEY:-}
     restart: "no"
