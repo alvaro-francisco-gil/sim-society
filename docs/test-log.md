@@ -12,17 +12,18 @@ One rule family (level 2 unless said), the text twin, small open models. Leads t
 - **The model matters most.** Same 16 rules, a plain two-minute lesson: Qwen3-4B 0.65, Qwen3-8B 0.96. Untaught, Qwen3-8B scores 0.25 on them: chance.
 - **On Qwen3-4B the loss is in what learners write down**, not in what the teacher says: the exact rule in the notebook
   scores 0.97, a lesson 0.52 to 0.65. The usual slip turns "repeat A, B, C; the last is D" into a cycle of four.
-- **A teacher told to have learners say the rule back, and to correct them, beat the plain teacher in three sets of new
-  rules** (+0.31, +0.19, +0.17). No part of the instruction is separated from none. On Qwen3-8B there is no room left to see it.
-- **A teacher given 1000 tokens to think before it speaks** has the best lesson so far on Qwen3-4B (0.91 on 12 rules, beside 0.52 for a plain lesson run
-  in another session): to be repeated on new rules. Learners that think gain less; teaching one learner at a time gains nothing.
+- **A teacher told to have learners say the rule back, and to correct them, beat the plain teacher on four sets of new rules** (+0.31, +0.19, +0.17,
+  +0.23, and +0.24 on the last set with the test hidden). On Qwen3-8B there is no room left to see it.
+- **With the test hidden from the teacher, three helps are level on Qwen3-4B** (16 rules): say-it-back 0.84, saying the rule word for word first 0.85, 1000 tokens to
+  think 0.83, plain 0.60. Told the test pad's length, the thinking teacher scored 0.94, and in 9 of 16 lessons dictated the answer. Hide the test (`unannounced`).
+  Learners that think gain less; teaching one learner at a time gains nothing (12 rules).
 - **Telling the teacher to have students say the rule back shows no visible effect on a campus day** (Qwen3-4B, 6 rules): most who hear the rule do not gain.
 - **On the campus** (Qwen3-4B, one day) taught students end about 0.09 above untaught ones; needing teammates or not made
   no visible difference, and 69 of the 71 who heard the rule heard it first from the teacher.
 - **On Qwen3-4B talk fills in a part of the rule a learner was never given** (12 rules, no teacher): groups holding a part each end where groups
   that all read the whole rule and talked end (0.83 and 0.82); without talk, split readers stay at 0.50.
-- **On the campus with Qwen3-8B, what varies most is whether the teacher teaches the rule at all** (6 runs, seen after the fact): 0.81 where it did, 0.36
-  where it did not.
+- **On the campus with Qwen3-8B, what varies most is whether the teacher teaches the rule at all** (12 runs; seen after the fact in six, again in the next six):
+  0.81 in the 7 where it did, 0.32 in the 5 where it did not. Needing teammates or not made no visible difference (+0.33 and +0.35).
 - **Did not hold**: a short lesson beating a long one (12 rules: 0.80 against 0.52; 16 new ones: no difference). Practice
   and talk after a lesson looked good only until the short lesson alone was run beside them.
 - **For the next grid**: run the control in the same grid, and repeat on new rules before calling a gap a lead.
