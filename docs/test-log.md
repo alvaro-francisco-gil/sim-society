@@ -316,3 +316,22 @@ On 24 Dec 3 of 12 learners (Claude Haiku) laid a wrong teacher's rule on every p
 New: a `read` step can hold the wrong rule and say who it is from. The same wrong words go into the notebook, either "Tomas, the village's teacher, who knows the rule, wrote this down for you" or "You found this on a scrap of
 paper on the road, with no name on it". Then 90 s of own tries that say which slots were wrong, then the test. Qwen only: a third cell told nothing. Rules 94 to 97 (Haiku, cap 3,000 calls), 94 to 109 (Qwen).
 To be read, rule by rule, teacher minus scrap: (1) the share of finished pads laid wholly by the wrong rule; (2) learners who never leave it; (3) the test. Four rules can only show a large difference.
+
+## 25 Dec, Claude Haiku, the same wrong rule from the teacher or from a scrap of paper (course-wrong-note-haiku; probes/2026-12-25T10-43-26-182Z.json)
+Rules 94 to 97, one run a rule and cell, 12 learners a cell, 2,804 calls. The wrong rule is in the notebook, then 90 s of own tries, then the test.
+(1) Finished pads laid wholly by the wrong rule: teacher 0.11, 0.55, 0.30, 0.12, scrap 0.10, 0.07, 0.12, 0.07; the teacher's more on all four rules, +0.18 [0.03, 0.37]. Three learners make most of it (16 of 16 pads, 7 of 12, 5 of 10);
+with the scrap nobody laid it more than 3 times.
+(2) Never left it: teacher 1 of 12 (Ana on 95), scrap 0 of 12. (3) The test: 0.69 and 0.71, teacher minus scrap -0.02 [-0.14, 0.10]; 6 and 4 of 12 exact.
+So the teacher's name may make the wrong rule last longer in practice, and no difference shows by the test. Four rules, one model: a hint for the 16-rule Qwen runs, not an answer.
+Two learners who had left the rule laid most of it again at the test (Carla on 96 with the teacher, Ana on 96 with the scrap, 0.89 of the pad each): after many different tries, both noted that its sequence was right and only the last slot wrong.
+**A fault in what learners were told, found while reading these.** A pad wrong in every slot was reported as "the wrong slots were 1, 2, 3, 4, 5; the others were right", with no others. It holds for every earlier test with `feedback: "slots"`,
+the 24 Dec own tries included. Most learners read it rightly ("marked wrong in every slot"), but it may have helped some keep a wrong rule. Now "every slot was wrong" (PR #134); the Qwen runs of this test use the new words, so they are not
+the Haiku test repeated exactly.
+
+## 25 Dec, Qwen3-8B, a rule split among teammates on a campus day (campus-dealt-rule-8b; probes/2026-12-25T06-15-53-120Z.json)
+Rules 60 to 67, one run a rule and set-up, 8 students a run, chance 0.25. Gain over the day: nobody told +0.01 [-0.01, 0.03] | each reads the whole rule +0.09 [0.06, 0.12] | each reads one part +0.14 [0.04, 0.22].
+(1) The part not given did not spread: sequence 0.26 against 0.30 with nobody told, -0.04 [-0.10, 0.02]; last slot 0.15 against 0.50, whose floor is only the blocks an untaught student happens to end on. A student told another a part in 2 of 8 runs
+(by a search that misses the last slot said alone). In the short talk of course-split, with nothing else to do, it did spread.
+(2) The whole pad, parts minus whole: +0.05 [-0.07, 0.14]. (3) Whole minus nobody told: +0.09 [0.06, 0.11], small for students who had read the entire rule.
+**Why reading it did so little, seen after the fact: 13 of 64 whole-readers noted the rule.** They scored 0.79, the other 51 0.31. Most noted the pickaxe recipe of the day's quest instead. Of those given one part, 37 of 64 noted it; the sequence was
+laid better by those given only that than by those given the whole rule, 0.58 against 0.38, +0.20 [0.05, 0.33]. A shorter piece may be likelier to be written down; or the two briefs' words differ in some other way. Not tested.
