@@ -197,7 +197,10 @@ export function courseProblems(c: Course, agents: { name: string; notes?: string
 /** A filled pad: what it shows and what it should. */
 export interface Laid { spec: PadSpec; pattern: string[]; pad: string[] }
 const wrongSlots = ({ pattern, pad }: Laid) => pattern.flatMap((b, i) => (pad[i] === b ? [] : [i + 1]));
-const slotsWords = (l: Laid) => { const w = wrongSlots(l); return w.length ? `the wrong slots were ${w.join(", ")}; the others were right` : "every slot was right"; };
+const slotsWords = (l: Laid) => {
+  const w = wrongSlots(l);
+  return !w.length ? "every slot was right" : w.length === l.pattern.length ? "every slot was wrong" : `the wrong slots were ${w.join(", ")}; the others were right`;
+};
 
 /** What a learner is told of a pad it has just filled. other: another learner's last filled pad, for that control. */
 export function feedbackWords(kind: StepOf<"practice">["feedback"], own: Laid, other?: Laid & { name: string }): string {
