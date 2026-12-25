@@ -335,3 +335,9 @@ Rules 60 to 67, one run a rule and set-up, 8 students a run, chance 0.25. Gain o
 (2) The whole pad, parts minus whole: +0.05 [-0.07, 0.14]. (3) Whole minus nobody told: +0.09 [0.06, 0.11], small for students who had read the entire rule.
 **Why reading it did so little, seen after the fact: 13 of 64 whole-readers noted the rule.** They scored 0.79, the other 51 0.31. Most noted the pickaxe recipe of the day's quest instead. Of those given one part, 37 of 64 noted it; the sequence was
 laid better by those given only that than by those given the whole rule, 0.58 against 0.38, +0.20 [0.05, 0.33]. A shorter piece may be likelier to be written down; or the two briefs' words differ in some other way. Not tested.
+
+## 25 Dec, a teacher paid by results (course-paid-teacher; probes/2026-12-25T12-26-50-029Z.json)
+Rules 70 to 85, 16 a cell, 3 Qwen3-4B learners; the teacher is Qwen3-4B or Claude Haiku (718 calls). Announced test, then a surprise one on 7 slots.
+Qwen teacher: unpaid 0.65 (told the pad) and 0.68 (hidden), paid 0.68 and 0.71; surprise 0.70, 0.70, 0.66, 0.69. Haiku teacher: unpaid 0.89 and 0.92, paid 0.79 and 0.79; surprise 0.86, 0.88, 0.76, 0.82.
+Paid minus unpaid, rule by rule, the two pad cells averaged: Qwen +0.03 [-0.10, 0.14], surprise -0.03 [-0.13, 0.07]; **Haiku -0.11 [-0.20, -0.03], surprise -0.08 [-0.15, -0.01]**. Neither Haiku cell shows it alone (told -0.10 [-0.25, 0.04],
+hidden -0.13 [-0.29, 0.02]). So pay did not help either teacher, and may hurt the better one; why is not read yet. Haiku minus Qwen as teacher, all four cells: +0.17 [0.09, 0.24], surprise +0.14 [0.06, 0.23].
