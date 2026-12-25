@@ -19,6 +19,7 @@ and hunger. It works in both settings, in Minecraft with people in the run too (
 | `teach` | `["class"]` | The periods whose brief tells the holders the rule and to teach it. `[]`: nobody is ever told it, a control |
 | `written` | `"none"` | What the students read in the `teach` periods, in their brief and never again. `"whole"`: the rule. `"parts"`: its parts, dealt among a team's members (without a project, among groups of three), so only the team together holds it. `holders: []` keeps the teacher out of it. The analysis adds, for the last exam, the mean over the parts each read and over those it did not (`parts`) |
 | `teacherAid` | `"none"` | `"script"`: the holders are asked to begin with the rule, word for word. Without it a teacher with quests to teach too may never name the rule: 5 of 12 one-day runs on Qwen3-8B (docs/test-log.md, 24 Dec) |
+| `studentAid` | `"none"` | `"notes"`: in the `teach` periods the students are asked to write the rule itself in their notebook. Many write only that they were told it, and those hardly ever lay it (docs/test-log.md, 25 Dec) |
 | `unannounced` | false | The holders are not told the exam pad's length and ground, so they cannot dictate it. Use it in new tests |
 | `role` | `"student"` | Who is tested |
 | `before`, `after`, `eachDay` | true, true, false | Before the first day (and the presentation day), after the last, and as each day ends, before its night |

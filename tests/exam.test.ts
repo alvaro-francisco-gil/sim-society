@@ -55,6 +55,19 @@ it("asks a holder to say the rule first, and hides the pad from it, only when to
   expect(aided.student).toBe(plain.student);
 });
 
+it("asks the students to write the rule down only when told to, only as it is taught, and never a person", () => {
+  const rules = (e: object) => {
+    const r = new ExamRules(Exam.parse({ seed: 3, ...e }), {} as ExamRoom, () => {});
+    r.begin(["Tomas", "Ana"], (n) => (n === "Tomas" ? "teacher" : "student"));
+    return r;
+  };
+  const now = { name: "class", seconds: 90 }, later = { name: "project", seconds: 90 }, plain = rules({}), aided = rules({ studentAid: "notes" });
+  expect(aided.brief("Ana", now)).toBe(`${plain.brief("Ana", now)} When you learn the rule, write the rule itself in your notebook, word for word: a note that you were told it will not help you.`);
+  expect(aided.brief("Ana", later)).toBe(plain.brief("Ana", later));
+  expect(aided.brief("Tomas", now)).toBe(plain.brief("Tomas", now));
+  expect(aided.personBrief("Ana", now)).toBe(plain.personBrief("Ana", now));
+});
+
 describe("the rule given to the students in writing", () => {
   const names = ["Ana", "Bruno", "Carla", "Diego", "Elena"], teams = [["Ana", "Bruno", "Carla"], ["Diego", "Elena"]];
   const [sequence, last] = splitParts(examSkill(Exam.parse({ seed: 3 })).rule!), now = { name: "class", seconds: 90 }, later = { name: "project", seconds: 90 };
