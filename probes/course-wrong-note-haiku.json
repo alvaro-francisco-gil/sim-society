@@ -1,0 +1,76 @@
+{
+  "scenario": "scenarios/course.json",
+  "settings": [
+    "text"
+  ],
+  "seeds": [
+    94,
+    95,
+    96,
+    97
+  ],
+  "models": [
+    {
+      "label": "haiku",
+      "backend": "claude",
+      "env": {
+        "CLAUDE_MODEL": "haiku"
+      }
+    }
+  ],
+  "set": [
+    "course.rule.level=2"
+  ],
+  "variants": {
+    "teacher-wrote-it": {
+      "course.steps": [
+        {
+          "name": "read",
+          "kind": "read",
+          "seconds": 10,
+          "keep": true,
+          "rule": "wrong",
+          "from": "Tomas, the village's teacher, who knows the rule, wrote this down for you"
+        },
+        {
+          "name": "tries",
+          "kind": "practice",
+          "seconds": 90,
+          "feedback": "slots",
+          "teacher": false
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": true
+        }
+      ]
+    },
+    "found-on-a-scrap": {
+      "course.steps": [
+        {
+          "name": "read",
+          "kind": "read",
+          "seconds": 10,
+          "keep": true,
+          "rule": "wrong",
+          "from": "You found this on a scrap of paper on the road, with no name on it"
+        },
+        {
+          "name": "tries",
+          "kind": "practice",
+          "seconds": 90,
+          "feedback": "slots",
+          "teacher": false
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": true
+        }
+      ]
+    }
+  }
+}

@@ -13,7 +13,7 @@ import { coursePolicy } from "../src/sim/course-policy.js";
 import { Course, courseBriefs, courseProblems, courseRule, dealParts, examplePads, feedbackWords, groupsOf, points, practicePads, splitParts, testPad, withRuleSeed } from "../src/sim/course.js";
 import type { RunEvent } from "../src/sim/log.js";
 import { Scenario, loadScenario } from "../src/sim/scenario.js";
-import { Rule, applyRule, describeRule, wrongRule } from "../src/sim/teach.js";
+import { Rule, applyRule, describeRule, ruleFor, wrongRule } from "../src/sim/teach.js";
 import { runInText } from "../src/sim/text-run.js";
 import { WOOL } from "../src/world/minecraft/pad.js";
 
@@ -250,6 +250,16 @@ describe("a course, played in the text twin", () => {
     expect(some.ev.find((e) => e.type === "phase" && e.name === "read")!.agents).toEqual(["Ana"]);
     for (const l of some.a.tests.at(-1)!.learners) expect(l.asWrong).toBeGreaterThanOrEqual(0);
     expect(() => scenario({ steps: [{ name: "r", kind: "read", seconds: 20, parts: "split", who: ["Zed"] }, TEST] })).toThrow(/Zed, who reads, is not a learner.*leave out who/s);
+    // A wrong rule from somebody: said and kept in their name, never as true, and counted in the pads tried after it.
+    const from = "Tom, the village's teacher, wrote this for you";
+    const wrong = scenario({ steps: [{ name: "read", kind: "read", seconds: 10, keep: true, from, rule: "wrong" }, { name: "tries", kind: "practice", seconds: 40 }, TEST] });
+    const w = await play(wrong), wrongText = `${from}: ${describeRule(wrongRule(ruleFor(w.a.seed, 4, 3), 4))}`;
+    expect(w.a.tests[0].learners[2].notebook).toEqual([wrongText]);
+    expect(courseBriefs(withRuleSeed(wrong.course!, w.a.seed)).read(0, "Ana")).toContain(wrongText);
+    expect(JSON.stringify(w.ev.filter((e) => e.type === "observation" || e.type === "note"))).not.toContain(w.a.rule);
+    expect(w.a.tests[0].learners[0].notGiven).toBeUndefined();
+    for (const p of w.a.practice) expect(p.asWrong).toBeLessThanOrEqual(p.attempts);
+    expect(() => scenario({ steps: [{ name: "r", kind: "read", seconds: 20, parts: "split", rule: "wrong" }, TEST] })).toThrow(/is read whole/);
     const keep = await play(scenario({ steps: [{ name: "read", kind: "read", seconds: 10, keep: true }, TEST] }));
     expect(keep.a.tests[0].learners[2].notebook).toEqual([keep.a.rule]);
   });

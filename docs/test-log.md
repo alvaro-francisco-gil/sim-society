@@ -296,3 +296,21 @@ The same in the four earlier campus sets (22 to 24 Dec): 8B 0.87 and 0.86 agains
 ## 25 Dec, written before the first run: does asking students to write the rule itself down raise what they keep? (campus-write-it-down-8b, -4b)
 New setting `exam.studentAid=notes`, one sentence in the students' brief during class. 8 new rules (86 to 93), plain or told to write it, the rest as split-plain above. To be read, rule by rule: (1) told minus plain, gain over the day;
 (2) the share of students whose notes name every colour of the rule; (3) among those, the score, to see whether notes made on request serve as well as notes made unasked.
+
+## 25 Dec, Qwen3-8B, the confident wrong teacher (course-wrong-teacher-8b; probes/2026-12-24T19-21-15-268Z.json)
+16 rules (70 to 85), one run a rule and cell. True-rule score at the test, and pads laid exactly by the teacher's wrong rule:
+nobody read the true rule: 0.06, 37 of 48 the teacher's | one reader (Ana): the reader 0.44, 4 of 16 wholly true and 4 of 16 wholly the teacher's; the others 0.15 and 0.21, 22 of 32 the teacher's |
+two readers: 0.35 and 0.51, 7 of 32 wholly true, 7 of 32 the teacher's; the third 0.24, 7 of 16 | one reader and no teacher: the reader 0.92, the others 0.71 and 0.64.
+The wrong teacher costs a reader -0.47 [-0.67, -0.28] rule by rule, though the true rule is in its notebook. **A second reader does not help it here either**: -0.01 [-0.25, 0.25]. Nor visibly the one who read nothing (+0.03 [-0.28, 0.33]).
+
+## 25 Dec, Qwen3-8B, the telephone game (chain-habits-8b; probes/2026-12-25T05-07-05-970Z.json)
+16 rules (70 to 85), six links, 60 s a hand-over. Mean score by link:
+plain 0.93 0.83 0.73 0.81 0.74 0.70 (9 of 16 exact at the last) | says it all first 0.82 1.00 0.87 0.81 0.92 0.87 (12) | asks it back and corrects 0.93 0.81 0.81 0.65 0.49 0.49 (4).
+At the last link, rule by rule against plain: says it first +0.17 [-0.04, 0.39], asks back and corrects **-0.21 [-0.42, -0.01]**. So the habit that helped a 4B teacher who knew the rule (24 Dec) does worse when each teacher is
+the last one's pupil. Why was not read yet: a teacher who has it slightly wrong may correct a right answer.
+
+## 25 Dec, written before the first run: is it the teacher that is believed, or whatever is written? (course-wrong-note-haiku, -8b, -4b)
+On 24 Dec 3 of 12 learners (Claude Haiku) laid a wrong teacher's rule on every pad they tried, told each time that every slot was wrong. Trust in the teacher, or a habit of laying what the notebook says?
+New: a `read` step can hold the wrong rule and say who it is from. The same wrong words go into the notebook, either "Tomas, the village's teacher, who knows the rule, wrote this down for you" or "You found this on a scrap of
+paper on the road, with no name on it". Then 90 s of own tries that say which slots were wrong, then the test. Qwen only: a third cell told nothing. Rules 94 to 97 (Haiku, cap 3,000 calls), 94 to 109 (Qwen).
+To be read, rule by rule, teacher minus scrap: (1) the share of finished pads laid wholly by the wrong rule; (2) learners who never leave it; (3) the test. Four rules can only show a large difference.

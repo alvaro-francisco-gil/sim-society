@@ -35,8 +35,10 @@ export const CourseStep = z.discriminatedUnion("kind", [
   /** Learners talk without the teacher, in groups out of each other's earshot. opening "parts": first each is asked, in turn, to say what it has. */
   z.strictObject({ kind: z.literal("peers"), ...step, size: z.number().int().min(2).default(3), opening: z.enum(["free", "parts"]).default("free") }),
   /** The rule in writing: all of it, or its parts dealt out within each group of `size`. keep: it is put in the notebook too, word for word.
-   *  who: only these learners read; the others wait and are told nothing of it. */
-  z.strictObject({ kind: z.literal("read"), ...step, parts: z.enum(["all", "split"]).default("all"), size: z.number().int().min(2).default(3), keep: z.boolean().default(false), who: z.array(z.string()).min(1).optional() }),
+   *  who: only these learners read; the others wait and are told nothing of it.
+   *  from: who wrote it or where it was found, a clause said before it ("Tomas, who knows the rule, wrote this for you") and kept with it.
+   *  rule "wrong": it says the wrong teacher's rule. */
+  z.strictObject({ kind: z.literal("read"), ...step, parts: z.enum(["all", "split"]).default("all"), size: z.number().int().min(2).default(3), keep: z.boolean().default(false), who: z.array(z.string()).min(1).optional(), from: z.string().regex(/^[^.!?:]+$/, "from is a clause, with no full stop or colon").optional(), rule: z.enum(["true", "wrong"]).default("true") }),
   /** Time passes and recent memory is cleared, whatever keepMemory says. */
   z.strictObject({ kind: z.literal("rest"), ...step }),
 ]);
@@ -174,6 +176,7 @@ export function courseProblems(c: Course, agents: { name: string; notes?: string
       for (const n of s.who) if (!c.learners.includes(n)) out.push(`step ${s.name}: ${n}, who reads, is not a learner`);
       if (s.parts === "split") out.push(`step ${s.name}: parts are dealt to every learner: leave out who`);
     }
+    if (s.kind === "read" && s.parts === "split" && (s.rule === "wrong" || s.from)) out.push(`step ${s.name}: a wrong rule, or one from somebody, is read whole: leave out parts`);
     if (s.kind === "practice" && s.feedback === "other" && c.learners.length < 2) out.push(`step ${s.name}: a comment on another learner's pad needs another learner`);
     if (s.kind === "lesson") {
       if (s.recap && s.mode === "wrong") out.push(`step ${s.name}: a recap says the true rule, which a wrong lesson contradicts`);
@@ -292,12 +295,19 @@ export function courseBriefs(c: SeededCourse) {
       : `TALK. You are on your own, without a teacher. Think about ${RULE}.`, ahead(i), about(c.steps[i].seconds)),
     /** What a learner is given to read, which parts of the rule it is, and what the step says of it. */
     given: (i: number, n: string): { parts: Part[]; text: string } => {
-      const s = c.steps[i] as StepOf<"read">, parts = splitParts(rule), mine = dealParts(c.learners, s.size, parts.length).get(n)!;
+      const s = c.steps[i] as StepOf<"read">;
+      if (s.rule === "wrong") return { parts: [], text: describeRule(wrongRule(rule, c.rule.kinds)) };
+      const parts = splitParts(rule), mine = dealParts(c.learners, s.size, parts.length).get(n)!;
       return s.parts === "all" || mine.length === parts.length ? { parts: PARTS.slice(0, parts.length), text } : { parts: mine.map((p) => PARTS[p]), text: mine.map((p) => parts[p]).join(" ") };
     },
-    read(i: number, n: string): string {
+    /** What a kept text says in the notebook. */
+    kept(i: number, n: string): string {
       const s = c.steps[i] as StepOf<"read">, g = this.given(i, n);
-      return say(`READING. Here is ${g.text === text ? "" : "a part of "}${RULE}, in writing: ${g.text}`, g.text !== text && "Others were given the other parts.",
+      return s.from ? `${s.from}: ${g.text}` : g.text;
+    },
+    read(i: number, n: string): string {
+      const s = c.steps[i] as StepOf<"read">, g = this.given(i, n), whole = s.rule === "wrong" || g.text === text;
+      return say(`READING. ${s.from ? `This is about ${RULE}. ${s.from}` : `Here is ${whole ? "" : "a part of "}${RULE}, in writing`}: ${g.text}`, !whole && "Others were given the other parts.",
         !!s.who && s.who.length < c.learners.length && (s.who.length > 1 ? `Only ${list(s.who)} are given it.` : "Only you are given it."),
         s.keep ? "It is written in your notebook too." : "You will not have this text afterwards.", ahead(i), about(s.seconds));
     },

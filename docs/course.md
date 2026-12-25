@@ -57,6 +57,8 @@ Each has a `name` (its key in a path), a `kind` and `seconds`.
   - `parts`: `all`, or `split`: each learner of a group of `size` (3) gets one part (the sequence, the last slot, the sand), and every group holds them all. Give a following `peers` step the same `size`.
   - `keep: true`: what it reads is put in its notebook word for word, which separates writing the rule down from applying it. Needs `notebook: "free"`.
   - `who`: only these learners read it, and are told so; the others wait, and nobody tells them. After a `wrong` lesson the analysis also gives `asWrong`, the share of each pad laid as the wrong teacher's rule says, so one who follows the teacher is told from one who learned nothing.
+  - `from`: who wrote it or where it was found, a clause said before the text and kept with it in the notebook: `"Tomas, the village's teacher, wrote this for you"`.
+  - `rule: "wrong"`: the text says the wrong teacher's rule, with nothing to say so. `asWrong` is given as after a wrong lesson; `practice` counts the finished pads laid wholly by it. With `from`, the same wrong words can come from anyone.
 - **`rest`**: time passes with no model call, and recent memory is cleared even with `keepMemory`.
 
 A practice or shown pad never equals a test pad in both length and ground: such a pad is left out of the defaults and
