@@ -194,7 +194,7 @@ describe("a course, played in the text twin", () => {
   });
 
   it("says plainly that every slot was wrong, naming no others that were right", () => {
-    const spec = { slots: 2, ground: "stone" as const }, pattern = ["red_wool", "blue_wool"];
+    const spec = { slots: 2, ground: "smooth_stone" as const }, pattern = ["red_wool", "blue_wool"];
     expect(feedbackWords("slots", { spec, pattern, pad: ["blue_wool", "red_wool"] })).toMatch(/: every slot was wrong$/);
     expect(feedbackWords("slots", { spec, pattern, pad: ["red_wool", "red_wool"] })).toMatch(/: the wrong slots were 2; the others were right$/);
   });
