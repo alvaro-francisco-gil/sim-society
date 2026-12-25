@@ -31,6 +31,8 @@ export const Exam = z.object({
   teach: z.array(z.string()).default(["class"]),
   /** script: the holders are asked to say the rule word for word first, before anything else the period is for. */
   teacherAid: z.enum(["none", "script"]).default("none"),
+  /** notes: in the periods in `teach` the students are asked to write the rule itself in their notebook, the one thing they keep for the exam. */
+  studentAid: z.enum(["none", "notes"]).default("none"),
   /** The holders are not told the exam pad's length and ground, so they cannot dictate it. */
   unannounced: z.boolean().default(false),
   /** The role tested. */
@@ -130,7 +132,7 @@ export class ExamRules {
     this.log({
       type: "world", exam: "setup", level: e.level, seed: e.seed, slots: e.slots, kinds: e.kinds, blocks: WOOL.slice(0, e.kinds), rule: this.skill.text,
       sequence: rule.sequence, ...(rule.end ? { end: rule.end } : {}), testGround: this.skill.testGround, pattern: this.skill.pattern,
-      holders: this.holders, teach: e.teach, teacherAid: e.teacherAid, unannounced: e.unannounced, students: this.takers,
+      holders: this.holders, teach: e.teach, teacherAid: e.teacherAid, studentAid: e.studentAid, unannounced: e.unannounced, students: this.takers,
       ...(this.given.size ? { written: e.written, given: Object.fromEntries([...this.given].map(([n, g]) => [n, g.parts])) } : {}),
     });
   }
@@ -173,7 +175,7 @@ export class ExamRules {
 
   /** `brief`, for a person, who has no notebook. */
   personBrief(name: string, period: { name: string; seconds: number } | undefined): string | undefined {
-    return this.brief(name, period)?.replace("without help: only your notebook stays with you.", "without help.");
+    return this.brief(name, period)?.replace(/without help: only your notebook stays with you\..*$/, "without help.");
   }
 
   private local = (text: string) => text.replaceAll("village", this.e.place);
@@ -199,6 +201,7 @@ export class ExamRules {
     const know = !who || !this.e.teach.length || holds ? "" : now
       ? `${who} know${this.holders.length > 1 ? "" : "s"} ${rule} and can teach it to you now. `
       : `${who} teach${this.holders.length > 1 ? "" : "es"} ${rule} in ${listed(this.e.teach)}. `;
-    return `${read}${know}${when ? `${when} you are tested alone on ${rule}, without help: only your notebook stays with you.` : ""}`.trim() || undefined;
+    const aid = now && this.e.studentAid === "notes" ? " When you learn the rule, write the rule itself in your notebook, word for word: a note that you were told it will not help you." : "";
+    return `${read}${know}${when ? `${when} you are tested alone on ${rule}, without help: only your notebook stays with you.` : ""}${aid}`.trim() || undefined;
   }
 }

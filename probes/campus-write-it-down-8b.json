@@ -1,0 +1,44 @@
+{
+  "scenario": "scenarios/campus-life.json",
+  "settings": [
+    "text"
+  ],
+  "seeds": [
+    0
+  ],
+  "models": [
+    {
+      "label": "qwen3-8b",
+      "backend": "openai",
+      "env": {
+        "LLM_BASE_URL": "http://127.0.0.1:8000/v1",
+        "LLM_MODEL": "Qwen/Qwen3-8B-AWQ"
+      }
+    }
+  ],
+  "set": [
+    "exam={\"seed\":0}",
+    "days.count=1",
+    "days.presentation=false",
+    "mind.history=changes",
+    "exam.unannounced=true"
+  ],
+  "grid": {
+    "exam.seed": [
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92,
+      93
+    ]
+  },
+  "variants": {
+    "plain": [],
+    "told-to-write-it": [
+      "exam.studentAid=notes"
+    ]
+  }
+}

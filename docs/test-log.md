@@ -281,3 +281,18 @@ The three who kept it (Carla on 74, Bruno and Carla on 76) laid it on every one 
 thoughts sampled go on reciting the teacher's rule and do not mention it. The fourth learner to repeat it long, Ana on 76, left it after 8 such pads and ended at 0.89.
 Leaving the teacher's rule was not the same as finding the true one: the commonest remaining error was the last slot. Not separated here: trust in the teacher from a habit of
 laying the same pad again (a control would give the same wrong rule in a source the learner has no reason to trust, such as a stranger's note), and one model only.
+
+## 25 Dec, Qwen3-8B and 4B, the campus teacher asked to say the rule first (campus-rule-first-8b, -4b; probes/2026-12-24T18-24-35-060Z.json, 2026-12-24T10-29-12-732Z.json)
+8 rules (60 to 67), one run a rule and set-up, 8 students a run, level 2, chance 0.25, the exam's pad hidden from the teacher in every cell. Gain over the day:
+8B split-plain +0.43 [0.30, 0.56] | split-rule-first +0.31 [0.16, 0.46] | whole-rule-first +0.38 [0.20, 0.55]. 4B split-plain +0.09 [0.02, 0.17] | split-rule-first +0.22 [0.15, 0.27].
+(1) Rule-first minus plain, rule by rule: 8B -0.12 [-0.30, 0.05] (up on 3, down on 5), 4B +0.13 [0.06, 0.20] (6, 1). It helps the small model and does not visibly help the bigger one.
+(2) Whole minus split, both rule-first, 8B: +0.07 [0.00, 0.16]. Little if anything lost to splitting the class. Whole finished 21 of 21 quests in all eight, split 6 to 14.
+(3) The rule was named in class in all 40 runs, the 16 plain ones too (7 of 12 earlier, when the teacher was told the pad). So hearing it is no longer what separates the runs.
+**What separates the students is the note, seen after the fact.** Only the notebook stays for the exam. Each student's notes, by whether one of them names every colour of the rule (a word search, not a check that it is right):
+8B: names them all 0.86, 77 % exact (128 students) | part 0.41 (18) | only says it was told ("Tomas explained the rule for laying wool on a pad.") 0.31, 0 % exact (35) | nothing 0.35, 0 % (11).
+4B: 0.71, 40 % exact (55) | part 0.27 (17) | only says it was told 0.30, 0 % (56). Within a run, students with it minus without: 8B +0.41 (15 runs), 4B +0.43 (14).
+The same in the four earlier campus sets (22 to 24 Dec): 8B 0.87 and 0.86 against 0.22 to 0.36; 4B weaker, 0.46 and 0.51 against 0.27 to 0.44, none exact without it. Not a randomised comparison: who writes it may be who understood it.
+
+## 25 Dec, written before the first run: does asking students to write the rule itself down raise what they keep? (campus-write-it-down-8b, -4b)
+New setting `exam.studentAid=notes`, one sentence in the students' brief during class. 8 new rules (86 to 93), plain or told to write it, the rest as split-plain above. To be read, rule by rule: (1) told minus plain, gain over the day;
+(2) the share of students whose notes name every colour of the rule; (3) among those, the score, to see whether notes made on request serve as well as notes made unasked.
