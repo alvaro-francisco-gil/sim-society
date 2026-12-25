@@ -1,0 +1,106 @@
+{
+  "scenario": "scenarios/course.json",
+  "settings": [
+    "text"
+  ],
+  "seeds": [
+    94,
+    95,
+    96,
+    97,
+    98,
+    99,
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109
+  ],
+  "models": [
+    {
+      "label": "qwen3-4b",
+      "backend": "openai",
+      "env": {
+        "LLM_BASE_URL": "http://127.0.0.1:8000/v1",
+        "LLM_MODEL": "Qwen/Qwen3-4B-AWQ"
+      }
+    }
+  ],
+  "set": [
+    "course.rule.level=2"
+  ],
+  "variants": {
+    "teacher-wrote-it": {
+      "course.steps": [
+        {
+          "name": "read",
+          "kind": "read",
+          "seconds": 10,
+          "keep": true,
+          "rule": "wrong",
+          "from": "Tomas, the village's teacher, who knows the rule, wrote this down for you"
+        },
+        {
+          "name": "tries",
+          "kind": "practice",
+          "seconds": 90,
+          "feedback": "slots",
+          "teacher": false
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": true
+        }
+      ]
+    },
+    "found-on-a-scrap": {
+      "course.steps": [
+        {
+          "name": "read",
+          "kind": "read",
+          "seconds": 10,
+          "keep": true,
+          "rule": "wrong",
+          "from": "You found this on a scrap of paper on the road, with no name on it"
+        },
+        {
+          "name": "tries",
+          "kind": "practice",
+          "seconds": 90,
+          "feedback": "slots",
+          "teacher": false
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": true
+        }
+      ]
+    },
+    "told-nothing": {
+      "course.steps": [
+        {
+          "name": "tries",
+          "kind": "practice",
+          "seconds": 90,
+          "feedback": "slots",
+          "teacher": false
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": true
+        }
+      ]
+    }
+  }
+}

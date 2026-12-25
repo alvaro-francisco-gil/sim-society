@@ -183,10 +183,10 @@ export function coursePhases(c: SeededCourse, world: TextWorld, bodies: TextBody
   const read = (s: StepOf<"read">, i: number): Phase => ({
     ...base(s, s.name, s.seconds, s.who ?? c.learners),
     brief: (n) => b.read(i, n),
-    ...(s.keep ? { notes: (n: string) => b.given(i, n).text } : {}),
+    ...(s.keep ? { notes: (n: string) => b.kept(i, n) } : {}),
     before: async () => {
       gather([]);
-      log.event({ type: "world", course: "given", step: s.name, parts: Object.fromEntries((s.who ?? c.learners).map((n) => [n, b.given(i, n).parts])) });
+      log.event({ type: "world", course: "given", step: s.name, parts: Object.fromEntries((s.who ?? c.learners).map((n) => [n, b.given(i, n).parts])), ...(s.rule === "wrong" ? { wrong: true } : {}) });
     },
   });
 

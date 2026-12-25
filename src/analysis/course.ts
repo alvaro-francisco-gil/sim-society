@@ -39,7 +39,7 @@ export interface CourseAnalysis {
   colours: number;
   tests: CourseTest[];
   /** Per practice step and learner: finished pads, and the best, first and last of their strict scores. */
-  practice: { step: string; agent: string; attempts: number; best?: number; first?: number; last?: number }[];
+  practice: { step: string; agent: string; attempts: number; /** After a wrong lesson or text: finished pads laid wholly as it says. */ asWrong?: number; best?: number; first?: number; last?: number }[];
   /** What the teacher said of the rule, per phase it spoke in. */
   teacher: ({ phase: string } & TeacherTrace)[];
 }
@@ -118,8 +118,8 @@ export function analyzeCourse(events: RunEvent[]): CourseAnalysis | undefined {
   if (!setup) return undefined;
   const rule: Rule = { level: Number(setup.level), sequence: setup.sequence as string[], ...(setup.end ? { end: String(setup.end) } : {}), reverseOnSand: !!setup.reverseOnSand };
   const kinds = WOOL.slice(0, Number(setup.kinds));
-  const wrong = (setup.steps as { mode?: string }[]).some((s) => s.mode === "wrong") ? wrongRule(rule, kinds.length) : undefined;
-  const tests: CourseTest[] = [], practice = new Map<string, { step: string; agent: string; scores: number[] }>();
+  const wrong = (setup.steps as { mode?: string; rule?: string }[]).some((s) => s.mode === "wrong" || s.rule === "wrong") ? wrongRule(rule, kinds.length) : undefined;
+  const tests: CourseTest[] = [], practice = new Map<string, { step: string; agent: string; scores: number[]; asWrong: number }>();
   const given = new Map<string, Set<Part>>();
   let notebooks: Record<string, string[]> = {}, phase = "";
   const spoken = new Map<string, string[]>();
@@ -128,12 +128,15 @@ export function analyzeCourse(events: RunEvent[]): CourseAnalysis | undefined {
     const a = e.type === "action" && e.agent === setup.teacher ? (e.action as { action: string; text?: string }) : undefined;
     if (a && (a.action === "say" || a.action === "whisper")) spoken.set(phase, [...(spoken.get(phase) ?? []), String(a.text)]);
     if (e.type !== "world") continue;
-    if (e.course === "given") for (const [n, parts] of Object.entries(e.parts as Record<string, Part[]>)) given.set(n, new Set([...(given.get(n) ?? []), ...parts]));
+    if (e.course === "given" && !e.wrong) for (const [n, parts] of Object.entries(e.parts as Record<string, Part[]>)) given.set(n, new Set([...(given.get(n) ?? []), ...parts]));
     if (e.course === "points") { const t = tests.find((x) => x.test === e.step); if (t) t.points = e.points as Record<string, number>; }
     if (e.course === "practice") {
-      const k = `${e.step} ${e.agent}`, p = practice.get(k) ?? { step: String(e.step), agent: String(e.agent), scores: [] };
+      const k = `${e.step} ${e.agent}`, p = practice.get(k) ?? { step: String(e.step), agent: String(e.agent), scores: [], asWrong: 0 };
       practice.set(k, p);
-      if (e.finished) p.scores.push(scoreTest(e.pattern as string[], e.pad as string[]).score);
+      if (e.finished) {
+        p.scores.push(scoreTest(e.pattern as string[], e.pad as string[]).score);
+        if (wrong && scoreTest(applyRule(wrong, (e.pattern as string[]).length, e.ground as Ground), e.pad as string[]).exact) p.asWrong++;
+      }
     }
     if (e.course !== "test") continue;
     const pad = e.pad as string[], pattern = e.pattern as string[], ground = e.ground as Ground, name = String(e.agent);
@@ -162,7 +165,7 @@ export function analyzeCourse(events: RunEvent[]): CourseAnalysis | undefined {
   }
   return {
     seed: Number(setup.seed), level: rule.level, rule: String(setup.rule), colours: rule.sequence.length, tests,
-    practice: [...practice.values()].map(({ step, agent, scores }) => ({ step, agent, attempts: scores.length, ...(scores.length ? { best: Math.max(...scores), first: scores[0], last: scores.at(-1)! } : {}) })),
+    practice: [...practice.values()].map(({ step, agent, scores, asWrong }) => ({ step, agent, attempts: scores.length, ...(wrong ? { asWrong } : {}), ...(scores.length ? { best: Math.max(...scores), first: scores[0], last: scores.at(-1)! } : {}) })),
     teacher: [...spoken].map(([p, texts]) => ({ phase: p, ...traceTeacher(rule, texts, kinds) })),
   };
 }
