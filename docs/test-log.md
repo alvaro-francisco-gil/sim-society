@@ -307,7 +307,9 @@ The wrong teacher costs a reader -0.47 [-0.67, -0.28] rule by rule, though the t
 16 rules (70 to 85), six links, 60 s a hand-over. Mean score by link:
 plain 0.93 0.83 0.73 0.81 0.74 0.70 (9 of 16 exact at the last) | says it all first 0.82 1.00 0.87 0.81 0.92 0.87 (12) | asks it back and corrects 0.93 0.81 0.81 0.65 0.49 0.49 (4).
 At the last link, rule by rule against plain: says it first +0.17 [-0.04, 0.39], asks back and corrects **-0.21 [-0.42, -0.01]**. So the habit that helped a 4B teacher who knew the rule (24 Dec) does worse when each teacher is
-the last one's pupil. Why was not read yet: a teacher who has it slightly wrong may correct a right answer.
+the last one's pupil. **Why, read afterwards: the note again.** Taking hand-overs from a teacher whose own pad was exact: in asks-and-corrects 9 of 47 pupils wrote no note naming all the rule's colours; they scored 0.28, 0 exact, though all 9
+said the whole rule aloud at some point. The 38 who wrote it scored 0.99, 35 exact. Plain: all 53 wrote it, 0.92. Says it first: 63 of 65, 0.95. In the chains read, the pupil says the rule back perfectly and answers
+quiz questions right for the whole minute, the teacher calls it learned, and nothing is written; one such pupil ends the chain. Seen after the fact, on one model.
 
 ## 25 Dec, written before the first run: is it the teacher that is believed, or whatever is written? (course-wrong-note-haiku, -8b, -4b)
 On 24 Dec 3 of 12 learners (Claude Haiku) laid a wrong teacher's rule on every pad they tried, told each time that every slot was wrong. Trust in the teacher, or a habit of laying what the notebook says?
