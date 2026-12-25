@@ -193,6 +193,12 @@ describe("a course, played in the text twin", () => {
     expect(scores(a, "post").Bob).toBe(1);
   });
 
+  it("says plainly that every slot was wrong, naming no others that were right", () => {
+    const spec = { slots: 2, ground: "stone" as const }, pattern = ["red_wool", "blue_wool"];
+    expect(feedbackWords("slots", { spec, pattern, pad: ["blue_wool", "red_wool"] })).toMatch(/: every slot was wrong$/);
+    expect(feedbackWords("slots", { spec, pattern, pad: ["red_wool", "red_wool"] })).toMatch(/: the wrong slots were 2; the others were right$/);
+  });
+
   it("gives true feedback on every filled pad, then a fresh pad of another length or ground", async () => {
     for (const feedback of ["none", "again", "other", "count", "slots", "answer"]) {
       const { ev, a, says } = await play(scenario({ steps: [{ name: "drill", kind: "practice", seconds: 60, feedback }, TEST] }), { roles: { Ana: "knows", Bob: "guesses", Cyd: "guesses" } });
@@ -210,7 +216,7 @@ describe("a course, played in the text twin", () => {
         if (feedback === "none") expect(said).toBe("");
         if (feedback === "again") expect(said).toMatch(/is finished: try again$/);
         if (feedback === "count") expect(said).toContain(`${pad.length - wrong.length} of ${pad.length} slots were right`);
-        if (feedback === "slots") expect(said).toContain(wrong.length ? `the wrong slots were ${wrong.join(", ")};` : "every slot was right");
+        if (feedback === "slots") expect(said).toContain(!wrong.length ? "every slot was right" : wrong.length === pattern.length ? "every slot was wrong" : `the wrong slots were ${wrong.join(", ")};`);
         if (feedback === "answer") expect(said).toContain(wrong.length ? `the right pad was ${pattern.map((b, i) => `slot ${i + 1} ${b}`).join(", ")}` : "every slot was right");
         if (feedback === "other") {
           const about = /^(Ana|Cyd)'s last pad \((\d+) slots, on ([a-z ]+)\): (.*)$/.exec(said);
