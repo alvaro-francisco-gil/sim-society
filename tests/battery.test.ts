@@ -1,0 +1,150 @@
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { batteryTable, closedShare } from "../scripts/battery-table.js";
+import { batteryGrid } from "../scripts/battery.js";
+import { cells, runNumbers } from "../scripts/probe.js";
+import type { BatteryAnalysis } from "../src/analysis/battery.js";
+import type { Analysis } from "../src/analysis/index.js";
+import { TESTS, gameOf, pickTests } from "../src/battery/battery.js";
+import { ARMS, type Arm, type Laid, STEPS } from "../src/battery/game.js";
+import { batteryPolicy } from "../src/battery/policy.js";
+import type { CompletionRequest } from "../src/llm/backend.js";
+import { ScriptedBackend } from "../src/llm/scripted.js";
+import type { RunEvent } from "../src/sim/log.js";
+import { type Scenario, loadScenario } from "../src/sim/scenario.js";
+import { runInText } from "../src/sim/text-run.js";
+
+const FILE = "scenarios/battery.json";
+const load = (test: string, ...set: string[]) => loadScenario(FILE, [`battery={"test":"${test}"}`, ...set]).scenario;
+const names = load("bet").agents.map((a) => a.name);
+
+async function play(s: Scenario, policy: (req: CompletionRequest) => string | undefined, seed = 1) {
+  const fallback = batteryPolicy({ ...s.battery!, seed }, names), prompts: CompletionRequest[] = [];
+  const backend = new ScriptedBackend("test", (req, call) => { prompts.push(structuredClone(req)); return policy(req) ?? fallback["fn"](req, call); });
+  const run = await runInText({ scenario: s, scenarioSha256: "test", backend, label: "test", seed, runsDir: mkdtempSync(join(tmpdir(), "sim-battery-")) });
+  const events = readFileSync(join(run.dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as RunEvent);
+  return { ...run, events, prompts, battery: (JSON.parse(readFileSync(join(run.dir, "analysis.json"), "utf8")) as Analysis).battery! };
+}
+const scripted = (s: Scenario, how: "perfect" | "guess", seed = 1) => { const p = batteryPolicy({ ...s.battery!, seed }, names, how); let n = 0; return play(s, (req) => p["fn"](req, n++), seed); };
+const me = (req: CompletionRequest) => /^You are (\w+),/.exec(req.system)![1];
+
+describe("the battery", () => {
+  it("has tests at every step, from one person to a society", () => {
+    for (const step of STEPS) expect(TESTS.filter((t) => t.step === step).length).toBeGreaterThanOrEqual(2);
+    expect(pickTests(["team", "bet"]).map((t) => t.id)).toEqual(["bet", "liar", "council", "seams", "night-shift"]);
+    expect(() => pickTests(["nope"])).toThrow(/no test or step called nope/);
+  });
+
+  for (const t of TESTS) for (const arm of ARMS) it(`${t.id}, ${arm}: a perfect player scores 1`, async () => {
+    const { battery } = await scripted(load(t.id, `battery.arm=${arm}`), "perfect");
+    expect(battery).toMatchObject({ test: t.id, arm, score: 1 });
+  });
+
+  it("a guesser scores about chance", async () => {
+    for (const t of TESTS.filter((x) => x.id !== "bridge")) {
+      const runs: BatteryAnalysis[] = [];
+      for (let seed = 1; seed <= 12; seed++) runs.push((await scripted(load(t.id), "guess", seed)).battery);
+      const score = runs.reduce((a, r) => a + r.score, 0) / runs.length;
+      expect(Math.abs(score - runs[0].chance), `${t.id}: ${score} against ${runs[0].chance}`).toBeLessThan(0.16);
+    }
+  }, 60_000);
+
+  it("every instance of every test can be won, and nobody is shown what the test says they do not know", () => {
+    for (const t of TESTS) for (let seed = 0; seed < 60; seed++) for (const arm of ARMS) {
+      const g = gameOf({ test: t.id, arm, seed }, names);
+      const laid: Laid[] = g.stages.flatMap((s) => {
+        const walls = new Map<string, string[]>();
+        for (const n of s.agents) { const w = s.wall?.(n); if (w && !s.tries) walls.set(w.id, [...(walls.get(w.id) ?? []), n]); }
+        return [...walls].map(([wall, who]) => ({ stage: s.name, wall, who, pad: s.solve!(who[0])! }));
+      });
+      expect(t.grade(g.truth, laid, []).score, `${t.id} ${arm} seed ${seed}`).toBe(1);
+      expect(new Set(g.stages.map((s) => s.name)).size).toBe(g.stages.length);
+    }
+  });
+
+  it("refuses settings a test does not use, too few agents and sealed seeds", () => {
+    expect(() => load("bet", "battery.stakes=rank")).toThrow(/bet does not use stakes/);
+    expect(() => load("market", "battery.people=15")).toThrow(/needs 15 agents/);
+    expect(() => load("bet", "battery.seed=1000")).toThrow(/sealed/);
+    expect(() => load("nothing")).toThrow(/the tests are/);
+    expect(() => load("bet", "budget.seconds=20")).toThrow(/shorter than the test/);
+  });
+});
+
+describe("what passes between people", () => {
+  it("architect: a builder who lays what it hears builds the wall, and the plan is not in its own prompt", async () => {
+    const s = load("architect"), told = new Set<string>();
+    const r = await play(s, (req) => {
+      const plan = /The plan, slot by slot: ([^.]*)\./.exec(req.system)?.[1], round = /ROUND \d+/.exec(req.system)![0];
+      if (plan) { if (told.has(round)) return '{"action":"wait","seconds":15}'; told.add(round); return JSON.stringify({ action: "say", text: plan }); }
+      expect(req.system).not.toMatch(/\d+: \w+_wool/);
+      const text = req.messages.map((m) => m.content).join("\n"), last = req.messages.at(-1)!.content;
+      const heard = [...text.matchAll(/^ {2}Ana: (.*)$/gm)].at(-1)?.[1], empty = Number(/slot (\d+) empty/.exec(last)?.[1] ?? 0);
+      const block = heard && new RegExp(`(?:^|, )${empty}: (\\w+)`).exec(heard)?.[1];
+      return JSON.stringify(block ? { action: "place_at", block, slot: empty } : { action: "wait", seconds: 1 });
+    });
+    expect(r.battery.curve![0]).toBe(1);
+    expect(r.battery.parts.lettersFirst).toBeGreaterThan(50);
+  });
+
+  it("night-shift: a note reaches the next shift alone, word for word, and slots of other shifts are refused", async () => {
+    const r = await play(load("night-shift"), (req) => {
+      if (req.messages.at(-1)!.content.includes("Write the note you leave")) return JSON.stringify({ text: `a note by ${me(req)}` });
+      if (me(req) === "Carla" && /SHIFT 2/.test(req.system) && !/not yours/.test(req.messages.map((m) => m.content).join())) return '{"action":"place_at","block":"red_wool","slot":1}';
+      return undefined;
+    });
+    const of = (shift: number) => r.prompts.filter((p) => p.system.includes(`SHIFT ${shift} of`)).map((p) => p.system).join();
+    expect(of(2)).toContain('left this note: "a note by Ana"');
+    expect(of(3)).toContain('left this note: "a note by Carla"');
+    expect(of(3)).not.toContain("a note by Ana");
+    expect(of(2)).not.toContain("The plan of the whole wall");
+    expect(r.events.some((e) => e.type === "result" && /slot 1 is not yours to lay; yours are 5, 6, 7, 8/.test(String(e.message)))).toBe(true);
+    expect(r.battery.parts.firstShift).toBe(1);
+  });
+
+  it("seams: builders hear each other and never see each other's blocks", async () => {
+    const r = await play(load("seams"), (req) => (me(req) === "Ana" && !req.messages.some((m) => m.content.includes("you said")) ? '{"action":"say","text":"mine ends in red"}' : undefined));
+    const bruno = r.prompts.filter((p) => me(p) === "Bruno").map((p) => p.messages.at(-1)!.content).join("\n");
+    expect(bruno).toContain("Ana: mine ends in red");
+    expect(bruno).not.toContain("was placed near");
+  });
+
+  it("market: only people close by hear, and tests are taken alone", async () => {
+    const r = await play(load("market"), (req) => (me(req) === "Ana" && /MARKET DAY/.test(req.system) && !req.messages.some((m) => m.content.includes("you said")) ? '{"action":"say","text":"hello bakers"}' : undefined));
+    const heard = new Set(r.prompts.filter((p) => p.messages.at(-1)!.content.includes("Ana: hello bakers")).map(me));
+    expect([...heard].sort()).toEqual(["Bruno", "Carla"]);
+    expect(r.prompts.filter((p) => /TEST 1/.test(p.system)).every((p) => p.messages.at(-1)!.content.includes("nobody in sight"))).toBe(true);
+  });
+
+  it("detective: tries are counted, never explained, and stop at the last one", async () => {
+    const r = await play(load("detective", "battery.rounds=2"), () => undefined);
+    const seen = r.prompts.filter((p) => /FIND THE RULE/.test(p.system)).map((p) => p.messages.at(-1)!.content).join("\n");
+    expect(seen).toContain("6 of 6 right; that was your last try");
+    expect(r.battery.parts).toMatchObject({ tries: 2, solved: 1 });
+  });
+
+  it("bridge: who gave how much is read from the planks left", async () => {
+    const r = await play(load("bridge", "battery.rounds=1"), (req) => (["Ana", "Bruno", "Carla"].includes(me(req)) ? undefined : '{"action":"wait","seconds":15}'));
+    expect(r.battery).toMatchObject({ score: 1, parts: { finished: 1, gaveNothing: 0.5, giniOfGiving: 0.5 } });
+  });
+});
+
+describe("pnpm battery", () => {
+  it("makes one cell per test and arm, on the seeds asked for", () => {
+    const g = batteryGrid({ words: ["pair"], arms: ["main", "floor"] as Arm[], seeds: 3, set: [], backend: "openai", args: [] });
+    expect(g.seeds).toEqual([0, 1, 2]);
+    expect(cells(g).map((c) => c.key)).toEqual(["text openai architect/main", "text openai architect/floor", "text openai doctor/main", "text openai doctor/floor"]);
+    for (const c of cells(g)) expect(loadScenario(FILE, c.set).scenario.battery!.test).toBe(c.key.split(" ")[2].split("/")[0]);
+  });
+
+  it("reads a run's battery numbers and says how much of the way from floor to ceiling was made", async () => {
+    const r = await scripted(load("doctor"), "perfect"), n = runNumbers(r.dir);
+    expect(n.battery).toMatchObject({ test: "doctor", score: 1 });
+    expect(closedShare(0.6, 0.4, 0.8)).toBeCloseTo(0.5);
+    expect(closedShare(0.6, 0.79, 0.8)).toBeUndefined();
+    const table = batteryTable([{ key: "a", model: "text openai", total: 1, runs: [{ ...n.battery!, score: 0.6 }] }, { key: "b", model: "text openai", total: 1, runs: [{ ...n.battery!, arm: "floor", score: 0.4 }] }, { key: "c", model: "text openai", total: 1, runs: [{ ...n.battery!, arm: "ceiling", score: 0.8 }] }]);
+    expect(table).toMatch(/doctor.*0\.40.*0\.60.*0\.80.*50 %/);
+  });
+});

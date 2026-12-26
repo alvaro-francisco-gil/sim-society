@@ -1,0 +1,23 @@
+{
+  "id": "battery",
+  "description": "One test of the battery (docs/battery.md), picked with --set battery.test=<id>; the base for `pnpm battery`. The first agents take part, as many as the test needs. A plumbing scenario until an experiment record names it. Text twin only.",
+  "world": "You live in a village whose people build walls of coloured blocks. Each wall is one row of numbered slots, one block in each.",
+  "agents": [
+    { "name": "Ana", "description": "You are curious." },
+    { "name": "Bruno", "description": "You are quiet." },
+    { "name": "Carla", "description": "You like to ask questions." },
+    { "name": "Dario", "description": "You are practical." },
+    { "name": "Elena", "description": "You are patient." },
+    { "name": "Felix", "description": "You are cheerful." },
+    { "name": "Greta", "description": "You are careful." },
+    { "name": "Hugo", "description": "You are quick." },
+    { "name": "Irene", "description": "You are sociable." },
+    { "name": "Jonas", "description": "You are calm." },
+    { "name": "Karla", "description": "You are direct." },
+    { "name": "Luis", "description": "You are thoughtful." }
+  ],
+  "battery": { "test": "architect" },
+  "budget": { "seconds": 7200, "stepsPerAgent": 5000 },
+  "mind": { "memorySteps": 16, "history": "changes", "temperature": 0.7 },
+  "actionTimeoutSeconds": 20
+}

@@ -39,7 +39,7 @@
  *
  * Runs with a course (docs/course.md) print their own tables instead (scripts/course-table.ts): one column per
  * test, with a 95 % interval over runs. The saved file keeps each run's seed and every learner's scores, so two
- * cells can be compared seed by seed.
+ * cells can be compared seed by seed. Tests of the battery print theirs (scripts/battery-table.ts), and `pnpm battery` makes their grids.
  */
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -53,6 +53,8 @@ import { type CampusScore, campusScore } from "../src/sim/arrivals.js";
 import { wholeNumber } from "../src/sim/args.js";
 import { env, loadEnv, simHome } from "../src/env.js";
 import { courseTables } from "./course-table.js";
+import { batteryTable } from "./battery-table.js";
+import type { BatteryAnalysis } from "../src/analysis/battery.js";
 
 export interface ProbeModel { label: string; backend: string; env?: Record<string, string>; args?: string[] }
 export interface ProbeGrid {
@@ -76,6 +78,8 @@ export interface RunNumbers {
   seed?: number;
   /** A course's analysis: every learner's scores on every test. */
   course?: CourseAnalysis;
+  /** A test of the battery (docs/battery.md). */
+  battery?: BatteryAnalysis;
 }
 
 /** Every combination of the grid's values, settings and models: one cell each, in a stable order. */
@@ -125,9 +129,9 @@ export function runNumbers(dir: string): RunNumbers {
     }
   }
   const analysis = join(dir, "analysis.json");
-  const course = existsSync(analysis) ? (JSON.parse(readFileSync(analysis, "utf8")) as { course?: CourseAnalysis }).course : undefined;
+  const { course, battery } = existsSync(analysis) ? (JSON.parse(readFileSync(analysis, "utf8")) as { course?: CourseAnalysis; battery?: BatteryAnalysis }) : {};
   return {
-    ...(course ? { course } : {}), ...(exam ? { exam } : {}), ...(campus ? { campus: { ...campus, inputPerCall } } : {}),
+    ...(course ? { course } : {}), ...(battery ? { battery } : {}), ...(exam ? { exam } : {}), ...(campus ? { campus: { ...campus, inputPerCall } } : {}),
     dir, students: t?.n ?? 0, ...(modelErrors ? { modelErrors } : {}), post: t?.post, exactPost: t?.exactPost, shiftedPost: t?.shiftedPost, pre: t?.pre,
     probes: Object.fromEntries(Object.entries(probes).map(([k, xs]) => [k, xs.reduce((a, b) => a + b, 0) / xs.length])),
   };
@@ -305,7 +309,7 @@ async function main(): Promise<void> {
   const todo = new Set(jobs.flatMap((_, i) => (byJob[i].error ? [i] : [])));
   save();
   console.log(`${all.length} cells × ${seeds.length} seeds = ${jobs.length} runs${before ? `, ${jobs.length - todo.size} of them done before (${out})` : ""}; text runs ${parallel} at a time`);
-  const numbers = (r: RunNumbers) => (r.course ? r.course.tests.map((t) => `${t.test} ${f2(t.mean?.score ?? t.teacher?.score ?? NaN)}`).join(", ") : `post ${f2(r.post ?? NaN)}, exact ${f2(r.exactPost ?? NaN)}`);
+  const numbers = (r: RunNumbers) => (r.battery ? `score ${f2(r.battery.score)}, chance ${f2(r.battery.chance)}` : r.course ? r.course.tests.map((t) => `${t.test} ${f2(t.mean?.score ?? t.teacher?.score ?? NaN)}`).join(", ") : `post ${f2(r.post ?? NaN)}, exact ${f2(r.exactPost ?? NaN)}`);
   const print = inOrder<RunNumbers>((i, r) => console.log(`  ${jobs[i].cell.key} seed ${jobs[i].seed}: ${r.error
     ? `failed: ${r.error}` : `${numbers(r)}${r.exam ? `, exam ${f2(r.exam.before ?? NaN)} to ${f2(r.exam.score)}` : ""}${r.modelErrors ? `, ${r.modelErrors} steps without a model reply` : ""} (${r.dir})`}`));
   const task = (i: number) => async (): Promise<void> => {
@@ -332,7 +336,8 @@ async function main(): Promise<void> {
   await Promise.all([pool(1, minecraft.map(task)), pool(parallel, text.map(task))]);
   save(false);
   const courses = results().map(({ cell, runs }) => ({ key: cell.key, total: runs.length, runs: runs.flatMap((r) => (r.course && !r.error ? [{ seed: r.seed, course: r.course }] : [])) }));
-  console.log("\n" + (courses.some((c) => c.runs.length) ? courseTables(courses) : table(results())));
+  const battery = results().map(({ cell, runs }) => ({ key: cell.key, model: `${cell.setting} ${cell.model.label}`, total: runs.length, runs: runs.flatMap((r) => (r.battery && !r.error ? [r.battery] : [])) }));
+  console.log("\n" + (battery.some((c) => c.runs.length) ? batteryTable(battery) : courses.some((c) => c.runs.length) ? courseTables(courses) : table(results())));
   if (byJob.some((r) => r.campus)) console.log("\n" + campusTable(results()));
   console.log(`\nsaved: ${out}`);
 }

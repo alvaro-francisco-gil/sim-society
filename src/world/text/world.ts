@@ -47,6 +47,8 @@ export class TextPad {
   readonly slots: string[];
   /** Called when a block fills the last empty slot; what it returns is added to that action's result. */
   onFull?: () => string;
+  /** Why a slot may not be laid now, if it may not (a shift's part of a shared wall, src/battery/). */
+  closed?: (slot: number) => string | undefined;
   constructor(readonly name: string, readonly origin: Point, readonly n: number, readonly ground = "smooth_stone") {
     this.slots = Array.from({ length: n }, () => "empty");
   }
@@ -109,6 +111,8 @@ export class TextWorld {
   /** Who is with whom, by a group's number (a course's groups, src/sim/course-run.ts): agents of different groups
    *  neither see, hear nor reach each other. Absent, everyone is together. */
   groups?: Map<string, number>;
+  /** Told of every public message as it is said (a note left for others, src/battery/run.ts). */
+  onSay?: (from: string, text: string) => void;
   constructor(readonly clock: Clock, readonly t0: number, readonly timing: TextTiming = TEXT_TIMING) {}
 
   addPlace(name: string, p: Point): Place {
@@ -304,6 +308,7 @@ export class TextBody implements Body {
           const r = w.hearing?.sayRadius;
           const hearers = w.bodies.filter((b) => b !== this && w.together(b.name, this.name) && (r === undefined || dist(b.pos, this.pos) <= r));
           for (const b of hearers) b.hear({ from: this.name, text: a.text, t: w.now() });
+          w.onSay?.(this.name, a.text);
           if (r === undefined) return { ok: true, message: `you said "${a.text}"` };
           const heard = hearers.map((b) => b.name);
           return { ok: true, message: heardMessage(a.text, heard), heard };
@@ -377,6 +382,8 @@ export class TextBody implements Body {
         const pad = TextPad.nearest(this.pads, this.pos);
         if (!pad) throw new Error("there is no pad near you");
         if (!Number.isInteger(a.slot) || a.slot < 1 || a.slot > pad.n) throw new Error(`the pad has slots 1 to ${pad.n}, not ${a.slot}`);
+        const shut = pad.closed?.(a.slot);
+        if (shut) throw new Error(shut);
         if (this.count(a.block) < 1) throw new Error(`you have no ${a.block}`);
         if (pad.slots[a.slot - 1] === a.block) throw new Error(slotAlreadyHolds(pad.slots, a.slot, a.block));
         return { ms: t.placeAtMs, commit: () => { this.putIn(pad, a.block, a.slot); return { ok: true, message: `you put ${a.block} in slot ${a.slot}${this.full(pad)}` }; } };
@@ -388,6 +395,7 @@ export class TextBody implements Body {
         const need: Record<string, number> = {};
         for (const block of a.blocks) if (block !== "empty") need[block] = (need[block] ?? 0) + 1;
         for (const [block, n] of Object.entries(need)) if (this.count(block) < n) throw new Error(`you have only ${this.count(block)} ${block}, and the pattern needs ${n}`);
+        a.blocks.forEach((block, i) => { const shut = block !== "empty" && pad.slots[i] !== block && pad.closed?.(i + 1); if (shut) throw new Error(shut); });
         // Each block costs what a place_at of it costs; one already in place costs nothing.
         const todo = a.blocks.map((block, i) => ({ block, slot: i + 1 })).filter((e) => e.block !== "empty" && pad.slots[e.slot - 1] !== e.block);
         const laid = a.blocks.filter((b) => b !== "empty").length;
