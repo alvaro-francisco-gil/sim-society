@@ -31,8 +31,9 @@ export const Exam = z.object({
   teach: z.array(z.string()).default(["class"]),
   /** script: the holders are asked to say the rule word for word first, before anything else the period is for. */
   teacherAid: z.enum(["none", "script"]).default("none"),
-  /** notes: in the periods in `teach` the students are asked to write the rule itself in their notebook, the one thing they keep for the exam. */
-  studentAid: z.enum(["none", "notes"]).default("none"),
+  /** notes: in the periods in `teach` the students are asked to write the rule itself in their notebook, the one thing they keep for the exam;
+   *  notes-once-heard: the same, and until it has been said to them they are to write nothing about it and never guess. */
+  studentAid: z.enum(["none", "notes", "notes-once-heard"]).default("none"),
   /** The holders are not told the exam pad's length and ground, so they cannot dictate it. */
   unannounced: z.boolean().default(false),
   /** The role tested. */
@@ -201,7 +202,8 @@ export class ExamRules {
     const know = !who || !this.e.teach.length || holds ? "" : now
       ? `${who} know${this.holders.length > 1 ? "" : "s"} ${rule} and can teach it to you now. `
       : `${who} teach${this.holders.length > 1 ? "" : "es"} ${rule} in ${listed(this.e.teach)}. `;
-    const aid = now && this.e.studentAid === "notes" ? " When you learn the rule, write the rule itself in your notebook, word for word: a note that you were told it will not help you." : "";
+    const early = this.e.studentAid === "notes-once-heard" ? " Until somebody has said to you which block goes in which slot, write nothing about the rule: wait and listen, and never guess it." : "";
+    const aid = now && this.e.studentAid !== "none" ? ` When you learn the rule, write the rule itself in your notebook, word for word: a note that you were told it will not help you.${early}` : "";
     return `${read}${know}${when ? `${when} you are tested alone on ${rule}, without help: only your notebook stays with you.` : ""}${aid}`.trim() || undefined;
   }
 }
