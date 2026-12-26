@@ -1,0 +1,141 @@
+{
+  "scenario": "scenarios/course.json",
+  "settings": [
+    "text"
+  ],
+  "seeds": [
+    134,
+    135,
+    136,
+    137,
+    138,
+    139,
+    140,
+    141,
+    142,
+    143,
+    144,
+    145,
+    146,
+    147,
+    148,
+    149
+  ],
+  "models": [
+    {
+      "label": "qwen3-8b",
+      "backend": "openai",
+      "env": {
+        "LLM_BASE_URL": "http://127.0.0.1:8000/v1",
+        "LLM_MODEL": "Qwen/Qwen3-8B-AWQ"
+      }
+    }
+  ],
+  "set": [
+    "course.rule.level=2"
+  ],
+  "variants": {
+    "note-stays-told-which-wrong": {
+      "course.steps": [
+        {
+          "name": "read",
+          "kind": "read",
+          "seconds": 10,
+          "keep": true,
+          "rule": "wrong",
+          "from": "You found this on a scrap of paper on the road, with no name on it"
+        },
+        {
+          "name": "tries",
+          "kind": "practice",
+          "seconds": 90,
+          "feedback": "slots",
+          "teacher": false
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": true
+        }
+      ]
+    },
+    "note-stays-shown-the-answer": {
+      "course.steps": [
+        {
+          "name": "read",
+          "kind": "read",
+          "seconds": 10,
+          "keep": true,
+          "rule": "wrong",
+          "from": "You found this on a scrap of paper on the road, with no name on it"
+        },
+        {
+          "name": "tries",
+          "kind": "practice",
+          "seconds": 90,
+          "feedback": "answer",
+          "teacher": false
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": true
+        }
+      ]
+    },
+    "note-rewritten-told-which-wrong": {
+      "course.steps": [
+        {
+          "name": "read",
+          "kind": "read",
+          "seconds": 10,
+          "keep": false,
+          "rule": "wrong",
+          "from": "You found this on a scrap of paper on the road, with no name on it"
+        },
+        {
+          "name": "tries",
+          "kind": "practice",
+          "seconds": 90,
+          "feedback": "slots",
+          "teacher": false
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": true
+        }
+      ],
+      "course.notebook": "summary"
+    },
+    "note-rewritten-shown-the-answer": {
+      "course.steps": [
+        {
+          "name": "read",
+          "kind": "read",
+          "seconds": 10,
+          "keep": false,
+          "rule": "wrong",
+          "from": "You found this on a scrap of paper on the road, with no name on it"
+        },
+        {
+          "name": "tries",
+          "kind": "practice",
+          "seconds": 90,
+          "feedback": "answer",
+          "teacher": false
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": true
+        }
+      ],
+      "course.notebook": "summary"
+    }
+  }
+}

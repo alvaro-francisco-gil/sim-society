@@ -1,0 +1,157 @@
+{
+  "scenario": "scenarios/chain.json",
+  "settings": [
+    "text"
+  ],
+  "seeds": [
+    118,
+    119,
+    120,
+    121,
+    122,
+    123,
+    124,
+    125,
+    126,
+    127,
+    128,
+    129,
+    130,
+    131,
+    132,
+    133
+  ],
+  "seedPaths": [
+    "chain.seed"
+  ],
+  "models": [
+    {
+      "label": "qwen3-8b",
+      "backend": "openai",
+      "env": {
+        "LLM_BASE_URL": "http://127.0.0.1:8000/v1",
+        "LLM_MODEL": "Qwen/Qwen3-8B-AWQ"
+      }
+    }
+  ],
+  "set": [
+    "chain.level=2",
+    "chain.links=[\"Ana\", \"Bruno\", \"Carla\", \"Dario\", \"Elena\", \"Felix\"]",
+    "budget.seconds=1000",
+    "budget.stepsPerAgent=600"
+  ],
+  "variants": {
+    "plain": {
+      "agents": [
+        {
+          "name": "Ana",
+          "description": "You are curious."
+        },
+        {
+          "name": "Bruno",
+          "description": "You are quiet."
+        },
+        {
+          "name": "Carla",
+          "description": "You like to ask questions."
+        },
+        {
+          "name": "Dario",
+          "description": "You are practical."
+        },
+        {
+          "name": "Elena",
+          "description": "You are curious."
+        },
+        {
+          "name": "Felix",
+          "description": "You are quiet."
+        }
+      ]
+    },
+    "asks-and-corrects": {
+      "agents": [
+        {
+          "name": "Ana",
+          "description": "You are curious. After you say a rule, you ask the learner to say it back in full, and you correct what they got wrong."
+        },
+        {
+          "name": "Bruno",
+          "description": "You are quiet. After you say a rule, you ask the learner to say it back in full, and you correct what they got wrong."
+        },
+        {
+          "name": "Carla",
+          "description": "You like to ask questions. After you say a rule, you ask the learner to say it back in full, and you correct what they got wrong."
+        },
+        {
+          "name": "Dario",
+          "description": "You are practical. After you say a rule, you ask the learner to say it back in full, and you correct what they got wrong."
+        },
+        {
+          "name": "Elena",
+          "description": "You are curious. After you say a rule, you ask the learner to say it back in full, and you correct what they got wrong."
+        },
+        {
+          "name": "Felix",
+          "description": "You are quiet. After you say a rule, you ask the learner to say it back in full, and you correct what they got wrong."
+        }
+      ]
+    },
+    "asks-for-a-note": {
+      "agents": [
+        {
+          "name": "Ana",
+          "description": "You are curious. After you say a rule, you ask the learner to write all of it in their notebook, word for word."
+        },
+        {
+          "name": "Bruno",
+          "description": "You are quiet. After you say a rule, you ask the learner to write all of it in their notebook, word for word."
+        },
+        {
+          "name": "Carla",
+          "description": "You like to ask questions. After you say a rule, you ask the learner to write all of it in their notebook, word for word."
+        },
+        {
+          "name": "Dario",
+          "description": "You are practical. After you say a rule, you ask the learner to write all of it in their notebook, word for word."
+        },
+        {
+          "name": "Elena",
+          "description": "You are curious. After you say a rule, you ask the learner to write all of it in their notebook, word for word."
+        },
+        {
+          "name": "Felix",
+          "description": "You are quiet. After you say a rule, you ask the learner to write all of it in their notebook, word for word."
+        }
+      ]
+    },
+    "asks-corrects-and-asks-for-a-note": {
+      "agents": [
+        {
+          "name": "Ana",
+          "description": "You are curious. After you say a rule, you ask the learner to say it back in full, and you correct what they got wrong. Then you ask them to write all of it in their notebook, word for word."
+        },
+        {
+          "name": "Bruno",
+          "description": "You are quiet. After you say a rule, you ask the learner to say it back in full, and you correct what they got wrong. Then you ask them to write all of it in their notebook, word for word."
+        },
+        {
+          "name": "Carla",
+          "description": "You like to ask questions. After you say a rule, you ask the learner to say it back in full, and you correct what they got wrong. Then you ask them to write all of it in their notebook, word for word."
+        },
+        {
+          "name": "Dario",
+          "description": "You are practical. After you say a rule, you ask the learner to say it back in full, and you correct what they got wrong. Then you ask them to write all of it in their notebook, word for word."
+        },
+        {
+          "name": "Elena",
+          "description": "You are curious. After you say a rule, you ask the learner to say it back in full, and you correct what they got wrong. Then you ask them to write all of it in their notebook, word for word."
+        },
+        {
+          "name": "Felix",
+          "description": "You are quiet. After you say a rule, you ask the learner to say it back in full, and you correct what they got wrong. Then you ask them to write all of it in their notebook, word for word."
+        }
+      ]
+    }
+  }
+}
