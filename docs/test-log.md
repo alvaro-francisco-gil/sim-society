@@ -368,3 +368,13 @@ The part not given did not spread here either (sequence 0.19 against 0.30, told 
 ## 26 Dec, written before the first run: ask for the rule, but only once heard (campus-write-once-heard-8b, -4b)
 New `exam.studentAid=notes-once-heard`: the same request, and until somebody has said which block goes in which slot, to write nothing about the rule and never guess. New rules 110 to 117; plain, told to write it, told to wait and write it.
 To be read, rule by rule: (1) share of students with a made-up rule in their notes, wait minus told; (2) share with the real rule; (3) gain, wait minus plain and wait minus told.
+
+## 26 Dec, written before the first run: does having pupils write it down save the telephone chain? (chain-notes-8b, -4b)
+Asking a pupil to say the rule back made the end of the chain worse on both Qwen models, and pupils with no full note broke it. The habit of every teacher, 2 by 2: nothing | asks it back and corrects | asks the pupil to write all of it in
+their notebook | both. New rules 118 to 133, six links, 60 s a hand-over. To be read, rule by rule: (1) the last link, asks for a note minus nothing; (2) both minus asks back alone; (3) taking hand-overs from an exact teacher: the share of
+pupils with a note naming all the rule's colours, and the share with a made-up rule, which asking for notes brought about on the campus.
+
+## 26 Dec, written before the first run: what undoes a wrong note? (course-undo-note-8b, -4b)
+Qwen learners laid a wrong rule from their notebook at the test though 90 s of tries had told them every slot was wrong. The wrong rule on a scrap of paper, then tries, 2 by 2: the note stays in the notebook, or the notebook is rewritten in the learner's own
+words after reading and again after the tries (`notebook: "summary"`); the tries say which slots were wrong, or show the right pad. New rules 134 to 149. To be read, rule by rule, on the test score and on pads laid wholly by the wrong rule:
+(1) shown the answer minus told which were wrong, with the note staying; (2) rewritten minus staying, with the same feedback; (3) whether it takes both. No practice pad has the test's length, so a right pad cannot be copied whole.
