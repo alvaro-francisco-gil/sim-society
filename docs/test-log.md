@@ -378,3 +378,29 @@ pupils with a note naming all the rule's colours, and the share with a made-up r
 Qwen learners laid a wrong rule from their notebook at the test though 90 s of tries had told them every slot was wrong. The wrong rule on a scrap of paper, then tries, 2 by 2: the note stays in the notebook, or the notebook is rewritten in the learner's own
 words after reading and again after the tries (`notebook: "summary"`); the tries say which slots were wrong, or show the right pad. New rules 134 to 149. To be read, rule by rule, on the test score and on pads laid wholly by the wrong rule:
 (1) shown the answer minus told which were wrong, with the note staying; (2) rewritten minus staying, with the same feedback; (3) whether it takes both. No practice pad has the test's length, so a right pad cannot be copied whole.
+
+## 26 Dec, the battery's first full pass: which of its tests can tell anything apart? (docs/battery.md; probes/2026-12-26T11-51-36-514Z.json, 15-19-39-725Z, 17-18-59-064Z; Haiku 17-18-59-063Z, 17-40-37-882Z)
+Score of the test between its floor (no help) and its ceiling (told everything), seeds 0 up. Qwen3-8B on 4 seeds, `seams` and `bridge` on 6 after a fix; Claude Haiku on 2 (1803 calls in all). Too few seeds to call any gap a finding.
+
+| Test | chance | 8B floor | 8B score [95 %] | 8B ceiling | Haiku floor | Haiku score | Haiku ceiling |
+|---|---|---|---|---|---|---|---|
+| detective | 0.25 | 0.14 | 0.19 [0.06, 0.36] | 0.89 | | | |
+| mistake | 0.25 | 0.25 | 0.41 [0.25, 0.56] | 0.84 | | | |
+| bet | 0.13 | 0.46 | 0.55 [0.39, 0.73] | 0.78 | | | |
+| architect | 0.25 | 0.22 | 0.91 [0.82, 0.96] | 1.00 | | | |
+| doctor | 0.25 | 0.00 | 0.04 [0.00, 0.13] | 0.58 | 0.00 | 0.00 | 1.00 |
+| liar | 0.25 | 0.62 | 0.72 [0.68, 0.75] | 0.85 | | | |
+| council | 0.33 | 0.04 | 0.21 [0.06, 0.31] | 0.75 | 0.00 | 0.13 | 1.00 |
+| seams | 0.22 | 0.46 | 0.50 [0.29, 0.67] | 1.00 | 0.00 | 1.00 | 1.00 |
+| night-shift | 0.25 | 0.22 | 0.25 [0.09, 0.38] | 0.66 | 0.38 | 1.00 | 1.00 |
+| market | 0.25 | 0.29 | 0.29 [0.21, 0.36] | 0.97 | not run | 0.41, 0.68 | not run |
+| turnover | 0.25 | 0.14 | 0.14 [0.06, 0.22] | 1.00 | 0.22 | 0.22, 0.89 | 1.00 |
+| bridge | 0.00 | 1.00 | 0.99 [0.97, 1.00] | 1.00 | | | |
+
+**Eleven leave room between floor and ceiling on the 8B; `bridge` does not**: it gives every plank, talk or no talk, though a plank kept pays its owner more. First pass, two tests were at fault and were changed: `seams` told everything scored 0.00
+(one agent working out 16 slots; now each builder is told its two joins) and the old `bridge`, which needed half the planks, was always finished. A 24-slot bridge then overflowed the 8B's 6144 tokens and silent agents looked like people who
+would not give: 9 of 12 runs, thrown away, and such runs now fail.
+**Read afterwards, a few runs each, anecdotes.** (1) `market`, 8B: 18 times someone said their own craft's pattern aloud over the 4 runs, and nobody noted another craft's (a search for the three colours in order). Haiku did note them (4 and 10
+person-patterns in its two runs) and laid those right; several Haiku weavers refused to tell, "each of us is tested alone". (2) `turnover`: what matters is whether the newcomer writes the rule down. The 8B's did not, made one up and
+passed that on; one Haiku chain noted it every day, in the other the first newcomer used the rule and never noted it. (3) `doctor`: neither model's pupil gave up the notebook's rule, though Haiku's teacher said the right one plainly five times.
+(4) `council`: the one Haiku game read brought out nearly all the points, never counted them, and argued over how many fish were in the stream. (5) `seams`: Haiku's builders agreed on a colour, found who lacked it, and mended the plan.
