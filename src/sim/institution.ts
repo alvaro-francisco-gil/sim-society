@@ -91,6 +91,9 @@ export const Institution = z.object({
   /** The passing bell: this many seconds before a period ends, the next is announced, its zones open
    *  beside the current ones, and agents see it in their Timetable line. 0: no bell, no Timetable line. */
   passing: z.number().int().min(0).default(0),
+  /** Roles whose agents are in the period's room as it starts, moved there at once ("*": every role). None: each walks,
+   *  or does not. People are never moved. */
+  convene: z.array(z.union([RoleName, z.literal("*")])).default([]),
 });
 export type Institution = z.infer<typeof Institution>;
 export type Outfit = Institution["outfits"][string];
@@ -103,6 +106,11 @@ export function institutionProblems(i: Institution, o: { agents: string[]; human
   for (const p of i.timetable) for (const r of Object.keys(p.places ?? {})) if (!o.rooms?.().includes(r)) out.push(`period ${p.name} offers ${r}, which is not a named room of the scenario's schematic buildings`);
   for (const n of Object.keys(i.roles.assigned)) if (!o.agents.includes(n) && !o.humans?.includes(n)) out.push(`role assigned to ${n}, who is neither an agent nor a person in the run`);
   for (const p of i.timetable) for (const z of p.open ?? []) if (!o.zones.includes(z)) out.push(`period ${p.name} opens ${z}, which is not a zone`);
+  if (i.convene.length && !i.timetable.some((p) => p.room)) out.push("convene moves agents to the period's room: it needs a period with a room");
+  if (!i.roles.trait) {
+    const known = new Set(["*", i.roles.default, ...Object.values(i.roles.assigned), ...(i.roles.chosen?.options ?? [])]);
+    for (const r of i.convene) if (!known.has(r)) out.push(`convene names the role ${r}, which nobody has`);
+  }
   if (i.timetable.length && o.phased) out.push("a timetable is the run's phases: it is not combined with teach-skill, diffusion, a chain or a course");
   if (new Set(i.timetable.map((p) => p.name)).size !== i.timetable.length) out.push("two periods share a name");
   const total = i.timetable.reduce((n, p) => n + p.seconds, 0);
@@ -198,6 +206,11 @@ export class InstitutionRules {
     if (sp === "hierarchical") parts.push(`Only the ${this.inst.lead} speaks to everyone.`);
     else if (sp === "flat") parts.push("Anyone may speak to anyone.");
     return parts.join(" ");
+  }
+
+  /** The room this agent is moved to as the current period starts, if its role is convened. */
+  convenedTo(name: string): string | undefined {
+    return this.inst.convene.some((r) => r === "*" || r === this.roleOf(name)) ? this.period?.room : undefined;
   }
 
   /** The passing bell rings for the next period: logged, and its zones open with the current ones. Returns what the World says. */
