@@ -61,9 +61,10 @@ it("asks the students to write the rule down only when told to, only as it is ta
     r.begin(["Tomas", "Ana"], (n) => (n === "Tomas" ? "teacher" : "student"));
     return r;
   };
-  const now = { name: "class", seconds: 90 }, later = { name: "project", seconds: 90 }, plain = rules({}), aided = rules({ studentAid: "notes" });
+  const now = { name: "class", seconds: 90 }, later = { name: "project", seconds: 90 }, plain = rules({}), aided = rules({ studentAid: "notes" }), waits = rules({ studentAid: "notes-once-heard" });
   expect(aided.brief("Ana", now)).toBe(`${plain.brief("Ana", now)} When you learn the rule, write the rule itself in your notebook, word for word: a note that you were told it will not help you.`);
-  expect(aided.brief("Ana", later)).toBe(plain.brief("Ana", later));
+  expect(waits.brief("Ana", now)).toBe(`${aided.brief("Ana", now)} Until somebody has said to you which block goes in which slot, write nothing about the rule: wait and listen, and never guess it.`);
+  for (const asked of [aided, waits]) expect(asked.brief("Ana", later)).toBe(plain.brief("Ana", later));
   expect(aided.brief("Tomas", now)).toBe(plain.brief("Tomas", now));
   expect(aided.personBrief("Ana", now)).toBe(plain.personBrief("Ana", now));
 });

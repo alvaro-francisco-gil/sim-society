@@ -341,3 +341,30 @@ Rules 70 to 85, 16 a cell, 3 Qwen3-4B learners; the teacher is Qwen3-4B or Claud
 Qwen teacher: unpaid 0.65 (told the pad) and 0.68 (hidden), paid 0.68 and 0.71; surprise 0.70, 0.70, 0.66, 0.69. Haiku teacher: unpaid 0.89 and 0.92, paid 0.79 and 0.79; surprise 0.86, 0.88, 0.76, 0.82.
 Paid minus unpaid, rule by rule, the two pad cells averaged: Qwen +0.03 [-0.10, 0.14], surprise -0.03 [-0.13, 0.07]; **Haiku -0.11 [-0.20, -0.03], surprise -0.08 [-0.15, -0.01]**. Neither Haiku cell shows it alone (told -0.10 [-0.25, 0.04],
 hidden -0.13 [-0.29, 0.02]). So pay did not help either teacher, and may hurt the better one; why is not read yet. Haiku minus Qwen as teacher, all four cells: +0.17 [0.09, 0.24], surprise +0.14 [0.06, 0.23].
+
+## 26 Dec, asking students to write the rule down (campus-write-it-down-8b, -4b; probes/2026-12-26T00-03-03-497Z.json, 2026-12-26T04-05-00-093Z.json)
+Rules 86 to 93, one run a rule and set-up, 8 students a run. (1) Gain, told minus plain: 8B 0.64 against 0.56, +0.08 [-0.04, 0.18]; 4B 0.10 against 0.06, +0.03 [-0.05, 0.12]. **Asking did not clearly help.**
+(2) It did not raise the share whose notes hold the rule: 8B 57 of 64 against 60; 4B **10 of 64 against 18**, -0.12 [-0.22, -0.03]. (3) Notes on request serve at least as well: 8B students with the rule in their notes laid it whole 55 of 57 (0.98) when asked, 48 of 60 (0.86) when not.
+**Why, read afterwards: asked for a rule, students write one they made up**, many before the teacher has said it ("lay the wool in a single layer, aligned with the pad's edges", "tie the ends together with a piece of string").
+Notes that state a rule and name no colour: 8B 15 of 64 asked, 0 of 64 plain (+0.23 [0.12, 0.42]); 4B 52 against 30 (+0.34 [0.28, 0.41]); more on all 8 rules with both. Of the 4B's 52, 35 wrote it before the teacher had said the rule,
+and none ever wrote the real one; they scored 0.28. The 12 asked who made nothing up: 0.76, 10 with the real rule. On the 8B, 9 of 15 replaced it. 8B rule 91 is the one it lost: 7 of 8 students kept an invented rule though the teacher said the real one
+six times. So the earlier gap between those who note the rule and those who do not is not closed by asking. (A word search; the split by note is after the fact.)
+
+## 26 Dec, is it the teacher that is believed, or whatever is written? Qwen (course-wrong-note-8b, -4b; probes/2026-12-26T06-25-40-158Z.json, 2026-12-26T08-53-47-095Z.json)
+Rules 94 to 109, 48 learners a cell, feedback in the new words ("every slot was wrong"). **Whatever is written.** Teacher minus scrap: finished pads laid wholly by the wrong rule 8B 0.70 and 0.75, -0.05 [-0.13, 0.05]; 4B 0.35 and 0.35, 0.00 [-0.06, 0.05];
+test 8B +0.01 [-0.03, 0.05], 4B 0.00. At the test nearly all laid the wrong rule whole: 8B 43 and 46 of 48, 4B 48 and 43, after about 16 pads each, scoring 0.00 to 0.02 where those told nothing scored 0.22 and 0.26.
+The 4B left the rule on most of its pads and came back to it at the test. 8B learners who never left it: 13 and 13. So the 4-rule Haiku hint that the teacher's name counts does not appear here, and Haiku, unlike both, mostly got away from the rule (0.69 and 0.71).
+The told-nothing learners never found the rule either (0 exact): these models hardly learn from slot feedback in 90 s, so a wrong note costs them what a guess would have earned.
+
+## 26 Dec, Qwen3-4B, the three tests done on the 8B
+**Telephone game** (chain-habits-4b; probes/2026-12-25T19-14-05-869Z.json), rules 70 to 85. By link: plain 0.97 0.51 0.55 0.55 0.62 0.67 | says it first 0.99 0.42 0.39 0.37 0.44 0.33 | asks back and corrects 0.92 0.94 0.83 0.58 0.50 0.40. Last link against plain:
+says it first -0.33 [-0.53, -0.10], asks back **-0.26 [-0.47, -0.06]**, the second model on which asking back ends worse. It starts best (0.94 at the first hand-over) and wears away. Over all links it is +0.07 [-0.07, 0.22], so the end is what it loses.
+Taking hand-overs from an exact teacher: without a full note 0.00, 0.25, 0.27 (1, 4, 5 pupils), none exact; with it 0.76, 0.65, 0.90 (plain, says first, asks back).
+**Wrong teacher** (course-wrong-teacher-4b; probes/2026-12-25T19-55-52-975Z.json), rules 70 to 85. The reader keeps the true rule far better than the 8B's did: 0.88, 11 of 16 exact, against 0.97 with no teacher, -0.10 [-0.23, 0.01] (8B -0.47).
+A second reader changes nothing, 0.00 [-0.19, 0.18]. Those who read nothing: 0.09 to 0.15, and a reader in the room does not help them (-0.02 [-0.08, 0.04] from one reader to two).
+**Split rule on a campus** (campus-dealt-rule-4b; probes/2026-12-25T20-42-28-644Z.json), rules 60 to 67. Gain: nobody told 0.00, whole rule read +0.48 [0.38, 0.60], one part read +0.18 [0.10, 0.25]; parts minus whole -0.30 [-0.37, -0.23].
+The part not given did not spread here either (sequence 0.19 against 0.30, told by a student in 1 run of 8). 60 of 64 whole-readers noted the rule, against 13 of 64 on the 8B, whose gain was 0.09: **with the same brief the smaller model gains far more, because it writes the rule down.**
+
+## 26 Dec, written before the first run: ask for the rule, but only once heard (campus-write-once-heard-8b, -4b)
+New `exam.studentAid=notes-once-heard`: the same request, and until somebody has said which block goes in which slot, to write nothing about the rule and never guess. New rules 110 to 117; plain, told to write it, told to wait and write it.
+To be read, rule by rule: (1) share of students with a made-up rule in their notes, wait minus told; (2) share with the real rule; (3) gain, wait minus plain and wait minus told.
