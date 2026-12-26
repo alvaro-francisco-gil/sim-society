@@ -1,0 +1,88 @@
+# The battery: twelve tests, from one person alone to a society
+
+Each test is a short game graded by the world, from the blocks that end up on the walls. They need different things of
+people: finding out, doubting, explaining, comparing, agreeing, handing over, sharing. Pick the ones a question needs.
+Text twin only. The judge does not read these runs; `src/analysis/battery.ts` does (`analysis.json`).
+
+    pnpm battery                                  # the catalogue: what each test is, its score, floor, ceiling and settings
+    pnpm battery run seams                        # one test, with its floor and its ceiling, on 4 seeds
+    pnpm battery run team society --seeds 8       # every test of two steps
+    pnpm battery run all --backend scripted       # no model: is everything sound?
+    pnpm battery run market --set battery.stakes=rank --arms main
+    pnpm sim run scenarios/battery.json --setting text --set battery.test=council      # one run, with its replay
+
+Code: `src/battery/`: `game.ts` (what a test is made of), `alone.ts`, `pairs.ts`, `teams.ts`, `society.ts` (the tests),
+`battery.ts` (the list and the settings), `run.ts` (played in the text twin), `policy.ts` (scripted).
+What runs showed: [test-log.md](test-log.md).
+
+## Which test for which question
+
+| Step | Test | Asks |
+|---|---|---|
+| alone | `detective` | Can one find a rule out by trying? `people=3`: do three together find it better? |
+| alone | `mistake` | Does one see what is wrong in another's work, and leave right work alone? |
+| alone | `bet` | Does one know what one does not know? |
+| pair | `architect` | Can one say what only one sees? Do two find shorter ways to say it, and does a newcomer follow? |
+| pair | `doctor` | Can a teacher find what a pupil has wrong, and cure it? |
+| team | `liar` | Do people compare what they were told, and drop what does not agree? |
+| team | `council` | Do people bring up what only they know, or repeat what all know? |
+| team | `seams` | Can people settle on one of many right answers, each with different means? |
+| team | `night-shift` | Does what one group knew survive in a note, twice over? |
+| society | `market` | Does knowledge spread between teams, and do the stakes change it? |
+| society | `turnover` | Does a team still know its rule when all who were told it have left? |
+| society | `bridge` | Who works for what all gain from, and does it last from one bridge to the next? |
+
+## Three arms
+
+Every test runs in three arms on the same instance (the same seed):
+
+- **main**: the test.
+- **floor**: the same with the thing it tests taken away. Nobody talks, or no note is left, or the rule is not told.
+- **ceiling**: the same with everything told to whoever needs it.
+
+`pnpm battery run` prints the three side by side, with **way made**: (score − floor) / (ceiling − floor). 0 % means the
+talk (or the rule, or the note) added nothing; 100 % means it did all that telling everyone everything does. It is left out when
+floor and ceiling are less than 0.10 apart. A ceiling near the floor says the model cannot do the task at all, so the
+test says nothing about working together. Read the ceiling first.
+
+`chance` is what laying at random gets on the same scale. The interval is over runs, so it needs several seeds; six or more.
+The scores of two different tests are not on one scale: compare a test with itself, across models, sizes or stakes.
+
+## Settings
+
+`battery.test`, `battery.arm`, `battery.seed` (the run's `--seed` when left out; below 1000), and those the test uses,
+listed with their defaults by `pnpm battery`. One it does not use is refused, never ignored.
+
+| Setting | What |
+|---|---|
+| `people`, `size` | How many take part (the scenario has 12 agents), and how many make a team or a shift |
+| `slots`, `kinds`, `rounds`, `level` | The length of a wall, the kinds of block, how many rounds, the rule's level |
+| `talkSeconds`, `laySeconds` | How long people talk, and how long they lay |
+| `stakes` | `market`: `none`, `own` (points for one's own blocks), `common` (shared by all), `rank` (only the best team wins) |
+
+## What a runner must know
+
+- **`done`** is an action of these tests alone: whoever uses it acts no more in that part, and the part ends once everyone has.
+  Without it Qwen3-8B, its wall right, went on talking or laid it over at random until the time was up (2026-12-26).
+- **Between parts and rounds only the notebook stays**, as in a course.
+- **Who hears whom**: only those a part puts together. Walls of different people are out of each other's sight. In `market` a
+  message reaches 8 blocks, so people must walk up to each other.
+- **`architect`'s letters** are the plan-holder's messages in a round. Fewer for the same score is a shorthand.
+- **`doctor` counts only the slots where the wrong rule shows**: the rest are right whether or not anyone was cured.
+
+## A new test
+
+A `BatteryTest` in the file of its step, added to `TESTS` in `battery.ts`: its stages as data, its truth, its grade read from
+the walls alone. `tests/battery.test.ts` then holds it to what every test must pass: a perfect player scores 1 in every arm,
+on 60 seeds, and a guesser scores about its `chance`.
+
+## Tests that already existed
+
+A rule passed from one to the next: [chains.md](chains.md). Lessons, practice and talk in any order: [course.md](course.md).
+A team that needs each member's piece, and exams on the campus: [institutions.md](institutions.md), [exam.md](exam.md).
+A wood that regrows if people leave enough: `scenarios/grove-commons.json`.
+
+## Not built
+
+- Minecraft.
+- Money (`economy`) in a test: `market`'s and `bridge`'s points are words, never paid.

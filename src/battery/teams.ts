@@ -158,7 +158,7 @@ export const nightShift = defineTest<{ kinds: number; right: string[]; shifts: {
           },
           ...(last || arm !== "main" ? [] : [{
             name: `note-${i + 1}`, seconds: 20, agents: [s.who[0]], groups: [], keepMemory: true,
-            brief: (_: string, live: { left?: string }) => `YOUR SHIFT IS OVER. ${told(live.left)}`, actions: () => ["wait" as const],
+            brief: (_: string, live: { left?: string }) => `YOUR SHIFT IS OVER. ${told(live.left)}`, actions: () => ["wait" as const, "done" as const],
             leaves: { by: s.who[0], question: `Write the note you leave on the wall for the next shift. They lay slots ${shifts[i + 1].from} to ${shifts[i + 1].to}, they never saw the plan, and your note is all they get.${i + 2 < count ? ` After them others lay slots ${shifts[i + 2].from} to ${k.slots}, and know only what the next shift writes to them.` : ""}` },
           }]),
         ];
