@@ -411,3 +411,8 @@ It does not add learning. The real rule was noted by 0.78, 0.80, 0.70; gain 0.50
 **Read afterwards, and larger than anything the grid varied: whether the teacher walked to the classroom.** The day opens in the dorms. In 17 games the teacher's first act was to go to classroom 1: 8 of 8 heard the rule at once, mean gain 0.67. In 7 the teacher
 began talking in its own dorm: 33 of 46 tellings reached nobody, gain 0.11. Each time it was told "nobody was close enough to hear you", and it said the same sentence again, up to 8 times. Which games these are goes with the rule and the cell, not by design, so the gap is no test.
 Earlier campus tests, same count: write-it-down 8B, 1 game of 16 like this; **write-it-down 4B, 16 of 16** (40 of 62 tellings to nobody), so its low gains (0.06, 0.10) say little about notes: most pupils never heard the rule. The 4B half of this grid is therefore not run as it stands.
+
+## 26 Dec, written before the first run: how much of what a class learns is the teacher being in the room? (campus-convene-8b, -4b)
+New `institution.convene`: roles moved to the period's room as it starts. New rules 150 to 157; everyone walks (as until now) | the teacher is there | all are there | all are there and told to note the rule once heard. No recorded reason to expect the last to help on the 8B.
+To be read, rule by rule: (1) tellings of the rule that reach nobody; (2) gain, teacher there minus walks, and all there minus teacher there; (3) with everyone there, told to wait and write minus plain, above all on the 4B, whose earlier campus tests had an absent teacher;
+(4) whether the 4B still trails the 8B once its pupils hear the rule (two models, same rules: a comparison, not a finding).
