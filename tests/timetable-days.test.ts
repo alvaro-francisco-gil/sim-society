@@ -82,6 +82,30 @@ describe("homes", () => {
     expect(prompts[0]).toContain("Rooms: classroom-1, dorm-1, hall; your home: dorm-1");
   });
 
+  it("a convened role starts each period in its room, the others where they were, and a role nobody has is refused", async () => {
+    const make = (convene: string[], timetable: object[] = [{ name: "class", seconds: 20, room: "classroom-1" }, { name: "free", seconds: 10 }]) => Scenario.parse({
+      id: "convene", description: "", world: "", agents: [{ name: "Ana", description: "" }, { name: "Bob", description: "" }], actions: ["go_to", "wait"],
+      zones: [TWO_ZONE], buildings: { list: [{ zone: "campus", schematic: "two.schem", names }] },
+      days: { count: 2, dayMinutes: 0.5, reflection: false, homes: { Ana: "dorm-1", Bob: "hall" } },
+      institution: { roles: { assigned: { Ana: "teacher" }, default: "student" }, timetable, convene }, budget: { seconds: 60, stepsPerAgent: 40 },
+    });
+    const opened = async (convene: string[]) => {
+      const r = await runInText({ scenario: make(convene), scenarioSha256: "test", backend: new ScriptedBackend("w", () => '{"action":"wait","seconds":8}'), label: "test", seed: 0, runsDir: mkdtempSync(join(tmpdir(), "sim-convene-")) });
+      const events: RunEvent[] = readFileSync(join(r.dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+      const place = (who: string, phase: string) => {
+        const from = events.findIndex((e) => e.type === "phase" && e.name === phase);
+        return (events.slice(from).find((e) => e.type === "observation" && e.agent === who)!.observation as { place: string }).place.split(",")[0];
+      };
+      return ["Ana", "Bob"].map((who) => ["class-1", "class-2"].map((p) => place(who, p)));
+    };
+    const [dorm, hall, room] = ["You are in dorm 1", "You are in the hall", "You are in classroom 1"];
+    expect(await opened([])).toEqual([[dorm, dorm], [hall, hall]]);
+    expect(await opened(["teacher"])).toEqual([[room, room], [hall, hall]]);
+    expect(await opened(["*"])).toEqual([[room, room], [room, room]]);
+    expect(() => make(["head"])).toThrow(/convene names the role head, which nobody has/);
+    expect(() => make(["*"], [{ name: "class", seconds: 30 }])).toThrow(/needs a period with a room/);
+  });
+
   it("a home the run cannot find stops it before anyone acts", async () => {
     const scenario = Scenario.parse({
       id: "homeless", description: "", world: "", agents: [{ name: "Ana", description: "" }],

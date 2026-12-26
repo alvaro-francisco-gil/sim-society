@@ -25,22 +25,26 @@
   ],
   "grid": {
     "exam.seed": [
-      110,
-      111,
-      112,
-      113,
-      114,
-      115,
-      116,
-      117
+      150,
+      151,
+      152,
+      153,
+      154,
+      155,
+      156,
+      157
     ]
   },
   "variants": {
-    "plain": [],
-    "told-to-write-it": [
-      "exam.studentAid=notes"
+    "walks": [],
+    "teacher-there": [
+      "institution.convene=[\"teacher\"]"
     ],
-    "told-to-wait-and-write": [
+    "all-there": [
+      "institution.convene=[\"*\"]"
+    ],
+    "all-there-told-to-wait-and-write": [
+      "institution.convene=[\"*\"]",
       "exam.studentAid=notes-once-heard"
     ]
   }

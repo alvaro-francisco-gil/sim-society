@@ -67,6 +67,10 @@ same in the text twin and in Minecraft. The judge does not read it.
   next: lunch in the canteen`, and after the bell `the bell has rung: lunch in the canteen starts in 18 s`. The bell
   and the line say what comes and where, never "go" (campus freedom, 2026-12-21). Before the bell (2026-12-20) periods started the moment the last one ended, and 9 Qwen
   students reached the library in 10 of 27 study periods. A bell as long as a period is refused.
+- **Convening** (`"convene": ["teacher"]`, roles; `["*"]` everyone; default none). As a period with a room starts, the
+  agents of these roles are moved there at once (an `institution` event `convened`); people never are. Without it each walks,
+  or does not: Qwen teachers often lectured from their dorm to nobody (`docs/test-log.md`, 26 Dec), which lowers what a class
+  learns whatever else a test varies.
 - **Places to choose** (`"places": { "library": "a shelf of books with every quest's recipe" }` on a period): rooms
   one may spend the period in, with what each offers. They close nothing and order nothing; the presentation day's
   tour shows them after the periods' rooms ("Here is a shelf of books with every quest's recipe, for free-afternoon").

@@ -362,6 +362,15 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
       log.event({ type: "home", agent: h.who, room: h.room, when, at: h.entry });
     }
   };
+  if (s.institution?.convene.length && !o.moveTo) throw new Error("this world cannot move anyone to a period's room");
+  const convene = async (names: string[]): Promise<void> => {
+    for (const n of names) {
+      const room = inst?.convenedTo(n), entry = room && findRoom(room)?.room.entry;
+      if (!entry) continue;
+      await o.moveTo!(n, entry);
+      log.event({ type: "institution", kind: "convened", agent: n, room, at: entry });
+    }
+  };
   const homeOf = new Map(homes.map((h) => [h.who, h.room]));
   const offer = (list: readonly ActionName[] | undefined) => {
     const l = withActions(list, alwaysOffered);
@@ -769,6 +778,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const morning = phases[i - 1]?.night !== undefined;
     await ph.before?.();
     const on = agents.filter((a) => ph.agents.includes(a.body.name) && !removed.has(a.body.name));
+    if (!ph.exam && !ph.name.startsWith("tour-")) await convene(on.map((a) => a.body.name));
     // An exam sets aside what each was in the middle of: its recent steps, instructions and actions.
     const aside = ph.exam ? on.map((a) => ({ a, mind: a.mind.state(), done: [...a.done] })) : [];
     for (const a of on) {
