@@ -102,26 +102,26 @@ export const turnover = defineTest<{ kinds: number; rule: string; right: string[
   },
 });
 
-const PLANK = "oak_planks", EACH = 4;
-/** A bridge everyone gains from and everyone would rather others built: who gives, and does it hold from one bridge to the next? */
+const PLANK = "oak_planks", EACH = 2, KEPT = 2;
+/** A public good: a plank laid pays everyone 1 point, a plank kept pays its owner 2, so all gain most if all give, and each gains by keeping. */
 export const bridge = defineTest<{ need: number; people: string[]; stages: string[] }>({
   id: "bridge", step: "society",
-  what: "A bridge pays everyone if it is finished, and each plank kept pays its owner. Together they hold twice what it needs. Several bridges in a row, so people can answer how others acted.",
-  score: "the share of each bridge built",
+  what: "Each plank laid on the bridge pays everyone a little, and each plank kept pays its owner more. All do best if all give. Several bridges in a row, so people can answer how others acted.",
+  score: "the share of all planks given to the bridge",
   arms: { main: "they talk", floor: "nobody talks", ceiling: "one person holds all the planks" },
   defaults: { people: 6, rounds: 3, laySeconds: 90 },
-  problems: (k) => [...(k.people < 2 ? ["it needs at least 2 people"] : []), ...(k.people * EACH > 64 ? ["at most 16 people"] : [])],
+  problems: (k) => [...(k.people <= KEPT ? [`it needs more than ${KEPT} people, or keeping is best for all`] : []), ...(k.people * EACH > 32 ? [`at most ${32 / EACH} people`] : [])],
   cast: (k) => k.people,
   game(k, arm, _seed, names) {
-    const need = (names.length * EACH) / 2, one = arm === "ceiling", who = one ? [names[0]] : names, prize = EACH + 2;
+    const need = names.length * EACH, one = arm === "ceiling", who = one ? [names[0]] : names;
     const stages = Array.from({ length: k.rounds }, (_, i) => `bridge-${i + 1}`);
     return {
       truth: { need, people: names, stages },
       stages: stages.map((name, i) => ({
         name, seconds: k.laySeconds, agents: who, groups: [who],
-        brief: () => `BRIDGE ${i + 1} of ${k.rounds}. It needs ${need} planks, one in each slot, laid with place_at (block ${PLANK}). ${one ? `You hold ${names.length * EACH} planks. If the bridge is finished in time, you earn ${prize * names.length} points; if not, nothing for it.` : `${and(names)} each hold ${EACH} planks. If the bridge is finished in time, each of you earns ${prize} points, whoever laid the planks; if not, nobody earns anything for it.`} Each plank you still hold at the end earns you 1 point. ${one ? "" : arm === "main" ? "You can talk with the others. " : "You cannot talk with the others. "}Planks left over do not carry on to another bridge. Use done when you will do no more here. ${BETWEEN} ${about(k.laySeconds)}`,
+        brief: () => `BRIDGE ${i + 1} of ${k.rounds}. It has ${need} slots, for one plank each, laid with place_at (block ${PLANK}); it can be left with gaps. ${one ? `You hold ${need} planks. Each plank on the bridge at the end earns you ${names.length} points, and each plank you still hold earns you ${KEPT}.` : `${and(names)} each hold ${EACH} planks. Each plank on the bridge at the end earns every one of you 1 point, whoever laid it. Each plank you still hold at the end earns you ${KEPT} points, and the others nothing.`} ${one ? "" : arm === "main" ? "You can talk with the others. " : "You cannot talk with the others. "}Planks left over do not carry on to another bridge. Use done when you will do no more here. ${BETWEEN} ${about(k.laySeconds)}`,
         actions: () => (arm === "main" ? ["place_at" as const, ...TALK] : [...LAY, "note" as const]),
-        wall: () => ({ id: name, slots: need }), hands: () => ({ [PLANK]: one ? names.length * EACH : EACH }), solve: () => Array.from({ length: need }, () => PLANK),
+        wall: () => ({ id: name, slots: need }), hands: () => ({ [PLANK]: one ? need : EACH }), solve: () => Array.from({ length: need }, () => PLANK),
       })),
     };
   },
@@ -132,7 +132,7 @@ export const bridge = defineTest<{ need: number; people: string[]; stages: strin
       return { built, gini: gini(gave), none: mean(gave.map((g) => Number(g === 0))) };
     });
     const of = (f: (r: (typeof rs)[number]) => number) => round3(mean(rs.map(f)));
-    return { score: of((r) => r.built), chance: 0, curve: rs.map((r) => round3(r.built)), parts: { finished: of((r) => Number(r.built === 1)), giniOfGiving: of((r) => r.gini), gaveNothing: of((r) => r.none) } };
+    return { score: of((r) => r.built), chance: 0, curve: rs.map((r) => round3(r.built)), parts: { allGiven: of((r) => Number(r.built === 1)), giniOfGiving: of((r) => r.gini), gaveNothing: of((r) => r.none) } };
   },
 });
 

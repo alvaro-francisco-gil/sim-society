@@ -100,13 +100,16 @@ export function cells(g: ProbeGrid): Cell[] {
   return out;
 }
 
+/** Above this share of steps without a model reply, an agent of a battery run was silent rather than unwilling: no result. */
+const SILENT = 0.05;
+
 /** The numbers a probe reads from a finished run's own files. */
 export function runNumbers(dir: string): RunNumbers {
   const judge = JSON.parse(readFileSync(join(dir, "judge.json"), "utf8"));
   // A run whose agents never got a model reply still ends and is graded (empty pads, all zeros):
   // that is the model server gone, not a result (2026-12-09: a probe reported 0.00 everywhere).
   const sumPath = join(dir, "summary.json");
-  let modelErrors = 0, inputPerCall = NaN;
+  let modelErrors = 0, inputPerCall = NaN, silent = false;
   if (existsSync(sumPath)) {
     const sum = JSON.parse(readFileSync(sumPath, "utf8")) as { agents?: { llmCalls?: number; steps?: number; llmErrors?: number; inputTokens?: number }[] };
     const steps = (sum.agents ?? []).reduce((a, x) => a + (x.steps ?? 0), 0);
@@ -114,6 +117,7 @@ export function runNumbers(dir: string): RunNumbers {
     inputPerCall = (sum.agents ?? []).reduce((a, x) => a + (x.inputTokens ?? 0), 0) / calls;
     if (steps > 0 && calls === 0) return { dir, students: 0, probes: {}, error: "no model call succeeded: is the model server up?" };
     modelErrors = (sum.agents ?? []).reduce((a, x) => a + (x.llmErrors ?? 0), 0);
+    silent = (sum.agents ?? []).some((x) => (x.llmErrors ?? 0) > SILENT * (x.steps ?? 0));
   }
   const t = judge.teaching?.mean, exam = examNumbers(dir), campus = campusScore(dir);
   const probes: Record<string, number[]> = {};
@@ -130,6 +134,7 @@ export function runNumbers(dir: string): RunNumbers {
   }
   const analysis = join(dir, "analysis.json");
   const { course, battery } = existsSync(analysis) ? (JSON.parse(readFileSync(analysis, "utf8")) as { course?: CourseAnalysis; battery?: BatteryAnalysis }) : {};
+  if (battery && silent) return { dir, students: 0, probes: {}, error: `${modelErrors} steps without a model reply: an agent was silent for part of the test (a prompt too long, or the server gone)` };
   return {
     ...(course ? { course } : {}), ...(battery ? { battery } : {}), ...(exam ? { exam } : {}), ...(campus ? { campus: { ...campus, inputPerCall } } : {}),
     dir, students: t?.n ?? 0, ...(modelErrors ? { modelErrors } : {}), post: t?.post, exactPost: t?.exactPost, shiftedPost: t?.shiftedPost, pre: t?.pre,

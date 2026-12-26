@@ -30,7 +30,7 @@ What runs showed: [test-log.md](test-log.md).
 | team | `night-shift` | Does what one group knew survive in a note, twice over? |
 | society | `market` | Does knowledge spread between teams, and do the stakes change it? |
 | society | `turnover` | Does a team still know its rule when all who were told it have left? |
-| society | `bridge` | Who works for what all gain from, and does it last from one bridge to the next? |
+| society | `bridge` | Who gives to what all gain from when keeping pays them more, and does it last from one bridge to the next? |
 
 ## Three arms
 
@@ -62,6 +62,8 @@ listed with their defaults by `pnpm battery`. One it does not use is refused, ne
 
 ## What a runner must know
 
+- **A run in which an agent got no model reply on more than 5 % of its steps is failed**, not scored, and `--resume` plays it again.
+  A prompt longer than the server's context does this: Qwen3-8B is served with 6144 tokens (2026-12-26).
 - **`done`** is an action of these tests alone: whoever uses it acts no more in that part, and the part ends once everyone has.
   Without it Qwen3-8B, its wall right, went on talking or laid it over at random until the time was up (2026-12-26).
 - **Between parts and rounds only the notebook stays**, as in a course.
