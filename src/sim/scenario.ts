@@ -9,6 +9,7 @@ import { Teach, teachProblems } from "./teach.js";
 import { Diffusion, diffusionProblems } from "./diffusion.js";
 import { Chain, chainProblems } from "./chain.js";
 import { Course, courseProblems } from "./course.js";
+import { Battery, batteryProblems } from "../battery/battery.js";
 import { Mood, moodProblems } from "./mood.js";
 import { drawPopulation, Population, populationProblems } from "./population.js";
 import { Institution, institutionProblems } from "./institution.js";
@@ -184,6 +185,8 @@ export const Scenario = z.object({
   chain: Chain.optional(),
   /** A course (src/sim/course.ts, docs/course.md): lessons, practice, talk, reading, rests and tests in any order. Text twin only. */
   course: Course.optional(),
+  /** One test of the battery (src/battery/, docs/battery.md), from one person alone to a society. Text twin only. */
+  battery: Battery.optional(),
   /** Mood as state (src/sim/mood.ts): agents report their energy out of turn; others near them may see it. */
   mood: Mood.optional(),
   /** Named areas: boxes in blocks relative to the placement centre (x1..x2, z1..z2, optionally y1..y2
@@ -238,8 +241,12 @@ export const Scenario = z.object({
   if (s.chain) for (const message of chainProblems(s.chain, s.agents.map((a) => a.name), s.budget.seconds)) ctx.addIssue({ code: "custom", path: ["chain"], message });
   if (s.mood) for (const message of moodProblems(s.mood, s.probes.map((p) => p.id))) ctx.addIssue({ code: "custom", path: ["mood"], message });
   if (s.course) for (const message of courseProblems(s.course, s.agents, s.budget.seconds)) ctx.addIssue({ code: "custom", path: ["course"], message });
+  if (s.battery) {
+    for (const message of batteryProblems(s.battery, names, s.budget.seconds)) ctx.addIssue({ code: "custom", path: ["battery"], message });
+    for (const k of ["days", "institution", "project", "exam", "hunger"] as const) if (s[k]) ctx.addIssue({ code: "custom", path: [k], message: `${k} is not combined with a test of the battery` });
+  }
   if (s.course && s.days) ctx.addIssue({ code: "custom", path: ["days"], message: "days are not combined with a course: its steps are the run's phases (a rest lets time pass)" });
-  if ([s.teach, s.commons, s.diffusion, s.chain, s.course].filter(Boolean).length > 1) ctx.addIssue({ code: "custom", path: ["teach"], message: "a scenario has one of a grove, a teach-skill task, a diffusion, a chain or a course, not several" });
+  if ([s.teach, s.commons, s.diffusion, s.chain, s.course, s.battery].filter(Boolean).length > 1) ctx.addIssue({ code: "custom", path: ["teach"], message: "a scenario has one of a grove, a teach-skill task, a diffusion, a chain, a course or a test of the battery, not several" });
   for (const n of s.mind.think?.agents ?? []) if (!names.includes(n)) ctx.addIssue({ code: "custom", path: ["mind", "think"], message: `${n} is not one of the scenario's agents` });
   if (s.lives) for (const message of livesProblems(s.lives, names, s.humans)) ctx.addIssue({ code: "custom", path: ["lives"], message });
   if (s.institution) for (const message of institutionProblems(s.institution, { agents: names, humans: s.humans, zones: s.zones.map((z) => z.name), phased: !!(s.teach || s.diffusion || s.chain || s.course), days: !!s.days, budgetSeconds: s.budget.seconds, rooms: () => scenarioRoomNames(s.buildings) })) ctx.addIssue({ code: "custom", path: ["institution"], message });

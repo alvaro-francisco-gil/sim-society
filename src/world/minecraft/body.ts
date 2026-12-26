@@ -598,6 +598,8 @@ export class MinecraftBody {
       }
       case "note":
         throw new Error("a notebook is kept by the runner, not the body");
+      case "done":
+        throw new Error("the runner ends an agent's part, not the body");
       case "study":
       case "restart_quest":
         throw new Error("the team project is the runner's (src/sim/project.ts), not the body's");

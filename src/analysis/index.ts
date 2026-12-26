@@ -13,6 +13,7 @@ import { RhythmAnalysis, analyzeRhythm } from "./rhythm.js";
 import { DiffusionAnalysis, analyzeDiffusion } from "./diffusion.js";
 import { ChainAnalysis, analyzeChain } from "./chain.js";
 import { CourseAnalysis, analyzeCourse } from "./course.js";
+import { BatteryAnalysis, analyzeBattery } from "./battery.js";
 import { MoodAnalysis, analyzeMood } from "./mood.js";
 import { DevelopmentTrend, development, trendOf } from "./development.js";
 import { ExamAnalysis, analyzeExam } from "./exam.js";
@@ -33,6 +34,8 @@ export interface Analysis {
   exam?: ExamAnalysis;
   /** A course: every test's grades by part, practice, and where the rule was lost (docs/course.md). */
   course?: CourseAnalysis;
+  /** A test of the battery: its score, chance and parts (docs/battery.md). */
+  battery?: BatteryAnalysis;
   /** A run with mood reports: each agent's series, and whether mood moved toward the company's. */
   mood?: MoodAnalysis;
   /** How the population developed, window by window: the population-level part (the replay draws the rest). */
@@ -42,10 +45,10 @@ export interface Analysis {
 }
 
 export function analyze(runId: string, events: RunEvent[]): Analysis {
-  const diffusion = analyzeDiffusion(events), chain = analyzeChain(events), course = analyzeCourse(events), exam = analyzeExam(events), mood = analyzeMood(events), buildings = analyzeBuildings(events);
+  const diffusion = analyzeDiffusion(events), chain = analyzeChain(events), course = analyzeCourse(events), battery = analyzeBattery(events), exam = analyzeExam(events), mood = analyzeMood(events), buildings = analyzeBuildings(events);
   return {
     analysisVersion: ANALYSIS_VERSION, runId, attention: analyzeAttention(events), rhythm: analyzeRhythm(events), development: trendOf(development(events)),
-    ...(diffusion ? { diffusion } : {}), ...(chain ? { chain } : {}), ...(course ? { course } : {}), ...(exam ? { exam } : {}), ...(mood ? { mood } : {}), ...(buildings ? { buildings } : {}),
+    ...(diffusion ? { diffusion } : {}), ...(chain ? { chain } : {}), ...(course ? { course } : {}), ...(battery ? { battery } : {}), ...(exam ? { exam } : {}), ...(mood ? { mood } : {}), ...(buildings ? { buildings } : {}),
   };
 }
 

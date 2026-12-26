@@ -26,6 +26,7 @@
     "research:map": "node scripts/deps-fresh.mjs && tsx scripts/research-map.ts",
     "research:teach": "node scripts/deps-fresh.mjs && tsx scripts/teach-stats.ts",
     "probe": "node scripts/deps-fresh.mjs && tsx scripts/probe.ts",
+    "battery": "node scripts/deps-fresh.mjs && tsx scripts/battery.ts",
     "gpu:status": "node scripts/deps-fresh.mjs && tsx scripts/gpu-status.ts",
     "gen": "node scripts/deps-fresh.mjs && tsx src/generations/cli.ts"
   },

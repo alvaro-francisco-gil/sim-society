@@ -683,6 +683,11 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
           inst!.refused(body.name, action, refusal);
           await clock.sleep(Math.max(0, Math.min(REFUSED_MS, until - clock.now()))); // being told no takes a moment
         }
+        if (action.action === "done") {
+          a.last = { ok: true, message: "you are done here" };
+          log.event({ type: "result", agent: body.name, step: sum.steps, ...a.last });
+          break;
+        }
         a.last = refusal ? { ok: false, message: refusal.message } : action.action === "note"
           ? await write(notebook, action.text, until, clock, a.notes, obs)
           : action.action === "pay" || action.action === "buy"

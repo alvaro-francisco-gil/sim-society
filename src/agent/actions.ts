@@ -23,6 +23,7 @@ export const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("note"), text: z.string().min(1).max(300) }),
   z.object({ action: z.literal("place_pattern"), blocks: z.array(name).min(1).max(32) }),
   z.object({ action: z.literal("press") }),
+  z.object({ action: z.literal("done") }),
   z.object({ action: z.literal("study") }),
   z.object({ action: z.literal("restart_quest") }),
   z.object({ action: z.literal("pay"), player: name, amount: z.number().int().min(1).max(10000) }),
@@ -62,6 +63,7 @@ const DOCS: [ActionName, string][] = [
   ["study", '{"action":"study"}                                 read the shelf of books, in the room that holds it: the recipes of your team\'s quest and the next one, and a field guide to where each material is found'],
   ["restart_quest", '{"action":"restart_quest"}                         start your team\'s quest over: what was made from its pieces is taken back and the pieces are handed out again (once per quest each period)'],
   ["press",'{"action":"press"}                                 press the button on your name tag when something moves you'],
+  ["done", '{"action":"done"}                                  finish here: you have done all you want to in this part, and act no more until the next one'],
   ["save_skill", '{"action":"save_skill","name":"lay-the-row","description":"...","steps":3}   save your last 3 actions as a skill to run again later; kept only if they all worked and changed the world (on a tested pad: only if the test shows them right)'],
   ["use_skill", '{"action":"use_skill","name":"lay-the-row"}          run a skill you saved: its actions in order, stopping at the first that fails'],
 ];
@@ -70,8 +72,8 @@ const DOCS: [ActionName, string][] = [
  *  without an economy (src/sim/economy.ts) has no money to pay or spend, a mind without a skill
  *  library (src/agent/skills.ts) has no skills to save or use, and a world without named rooms
  *  (src/world/rooms.ts) none to walk into (go_to_room comes with go_to there: withRooms), one without a furnace
- *  nothing to smelt, one without a team project's shelf of recipes (src/sim/project.ts) nothing to study, and one without a team project no quest to start over. */
-export const OPT_IN: readonly ActionName[] = ["smelt", "study", "restart_quest", "press", "pay", "buy", "save_skill", "use_skill", "go_to_room"];
+ *  nothing to smelt, one without a team project's shelf of recipes (src/sim/project.ts) nothing to study, and one without a team project no quest to start over. done is a test of the battery's (src/battery/): elsewhere a part lasts its time. */
+export const OPT_IN: readonly ActionName[] = ["smelt", "study", "restart_quest", "press", "done", "pay", "buy", "save_skill", "use_skill", "go_to_room"];
 export const SKILL_ACTIONS: readonly ActionName[] = ["save_skill", "use_skill"];
 const offered = (allowed?: readonly ActionName[]) => allowed ?? ACTION_NAMES.filter((n) => !OPT_IN.includes(n));
 
