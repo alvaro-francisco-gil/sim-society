@@ -2,7 +2,7 @@
 import type { ActionName } from "../agent/actions.js";
 import { applyRule, describeRule, ruleFor } from "../sim/teach.js";
 import { gini } from "../judge/metrics.js";
-import { LAY, TALK, type Stakes, about, and, colours, defineTest, enough, exact, layWords, mean, round3, stream, strict } from "./game.js";
+import { BETWEEN, LAY, TALK, type Stakes, about, and, colours, defineTest, enough, exact, layWords, mean, round3, stream, strict } from "./game.js";
 
 const CRAFTS = ["bakers", "smiths", "weavers", "potters", "millers"];
 
@@ -38,7 +38,7 @@ export const market = defineTest<{ kinds: number; teams: { craft: string; member
         ...(meets ? [{
           name: "mingle", seconds: k.talkSeconds, agents: names, groups: [names], sayRadius: 8, notes: written,
           brief: (n: string) => `MARKET DAY. You are one of the ${mine(n).craft}, with ${and(mine(n).members.filter((x) => x !== n))}. ${teams.map((t) => `The ${t.craft} are ${and(t.members)}.`).join(" ")} Each craft has its own pattern for laying wool, and only its own people know it; yours is in your notebook. Later today ${test} People hear you only from close by: walk up to them with go_to_player. ${about(k.talkSeconds)}`,
-          actions: (): ActionName[] => ["say", "whisper", "go_to_player", "note", "wait"],
+          actions: (): ActionName[] => ["whisper", "go_to_player", ...TALK],
           stand: (n: string) => { const t = teams.indexOf(mine(n)), i = mine(n).members.indexOf(n), a = (2 * Math.PI * t) / count; return { x: Math.round(14 * Math.cos(a)) + i, z: Math.round(14 * Math.sin(a)) }; },
         }] : []),
         ...teams.map((t, i) => ({
@@ -118,8 +118,8 @@ export const bridge = defineTest<{ need: number; people: string[]; stages: strin
     return {
       truth: { need, people: names, stages },
       stages: stages.map((name, i) => ({
-        name, seconds: k.laySeconds, agents: who, groups: [who], keepMemory: true,
-        brief: () => `BRIDGE ${i + 1} of ${k.rounds}. It needs ${need} planks, one in each slot, laid with place_at (block ${PLANK}). ${one ? `You hold ${names.length * EACH} planks. If the bridge is finished in time, you earn ${prize * names.length} points; if not, nothing for it.` : `${and(names)} each hold ${EACH} planks. If the bridge is finished in time, each of you earns ${prize} points, whoever laid the planks; if not, nobody earns anything for it.`} Each plank you still hold at the end earns you 1 point. ${one ? "" : arm === "main" ? "You can talk with the others. " : "You cannot talk with the others. "}Planks left over do not carry on to another bridge. ${about(k.laySeconds)}`,
+        name, seconds: k.laySeconds, agents: who, groups: [who],
+        brief: () => `BRIDGE ${i + 1} of ${k.rounds}. It needs ${need} planks, one in each slot, laid with place_at (block ${PLANK}). ${one ? `You hold ${names.length * EACH} planks. If the bridge is finished in time, you earn ${prize * names.length} points; if not, nothing for it.` : `${and(names)} each hold ${EACH} planks. If the bridge is finished in time, each of you earns ${prize} points, whoever laid the planks; if not, nobody earns anything for it.`} Each plank you still hold at the end earns you 1 point. ${one ? "" : arm === "main" ? "You can talk with the others. " : "You cannot talk with the others. "}Planks left over do not carry on to another bridge. Use done when you will do no more here. ${BETWEEN} ${about(k.laySeconds)}`,
         actions: () => (arm === "main" ? ["place_at" as const, ...TALK] : [...LAY, "note" as const]),
         wall: () => ({ id: name, slots: need }), hands: () => ({ [PLANK]: one ? names.length * EACH : EACH }), solve: () => Array.from({ length: need }, () => PLANK),
       })),

@@ -1,6 +1,6 @@
 /** Tests of two people who need each other (docs/battery.md): saying what only one sees, and finding what the other has wrong. */
 import { type Ground, type Rule, applyRule, describeRule, ruleFor } from "../sim/teach.js";
-import { LAY, TALK, about, colours, defineTest, enough, exact, layWords, mean, plan, round3, stream, strict } from "./game.js";
+import { BETWEEN, LAY, TALK, about, colours, defineTest, enough, exact, layWords, mean, plan, round3, stream, strict } from "./game.js";
 
 const STONE: Ground = "smooth_stone";
 
@@ -26,10 +26,10 @@ export const architect = defineTest<{ kinds: number; rounds: { stage: string; pa
       stages: rounds.map((r, i) => {
         const b = r.newcomer ? fresh : builder, talk = arm === "main", when = `ROUND ${i + 1} of ${rounds.length}.`;
         return {
-          name: r.stage, seconds: k.laySeconds, agents: talk ? [by, b] : [b], groups: talk ? [[by, b]] : [], keepMemory: true,
+          name: r.stage, seconds: k.laySeconds, agents: talk ? [by, b] : [b], groups: talk ? [[by, b]] : [],
           brief: (n) => (n === by
-            ? `${when} You have the plan of a wall, and ${b} has the blocks but cannot see the plan.${r.newcomer ? ` ${b} is new and was not there in the rounds before.` : ""} Tell ${b} what to lay; speaking takes time, so the shorter you can say it and still be understood, the better. The plan, slot by slot: ${plan(r.pattern)}. You see the wall as it grows. ${about(k.laySeconds)}`
-            : `${when} You have the blocks for a wall of ${k.slots} slots${talk ? `, and ${by} has its plan, which you cannot see: listen and ask` : arm === "ceiling" ? `. Its plan, slot by slot: ${plan(r.pattern)}` : " but nobody can tell you its plan: do your best"}. ${layWords(k.slots, k.kinds)} ${about(k.laySeconds)}`),
+            ? `${when} You have the plan of a wall, and ${b} has the blocks but cannot see the plan.${r.newcomer ? ` ${b} is new and was not there in the rounds before.` : ""} Tell ${b} what to lay; speaking takes time, so the shorter you can say it and still be understood, the better. The plan, slot by slot: ${plan(r.pattern)}. You see the wall as it grows; use done when it is right. ${BETWEEN} ${about(k.laySeconds)}`
+            : `${when} You have the blocks for a wall of ${k.slots} slots${talk ? `, and ${by} has its plan, which you cannot see: listen and ask` : arm === "ceiling" ? `. Its plan, slot by slot: ${plan(r.pattern)}` : " but nobody can tell you its plan: do your best"}. ${layWords(k.slots, k.kinds)} ${BETWEEN} ${about(k.laySeconds)}`),
           actions: (n) => (n === by ? TALK : talk ? ["place_at", ...TALK] : LAY),
           wall: (n) => (n === by ? undefined : { id: r.stage, slots: k.slots }), hands: (n) => (n === by ? {} : enough(k.kinds, k.slots)),
           shows: (n, live) => (n === by ? [`${b}'s wall: ${live.read(r.stage).map((x, s) => `${s + 1}: ${x}`).join(", ")}`] : []),

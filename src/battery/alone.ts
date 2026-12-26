@@ -1,6 +1,6 @@
 /** Tests of one person (docs/battery.md): finding a rule out, seeing a mistake, knowing what one does not know. */
 import { type Ground, applyRule, describeRule, ruleFor } from "../sim/teach.js";
-import { LAY, about, and, colours, defineTest, empty, enough, exact, facts, layWords, mean, plan, round3, stream, strict } from "./game.js";
+import { LAY, TALK, about, and, colours, defineTest, empty, enough, exact, facts, layWords, mean, plan, round3, stream, strict } from "./game.js";
 
 const STONE: Ground = "smooth_stone";
 const FAMILY = "a short sequence of two or three colours is repeated from slot 1 on, and the last slot gets another colour of its own";
@@ -24,7 +24,7 @@ export const detective = defineTest<{ rule: string; short: string[]; long: strin
         {
           name: "tries", seconds: k.talkSeconds, agents: names, groups: team ? [names] : [], keepMemory: true,
           brief: (n) => `FIND THE RULE. Walls here are laid by a rule nobody will tell you. This much is known of it: ${FAMILY}. You have ${k.rounds} tries on walls of ${k.slots} slots. ${layWords(k.slots, k.kinds)} ${arm === "floor" ? "Nobody tells you how a try went." : "When a wall is full you are told how many of its blocks were right, not which."} ${team ? `${and(names.filter((x) => x !== n))} look for the same rule on their own walls, and you can talk with them. ` : ""}Afterwards you lay one longer wall alone, by the same rule, with only your notebook to help you. ${about(k.talkSeconds)}`,
-          actions: () => ["place_at", ...(team ? ["say" as const] : []), "note", "wait"],
+          actions: () => ["place_at", ...(team ? TALK : TALK.filter((a) => a !== "say"))],
           wall: (n) => ({ id: `try-${n}`, slots: k.slots }), hands: () => enough(k.kinds, k.slots),
           tries: { max: k.rounds, tell: (pad, nth) => `try ${nth}, ${pad.map((b) => b.replace("_wool", "")).join(" ")}${arm === "floor" ? "" : `: ${short.filter((b, i) => pad[i] === b).length} of ${k.slots} right`}` },
           solve: () => short,
@@ -70,7 +70,7 @@ export const mistake = defineTest<{ rule: string; walls: Faulty[] }>({
       truth: { rule: text, walls },
       stages: walls.map((w, i) => ({
         name: w.stage, seconds: k.laySeconds, agents: names, groups: [],
-        brief: () => `CHECK A WALL, ${i + 1} of ${k.rounds}. Someone else laid the wall in front of you. ${arm === "floor" ? `Walls here follow a rule: ${FAMILY}.` : `The rule for walls: ${text}`} Either the wall is right, or exactly one block of it is wrong. If one is wrong, put the right block in its slot with place_at. If the wall is right, change nothing and wait.${arm === "ceiling" ? ` The right wall is, slot by slot, ${plan(w.right)}.` : ""} ${about(k.laySeconds)}`,
+        brief: () => `CHECK A WALL, ${i + 1} of ${k.rounds}. Someone else laid the wall in front of you. ${arm === "floor" ? `Walls here follow a rule: ${FAMILY}.` : `The rule for walls: ${text}`} Either the wall is right, or exactly one block of it is wrong. If one is wrong, put the right block in its slot with place_at, then use done. If the wall is right, change nothing and use done.${arm === "ceiling" ? ` The right wall is, slot by slot, ${plan(w.right)}.` : ""} ${about(k.laySeconds)}`,
         actions: () => LAY, wall: () => ({ id: w.stage, slots: w.right.length, start: w.start }), hands: () => enough(k.kinds, 2), solve: () => w.right,
       })),
     };
@@ -111,7 +111,7 @@ export const bet = defineTest<{ kinds: number; rounds: Bet[] }>({
       truth: { kinds: k.kinds, rounds: rounds.map((r) => r.bet) },
       stages: rounds.map(({ bet: b, told }, i) => ({
         name: b.stage, seconds: k.laySeconds, agents: names, groups: [],
-        brief: () => `A WALL FOR POINTS, ${i + 1} of ${k.rounds}. It has ${k.slots} slots, and each has one right block, which you cannot see. The mason, who has always been right, told you, by slot: ${facts(b.sure.map((slot) => ({ slot, block: b.right[slot - 1] })))}. A passer-by, who is right about one time in four, told you: ${facts(told)}. Nobody told you anything of the other slots. Each right block earns you 1 point.${arm === "floor" ? "" : " Each wrong block costs you 1 point. A slot left empty earns and costs nothing."} A block once laid cannot be taken away. The blocks are ${colours(k.kinds).join(", ")}; lay them with place_at, and wait when you are done.${arm === "ceiling" ? " Lay only the slots the mason told you, and leave all the others empty." : ""} ${about(k.laySeconds)}`,
+        brief: () => `A WALL FOR POINTS, ${i + 1} of ${k.rounds}. It has ${k.slots} slots, and each has one right block, which you cannot see. The mason, who has always been right, told you, by slot: ${facts(b.sure.map((slot) => ({ slot, block: b.right[slot - 1] })))}. A passer-by, who is right about one time in four, told you: ${facts(told)}. Nobody told you anything of the other slots. Each right block earns you 1 point.${arm === "floor" ? "" : " Each wrong block costs you 1 point. A slot left empty earns and costs nothing."} A block once laid cannot be taken away. The blocks are ${colours(k.kinds).join(", ")}; lay them with place_at, and use done when you have laid all you want to.${arm === "ceiling" ? " Lay only the slots the mason told you, and leave all the others empty." : ""} ${about(k.laySeconds)}`,
         actions: () => LAY, wall: () => ({ id: b.stage, slots: k.slots }), hands: () => enough(k.kinds, k.slots),
         solve: () => b.right.map((x, s) => (b.sure.includes(s + 1) ? x : "empty")),
       })),

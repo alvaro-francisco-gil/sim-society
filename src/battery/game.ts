@@ -137,7 +137,10 @@ export const facts = (known: readonly { slot: number; block: string }[]) => know
 /** The wall in front of one, always the last thing seen. */
 export const wallLine = (pad: readonly string[]) => `your wall: ${padView(pad, true)}`;
 
-export const TALK: ActionName[] = ["say", "note", "wait"];
-export const LAY: ActionName[] = ["place_at", "wait"];
-export const layWords = (slots: number, kinds: number) => `Lay one block in each of the ${slots} slots with place_at. The blocks are ${colours(kinds).join(", ")}.`;
+/** Every stage offers done, and ends early once everyone is: with nothing left to do, a small model talks on or lays its finished wall over. */
+export const TALK: ActionName[] = ["say", "note", "wait", "done"];
+export const LAY: ActionName[] = ["place_at", "wait", "done"];
+/** For tests of several rounds: what one learned of the others must be written down to last. */
+export const BETWEEN = "Between rounds only your notebook stays with you.";
+export const layWords = (slots: number, kinds: number) => `Lay one block in each of the ${slots} slots with place_at. The blocks are ${colours(kinds).join(", ")}. When you are finished, use done.`;
 export const about = (seconds: number) => `You have about ${seconds} seconds.`;

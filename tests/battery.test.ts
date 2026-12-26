@@ -112,7 +112,8 @@ describe("what passes between people", () => {
   });
 
   it("market: only people close by hear, and tests are taken alone", async () => {
-    const r = await play(load("market"), (req) => (me(req) === "Ana" && /MARKET DAY/.test(req.system) && !req.messages.some((m) => m.content.includes("you said")) ? '{"action":"say","text":"hello bakers"}' : undefined));
+    const r = await play(load("market"), (req) => (me(req) === "Ana" && /MARKET DAY/.test(req.system) && !req.messages.some((m) => m.content.includes("you said")) ? '{"action":"say","text":"hello bakers"}'
+      : /MARKET DAY/.test(req.system) && req.messages.length < 4 ? '{"action":"wait","seconds":3}' : undefined));
     const heard = new Set(r.prompts.filter((p) => p.messages.at(-1)!.content.includes("Ana: hello bakers")).map(me));
     expect([...heard].sort()).toEqual(["Bruno", "Carla"]);
     expect(r.prompts.filter((p) => /TEST 1/.test(p.system)).every((p) => p.messages.at(-1)!.content.includes("nobody in sight"))).toBe(true);
@@ -123,6 +124,13 @@ describe("what passes between people", () => {
     const seen = r.prompts.filter((p) => /FIND THE RULE/.test(p.system)).map((p) => p.messages.at(-1)!.content).join("\n");
     expect(seen).toContain("6 of 6 right; that was your last try");
     expect(r.battery.parts).toMatchObject({ tries: 2, solved: 1 });
+  });
+
+  it("done ends a stage early for whoever uses it, and for all once everyone has", async () => {
+    const r = await play(load("bridge", "battery.rounds=1"), () => '{"action":"done"}');
+    expect(r.prompts).toHaveLength(6);
+    expect(r.events.at(-1)!.t).toBeLessThan(5_000);
+    expect(r.battery.score).toBe(0);
   });
 
   it("bridge: who gave how much is read from the planks left", async () => {

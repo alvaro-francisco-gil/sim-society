@@ -71,7 +71,7 @@ export const council = defineTest<{ fields: number; rounds: Choice[] }>({
           }] : []),
           {
             name: r.choice.stage, seconds: k.laySeconds, agents: names, groups: [],
-            brief: (n: string) => `${what} ${mine(n)} CHOOSE NOW, ALONE: put one block in slot 1 with place_at, ${fields.map((f) => `${f} for ${field(f)}`).join(", ")}. ${about(k.laySeconds)}`,
+            brief: (n: string) => `${what} ${mine(n)} CHOOSE NOW, ALONE: put one block in slot 1 with place_at, ${fields.map((f) => `${f} for ${field(f)}`).join(", ")}, then use done. ${about(k.laySeconds)}`,
             actions: () => LAY, wall: (n: string) => ({ id: `${r.choice.stage}-${n}`, slots: 1 }), hands: () => enough(3, 1), solve: () => [r.choice.best],
           },
         ];
@@ -110,8 +110,8 @@ export const seams = defineTest<{ slots: number; hands: string[][] }>({
         brief: (x) => {
           const i = names.indexOf(x);
           return all
-            ? `A ROUND WALL of ${n} sections, all yours to build: ${whole.map((from, j) => `section ${j + 1} is slots ${from + 1} to ${from + k.slots}, without ${cs[j % k.kinds]}`).join("; ")}. The last block of each section must be the same colour as the first block of the next section, and slot ${n * k.slots} the same as slot 1. Fill every slot with place_at. The blocks are ${colours(k.kinds).join(", ")}. ${about(k.laySeconds)}`
-            : `A ROUND WALL of ${n} sections: ${order}. The sections are apart, and you see only your own. When they are put together, ${rule}. Your slot 1 meets ${names[(i + n - 1) % n]}'s slot ${k.slots}, and your slot ${k.slots} meets ${names[(i + 1) % n]}'s slot 1. You have only ${hands[i].join(", ")}; others have other colours. ${arm === "main" ? "You can talk with the others while you build. " : "You cannot talk with the others. "}Fill all ${k.slots} slots with place_at; a block can be replaced. ${about(k.laySeconds)}`;
+            ? `A ROUND WALL of ${n} sections, all yours to build: ${whole.map((from, j) => `section ${j + 1} is slots ${from + 1} to ${from + k.slots}, without ${cs[j % k.kinds]}`).join("; ")}. The last block of each section must be the same colour as the first block of the next section, and slot ${n * k.slots} the same as slot 1. Fill every slot with place_at, then use done. The blocks are ${colours(k.kinds).join(", ")}. ${about(k.laySeconds)}`
+            : `A ROUND WALL of ${n} sections: ${order}. The sections are apart, and you see only your own. When they are put together, ${rule}. Your slot 1 meets ${names[(i + n - 1) % n]}'s slot ${k.slots}, and your slot ${k.slots} meets ${names[(i + 1) % n]}'s slot 1. You have only ${hands[i].join(", ")}; others have other colours. ${arm === "main" ? "You can talk with the others while you build. " : "You cannot talk with the others. "}Fill all ${k.slots} slots with place_at; a block can be replaced. Use done when your section is finished${arm === "main" ? " and agreed with both neighbours" : ""}. ${about(k.laySeconds)}`;
         },
         actions: () => (arm === "main" ? ["place_at", ...TALK] : LAY),
         wall: (x) => (all ? { id: "whole", slots: n * k.slots } : { id: `section-${names.indexOf(x) + 1}`, slots: k.slots }),
@@ -153,8 +153,8 @@ export const nightShift = defineTest<{ kinds: number; right: string[]; shifts: {
         return [
           {
             name: s.stage, seconds: k.laySeconds, agents: s.who, groups: [s.who], keepMemory: true,
-            brief: (_: string, live: { left?: string }) => `SHIFT ${i + 1} of ${count}, on a wall of ${k.slots} slots. ${told(live.left)} Your shift${s.who.length > 1 ? ` (${and(s.who)})` : ""} lays slots ${s.from} to ${s.to} and no others, with place_at. The blocks are ${colours(k.kinds).join(", ")}.${after} ${about(k.laySeconds)}`,
-            actions: () => ["place_at", "say", "note", "wait"], wall: () => wall, open: Array.from({ length: part }, (_, j) => s.from + j), hands: () => enough(k.kinds, part), solve: () => right,
+            brief: (_: string, live: { left?: string }) => `SHIFT ${i + 1} of ${count}, on a wall of ${k.slots} slots. ${told(live.left)} Your shift${s.who.length > 1 ? ` (${and(s.who)})` : ""} lays slots ${s.from} to ${s.to} and no others, with place_at, and then uses done. The blocks are ${colours(k.kinds).join(", ")}.${after} ${about(k.laySeconds)}`,
+            actions: () => ["place_at", ...TALK], wall: () => wall, open: Array.from({ length: part }, (_, j) => s.from + j), hands: () => enough(k.kinds, part), solve: () => right,
           },
           ...(last || arm !== "main" ? [] : [{
             name: `note-${i + 1}`, seconds: 20, agents: [s.who[0]], groups: [], keepMemory: true,

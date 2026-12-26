@@ -7,7 +7,7 @@ import { ScriptedBackend } from "../llm/scripted.js";
 import { rng } from "../sim/teach.js";
 import { type SeededBattery, gameOf } from "./battery.js";
 
-const WAIT = '{"action":"wait","seconds":15}';
+const DONE = '{"action":"done"}';
 
 export function batteryPolicy(b: SeededBattery, agents: readonly string[], how: "perfect" | "guess" = "perfect"): ScriptedBackend {
   const { stages } = gameOf(b, agents), random = rng(b.seed + 77);
@@ -15,13 +15,13 @@ export function batteryPolicy(b: SeededBattery, agents: readonly string[], how: 
     const me = /^You are (\w+),/.exec(req.system)![1], last = req.messages.at(-1)!.content;
     if (last.includes('{"text": "..."}')) return '{"text":"(a scripted note)"}';
     const pad = /your wall: \d+ slots, [^.]*\. (.*?)$/m.exec(last)?.[1];
-    if (!pad || !req.system.includes('{"action":"place_at"')) return WAIT;
+    if (!pad || !req.system.includes('{"action":"place_at"')) return DONE;
     const slots = [...pad.matchAll(/slot \d+ (\w+)/g)].map((m) => m[1]);
     const hands = (/^Inventory: (.*)$/m.exec(last)?.[1] ?? "").split(", ").map((x) => x.split(" x")[0]).filter((x) => x && x !== "empty");
     const stage = stages.find((s) => s.agents.includes(me) && req.system.includes(s.brief(me, { read: () => [], left: undefined }).slice(0, 40)) && s.solve);
     const want = stage?.solve?.(me), open = (i: number) => !stage?.open || stage.open.includes(i + 1);
     const slot = slots.findIndex((x, i) => open(i) && (how === "guess" ? x === "empty" : want?.[i] !== undefined && want[i] !== "empty" && want[i] !== x));
-    if (slot < 0 || !hands.length) return WAIT;
+    if (slot < 0 || !hands.length) return DONE;
     return JSON.stringify({ action: "place_at", block: how === "guess" ? hands[Math.floor(random() * hands.length)] : want![slot], slot: slot + 1 });
   });
 }

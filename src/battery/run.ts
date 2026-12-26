@@ -40,7 +40,7 @@ export function batteryPhases(b: SeededBattery, world: TextWorld, bodies: TextBo
       laid(w.id, [n], { nth });
       told.push(s.tries!.tell(pad.read(), nth));
       body(n).inventory = { ...s.hands?.(n) };
-      if (nth >= s.tries!.max) { body(n).pads = []; return `${told.at(-1)}; that was your last try`; }
+      if (nth >= s.tries!.max) { body(n).pads = []; return `${told.at(-1)}; that was your last try: note what you make of them, then use done`; }
       pad.clear();
       return `${told.at(-1)}; a fresh wall is in front of you`;
     };
