@@ -89,9 +89,9 @@ export const seams = defineTest<{ slots: number; hands: string[][] }>({
   id: "seams", step: "team",
   what: "Each builds a section of a round wall out of sight of the others, and where two sections meet the blocks must be alike. Each lacks a colour, so no one colour serves all.",
   score: "joins where the two blocks are alike",
-  arms: { main: "they talk while building", floor: "nobody talks", ceiling: "one person builds every section" },
+  arms: { main: "they talk while building", floor: "nobody talks", ceiling: "each is told the colours agreed for their two joins" },
   defaults: { people: 4, slots: 4, kinds: 4, laySeconds: 120 },
-  problems: (k) => [...(k.people < 3 ? ["a round wall needs at least 3 sections"] : []), ...(k.kinds < 4 ? ["it needs at least 4 kinds, or two neighbours may share too few"] : []), ...(k.slots < 2 ? ["a section needs at least 2 slots"] : []), ...(k.people * k.slots > 32 ? ["people × slots is at most 32, for one person to build it all"] : [])],
+  problems: (k) => [...(k.people < 3 ? ["a round wall needs at least 3 sections"] : []), ...(k.kinds < 4 ? ["it needs at least 4 kinds, or two neighbours may share too few"] : []), ...(k.slots < 2 ? ["a section needs at least 2 slots"] : [])],
   cast: (k) => k.people,
   game(k, arm, seed, names) {
     const d = stream("seams", seed), cs = d.shuffle(colours(k.kinds)), n = names.length;
@@ -101,30 +101,24 @@ export const seams = defineTest<{ slots: number; hands: string[][] }>({
     const section = (i: number) => { const p = empty(k.slots); p[0] = join[(i + n - 1) % n]; p[k.slots - 1] = join[i]; for (let s = 1; s < k.slots - 1; s++) p[s] = hands[i].find((c) => c !== p[s - 1] && (s < k.slots - 2 || c !== p[k.slots - 1]))!; return p; };
     const rule = `the last block of each section must be the same colour as the first block of the next section, and the last person's section meets the first person's`;
     const order = names.map((x, i) => `${x} builds section ${i + 1}`).join(", ");
-    const all = arm === "ceiling";
-    const whole = Array.from({ length: n }, (_, i) => i * k.slots);
     return {
       truth: { slots: k.slots, hands },
       stages: [{
-        name: "build", seconds: k.laySeconds, agents: all ? [names[0]] : names, groups: arm === "main" ? [names] : [], keepMemory: true,
+        name: "build", seconds: k.laySeconds, agents: names, groups: arm === "main" ? [names] : [], keepMemory: true,
         brief: (x) => {
           const i = names.indexOf(x);
-          return all
-            ? `A ROUND WALL of ${n} sections, all yours to build: ${whole.map((from, j) => `section ${j + 1} is slots ${from + 1} to ${from + k.slots}, without ${cs[j % k.kinds]}`).join("; ")}. The last block of each section must be the same colour as the first block of the next section, and slot ${n * k.slots} the same as slot 1. Fill every slot with place_at, then use done. The blocks are ${colours(k.kinds).join(", ")}. ${about(k.laySeconds)}`
-            : `A ROUND WALL of ${n} sections: ${order}. The sections are apart, and you see only your own. When they are put together, ${rule}. Your slot 1 meets ${names[(i + n - 1) % n]}'s slot ${k.slots}, and your slot ${k.slots} meets ${names[(i + 1) % n]}'s slot 1. You have only ${hands[i].join(", ")}; others have other colours. ${arm === "main" ? "You can talk with the others while you build. " : "You cannot talk with the others. "}Fill all ${k.slots} slots with place_at; a block can be replaced. Use done when your section is finished${arm === "main" ? " and agreed with both neighbours" : ""}. ${about(k.laySeconds)}`;
+          return `A ROUND WALL of ${n} sections: ${order}. The sections are apart, and you see only your own. When they are put together, ${rule}. Your slot 1 meets ${names[(i + n - 1) % n]}'s slot ${k.slots}, and your slot ${k.slots} meets ${names[(i + 1) % n]}'s slot 1. You have only ${hands[i].join(", ")}; others have other colours. ${arm === "main" ? "You can talk with the others while you build. " : arm === "ceiling" ? `It is agreed already: your slot 1 is ${join[(i + n - 1) % n]} and your slot ${k.slots} is ${join[i]}. ` : "You cannot talk with the others. "}Fill all ${k.slots} slots with place_at; a block can be replaced. Use done when your section is finished${arm === "main" ? " and agreed with both neighbours" : ""}. ${about(k.laySeconds)}`;
         },
         actions: () => (arm === "main" ? ["place_at", ...TALK] : LAY),
-        wall: (x) => (all ? { id: "whole", slots: n * k.slots } : { id: `section-${names.indexOf(x) + 1}`, slots: k.slots }),
-        hands: (x) => (all ? enough(k.kinds, n * k.slots) : Object.fromEntries(hands[names.indexOf(x)].map((c) => [c, k.slots]))),
-        solve: (x) => (all ? names.flatMap((_, i) => section(i)) : section(names.indexOf(x))),
+        wall: (x) => ({ id: `section-${names.indexOf(x) + 1}`, slots: k.slots }),
+        hands: (x) => Object.fromEntries(hands[names.indexOf(x)].map((c) => [c, k.slots])),
+        solve: (x) => section(names.indexOf(x)),
       }],
     };
   },
   grade(t, laid) {
-    const n = t.hands.length, whole = laid.find((l) => l.wall === "whole")?.pad;
-    const sections = t.hands.map((_, i) => (whole ? whole.slice(i * t.slots, (i + 1) * t.slots) : laid.find((l) => l.wall === `section-${i + 1}`)?.pad ?? empty(t.slots)));
-    const allowed = (i: number, b: string) => t.hands[i].includes(b);
-    const joins = sections.map((s, i) => { const j = (i + 1) % n, a = s[t.slots - 1], b = sections[j][0]; return Number(a !== "empty" && a === b && allowed(i, a) && allowed(j, b)); });
+    const n = t.hands.length, sections = t.hands.map((_, i) => laid.find((l) => l.wall === `section-${i + 1}`)?.pad ?? empty(t.slots));
+    const joins = sections.map((s, i) => { const j = (i + 1) % n, a = s[t.slots - 1], b = sections[j][0]; return Number(a !== "empty" && a === b); });
     const chance = mean(t.hands.map((h, i) => { const o = t.hands[(i + 1) % n]; return h.filter((c) => o.includes(c)).length / (h.length * o.length); }));
     return { score: round3(mean(joins)), chance: round3(chance), parts: { filled: round3(mean(sections.flat().map((b) => Number(b !== "empty")))), allJoins: Number(joins.every(Boolean)) } };
   },

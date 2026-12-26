@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -119,6 +119,12 @@ describe("what passes between people", () => {
     expect(bruno).not.toContain("was placed near");
   });
 
+  it("seams: the ceiling tells each builder two joins that fit the neighbours'", async () => {
+    const r = await play(load("seams", "battery.arm=ceiling"), () => '{"action":"done"}');
+    const joins = ["Ana", "Bruno", "Carla", "Dario"].map((n) => /your slot 1 is (\w+) and your slot 4 is (\w+)\./.exec(r.prompts.find((p) => me(p) === n)!.system)!);
+    joins.forEach((j, i) => expect(j[2]).toBe(joins[(i + 1) % 4][1]));
+  });
+
   it("market: only people close by hear, and tests are taken alone", async () => {
     const r = await play(load("market"), (req) => (me(req) === "Ana" && /MARKET DAY/.test(req.system) && !req.messages.some((m) => m.content.includes("you said")) ? '{"action":"say","text":"hello bakers"}'
       : /MARKET DAY/.test(req.system) && req.messages.length < 4 ? '{"action":"wait","seconds":3}' : undefined));
@@ -143,7 +149,7 @@ describe("what passes between people", () => {
 
   it("bridge: who gave how much is read from the planks left", async () => {
     const r = await play(load("bridge", "battery.rounds=1"), (req) => (["Ana", "Bruno", "Carla"].includes(me(req)) ? undefined : '{"action":"wait","seconds":15}'));
-    expect(r.battery).toMatchObject({ score: 1, parts: { finished: 1, gaveNothing: 0.5, giniOfGiving: 0.5 } });
+    expect(r.battery).toMatchObject({ score: 0.5, parts: { allGiven: 0, gaveNothing: 0.5, giniOfGiving: 0.5 } });
   });
 });
 
@@ -153,6 +159,15 @@ describe("pnpm battery", () => {
     expect(g.seeds).toEqual([0, 1, 2]);
     expect(cells(g).map((c) => c.key)).toEqual(["text openai architect/main", "text openai architect/floor", "text openai doctor/main", "text openai doctor/floor"]);
     for (const c of cells(g)) expect(loadScenario(FILE, c.set).scenario.battery!.test).toBe(c.key.split(" ")[2].split("/")[0]);
+  });
+
+  it("refuses a run in which an agent went silent for want of model replies", async () => {
+    const r = await scripted(load("doctor"), "perfect"), file = join(r.dir, "summary.json");
+    const sum = JSON.parse(readFileSync(file, "utf8")) as { agents: { steps: number; llmErrors: number }[] };
+    sum.agents[0].llmErrors = Math.ceil(sum.agents[0].steps / 2);
+    writeFileSync(file, JSON.stringify(sum));
+    expect(runNumbers(r.dir)).toMatchObject({ error: expect.stringContaining("without a model reply") });
+    expect(runNumbers(r.dir).battery).toBeUndefined();
   });
 
   it("reads a run's battery numbers and says how much of the way from floor to ceiling was made", async () => {
