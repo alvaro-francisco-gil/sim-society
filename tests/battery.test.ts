@@ -64,6 +64,14 @@ describe("the battery", () => {
     }
   });
 
+  it("architect never has the same plan twice running", () => {
+    for (let seed = 0; seed < 60; seed++) {
+      const { rounds } = gameOf({ test: "architect", arm: "main", seed }, names).truth as { rounds: { pattern: string[] }[] };
+      expect(rounds).toHaveLength(6);
+      rounds.slice(1).forEach((r, i) => expect(r.pattern).not.toEqual(rounds[i].pattern));
+    }
+  });
+
   it("refuses settings a test does not use, too few agents and sealed seeds", () => {
     expect(() => load("bet", "battery.stakes=rank")).toThrow(/bet does not use stakes/);
     expect(() => load("market", "battery.people=15")).toThrow(/needs 15 agents/);

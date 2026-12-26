@@ -20,7 +20,10 @@ export const architect = defineTest<{ kinds: number; rounds: { stage: string; pa
     const d = stream("architect", seed), cs = colours(k.kinds);
     const figures: string[][] = [];
     while (figures.length < 3) { const f = [d.pick(cs), d.pick(cs), d.pick(cs)]; if (new Set(f).size > 1 && !figures.some((g) => g.join() === f.join())) figures.push(f); }
-    const rounds = Array.from({ length: k.rounds + 1 }, (_, i) => ({ stage: `round-${i + 1}`, pattern: Array.from({ length: k.slots / 3 }, () => d.pick(figures)).flat(), newcomer: i === k.rounds }));
+    // Never the same plan twice running: "the same again" would do for it.
+    const plans: string[][] = [];
+    while (plans.length <= k.rounds) { const p = Array.from({ length: k.slots / 3 }, () => d.pick(figures)).flat(); if (p.join() !== plans.at(-1)?.join()) plans.push(p); }
+    const rounds = plans.map((pattern, i) => ({ stage: `round-${i + 1}`, pattern, newcomer: i === k.rounds }));
     return {
       truth: { kinds: k.kinds, rounds, by },
       stages: rounds.map((r, i) => {
