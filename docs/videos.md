@@ -31,10 +31,11 @@ another is busy. Works for text-twin runs on a campus and for Minecraft runs. Ou
 subtitles (`.raw.mp4`) and the subtitles (`.ass`), in `SIM_HOME/film/takes/`.
 
 What is not as it was: it is acted out, and says so on screen. The text twin walks in straight lines and a body takes
-the stairs, so the log's clock waits for whoever the film is about, and a walk over 12 s is cut to its arrival; order
-and words are the log's. Several who stood on one spot stand a step apart. Shirts are coloured to tell people apart.
+the stairs, so the log's clock waits for whoever the film is about; order and words are the log's. Everyone walks the
+whole way, and where nothing but walking goes on the film runs six times as fast (`src/filming/edit.ts`): nobody is
+moved in a blink. The instant after the camera cuts far away, before the game has drawn who is there, is dropped, and so is any moment with none of `--who` in the picture. Several who stood on one spot stand a step apart. Shirts are coloured to tell people apart.
 Refused speech and failed actions are not shown, and what is said by others than `--who` is not either.
-A line printed as `missed` is something the film does not show as the log has it.
+A line printed as `missed` is something the film does not show as the log has it, or a body that jumped on camera: read them before showing a film to anyone.
 
 Not covered: courses and exams (their pads are not raised on the set), hits, meals, blocks laid.
 

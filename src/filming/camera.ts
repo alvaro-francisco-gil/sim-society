@@ -19,6 +19,15 @@ export function aim(from: Spot, at: Spot): { yaw: number; pitch: number } {
   return { yaw: (Math.atan2(-dx, dz) * 180) / Math.PI, pitch: (-Math.atan2(dy, Math.hypot(dx, dz)) * 180) / Math.PI };
 }
 
+/** Half of what the picture takes in, side to side, in degrees; less than the game's own, so a body is well inside it. */
+const HALF_VIEW = 40;
+
+/** Whether someone is in the picture of a camera at `from` looking at `at`, with most of them clear of walls and of the others. */
+export function inPicture(w: World, from: Spot, at: Spot, s: Subject, others: readonly Subject[] = []): boolean {
+  const looks = aim(from, at), there = aim(from, s.eye), turn = Math.abs(((there.yaw - looks.yaw + 540) % 360) - 180);
+  return turn < HALF_VIEW && Math.abs(there.pitch - looks.pitch) < HALF_VIEW * 0.7 && shows(w, from, s, others) >= 0.5;
+}
+
 /** Free all round, so no wall fills the picture. */
 const roomy = (w: World, p: Spot) => [-0.4, 0, 0.4].every((dx) => [-0.4, 0, 0.4].every((dz) => [-0.3, 0.3].every((dy) => !w.solid(Math.floor(p.x + dx), Math.floor(p.y + dy), Math.floor(p.z + dz)))));
 

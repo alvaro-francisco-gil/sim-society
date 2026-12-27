@@ -43,7 +43,8 @@ export class Screen {
   private running: ChildProcess[] = [];
   private constructor(private dir: string) {}
 
-  static async open(home: string, port: number, joined: () => boolean): Promise<Screen> {
+  /** `opening` is handed the screen before anything runs on it, so a stop on the way can end it. */
+  static async open(home: string, port: number, joined: () => boolean, opening: (s: Screen) => void): Promise<Screen> {
     const s = new Screen(join(home, "film")), runtime = join(s.dir, "runtime"), game = join(s.dir, "game");
     if (existsSync(`/tmp/.X11-unix/X${DISPLAY.slice(1)}`)) throw new Error(`the camera's screen ${DISPLAY} is already open: another film is being made`);
     rmSync(runtime, { recursive: true, force: true });
@@ -52,6 +53,7 @@ export class Screen {
     const conf = join(s.dir, "sway.conf");
     writeFileSync(conf, `output HEADLESS-1 resolution ${SIZE}\ndefault_border none\n`);
     const node = renderNode();
+    opening(s);
     try {
       s.start("sway", ["--unsupported-gpu", "-c", conf], { XDG_RUNTIME_DIR: runtime, WLR_BACKENDS: "headless", WLR_LIBINPUT_NO_DEVICES: "1", ...(node ? { WLR_RENDER_DRM_DEVICE: node } : {}) });
       const socket = () => readdirSync(runtime).find((f) => /^wayland-\d+$/.test(f));
@@ -87,6 +89,9 @@ export class Screen {
   }
 
   still(out: string): void { execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "x11grab", "-video_size", SIZE, "-draw_mouse", "0", "-i", DISPLAY, "-frames:v", "1", out]); }
+
+  /** Ends everything at once, for a process that is being stopped. */
+  kill(): void { for (const p of this.running) p.kill(); }
 
   async close(): Promise<void> {
     for (const p of this.running.reverse()) {

@@ -40,9 +40,10 @@ export function blockState(bot: Bot, x: number, y: number, z: number): string {
 /**
  * Builds the boxes (a building's plan, a zone's fence) with fill commands and returns the commands that
  * put back every block they changed, read from the world before building (block entities such as a
- * chest's contents excepted).
+ * chest's contents excepted). `planned` hears those commands before the first block changes, so a build that is killed can
+ * be put back.
  */
-export async function raiseBoxes(boxes: readonly Box[], bot: Bot, rcon: (cmd: string) => string): Promise<{ built: string[]; undo: string[] }> {
+export async function raiseBoxes(boxes: readonly Box[], bot: Bot, rcon: (cmd: string) => string, planned: (undo: string[]) => void = () => {}): Promise<{ built: string[]; undo: string[] }> {
   const before: Cell[] = [];
   let n = 0;
   for (const c of plannedCells(boxes).values()) {
@@ -57,6 +58,7 @@ export async function raiseBoxes(boxes: readonly Box[], bot: Bot, rcon: (cmd: st
     ...mergeCells(before.filter((c) => c.block !== "air")).sort((a, b) => a.y1 - b.y1).flatMap(fillCommands),
     "kill @e[type=item]",
   ];
+  planned(undo);
   const built: string[] = [];
   for (const [i, cmd] of [...boxes.flatMap(fillCommands), "kill @e[type=item]"].entries()) {
     if (i % YIELD_EVERY === YIELD_EVERY - 1) await yieldToClients();
