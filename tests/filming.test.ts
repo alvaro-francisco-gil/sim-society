@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { type Subject, aim, behind, shows, stand } from "../src/filming/camera.js";
+import { type Subject, aim, behind, inPicture, shows, stand } from "../src/filming/camera.js";
 import { pages, take } from "../src/filming/cues.js";
+import { cut, graph, retime } from "../src/filming/edit.js";
 import { subtitles } from "../src/filming/subtitles.js";
 import type { RunEvent } from "../src/sim/log.js";
 
@@ -48,10 +49,27 @@ describe("the camera", () => {
     expect(shows(open, from, ana)).toBe(1);
     expect(shows(open, from, ana, [{ ...ana, name: "Hugo", eye: { x: 0.5, y: 66.6, z: 3 } }])).toBeLessThan(0.5);
   });
+  it("knows who is in its picture", () => {
+    const from = { x: 0.5, y: 66.6, z: 6.5 };
+    expect(inPicture(open, from, ana.eye, ana)).toBe(true);
+    expect(inPicture(open, from, { x: 9, y: 66.6, z: 6.5 }, ana)).toBe(false);
+    expect(inPicture({ solid: (_x, _y, z) => z === 3 }, from, ana.eye, ana)).toBe(false);
+  });
   it("follows along the way walked", () => {
     expect(behind([at(0), at(3), at(6)], 4)).toEqual(at(2));
     expect(behind([at(0), at(1)], 4)).toBeUndefined();
   });
+});
+
+describe("the edit", () => {
+  const parts = cut(40_000, [{ from: 5000, until: 25_000 }, { from: 30_000, until: 34_000 }], [{ from: 27_000, until: 27_700 }]);
+  it("runs the middle of a long walk fast, leaves a short one, and drops the camera's blinks", () => {
+    expect(parts).toEqual([{ from: 0, until: 9000, speed: 1 }, { from: 9000, until: 22_500, speed: 6 }, { from: 22_500, until: 27_000, speed: 1 }, { from: 27_700, until: 40_000, speed: 1 }]);
+  });
+  it("keeps words on the moment they were said", () => {
+    expect(retime(parts, [{ from: 1000, until: 2000, agent: "Ana", text: "" }, { from: 28_700, until: 30_700, agent: "Ana", text: "" }])).toMatchObject([{ from: 1000, until: 2000 }, { from: 16_750, until: 18_750 }]);
+  });
+  it("has one piece in the graph per part", () => { expect(graph(parts).match(/trim=/g)).toHaveLength(4); });
 });
 
 it("subtitles name who speaks to whom, and take no commands from what an agent said", () => {

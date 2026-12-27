@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { simHome } from "../env.js";
+import { graph, retime } from "./edit.js";
 import { film, strike } from "./film.js";
 import { subtitles } from "./subtitles.js";
 
@@ -16,9 +17,9 @@ async function main(): Promise<void> {
   const out = resolve(v.out ?? join(simHome(), "film", "takes", `${run}-${v.from}-${v.to}-${who.join("-")}.mp4`));
   mkdirSync(dirname(out), { recursive: true });
   const raw = out.replace(/(\.\w+)?$/, ".raw.mp4"), ass = out.replace(/(\.\w+)?$/, ".ass");
-  const { missed, lines } = await film({ run, from, to, who, out: raw, keepSet: v["keep-set"] });
-  writeFileSync(ass, subtitles(lines, "Acted out in Minecraft from the run's log"));
-  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", raw, "-vf", `ass=${ass.replace(/([\\\\':,\\[\\];])/g, "\\\\$1")}`, "-c:v", "h264_nvenc", "-preset", "p5", "-cq", "30", "-maxrate", "8M", "-bufsize", "16M", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], { stdio: "inherit" });
+  const { missed, lines, parts } = await film({ run, from, to, who, out: raw, keepSet: v["keep-set"] });
+  writeFileSync(ass, subtitles(retime(parts, lines), "Acted out in Minecraft from the run's log"));
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", raw, "-filter_complex", `${graph(parts)};[cut]ass=${ass.replace(/([\\\\':,\\[\\];])/g, "\\\\$1")}[film]`, "-map", "[film]", "-c:v", "h264_nvenc", "-preset", "p5", "-cq", "30", "-maxrate", "8M", "-bufsize", "16M", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], { stdio: "inherit" });
   console.log(out);
   for (const m of missed) console.log(`  missed: ${m}`);
 }
