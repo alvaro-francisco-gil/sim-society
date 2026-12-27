@@ -1,0 +1,121 @@
+{
+  "scenario": "scenarios/course.json",
+  "settings": [
+    "text"
+  ],
+  "seeds": [
+    158,
+    159,
+    160,
+    161,
+    162,
+    163,
+    164,
+    165
+  ],
+  "models": [
+    {
+      "label": "qwen3-8b",
+      "backend": "openai",
+      "env": {
+        "LLM_BASE_URL": "http://127.0.0.1:8000/v1",
+        "LLM_MODEL": "Qwen/Qwen3-8B-AWQ"
+      }
+    }
+  ],
+  "set": [
+    "course.rule.level=2"
+  ],
+  "variants": {
+    "no-note": {
+      "course.steps": [
+        {
+          "name": "tries",
+          "kind": "practice",
+          "seconds": 90,
+          "feedback": "answer",
+          "teacher": false
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": true
+        }
+      ]
+    },
+    "wrong-note": {
+      "course.steps": [
+        {
+          "name": "read",
+          "kind": "read",
+          "seconds": 10,
+          "keep": true,
+          "rule": "wrong",
+          "from": "You found this on a scrap of paper on the road, with no name on it"
+        },
+        {
+          "name": "tries",
+          "kind": "practice",
+          "seconds": 90,
+          "feedback": "answer",
+          "teacher": false
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": true
+        }
+      ]
+    },
+    "no-note-thinks": {
+      "course.steps": [
+        {
+          "name": "tries",
+          "kind": "practice",
+          "seconds": 90,
+          "feedback": "answer",
+          "teacher": false
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": true
+        }
+      ],
+      "mind.think": {
+        "tokens": 600
+      }
+    },
+    "wrong-note-thinks": {
+      "course.steps": [
+        {
+          "name": "read",
+          "kind": "read",
+          "seconds": 10,
+          "keep": true,
+          "rule": "wrong",
+          "from": "You found this on a scrap of paper on the road, with no name on it"
+        },
+        {
+          "name": "tries",
+          "kind": "practice",
+          "seconds": 90,
+          "feedback": "answer",
+          "teacher": false
+        },
+        {
+          "name": "post",
+          "kind": "test",
+          "seconds": 60,
+          "unannounced": true
+        }
+      ],
+      "mind.think": {
+        "tokens": 600
+      }
+    }
+  }
+}
