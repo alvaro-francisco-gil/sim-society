@@ -5,7 +5,7 @@ no finding (AGENTS.md, "Hard stops"). Each entry says the model, the settings, h
 numbers with a 95 % interval over rules, and the saved table under `~/.cache/sim-society/probes/`. Oldest first; add at the end.
 The grids are `probes/<name>.json`.
 
-## What the tests say so far (2026-12-24)
+## What the tests say so far (2026-12-27)
 
 One rule family (level 2 unless said), the text twin, small open models. Leads to test properly, not findings.
 
@@ -24,6 +24,13 @@ One rule family (level 2 unless said), the text twin, small open models. Leads t
   that all read the whole rule and talked end (0.83 and 0.82); without talk, split readers stay at 0.50.
 - **On the campus with Qwen3-8B, what varies most is whether the teacher teaches the rule at all** (12 runs; seen after the fact in six, again in the next six):
   0.81 in the 7 where it did, 0.32 in the 5 where it did not. Needing teammates or not made no visible difference (+0.33 and +0.35).
+- **What seems to matter in a class is that the rule is said early, to a full room** (campus, Qwen3-8B; read after the fact). In 7 of 24 games the teacher began from its dorm and mostly nobody heard it: gain 0.11 against 0.67.
+  But starting the teacher in the room does not mend it (`institution.convene`, 8 rules, two games still to come): it spends the lesson on the pickaxe and says the rule late or never.
+  In an earlier Qwen3-4B campus test (write-it-down, 16 games) the teacher never went to class first, so its low scores say little about notes. Read who heard the rule before reading any campus gain.
+- **Ask for a note only once the rule has been heard** (8B, 8 rules): asked from the start, a third of students write a made-up rule; asked to wait, 5 %. It did not raise the gain.
+- **In a chain of pupils, saying it back needs a note beside it** (8B, 16 rules, six hand-overs): last link, nothing asked 0.78, says it back 0.56, notes it 0.78, both 0.90. Both minus nothing is slight (+0.12 [0.01, 0.25]).
+- **A wrong rule in the notebook stays, on Qwen3-8B.** Told every slot was wrong, shown the right pad, or made to rewrite the notebook: 0 of 192 learners laid the right pad, 81 to 94 % laid the wrong rule whole.
+  Claude Haiku mostly left such a rule during its tries (4 rules, other wording of the corrections). Whether a no-note Qwen3-8B can work the rule out from its tries is being tested.
 - **Did not hold**: a short lesson beating a long one (12 rules: 0.80 against 0.52; 16 new ones: no difference). Practice
   and talk after a lesson looked good only until the short lesson alone was run beside them.
 - **For the next grid**: run the control in the same grid, and repeat on new rules before calling a gap a lead.
