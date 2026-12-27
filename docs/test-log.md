@@ -416,3 +416,26 @@ Earlier campus tests, same count: write-it-down 8B, 1 game of 16 like this; **wr
 New `institution.convene`: roles moved to the period's room as it starts. New rules 150 to 157; everyone walks (as until now) | the teacher is there | all are there | all are there and told to note the rule once heard. No recorded reason to expect the last to help on the 8B.
 To be read, rule by rule: (1) tellings of the rule that reach nobody; (2) gain, teacher there minus walks, and all there minus teacher there; (3) with everyone there, told to wait and write minus plain, above all on the 4B, whose earlier campus tests had an absent teacher;
 (4) whether the 4B still trails the 8B once its pupils hear the rule (two models, same rules: a comparison, not a finding).
+
+## 27 Dec, Qwen3-8B, asking pupils to write it down in the telephone chain (chain-notes-8b; probes/2026-12-26T21-12-09-409Z.json)
+Rules 118 to 133, 64 chains of six hand-overs, no call failed. Mean by link: nothing asked 0.90 0.82 0.88 0.83 0.78 0.78 | asks it back 0.88 0.71 0.77 0.64 0.62 0.56 | asks for a note 0.88 0.96 0.91 0.81 0.81 0.78 | both 0.99 0.91 0.93 0.93 0.89 0.90. Exact at the last link: 9, 6, 11, 13 of 16.
+(1) Last link, asks for a note minus nothing +0.01 [-0.19, 0.20]: **the note alone adds nothing here**, as pupils wrote it down unasked (every hand-over from an exact teacher in the plain chain ended in a full note).
+(2) **Both minus asks back alone +0.33 [0.11, 0.54]**, up on 9 rules, down on 2; both minus nothing +0.12 [0.01, 0.25] (5 up, 1 down), slight. Asking back alone minus nothing -0.22 [-0.44, 0.01], the third grid in which it ends lower.
+(3) From an exact teacher, pupils with a full note: nothing 51 of 51, asks back 37 of 45, note 60 of 61, both 65 of 66. The 8 without one scored 0.28, none exact; the 37 with one 1.00. So saying it back seems to take the place of writing it, and asking for both mends that.
+
+## 27 Dec, Qwen3-8B, what undoes a wrong note? Nothing tried (course-undo-note-8b; probes/2026-12-26T23-09-57-409Z.json)
+Rules 134 to 149, 3 learners a run, 64 runs; one model call failed in one run (rule 149, note stays, told which wrong), kept. The corrections were in what all 192 learners saw as they practised (e.g. "you laid ...; the right pad was ...").
+| | test score | laid the wrong rule whole at the test |
+|---|---|---|
+| note stays, told every slot was wrong | 0.02 | 0.94 |
+| note stays, shown the right pad | 0.03 | 0.94 |
+| note rewritten, told every slot was wrong | 0.02 | 0.85 |
+| note rewritten, shown the right pad | 0.03 | 0.81 |
+
+No learner of 192 laid the right pad. (1) Shown the answer minus told: score +0.01 [-0.01, 0.03]. (2) Rewritten minus staying, the answer shown: score 0.00 [-0.03, 0.03], wrong rule whole -0.12 [-0.25, -0.02], but no nearer the right one. (3) Both together: +0.01 [-0.03, 0.04].
+In the runs read, learners laid the wrong rule on pad after pad beside the right answer, and asked to rewrite their notebook after the tries they wrote the wrong rule again. Their tries gave them the means to work it out; this model did not use them against a written rule.
+
+## 27 Dec, written before the first run: a stronger model, or time to think, against a wrong note (course-undo-note-haiku, course-undo-think-8b)
+**Claude Haiku**, rules 134 to 137 as above, the note stays: told which were wrong | shown the right pad. Capped at 3000 calls. To be read: wrong rule whole at the test, and score, shown minus told, beside Qwen's on the same four rules. Four rules and one model: a hint at most.
+**Qwen3-8B that thinks** (`mind.think`, 600 tokens), new rules 158 to 165, always shown the right pad: no note | wrong note, each without and with thinking. To be read, rule by rule: (1) wrong note minus no note without thinking: is it the note, or can this model not work the rule out at all?
+(2) thinking minus not, with the note; (3) thinking minus not, with no note.
