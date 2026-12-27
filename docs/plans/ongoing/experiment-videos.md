@@ -2,7 +2,7 @@
 
 **Priority:** high
 **Gate:** none
-**Next:** Álvaro watches "The wrong note" and says what to change in the style; then step 2.
+**Next:** Álvaro says whether the filmed scene is what he wants; then step 4's footage inside narrated videos, then step 2.
 
 **Goal.** Every finished question becomes a narrated video that shows the result and the interactions that explain
 it, made by agents on their own.
@@ -18,8 +18,8 @@ day and a Sunday recap; a library page on this PC and a copy in his personal Dri
    him, never silent. On only once he likes the style. Its method becomes a skill in `.agents/skills/`.
 3. **Scenes for what the course does not have**: conversations among several, the campus map, chains, a measure over
    time. Each with the first grid that needs it.
-4. **Minecraft footage.** A log cannot give back the world as it looked, and a Minecraft run cannot be played again
-   exactly: the bodies move in real time, and only text runs keep `replies.jsonl`. So capture during the run what a
-   client is sent (movements, blocks, chat), and choose the camera afterwards, once the director knows which moments
-   matter. First a trial on one short scripted run: does the capture play back, and can a camera be placed and
-   rendered without a person? If not, spectator cameras filming during the run, in the rooms the timetable uses.
+4. **Footage of the game**: `pnpm film`, `docs/videos.md`. Built 2026-12-27, when Álvaro asked for it ahead of the
+   drawn scenes: "i want recordings of the game itself. i want to see the agents moving around and interacting". The log
+   is acted out again, so any run can be filmed after the fact, text runs too, and nothing is captured during runs.
+   Next: a `footage` scene in a story, so a narrated video shows the game where it showed drawings; then the pads of
+   courses and exams on the set.

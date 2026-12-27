@@ -121,5 +121,5 @@ viewer needs the native `canvas` package even in browser mode, and its install i
 
 The log already records every interaction: what each agent saw, said, thought and did, with times. Videos that
 tell an experiment are drawn from it afterwards, so nothing has to be filmed during a text run: `docs/videos.md`.
-Footage of the Minecraft world itself has to be captured while the run goes on; that is not built
-(`docs/plans/ongoing/experiment-videos.md`). By hand: a spectator client and a screen recorder (OBS).
+Footage of the game itself is filmed afterwards too: bodies act the log out in Minecraft again and a camera follows
+them (`pnpm film`, `docs/videos.md`, "Footage").
