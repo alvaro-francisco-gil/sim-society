@@ -119,8 +119,7 @@ viewer needs the native `canvas` package even in browser mode, and its install i
 
 ## Recording
 
-The log already records every interaction: what each agent saw, said, thought and did, with
-times. Video is a later step. The simplest route is a spectator client and a screen recorder
-(OBS): no code. An automatic one would be a camera bot rendering frames headless
-(prismarine-viewer's headless mode plus `node-canvas-webgl` and ffmpeg: native builds and a GPU
-context), worth it only once recordings are needed for every run.
+The log already records every interaction: what each agent saw, said, thought and did, with times. Videos that
+tell an experiment are drawn from it afterwards, so nothing has to be filmed during a text run: `docs/videos.md`.
+Footage of the Minecraft world itself has to be captured while the run goes on; that is not built
+(`docs/plans/ongoing/experiment-videos.md`). By hand: a spectator client and a screen recorder (OBS).

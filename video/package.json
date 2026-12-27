@@ -1,0 +1,29 @@
+{
+  "name": "sim-society-video",
+  "private": true,
+  "type": "module",
+  "description": "Experiments told as short narrated videos, every number and quote read from the logs",
+  "license": "MIT",
+  "scripts": {
+    "video": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^6.0.1",
+    "@fontsource/kalam": "^6.0.0",
+    "@remotion/bundler": "4.0.531",
+    "@remotion/renderer": "4.0.531",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "remotion": "4.0.531",
+    "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.4",
+    "@types/react": "19.3.0",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "5.0.2"
+  }
+}
