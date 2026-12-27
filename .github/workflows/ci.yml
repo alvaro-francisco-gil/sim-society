@@ -12,6 +12,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+      # The experiment videos (docs/videos.md): a package of its own, so the engine does not carry its dependencies.
+      - name: videos
+        run: pnpm install --frozen-lockfile --ignore-workspace && pnpm typecheck && pnpm test
+        working-directory: video
       # The student kit, our Paper plugin (Java 21 and Maven from mise.toml).
       - name: student kit plugin
         run: mvn -q -B package

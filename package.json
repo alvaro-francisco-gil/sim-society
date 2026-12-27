@@ -27,6 +27,7 @@
     "research:teach": "node scripts/deps-fresh.mjs && tsx scripts/teach-stats.ts",
     "probe": "node scripts/deps-fresh.mjs && tsx scripts/probe.ts",
     "battery": "node scripts/deps-fresh.mjs && tsx scripts/battery.ts",
+    "video": "node scripts/deps-fresh.mjs && video/node_modules/.bin/tsx video/src/cli.ts",
     "gpu:status": "node scripts/deps-fresh.mjs && tsx scripts/gpu-status.ts",
     "gen": "node scripts/deps-fresh.mjs && tsx src/generations/cli.ts"
   },

@@ -43,6 +43,7 @@ Each decision opens with a `**Summary:**` / `**Binds:**` / `**Recheck:**` block;
 | `infra/minecraft/gateway.compose.yml` | The gateway: a Switch player joins a run on the research server through it (Velocity, Geyser), up only during that run (`docs/playing-the-features.md`, "From a Nintendo Switch") |
 | `infra/minecraft/play.compose.yml` | The play world for Álvaro and friends: online mode, allow-list, playit.gg tunnel (`pnpm play:up`, `docs/playing.md`) |
 | `infra/models/serve-vllm.sh` | The model server; `VLLM_LORA` serves generations' adapters beside the base model |
+| `video/` | Experiments told as short narrated videos: a story (`video/stories/`) whose numbers, quotes and pads are looked up in the logs, then spoken, reviewed and rendered (`pnpm video`, `docs/videos.md`); a package of its own |
 | `docs/knowledge/` | What the research believes and why: findings, directions, assumptions, the research map, the bibliography (`papers/`, `sota/`) |
 | `docs/experiments/` | One record per experiment and the ledger |
 | `tests/` | Unit tests (`pnpm test`); `*.e2e.test.ts` run real agents in Minecraft from snapshot `base`, one file at a time (`pnpm test:e2e`, needs Docker) |
@@ -160,6 +161,7 @@ The world and the model, when you want a live run:
     pnpm probe probes/course-ways.json  # ways of organising learning compared (docs/course.md)
     pnpm battery                  # the battery's tests, by step; `pnpm battery run team --seeds 6` plays some (docs/battery.md)
     pnpm gpu:status               # who holds gpu.lock and server.lock, the GPU, vLLM, free RAM
+    (cd video && pnpm install --ignore-workspace)   # once per machine: the videos' renderer
     (cd train && uv sync)         # once per machine: the LoRA trainer's Python (torch, CUDA wheels)
     pnpm gen data g1.json         # a generation's training set from its runs (docs/generations.md)
     pnpm gen train g1.json        # its LoRA adapter, under the GPU lock (no vLLM meanwhile)
@@ -168,6 +170,7 @@ The world and the model, when you want a live run:
     pnpm sim arrivals last        # who reached each period's room, and when; quests, wasted turns, hits (the campus check)
     pnpm sim view last            # replay a run in the browser: map, talk, actions, beacons, scores,
                                   # and how the population developed (money, tests, contact, mood, per day)
+    pnpm video make video/stories/wrong-note.json   # an experiment as a narrated video (docs/videos.md)
     pnpm sim runs diffusion-12    # every run on one page; names given (scenario, lives, run ids) open a series
                                   # watching live and recording: docs/watching.md
 
