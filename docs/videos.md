@@ -12,11 +12,34 @@ that explain it, a case that went against it, and what is still unknown. One vid
 Output: `SIM_HOME/videos/<id>/`: `video.mp4`, `review.png` (every sentence's frame on one sheet), `evidence.json`
 (each number with its query, the runs shown). `SIM_HOME/videos/index.html` is the library.
 
-## Nothing has to be filmed
+## Nothing has to be filmed during a run
 
 A text-twin run logs every observation, thought, message, note and block with its time, so a video is drawn from
 the log at any moment after the run, and again in another way. Minecraft runs log the same, with each agent's
-position about once a second: enough for drawn scenes, not for footage of the world.
+position about once a second.
+
+## Footage: the game itself
+
+    pnpm film <run-id> --from 177 --to 237 --who Ana,Bruno,Carla [--out file.mp4] [--keep-set]
+    pnpm film strike        # takes down a set left standing by --keep-set or by a film that was killed
+
+It takes the research server (under `server.lock`), raises the run's campus and grounds, and a body per agent does
+what the log says each did: walks there, says it (a bubble, and a subtitle), hands it over, works. A Minecraft client
+films it as a spectator, on a hidden screen of its own, so nobody's desktop or keyboard is touched. The camera follows
+`--who`: whoever speaks, gives or walks, from a spot with a clear view of them, never one person for long while
+another is busy. Works for text-twin runs on a campus and for Minecraft runs. Output: the film, the same without
+subtitles (`.raw.mp4`) and the subtitles (`.ass`), in `SIM_HOME/film/takes/`.
+
+What is not as it was: it is acted out, and says so on screen. The text twin walks in straight lines and a body takes
+the stairs, so the log's clock waits for whoever the film is about, and a walk over 12 s is cut to its arrival; order
+and words are the log's. Several who stood on one spot stand a step apart. Shirts are coloured to tell people apart.
+Refused speech and failed actions are not shown, and what is said by others than `--who` is not either.
+A line printed as `missed` is something the film does not show as the log has it.
+
+Not covered: courses and exams (their pads are not raised on the set), hits, meals, blocks laid.
+
+It needs sway, Xwayland, ffmpeg, an NVIDIA card, and a Minecraft 1.21.1 instance opened once in Prism Launcher
+(its game files are used; no account is read). About 3 GB of memory. The set takes about 20 s to raise.
 
 ## A story
 

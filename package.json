@@ -28,6 +28,7 @@
     "probe": "node scripts/deps-fresh.mjs && tsx scripts/probe.ts",
     "battery": "node scripts/deps-fresh.mjs && tsx scripts/battery.ts",
     "video": "node scripts/deps-fresh.mjs && video/node_modules/.bin/tsx video/src/cli.ts",
+    "film": "node scripts/deps-fresh.mjs && flock -w 10 \"${SIM_HOME:-$HOME/.cache/sim-society}/server.lock\" tsx src/filming/cli.ts",
     "gpu:status": "node scripts/deps-fresh.mjs && tsx scripts/gpu-status.ts",
     "gen": "node scripts/deps-fresh.mjs && tsx src/generations/cli.ts"
   },

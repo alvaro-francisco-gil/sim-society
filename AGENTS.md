@@ -44,6 +44,7 @@ Each decision opens with a `**Summary:**` / `**Binds:**` / `**Recheck:**` block;
 | `infra/minecraft/play.compose.yml` | The play world for Álvaro and friends: online mode, allow-list, playit.gg tunnel (`pnpm play:up`, `docs/playing.md`) |
 | `infra/models/serve-vllm.sh` | The model server; `VLLM_LORA` serves generations' adapters beside the base model |
 | `video/` | Experiments told as short narrated videos: a story (`video/stories/`) whose numbers, quotes and pads are looked up in the logs, then spoken, reviewed and rendered (`pnpm video`, `docs/videos.md`); a package of its own |
+| `src/filming/` | Footage of a logged run in the game: bodies act the log out on the research server, a real client on a hidden screen films them (`pnpm film`, `docs/videos.md`, "Footage") |
 | `docs/knowledge/` | What the research believes and why: findings, directions, assumptions, the research map, the bibliography (`papers/`, `sota/`) |
 | `docs/experiments/` | One record per experiment and the ledger |
 | `tests/` | Unit tests (`pnpm test`); `*.e2e.test.ts` run real agents in Minecraft from snapshot `base`, one file at a time (`pnpm test:e2e`, needs Docker) |
@@ -171,6 +172,7 @@ The world and the model, when you want a live run:
     pnpm sim view last            # replay a run in the browser: map, talk, actions, beacons, scores,
                                   # and how the population developed (money, tests, contact, mood, per day)
     pnpm video make video/stories/wrong-note.json   # an experiment as a narrated video (docs/videos.md)
+    pnpm film <run-id> --from 177 --to 237 --who Ana,Bruno,Carla   # that minute of a run, filmed in Minecraft
     pnpm sim runs diffusion-12    # every run on one page; names given (scenario, lives, run ids) open a series
                                   # watching live and recording: docs/watching.md
 
