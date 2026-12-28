@@ -5,7 +5,7 @@ import { simHome } from "../env.js";
 import type { RunEvent } from "../sim/log.js";
 import { onStop } from "../sim/on-stop.js";
 import { SPEECH_CHARS_PER_SECOND, recordedScenario } from "../sim/scenario.js";
-import { type Moment, type Stand, type Subject, stand } from "./camera.js";
+import { type Moment, type Stand, type Subject, shown, stand } from "./camera.js";
 import type { Line, Part } from "./edit.js";
 import { read } from "./packets.js";
 import { Player } from "./player.js";
@@ -15,7 +15,7 @@ import { type Shot, beatsOf, pick, scenes, shots } from "./shots.js";
 import { readTape } from "./tape.js";
 
 /** The game draws a new place, and bodies finish the steps they skipped, before a shot is used. */
-const SETTLE_MS = 1800, FIRST_MS = 12_000, SAMPLE_MS = 500, POOR = 0.7, TOGETHER = 7;
+const SETTLE_MS = 1800, FIRST_MS = 12_000, SAMPLE_MS = 500, POOR = 0.7, STAY = 0.9, TOGETHER = 7;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** `seconds` of film, chosen from the whole run or from the stretch and the people named. */
@@ -38,7 +38,10 @@ export function plan(o: Shoot): { reel: Reel; planned: Planned[]; missed: string
       const rest = reel.names.filter((n) => n !== lead.name).flatMap((n) => reel.at(n, t) ?? []), subjects = [lead, ...rest.filter((p) => s.people.includes(p.name) && together(p))];
       moments.push({ subjects, others: rest.filter((p) => !subjects.includes(p)) });
     }
-    const last = planned.at(-1), found = moments.length ? stand(reel, moments, last?.stand) : undefined, at = `${s.people.join(" and ")} at ${Math.round(s.from / 1000)} s`;
+    const last = planned.at(-1);
+    // Someone who goes on with the same work is filmed from the same place: the wait between is a jump, not a new view.
+    const stay = last && moments.length && [last, s].every((x) => x.people[0] === s.people[0] && x.beats.every((b) => b.does)) ? shown(reel, last.stand, moments) : 0;
+    const found = !moments.length ? undefined : stay >= STAY ? { ...last!.stand, shown: stay } : stand(reel, moments, last?.stand), at = `${s.people.join(" and ")} at ${Math.round(s.from / 1000)} s`;
     if (!found || found.shown < POOR) { missed.push(`${at}: no still camera sees ${s.people[0]} for most of it, left out`); continue; }
     planned.push({ ...s, stand: found, shown: found.shown });
   }
@@ -77,7 +80,7 @@ export async function film(o: Shoot): Promise<{ missed: string[]; lines: Line[];
         }
       });
       const ended = Date.now() - t0;
-      for (const b of heard) lines.push({ from: Math.max(began, began + b.from - s.from), until: Math.min(ended, began + b.until - s.from + 400), agent: b.agent, ...(b.text ? { text: b.text, ...(b.to ? { to: b.to } : {}) } : { gift: `gives ${b.to} ${b.item!.replace(/_/g, " ")}` }) });
+      for (const b of heard) lines.push({ from: Math.max(began, began + b.from - s.from), until: Math.min(ended, began + b.until - s.from + 400), agent: b.agent, ...(b.text ? { text: b.text, ...(b.to ? { to: b.to } : {}) } : { does: b.does! }) });
       for (const n of shown) player.name(n, false);
       parts.push({ from: began, until: ended });
       now = s.until;

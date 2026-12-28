@@ -1,4 +1,4 @@
-import { useCurrentFrame } from "remotion";
+import { OffthreadVideo, staticFile, useCurrentFrame } from "remotion";
 import type { Film, FilmScene, Pads, Shown } from "../story.js";
 import { Block, Box, C, HAND, Person, TONE, useIn } from "./look.js";
 
@@ -148,12 +148,18 @@ function Wall({ s }: { s: S<"wall"> }) {
   );
 }
 
+/** The game, as recorded; its own words are written in the picture. */
+function Footage({ s }: { s: S<"footage"> }) {
+  return <OffthreadVideo muted src={staticFile(s.clip)} style={{ display: "block", width: 1280, height: 720, margin: "0 auto", borderRadius: 8 }} />;
+}
+
 export function SceneBody({ scene, beat }: { scene: Film["scenes"][number]; beat: number }) {
   switch (scene.kind) {
     case "claim": return <Claim s={scene} />;
     case "points": return <Points s={scene} />;
     case "note": return <Note s={scene} />;
     case "learner": return <Learner s={scene} beat={beat} />;
+    case "footage": return <Footage s={scene} />;
     case "wall": return <Wall s={scene} />;
   }
 }

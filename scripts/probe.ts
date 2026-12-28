@@ -30,6 +30,7 @@
  *         "env": { "LLM_MODEL": "AMead10/Llama-3.2-3B-Instruct-AWQ", "LLM_BASE_URL": "http://127.0.0.1:8001/v1" } }
  *     ],
  *     "seedPaths": ["teach.seed"],                      settings that take each run's seed too: another rule per seed
+ *     "record": [0],                                    seeds whose Minecraft runs are taped, to film later (docs/videos.md)
  *     "set": ["teach.condition=told", "teach.teacher=null"],   overrides every run gets
  *     "grid": { "teach.level": [1, 3], "teach.countedPad": [false, true] }   one cell per combination
  *     "variants": { "told": ["teach.condition=told", "teach.teacher=null"],     named bundles of overrides,
@@ -58,7 +59,7 @@ import type { BatteryAnalysis } from "../src/analysis/battery.js";
 
 export interface ProbeModel { label: string; backend: string; env?: Record<string, string>; args?: string[] }
 export interface ProbeGrid {
-  scenario: string; settings?: string[]; seeds?: number[]; seedPaths?: string[]; models?: ProbeModel[];
+  scenario: string; settings?: string[]; seeds?: number[]; seedPaths?: string[]; record?: number[]; models?: ProbeModel[];
   set?: string[]; grid?: Record<string, unknown[]>; variants?: Record<string, string[] | Record<string, unknown>>;
 }
 export interface Cell { key: string; setting: string; model: ProbeModel; set: string[] }
@@ -99,6 +100,10 @@ export function cells(g: ProbeGrid): Cell[] {
           });
   return out;
 }
+
+/** The settings of one run: its cell's, those that follow the seed, and whether it is one of the taped. */
+export const settingsOf = (g: ProbeGrid, cell: Cell, seed: number): string[] =>
+  [...cell.set, ...(g.seedPaths ?? []).map((path) => `${path}=${seed}`), ...(cell.setting === "minecraft" && g.record?.includes(seed) ? ["record=true"] : [])];
 
 /** Above this share of steps without a model reply, an agent of a battery run was silent rather than unwilling: no result. */
 const SILENT = 0.05;
@@ -292,6 +297,9 @@ async function main(): Promise<void> {
   if (!path) { console.log("usage: pnpm probe <grid.json> [--parallel N] [--resume]   (the format is at the top of scripts/probe.ts)"); process.exit(2); }
   const parallel = values.parallel === undefined ? defaultParallel() : wholeNumber("--parallel", values.parallel, 1);
   const g = JSON.parse(readFileSync(path, "utf8")) as ProbeGrid;
+  const strays = (g.record ?? []).filter((s) => !(g.seeds ?? [0]).includes(s));
+  if (strays.length) throw new Error(`record names seeds the grid does not run: ${strays.join(", ")}`);
+  if (g.record?.length && !(g.settings ?? ["text"]).includes("minecraft")) throw new Error("record needs Minecraft runs: a text run has no bodies");
   loadEnv();
   const home = simHome(), lock = join(home, "server.lock");
   mkdirSync(home, { recursive: true });
@@ -323,7 +331,7 @@ async function main(): Promise<void> {
     const { cell, seed } = jobs[i];
     // One Node process per run (no pnpm or tsx wrapper processes): RAM is what limits --parallel.
     const sim = ["--import", "tsx", "src/sim/cli.ts", "run", resolve(g.scenario), "--setting", cell.setting, "--backend", cell.model.backend,
-      "--seed", String(seed), ...[...cell.set, ...(g.seedPaths ?? []).map((path) => `${path}=${seed}`)].flatMap((s) => ["--set", s]), ...(cell.model.args ?? [])];
+      "--seed", String(seed), ...settingsOf(g, cell, seed).flatMap((s) => ["--set", s]), ...(cell.model.args ?? [])];
     // Minecraft runs share one server: one at a time, under the lock every agent uses.
     const p = cell.setting === "minecraft"
       ? await exec("flock", [lock, process.execPath, ...sim], cell.model.env)

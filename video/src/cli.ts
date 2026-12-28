@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { simHome } from "../../src/env.js";
 import { StoryError, check } from "./evidence.js";
-import { writeLibrary } from "./library.js";
+import { writeLibrary } from "../../src/library.js";
 import { make } from "./render.js";
 import { storySchema } from "./story.js";
 

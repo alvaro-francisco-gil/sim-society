@@ -41,6 +41,14 @@ function renderNode(): string | undefined {
   return n && `/dev/dri/${n}`;
 }
 
+/** What the game needs on the card, in MB; with less it dies on the way up, or the picture comes torn. */
+const CARD_MB = 1500;
+function roomOnCard(): void {
+  let free: number;
+  try { free = Number(execFileSync("nvidia-smi", ["--query-gpu=memory.free", "--format=csv,noheader,nounits"], { encoding: "utf8" }).split("\n")[0]); } catch { return; } // no NVIDIA card: the game says so itself
+  if (free < CARD_MB) throw new Error(`the graphics card has ${free} MB free and filming needs ${CARD_MB}: film when it is freer (pnpm gpu:status shows who has it); the recording keeps`);
+}
+
 export class Screen {
   private running: ChildProcess[] = [];
   private constructor(private dir: string) {}
@@ -49,6 +57,7 @@ export class Screen {
   static async open(home: string, port: number, joined: () => boolean, opening: (s: Screen) => void): Promise<Screen> {
     const s = new Screen(join(home, "film")), runtime = join(s.dir, "runtime"), game = join(s.dir, "game");
     if (existsSync(`/tmp/.X11-unix/X${DISPLAY.slice(1)}`)) throw new Error(`the camera's screen ${DISPLAY} is already open: another film is being made`);
+    roomOnCard();
     rmSync(runtime, { recursive: true, force: true });
     mkdirSync(runtime, { recursive: true, mode: 0o700 }); mkdirSync(game, { recursive: true });
     writeFileSync(join(game, "options.txt"), Object.entries(OPTIONS).map(([k, v]) => `${k}:${v}`).join("\n") + "\n");
@@ -82,10 +91,10 @@ export class Screen {
     if (gone) throw new Error(`${gone.spawnfile} stopped: see its log in ${this.dir}`);
   }
 
-  /** Records the screen until the returned function is called. */
+  /** On the processor: the card's encoder ran out of memory beside a model server (2026-12-28). Records the screen until the returned function is called. */
   record(out: string): () => Promise<void> {
     const p = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "x11grab", "-framerate", "30", "-video_size", SIZE, "-draw_mouse", "0", "-i", DISPLAY,
-      "-c:v", "h264_nvenc", "-preset", "p5", "-cq", "21", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], { stdio: ["pipe", "inherit", "inherit"] });
+      "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], { stdio: ["pipe", "inherit", "inherit"] });
     const ended = new Promise<number | null>((r) => p.once("exit", r));
     return async () => { p.stdin!.end("q"); const code = await ended; if (code !== 0) throw new Error(`ffmpeg ended with ${code}`); };
   }

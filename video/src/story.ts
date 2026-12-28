@@ -27,6 +27,8 @@ export const showSchema = z.union([
   z.strictObject({ thought: z.int().min(0) }),
 ]);
 
+const MAX_FOOTAGE = 40;
+
 export const sceneSchema = z.discriminatedUnion("kind", [
   /** Big words, one line a sentence. */
   z.strictObject({ kind: z.literal("claim"), say, lines: z.array(text.max(90)) }),
@@ -34,6 +36,8 @@ export const sceneSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("note"), say, ...moment, notes: z.array(z.int().min(0)).min(1).max(2), labels: z.array(text.max(40)).max(2) }),
   /** One learner at work: tries, the test or a thought, one entry a sentence. */
   z.strictObject({ kind: z.literal("learner"), say, ...moment, title: text.max(70), show: z.array(showSchema) }),
+  /** The game itself: a stretch, in seconds, of a film `pnpm film` made of a recorded run (SIM_HOME/film/takes/<take>.mp4). It goes on after the last sentence, so what they say is heard. */
+  z.strictObject({ kind: z.literal("footage"), say, run: text, standsFor: z.enum(STANDS_FOR), why: text, take: z.string().regex(/^[\w.-]+$/), from: z.number().min(0), to: z.number().positive() }),
   /** Every learner of the grid, one square each, coloured by the first class whose jq test is true of them. */
   z.strictObject({
     kind: z.literal("wall"), say, title: text.max(80),
@@ -55,6 +59,7 @@ export const storySchema = z.strictObject({
   s.scenes.forEach((c, i) => {
     const n = c.kind === "claim" ? c.lines.length : c.kind === "learner" ? c.show.length : c.kind === "points" ? c.points.length : undefined;
     if (n !== undefined && n !== c.say.length) ctx.addIssue({ code: "custom", path: ["scenes", i], message: `${c.say.length} sentences but ${n} things to show: one each` });
+    if (c.kind === "footage" && !(c.to - c.from >= 3 && c.to - c.from <= MAX_FOOTAGE)) ctx.addIssue({ code: "custom", path: ["scenes", i], message: `footage lasts 3 to ${MAX_FOOTAGE} s` });
     if (c.kind === "note" && c.labels.length !== c.notes.length) ctx.addIssue({ code: "custom", path: ["scenes", i], message: "one label per note" });
   });
   const kinds = s.scenes.flatMap((c) => ("standsFor" in c ? [c.standsFor] : []));
@@ -75,6 +80,7 @@ export type FilmScene = Common & (
   | { kind: "claim"; lines: string[] }
   | { kind: "note"; notes: { label: string; text: string }[]; same?: boolean }
   | { kind: "learner"; title: string; show: Shown[] }
+  | { kind: "footage"; /** The film, then the clip cut from it. */ clip: string; start: number; seconds: number }
   | { kind: "wall"; title: string; groups: { label: string; learners: number[] }[]; classes: { label: string; tone: Tone; n: number }[] }
   | { kind: "points"; title: string; points: string[] }
 );

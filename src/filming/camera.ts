@@ -74,6 +74,9 @@ export function worth(w: World, c: Stand, { subjects, others }: Moment): number 
   return seen[0] * 12 + mean(seen) * 14 + Math.min(...seen) * 10 + mean(face) * 3 + Math.min(apart, 25) * 0.15 - Math.max(0, CLOSEST - near) * 6 - Math.abs(between(c.from, centre(subjects.map((s) => s.eye))) - 5) * 0.8;
 }
 
+/** How much of the one a shot is about is seen from a stand, over all of it. */
+export const shown = (w: World, s: Stand, moments: readonly Moment[]): number => moments.reduce((n, m) => n + shows(w, s, m.subjects[0], [...m.subjects.slice(1), ...m.others]), 0) / moments.length;
+
 /** The best stand for a whole shot: judged at its worst moment too. `shown`: how much of the one it is about is seen, over all of it. `not`: a stand a cut should look different from. */
 export function stand(w: World, moments: readonly Moment[], not?: Stand): Stand & { worth: number; shown: number } | undefined {
   const c = centre(moments.flatMap((m) => m.subjects.map((s) => s.eye)));
@@ -84,7 +87,7 @@ export function stand(w: World, moments: readonly Moment[], not?: Stand): Stand 
     const s = { from, ...aim(from, { ...c, y: c.y - 0.3 }) }, each = moments.map((m) => worth(w, s, m));
     const same = not && turn(s.yaw, not.yaw) < 30 && between(from, not.from) < 4 ? 4 : 0;
     const v = each.reduce((n, x) => n + x, 0) / each.length + Math.max(-40, Math.min(...each)) / 2 - same - clutter(w, s) * 1.5;
-    if (v > (best?.worth ?? -Infinity)) best = { ...s, worth: v, shown: moments.reduce((n, m) => n + shows(w, s, m.subjects[0], [...m.subjects.slice(1), ...m.others]), 0) / moments.length };
+    if (v > (best?.worth ?? -Infinity)) best = { ...s, worth: v, shown: shown(w, s, moments) };
   }
   return best;
 }
