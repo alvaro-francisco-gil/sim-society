@@ -4,8 +4,8 @@ import type { RunEvent } from "../sim/log.js";
 import { speakingMs } from "../sim/scenario.js";
 import type { Reel } from "./reel.js";
 
-/** One thing someone did that a viewer can follow. */
-export interface Beat { from: number; until: number; agent: string; to?: string; text?: string; item?: string }
+/** One thing someone did that a viewer can follow: said (`text`), or done (`does`: "gives Bruno bread"). */
+export interface Beat { from: number; until: number; agent: string; to?: string; text?: string; does?: string }
 export interface Shot { from: number; until: number; people: string[]; beats: Beat[] }
 
 const NEAR = 9, LEVEL = 3, APART_MS = 15_000, LEAD_MS = 700, TAIL_MS = 600, JOIN_MS = 1500, GIVE_MS = 2500, MOST = 3, HOLD_MS = 3500;
@@ -16,16 +16,20 @@ const close = (reel: Where, a: string, b: string, t: number): boolean => {
   return !!p && !!q && Math.hypot(p.x - q.x, p.z - q.z) <= NEAR && Math.abs(p.y - q.y) < LEVEL;
 };
 
-/** What was said and handed over, in order; left out is what reached nobody: refused, failed, or said with no one in earshot. */
+const words = (item: string) => item.replace(/_/g, " ");
+
+/** What was said, handed over and laid, in order; left out is what reached nobody: refused, failed, or said with no one in earshot. */
 export function beatsOf(events: readonly RunEvent[], charsPerSecond: number): Beat[] {
   const done = new Map(events.filter((e) => e.type === "result").map((e) => [`${e.agent}/${e.step}`, e]));
   return events.flatMap((e): Beat[] => {
     if (e.type !== "action" || !e.agent) return [];
-    const end = done.get(`${e.agent}/${e.step}`), a = e.action as { action: string; text?: string; player?: string; item?: string };
+    const end = done.get(`${e.agent}/${e.step}`), a = e.action as { action: string; text?: string; player?: string; item?: string; block?: string; slot?: number };
     if (!end || end.ok === false || (Array.isArray(end.heard) && !end.heard.length)) return [];
     if (a.action === "say" || a.action === "whisper") return [{ from: e.t, until: e.t + speakingMs(a.text!, charsPerSecond), agent: e.agent, text: a.text!, ...(a.player ? { to: a.player } : {}) }];
     // A gift is a walk up to someone and then a throw: the throw is its end.
-    return a.action === "give" ? [{ from: Math.max(e.t, end.t - GIVE_MS), until: end.t + GIVE_MS / 2, agent: e.agent, to: a.player!, item: a.item! }] : [];
+    return a.action === "give" ? [{ from: Math.max(e.t, end.t - GIVE_MS), until: end.t + GIVE_MS / 2, agent: e.agent, to: a.player!, does: `gives ${a.player} ${words(a.item!)}` }]
+      : a.action === "place_pattern" ? [{ from: e.t, until: end.t + TAIL_MS, agent: e.agent, does: "lays the pattern" }]
+      : a.action === "place_at" ? [{ from: e.t, until: end.t + TAIL_MS, agent: e.agent, does: `lays ${words(a.block!)} in slot ${a.slot}` }] : [];
   }).sort((x, y) => x.from - y.from);
 }
 
@@ -38,7 +42,7 @@ export function scenes(beats: readonly Beat[], reel: Where): Beat[][] {
     if (!reel.at(b.agent, b.from)) continue;
     const s = out.findLast((s) => b.from - s.at(-1)!.until < APART_MS && s.slice(-4).some((x) => x.agent === b.agent || close(reel, x.agent, b.agent, b.from)));
     if (!s) out.push([b]);
-    else if (b.item || !s.some((x) => x.text && plain(x.text) === plain(b.text!))) s.push(b);
+    else if (b.does || !s.some((x) => x.text && plain(x.text) === plain(b.text!))) s.push(b);
   }
   return out;
 }
@@ -53,7 +57,7 @@ function length(beats: readonly Beat[]): number {
 
 /** How much there is to follow: words, answers between different people, things changing hands. */
 function interest(beats: readonly Beat[]): number {
-  const v = beats.reduce((n, b, i) => n + (b.item ? 2 : 1) + (i && beats[i - 1].agent !== b.agent ? 1 : 0), 0);
+  const v = beats.reduce((n, b, i) => n + (b.does ? 2 : 1) + (i && beats[i - 1].agent !== b.agent ? 1 : 0), 0);
   return new Set(beats.map((b) => b.agent)).size > 1 ? v : v / 3;
 }
 

@@ -2,7 +2,7 @@
 
 **Priority:** high
 **Gate:** none
-**Next:** step 4's footage inside narrated videos (Álvaro on the first live film, 2026-12-28: "it looks good the new way of recording"), then step 2.
+**Next:** Álvaro watches "The wrong note" with its scenes in the game, and the campus day; then step 2, once he likes the style.
 
 **Goal.** Every finished question becomes a narrated video that shows the result and the interactions that explain
 it, made by agents on their own.
@@ -24,4 +24,5 @@ day and a Sunday recap; a library page on this PC and a copy in his personal Dri
    interactions, we can have a growing mindset to understand better and better how to record and place cameras to not use
    too much of compute. also, not all of the experiments need recording, that should be a config param". So acting out is
    gone, `record` is a setting, off by default, and what we learn goes in `docs/filming-lessons.md`.
-   Next: a `footage` scene in a story, so a narrated video shows the game where it showed drawings.
+   A story shows it with a `footage` scene (the wrong note, 2026-12-28); a grid tapes the seeds it names; the library lists
+   the films.

@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { SavedProbe, cells, defaultParallel, errorLine, inOrder, pool, reachable, resumable, runNumbers, table } from "../scripts/probe.js";
+import { SavedProbe, cells, defaultParallel, errorLine, inOrder, pool, reachable, resumable, runNumbers, settingsOf, table } from "../scripts/probe.js";
 
 describe("pnpm probe --resume", () => {
   const grid = { scenario: "scenarios/teach-skill-v2.json", seeds: [0, 1], seedPaths: ["teach.seed"], models: [{ label: "fixed", backend: "scripted" }], set: ["teach.condition=told", "teach.teacher=null"] };
@@ -139,5 +139,12 @@ describe("pnpm probe", () => {
     expect(defaultParallel(16 * gb)).toBe(6);
     expect(defaultParallel(1.5 * gb)).toBe(2);
     expect(defaultParallel(0.5 * gb)).toBe(1);
+  });
+});
+
+describe("a grid's record", () => {
+  it("tapes the seeds it names, in Minecraft alone", () => {
+    const g = { scenario: "s.json", settings: ["text", "minecraft"], seeds: [0, 1], record: [1] }, [text, minecraft] = cells(g);
+    expect([settingsOf(g, text, 1), settingsOf(g, minecraft, 0), settingsOf(g, minecraft, 1)]).toEqual([[], [], ["record=true"]]);
   });
 });

@@ -9,7 +9,7 @@ How it works: `docs/videos.md`, "Footage". What we know: `docs/filming-lessons.m
 
 ## Making a film
 
-1. Record only a run meant to be seen: `record` is off by default. One seed of a grid is enough.
+1. Record only a run meant to be seen: `record` is off by default. In a grid, `"record": [0]` tapes one seed.
 2. `pnpm film <run> --plan` first: it costs seconds. Do the shots tell what the run was about? If not, `--from`, `--to`, `--who`.
 3. Film it, then look at it yourself: a sheet of frames (`ffmpeg -i film.mp4 -vf "fps=1/3,scale=480:-1,tile=5x5" -frames:v 1 sheet.png`) and every line printed as `missed`. Fix what you would not want to watch.
 4. Give it to Álvaro with one or two questions from "Not settled".

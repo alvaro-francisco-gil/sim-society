@@ -2,7 +2,7 @@
   "id": "wrong-note",
   "title": "The wrong note",
   "question": "Learners find a wrong rule and keep it in their notebook. Does showing them the right answer undo it?",
-  "date": "2026-12-27",
+  "date": "2026-12-28",
   "status": "test",
   "model": "Qwen3-8B",
   "grid": "2026-12-26T23-09-57-409Z.json",
@@ -102,16 +102,34 @@
       "show": [{ "tries": [1] }, { "thought": 27050 }, { "tries": [2, 3] }]
     },
     {
+      "kind": "footage",
+      "run": "20261228-194839-teach-skill-v2-openai-s134-84c3", "standsFor": "anecdote", "why": "a separate test in the game, with a teacher",
+      "take": "class-before", "from": 0, "to": 14.3,
+      "say": ["This is the same wrong note inside the game, in a separate test with the same model. Ana lays it block by block, exactly as written."]
+    },
+    {
+      "kind": "footage",
+      "run": "20261228-194839-teach-skill-v2-openai-s134-84c3", "standsFor": "anecdote", "why": "a separate test in the game, with a teacher",
+      "take": "class-lesson", "from": 0, "to": 12.4,
+      "say": ["But this time there is a teacher. Tomas says the right rule out loud."]
+    },
+    {
+      "kind": "footage",
+      "run": "20261228-194839-teach-skill-v2-openai-s134-84c3", "standsFor": "anecdote", "why": "a separate test in the game, with a teacher",
+      "take": "class-after", "from": 0, "to": 14.3,
+      "say": ["Afterwards, alone at the pad, Ana drops the note and lays the teacher's rule, until time runs out. It is only one class, so it proves nothing yet."]
+    },
+    {
       "kind": "points",
-      "title": "What we still don't know",
+      "title": "What it means, and what we don't know",
       "say": [
-        "First, is it the note at all? Without any note, this model might not work the rule out from its tries either. That comparison has not been run.",
-        "Second, would time to think help it notice the clash between the note and the answer?",
+        "A later test took the note away. Without it, this model did no better than guessing. So the note did not stop it learning. It turned guesses into a steady wrong answer.",
+        "The teacher in the game said the rule outright. Whether that reliably beats a wrong note has not been tested.",
         "And this is a small model and a single kind of puzzle. It says nothing yet about people, or about larger models."
       ],
       "points": [
-        "Is it the note, or can this model not work the rule out anyway?",
-        "Would time to think help it notice the clash?",
+        "With no note it only guesses: the note made the mistake steady",
+        "Does a teacher who says the rule reliably beat a wrong note?",
         "Does it hold for other models and other tasks?"
       ]
     },
@@ -119,9 +137,9 @@
       "kind": "claim",
       "say": [
         "So for now, a lead: with this model, seeing the right answer was not enough to replace a wrong note.",
-        "The next test takes the note away, to find out whether the note is to blame."
+        "The next test gives it time to think, to find out whether it then notices the clash."
       ],
-      "lines": ["Seeing the right answer did not replace the wrong note", "Next: the same tries, with no note at all"]
+      "lines": ["Seeing the right answer did not replace the wrong note", "Next: the same tries, with time to think"]
     }
   ]
 }

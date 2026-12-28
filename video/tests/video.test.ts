@@ -62,6 +62,23 @@ describe("evidence", () => {
   it("names a run's model from its manifest", () => { expect(modelName("claude-cli:haiku")).toBe("Claude Haiku"); });
 });
 
+describe("footage", () => {
+  const scene = { kind: "footage" as const, run: RUN, standsFor: "typical" as const, why: "as most did", say: ["watch"], take: "t", from: 2, to: 12 };
+  const withFootage = (over = {}) => { const s = story(); return story({ scenes: [...s.scenes, { ...scene, ...over }] }); };
+  const filmed = (made: object) => { const h = home(), d = join(h, "film", "takes"); mkdirSync(d, { recursive: true }); writeFileSync(join(d, "t.mp4"), ""); writeFileSync(join(d, "t.json"), JSON.stringify(made)); return h; };
+  it("is a stretch of a film of the very run it names", () => {
+    expect(check(withFootage(), filmed({ run: RUN, seconds: 20 })).scenes[3]).toMatchObject({ kind: "footage", start: 2, seconds: 10 });
+    expect(problems(withFootage())).toEqual([expect.stringContaining("no film t")]);
+    expect(problems(withFootage(), filmed({ run: "r2", seconds: 20 }))).toEqual([expect.stringContaining("not of r1")]);
+    expect(problems(withFootage(), filmed({ run: RUN, seconds: 9 }))).toEqual([expect.stringContaining("lasts 9.0 s")]);
+    expect(() => withFootage({ to: 90 })).toThrow(/3 to 40/);
+  });
+  it("plays to its end after the last sentence", () => {
+    const { scenes } = check(withFootage(), filmed({ run: RUN, seconds: 20 })), film = timeline({ id: "s", title: "T", status: "test", model: "m" }, scenes.slice(3), [{ audio: "a", seconds: 2 }]);
+    expect(film.frames).toBe(300);
+  });
+});
+
 describe("a story", () => {
   it("shows a typical case and an exception, and one thing a sentence", () => {
     const s = story();

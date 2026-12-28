@@ -95,13 +95,22 @@ export function check(story: Story, home: string): Checked {
       return { kind: c.kind, say, title: put(c.title), groups, classes: c.classes.map((k, i) => ({ label: k.label, tone: k.tone, n: groups.flatMap((g) => g.learners).filter((x) => x === i).length })) };
     }
     if (c.standsFor !== "anecdote" && !inGrid.has(c.run)) problems.push(`${c.run} is not a run of the grid: call it an anecdote`);
-    const common = { say, agent: c.agent, standsFor: c.standsFor, why: put(c.why), source: `run ${c.run}`, model: modelName((JSON.parse(readFileSync(inside("runs", c.run, "manifest.json"), "utf8")) as { backend: string }).backend) };
+    const common = { say, standsFor: c.standsFor, why: put(c.why), source: `run ${c.run}`, model: modelName((JSON.parse(readFileSync(inside("runs", c.run, "manifest.json"), "utf8")) as { backend: string }).backend) };
+    if (c.kind === "footage") {
+      const film = inside("film", "takes", `${c.take}.mp4`), about = film.replace(/mp4$/, "json");
+      if (!existsSync(film) || !existsSync(about)) { problems.push(`no film ${c.take}: pnpm film ${c.run} --out ${film}`); return { ...common, kind: c.kind, clip: film, start: 0, seconds: 0 }; }
+      const made = JSON.parse(readFileSync(about, "utf8")) as { run: string; seconds: number };
+      if (made.run !== c.run) problems.push(`${c.take} is a film of ${made.run}, not of ${c.run}`);
+      if (c.to > made.seconds + 0.5) problems.push(`${c.take} lasts ${made.seconds.toFixed(1)} s, and the scene goes to ${c.to}`);
+      if (!evidence.runs.includes(c.run)) evidence.runs.push(c.run);
+      return { ...common, kind: c.kind, clip: film, start: c.from, seconds: c.to - c.from };
+    }
     if (c.kind === "note") {
       const notes = c.notes.map((t, i) => {
         const e = only(c.run, `${c.agent}'s note at ${t}`, (x) => x.agent === c.agent && x.t === t && (x.type === "note" || (x.type === "action" && (x.action as { action: string }).action === "note")));
         return { label: put(c.labels[i]), text: String(e?.type === "action" ? (e.action as { text: string }).text : (e?.text ?? "")) };
       });
-      return { ...common, kind: c.kind, notes, ...(notes.length === 2 ? { same: notes[0].text === notes[1].text } : {}) };
+      return { ...common, agent: c.agent, kind: c.kind, notes, ...(notes.length === 2 ? { same: notes[0].text === notes[1].text } : {}) };
     }
     const pads = (e: Event | undefined, label: string): Pads => ({ label, right: (e?.pattern as string[]) ?? [], laid: (e?.pad as string[]) ?? [] });
     const show = c.show.map((s): Shown => {
@@ -109,7 +118,7 @@ export function check(story: Story, home: string): Checked {
       if ("test" in s) return { pads: [pads(only(c.run, `${c.agent}'s test ${s.test}`, (x) => x.course === "test" && x.step === s.test && x.agent === c.agent), "The test")] };
       return { pads: s.tries.map((n) => pads(only(c.run, `${c.agent}'s try ${n}`, (x) => x.course === "practice" && x.agent === c.agent && x.attempt === n), `Try ${n}`)) };
     });
-    return { ...common, kind: c.kind, title: put(c.title), show };
+    return { ...common, agent: c.agent, kind: c.kind, title: put(c.title), show };
   };
   const scenes = story.scenes.map(scene), title = put(story.title);
   put(story.question);

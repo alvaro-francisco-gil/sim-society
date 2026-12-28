@@ -31,14 +31,15 @@ the server tells it, in `tape.gz` in the run's folder. It draws nothing, so it n
 model alone; about 1 MB to open and little after. A run that is asked to be recorded and cannot be does not start; a
 recording that breaks off later is told and logged, and the run goes on. Text runs have no bodies: `record` is refused
 there. So is a run with a Switch player, whose allow-list holds that run's names alone. Set it for the runs meant to be
-seen (one seed of a grid, a variant), not for all.
+seen, not for all: in a grid, `"record": [0]` tapes the Minecraft runs of seed 0 alone (`scripts/probe.ts`).
 
 **Filming** (`src/filming/film.ts`): the tape is played to a real Minecraft client on a hidden screen, so what is seen
 is what happened: every step, turn and thing thrown. The research server is not used and nobody's desktop is touched.
 `shots.ts` picks the conversations worth seeing from the log (answers between different people, things handed over, no
 repeats) up to `--seconds`; `camera.ts` gives each shot one still camera, chosen by where its people are over the whole
 shot. The name over a head shows only while its owner speaks. The time between shots is cut, and the film says so.
-Output: the film, the same without subtitles (`.raw.mp4`) and the subtitles (`.ass`), in `SIM_HOME/film/takes/`.
+Output: the film, the same without subtitles (`.raw.mp4`), the subtitles (`.ass`) and what it is a film of (`.json`), in `SIM_HOME/film/takes/`, and on the
+library page under "In the game", with `--title` as its name.
 A line printed as `missed` is a shot that was left out or hides someone: read them before showing a film to anyone.
 
 Filming needs sway, Xwayland, ffmpeg, an NVIDIA card, about 3 GB of memory, and a Minecraft 1.21.1 instance opened once
@@ -58,6 +59,9 @@ narration and caption) and something to show with each.
 - **Words and pads are pointers** (run, agent, time or try): the film shows what the log says.
 - **Each moment says what it stands for**: `typical`, `exception` (both required, from the grid's own runs) or
   `anecdote` (any other run). The label and the run's own model are on screen.
+- **Footage** is a stretch of a film `pnpm film` made (`"kind": "footage"`, `take`, `from`, `to` in seconds of it, 3 to 40 s),
+  of the very run the scene names. Courses and the battery run in the text twin alone, so footage beside their results is
+  another run: an `anecdote`, and the narration says so. It plays on after the last sentence, so what they say is heard.
 - A grid with pending or failed runs is refused. `status: "test"` puts "Test, not a finding" on every frame.
 
 What the checker cannot see is whether a sentence's claim follows from its numbers. Before `make`, read each

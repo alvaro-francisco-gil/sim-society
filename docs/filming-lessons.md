@@ -27,8 +27,10 @@ in the `filming-runs` skill. A lesson that turns out wrong is rewritten, not kep
 | Two people with one face cannot be told apart: a shirt colour each, put on in the film alone, never in the run | 2026-12-28, first picnic | `dress` in `player.ts` |
 | Three who talk at once are cut every 3.5 s or so, or one shot runs 20 s with everyone walking through it | 2026-12-28, first picnic | `HOLD_MS` in `shots.ts` |
 | The small model says one line over and over: a repeat is not shown again | 2026-12-28, first picnic | `scenes` in `shots.ts` |
+| Frames come half black when a model shares the graphics card: the one before stays in their place, and a long wait is told | 2026-12-28, the campus day | `longestTear` in `edit.ts` |
+| Someone who goes on with the same work is filmed from one place: the waits jump, the view does not | 2026-12-28, the wool pads | `STAY` in `film.ts` |
 
 ## Not settled
 
 How long a shot may last before it needs a second angle; how to film people who hand things over on the move (they leave
-the picture); how it looks with a full campus of nine.
+the picture); a class of nine shows the backs of their heads, and never the teacher they ask.
