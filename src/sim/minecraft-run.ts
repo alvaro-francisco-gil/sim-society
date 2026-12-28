@@ -10,6 +10,7 @@ import { MinecraftBody } from "../world/minecraft/body.js";
 import { Grove, groundY } from "../world/minecraft/grove.js";
 import { health, rcon, reset, restore, skinsDir, snapshot, stagedFor } from "../world/minecraft/server.js";
 import { RunLog } from "./log.js";
+import { type Taping, startTape } from "../filming/tape.js";
 import { judgeRun } from "../judge/metrics.js";
 import { analyzeRun } from "../analysis/index.js";
 import { AgentSummary, Phase, runScenario } from "./run.js";
@@ -27,7 +28,7 @@ import { RECIPES } from "../world/recipes.js";
 import { tourStops } from "./presentation.js";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { diffusionBriefs, diffusionSetup, homes } from "./diffusion.js";
-import { type PlacedBuilding, type PlacedRoom, buildingRecord, namedRoomsOf, placeAll, planBoxes, planZones, standingSpot, worldZones } from "../world/buildings.js";
+import { type PlacedBuilding, type PlacedRoom, buildingRecord, namedRoomsOf, placeAll, planBoxes, planZones, standingSpot, worldZones, roomNameAt } from "../world/buildings.js";
 import { forServer, putBack, raiseBoxes, withLoaded } from "../world/minecraft/buildings.js";
 import { routesFor } from "../world/minecraft/routes.js";
 import { watchHits } from "../world/minecraft/hits.js";
@@ -79,7 +80,9 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   let buildings: Awaited<ReturnType<typeof raise>> | undefined;
   let grounds: Awaited<ReturnType<typeof raiseGrounds>> | undefined;
   let exam: Awaited<ReturnType<typeof raiseExamRoom>> | undefined;
+  let tape: Taping | undefined;
   const switchPeople = scenario.humans.filter(isBedrock);
+  if (scenario.record && switchPeople.length) throw new Error("a run with a Switch player is not recorded: its allow-list holds the run's own names alone");
   const dressed = new Set<string>();
   // A signal skips the finally: the gateway and the allow-list would stay up (twice by 2026-12-24).
   const stopHandled = switchPeople.length ? onStop(() => closeGateway(log)) : () => {};
@@ -126,7 +129,8 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     buildings = scenario.buildings ? await raise(scenario, center, bodies, log, version) : undefined;
     grounds = scenario.grounds ? await raiseGrounds(scenario, center, bodies, buildings?.placed ?? [], log) : undefined;
     const routes = buildings && routesFor(buildings.placed, version, (line) => log.event({ type: "setup", command: "routes", output: line }));
-    for (const b of bodies) b.routes = routes;
+    const inRoom = (p: { x: number; y: number; z: number }) => roomNameAt(buildings!.placed, p);
+    for (const b of bodies) { b.routes = routes; if (buildings) b.sameRoom = (p, q) => inRoom(p) === inRoom(q); }
     const zones = center ? worldZones(scenario.zones, center, (x, z) => groundY(bodies[0].bot, x, z), buildings?.placed ?? []) : [];
     // A building's walls mark its zone, and rooms are within walls: the rest are fenced for people to see.
     if (people) await markZones(people, zones.filter((z) => !z.boxes && !buildings?.placed.some((b) => b.name === z.name)), bodies[0].bot, log);
@@ -153,6 +157,8 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     exam = scenario.exam ? await raiseExamRoom(scenario, center, bodies, !!grounds, log) : undefined;
     const seasons = scenario.commons ? await startSeasons(scenario, center, bodies, log) : undefined;
     const phases = scenario.teach ? await teachPhases(scenario, center, bodies, log) : scenario.diffusion ? await diffusionPhases(scenario, center, bodies, log) : undefined;
+    // Last, so the tape opens on the scene as the run finds it. A run asked to be recorded that cannot be does not start.
+    if (scenario.record) tape = await startRecording(center ?? bodies[0].where(), bodies[0].bot, log, t0);
     alive();
     humans?.start();
     // Hits between players are seen, heard or felt by the bodies near them, and judged by no rule (src/world/hits.ts).
@@ -212,6 +218,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     return { runId, dir: log.dir, summaries };
   } finally {
     leaving = true;
+    if (tape) { await tape.stop(); log.event({ type: "setup", command: "recording", output: `${tape.packets()} packets` }); }
     // First, as what comes next takes back things a person has with them: the kit, an outfit.
     try { exam?.room.close(); } catch { /* the server is gone */ }
     for (const n of dressed) for (const c of outfitCommands(n)) try { rcon(c); } catch { /* gone */ }
@@ -223,6 +230,14 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     stopHandled();
     if (switchPeople.length) closeGateway(log);
   }
+}
+
+/** The recorder stands over the middle of the scene; one that breaks off later is told, and the run goes on. */
+function startRecording(center: { x: number; z: number }, eye: Bot, log: RunLog, t0: number): Promise<Taping> {
+  return startTape({
+    dir: log.dir, port: Number(env("MINECRAFT_PORT", "25565")), t0, rcon, at: { x: center.x, y: groundY(eye, Math.floor(center.x), Math.floor(center.z)) + 12, z: center.z },
+    lost: (why) => { console.error(`the recording broke off: ${why}`); log.event({ type: "error", where: "recording", message: why }); },
+  });
 }
 
 /**

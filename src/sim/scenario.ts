@@ -120,6 +120,9 @@ export const Scenario = z.object({
     seasons: z.number().int().min(1),
     seasonSeconds: z.number().int().min(10),
   }).optional(),
+  /** Tape the run in Minecraft, to film it afterwards (src/filming/tape.ts, docs/videos.md "Footage"). Off unless a run is
+   *  meant to be seen: it costs a connection and about 10 MB, and nothing is drawn while the run goes on. */
+  record: z.boolean().default(false),
   budget: z.object({
     /** Counted from run_start, after setup (joining, building, staging, placing). */
     seconds: z.number().int().min(10),

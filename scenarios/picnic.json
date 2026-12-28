@@ -1,0 +1,20 @@
+{
+  "id": "picnic",
+  "description": "Plumbing check, not an experiment: three students meet in the campus canteen and share out a picnic, recorded so it can be filmed (docs/videos.md, Footage).",
+  "world": "You are a student on a university campus. Three of you, Ana, Bruno and Carla, meet in the canteen before a picnic. Ana has brought 3 bread, Bruno 3 apple and Carla 3 cookie. The picnic starts when each of you holds one bread, one apple and one cookie. Walk into the canteen first (go_to_room canteen), greet the others, agree who gives what to whom, and hand things over one at a time with give. Speak in one or two short sentences, as friends do, and answer what was just said to you.",
+  "agents": [
+    { "name": "Ana", "description": "You are cheerful and like everyone to agree on a plan first." },
+    { "name": "Bruno", "description": "You are dry and funny, and you never give anything away without a joke." },
+    { "name": "Carla", "description": "You are careful: you count what everyone has and say who still misses something." }
+  ],
+  "record": true,
+  "setup": ["time set day", "gamerule doDaylightCycle false", "gamerule doWeatherCycle false", "weather clear"],
+  "spread": { "biome": "minecraft:plains", "radius": 6 },
+  "afterPlacement": ["give Ana minecraft:bread 3", "give Bruno minecraft:apple 3", "give Carla minecraft:cookie 3"],
+  "zones": [{ "name": "campus", "x1": -48, "z1": -49, "x2": 48, "z2": 49 }],
+  "buildings": { "list": [{ "zone": "campus", "schematic": "campus.schem", "names": "rooms/campus.names.json" }] },
+  "actions": ["say", "go_to_room", "go_to_player", "give", "wait"],
+  "mind": { "memorySteps": 8, "temperature": 0.7 },
+  "hearing": { "sayRadius": 16 },
+  "budget": { "seconds": 240, "stepsPerAgent": 60 }
+}

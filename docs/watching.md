@@ -119,7 +119,6 @@ viewer needs the native `canvas` package even in browser mode, and its install i
 
 ## Recording
 
-The log already records every interaction: what each agent saw, said, thought and did, with times. Videos that
-tell an experiment are drawn from it afterwards, so nothing has to be filmed during a text run: `docs/videos.md`.
-Footage of the game itself is filmed afterwards too: bodies act the log out in Minecraft again and a camera follows
-them (`pnpm film`, `docs/videos.md`, "Footage").
+The log always records every interaction: what each agent saw, said, thought and did, with times. Videos that tell an
+experiment are drawn from it, so a text run needs nothing more: `docs/videos.md`. To see a Minecraft run itself as a film
+afterwards, set `record` in its scenario (or `--set record=true`), then `pnpm film <run-id>`: `docs/videos.md`, "Footage".

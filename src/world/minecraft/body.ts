@@ -74,6 +74,9 @@ export const EYE = 1.62;
 /** Path search per body per physics tick (50 ms), in ms. */
 export const PATH_MS_PER_TICK = 4;
 
+/** How far apart bodies stop, in blocks. */
+const PACE = 1.1;
+
 type Moves = InstanceType<typeof Movements>;
 /**
  * A walk changes nothing in the world: it neither digs (walks dug through a campus's walls and doors,
@@ -131,6 +134,8 @@ export class MinecraftBody {
   handOver?: (to: string, item: string, n: number) => void;
   /** Whether a block stands on a building's footprint, where nothing is broken (src/world/grounds.ts); absent, nowhere. */
   inBuilding?: (p: { x: number; z: number }) => boolean;
+  /** Whether two spots are in one room of a building; absent, everywhere is. */
+  sameRoom?: (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }) => boolean;
   /** Pads this body can lay blocks on with place_at; the nearest within reach is used. */
   pads: Pad[] = [];
   /** The building's walking routes (src/world/minecraft/routes.ts): a walk to a room's entry follows them. */
@@ -365,6 +370,27 @@ export class MinecraftBody {
     });
   }
 
+  /**
+   * Steps aside from whoever it stopped against: bodies pass through one another, and walks to one door ended with
+   * several in the same block (four of nine in classroom 1, the campus run of 2026-12-22). To the nearest free cell in
+   * plain view on the same floor, in the same room, a pace from everyone; where there is none it stays.
+   */
+  private async stepAside(): Promise<void> {
+    const b = this.bot, me = b.entity.position, y = Math.floor(me.y + 0.01);
+    const rest = Object.values(b.players).filter((p) => p.username !== b.username && p.entity && p.gamemode !== SPECTATOR).map((p) => p.entity!.position);
+    const free = (x: number, z: number) => rest.every((p) => Math.abs(p.y - me.y) > 1.5 || Math.hypot(p.x - x, p.z - z) >= PACE);
+    if (free(me.x, me.z)) return;
+    const eye = { x: me.x, y: me.y + EYE, z: me.z }, solid = (x: number, h: number, z: number) => b.blockAt(new Vec3(x, h, z))?.boundingBox === "block";
+    const cells: { x: number; z: number; d: number }[] = [];
+    for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
+      const x = Math.floor(me.x) + dx, z = Math.floor(me.z) + dz;
+      if (!this.standable(x, y, z) || !free(x + 0.5, z + 0.5) || !(this.sameRoom?.(me, { x, y, z }) ?? true)) continue;
+      if (solidBlocksOnLine(eye, { x: x + 0.5, y: eye.y, z: z + 0.5 }, solid) === 0) cells.push({ x, z, d: Math.hypot(x + 0.5 - me.x, z + 0.5 - me.z) });
+    }
+    const to = cells.sort((a, c) => a.d - c.d)[0];
+    if (to) await this.walk(new goals.GoalNear(to.x, y, to.z, 0), 2500);
+  }
+
   private planner?: Moves;
 
   /** A goal within range of a spot, guided by the routes when the spot is a room's entry. */
@@ -472,12 +498,14 @@ export class MinecraftBody {
         await this.walk(this.goalNear(x, y, z, 1), this.walkMs);
         const left = b.entity.position.distanceTo(new Vec3(x, y, z));
         if (left > 2.5) return { ok: false, message: `you could not reach ${x} ${y} ${z}${note}; you stopped ${Math.round(left)} blocks away (${this.walkEnd})` };
+        await this.stepAside();
         return { ok: true, message: `you reached ${x} ${y} ${z}${note}` };
       }
       case "go_to_player": {
         const p = this.player(a.player).position;
         if (!(await this.walk(new goals.GoalNear(p.x, p.y, p.z, 2), this.walkMs)))
           return { ok: false, message: `you could not reach ${a.player}; you stopped ${Math.round(b.entity.position.distanceTo(this.player(a.player).position))} blocks away` };
+        await this.stepAside();
         await this.face(a.player);
         return { ok: true, message: `you are next to ${a.player}` };
       }
@@ -547,6 +575,7 @@ export class MinecraftBody {
         if (have < a.count) throw new Error(`you have only ${have} ${a.item}`);
         const p = this.player(a.player).position;
         if (!(await this.walk(new goals.GoalNear(p.x, p.y, p.z, 2), this.walkMs))) throw new Error(`you could not get within reach of ${a.player}`);
+        await this.stepAside();
         await b.lookAt(this.player(a.player).position.offset(0, 1.6, 0));
         if (this.handOver) {
           this.handOver(a.player, a.item, a.count);

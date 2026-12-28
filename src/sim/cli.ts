@@ -266,6 +266,7 @@ async function main(): Promise<void> {
   if (values.setting !== "minecraft" && values.setting !== "text") throw new Error(`--setting is minecraft or text, not ${values.setting}`);
   if (values.setting === "text" && scenario.humans.length) throw new Error("people join with a Minecraft client: humans need --setting minecraft");
   if (values.world && scenario.humans.length) throw new Error("a staged snapshot places only agents; run people without --world");
+  if (values.setting === "text" && scenario.record) throw new Error("a text run has no bodies to record: record needs --setting minecraft");
   if (values.setting === "text" && (values.world || values.reset)) throw new Error("--world and --reset are Minecraft's; the text twin has no world to restore");
   const common = { scenario, scenarioSha256: sha256, backend, agentBackends: Object.keys(agentBackends).length ? agentBackends : undefined, label: values.backend!, seed };
   const { dir, summaries } = values.setting === "text"

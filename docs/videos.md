@@ -20,27 +20,32 @@ position about once a second.
 
 ## Footage: the game itself
 
-    pnpm film <run-id> --from 177 --to 237 --who Ana,Bruno,Carla [--out file.mp4] [--keep-set]
-    pnpm film strike        # takes down a set left standing by --keep-set or by a film that was killed
+A Minecraft run is recorded while it happens when its scenario says so, and filmed afterwards:
 
-It takes the research server (under `server.lock`), raises the run's campus and grounds, and a body per agent does
-what the log says each did: walks there, says it (a bubble, and a subtitle), hands it over, works. A Minecraft client
-films it as a spectator, on a hidden screen of its own, so nobody's desktop or keyboard is touched. The camera follows
-`--who`: whoever speaks, gives or walks, from a spot with a clear view of them, never one person for long while
-another is busy. Works for text-twin runs on a campus and for Minecraft runs. Output: the film, the same without
-subtitles (`.raw.mp4`) and the subtitles (`.ass`), in `SIM_HOME/film/takes/`.
+    "record": true                            # in the scenario, or --set record=true; off by default
+    pnpm film <run-id> [--seconds 60] [--from 177] [--to 237] [--who Ana,Bruno] [--out file.mp4]
+    pnpm film <run-id> --plan                 # the shots and their words, without filming
 
-What is not as it was: it is acted out, and says so on screen. The text twin walks in straight lines and a body takes
-the stairs, so the log's clock waits for whoever the film is about; order and words are the log's. Everyone walks the
-whole way, and where nothing but walking goes on the film runs six times as fast (`src/filming/edit.ts`): nobody is
-moved in a blink. The instant after the camera cuts far away, before the game has drawn who is there, is dropped, and so is any moment with none of `--who` in the picture. Several who stood on one spot stand a step apart. Shirts are coloured to tell people apart.
-Refused speech and failed actions are not shown, and what is said by others than `--who` is not either.
-A line printed as `missed` is something the film does not show as the log has it, or a body that jumped on camera: read them before showing a film to anyone.
+**Recording** (`src/filming/tape.ts`): a spectator no agent perceives stands still over the scene and keeps everything
+the server tells it, in `tape.gz` in the run's folder. It draws nothing, so it needs no graphics card and leaves the
+model alone; about 1 MB to open and little after. A run that is asked to be recorded and cannot be does not start; a
+recording that breaks off later is told and logged, and the run goes on. Text runs have no bodies: `record` is refused
+there. So is a run with a Switch player, whose allow-list holds that run's names alone. Set it for the runs meant to be
+seen (one seed of a grid, a variant), not for all.
 
-Not covered: courses and exams (their pads are not raised on the set), hits, meals, blocks laid.
+**Filming** (`src/filming/film.ts`): the tape is played to a real Minecraft client on a hidden screen, so what is seen
+is what happened: every step, turn and thing thrown. The research server is not used and nobody's desktop is touched.
+`shots.ts` picks the conversations worth seeing from the log (answers between different people, things handed over, no
+repeats) up to `--seconds`; `camera.ts` gives each shot one still camera, chosen by where its people are over the whole
+shot. The name over a head shows only while its owner speaks. The time between shots is cut, and the film says so.
+Output: the film, the same without subtitles (`.raw.mp4`) and the subtitles (`.ass`), in `SIM_HOME/film/takes/`.
+A line printed as `missed` is a shot that was left out or hides someone: read them before showing a film to anyone.
 
-It needs sway, Xwayland, ffmpeg, an NVIDIA card, and a Minecraft 1.21.1 instance opened once in Prism Launcher
-(its game files are used; no account is read). About 3 GB of memory. The set takes about 20 s to raise.
+Filming needs sway, Xwayland, ffmpeg, an NVIDIA card, about 3 GB of memory, and a Minecraft 1.21.1 instance opened once
+in Prism Launcher (its game files are used; no account is read). It takes about as long as the film plus 20 s.
+
+**What we learn about filming goes in `docs/filming-lessons.md`**: read it before changing a camera, add to it after
+each film Álvaro has watched.
 
 ## A story
 
