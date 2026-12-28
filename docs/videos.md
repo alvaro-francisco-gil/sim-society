@@ -44,8 +44,9 @@ A line printed as `missed` is a shot that was left out or hides someone: read th
 Filming needs sway, Xwayland, ffmpeg, an NVIDIA card, about 3 GB of memory, and a Minecraft 1.21.1 instance opened once
 in Prism Launcher (its game files are used; no account is read). It takes about as long as the film plus 20 s.
 
-**What we learn about filming goes in `docs/filming-lessons.md`**: read it before changing a camera, add to it after
-each film Álvaro has watched.
+**Getting better at it.** `docs/filming-lessons.md` keeps what Álvaro said of each film and what we learned; the
+`filming-runs` skill is the loop. `pnpm film check` plans the newest recordings again with the code as it is, in seconds
+and without the game, and fails when people are seen less or more shots are left out than in the scores last accepted.
 
 ## A story
 
