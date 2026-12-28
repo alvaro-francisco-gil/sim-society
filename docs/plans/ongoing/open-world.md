@@ -4,7 +4,8 @@
 **Status:** ongoing. He asked for "a real minecraft setup in which the agents are left fully on their own", then "as close as
 human life", and approved the picks below with "go, dont overwrite what has been done in the repo so far. and reuse some of
 the code or library that may be useful to standardize".
-**Next:** eight founders through three days on a model that can live there, read turn by turn; then thirty.
+**Next:** the founders' first whole days are lived (28 Dec, `docs/test-log.md`): Qwen3-8B shares, quarrels and sleeps, but hardly
+works. Three days in a row, read turn by turn, on the best model that can be had; then thirty.
 
 ## The idea
 

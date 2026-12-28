@@ -27,7 +27,7 @@ server: Minecraft would wait for them to lie down before it skips a night.
 Besides what every body perceives (`src/agent/observation.ts`):
 
 - `You feel:` hunger, wounds, tiredness and loneliness in words, never what to do about them;
-- `World:` the hour, the kind of land, the animals in sight, and the nearest of each landmark (water, trees, crops, a bed, a
+- `World:` the hour, the kind of land, the way home from far off, what is too hard to break with what one holds, the animals in sight, and the nearest of each landmark (water, trees, crops, a bed, a
   furnace) with how far and which way. Ore is seen only where a face of it is open.
 
 ## What a person can do
