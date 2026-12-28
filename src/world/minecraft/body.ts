@@ -106,23 +106,6 @@ export function walkingOnly(moves: Moves): Moves {
   return moves;
 }
 
-/** Ground one digs through on a walk in the open world; whatever anyone made stays whole. */
-const GROUND = /^(grass_block|dirt|coarse_dirt|podzol|mud|sand|red_sand|gravel|clay|stone|andesite|diorite|granite|sandstone|tuff|deepslate|snow|snow_block)$|_leaves$/;
-
-/** A walk in the open world, where nobody carves the way: out of a hole one digs through natural ground, or steps up on the
- *  dirt or cobblestone one holds, both dearer than walking round (docs/wild.md). */
-export function wildWalking(moves: Moves): Moves {
-  walkingOnly(moves);
-  const { blocksArray, itemsByName } = moves.bot.registry;
-  moves.canDig = true;
-  moves.digCost = 8;
-  moves.placeCost = 8;
-  moves.allow1by1towers = true;
-  moves.scafoldingBlocks = ["dirt", "cobblestone"].map((n) => itemsByName[n].id);
-  for (const b of blocksArray) if (!GROUND.test(b.name)) moves.blocksCantBreak.add(b.id);
-  return moves;
-}
-
 /** The parts of mineflayer-pathfinder's Movements a diagonal step is made of (lib/movements.js). */
 interface Diagonal {
   getBlock(node: unknown, dx: number, dy: number, dz: number): { physical: boolean; safe: boolean };
@@ -167,7 +150,7 @@ export class MinecraftBody {
     this.mc = minecraftData(bot.version);
     if (wild) this.wild = new Wild(bot, {
       walk: (p, range, ms) => this.walk(new goals.GoalNear(p.x, p.y, p.z, range), Math.max(500, ms)),
-      scan: (match, radius, dy) => this.scan(match, radius, dy), endsAt: () => this.endsAt,
+      scan: (match, radius, dy) => this.scan(match, radius, dy), standable: (p) => this.standable(p.x, p.y, p.z), endsAt: () => this.endsAt,
     });
     const now = () => Date.now() - t0;
     bot.on("chat", (from, text) => {
@@ -274,7 +257,7 @@ export class MinecraftBody {
         clearTimeout(timer);
         bot.off("error", joinError);
         bot.loadPlugin(pathfinder);
-        bot.pathfinder.setMovements((o.wild ? wildWalking : walkingOnly)(new Movements(bot)));
+        bot.pathfinder.setMovements(walkingOnly(new Movements(bot)));
         // Wall-clock time, so the short tickTimeout below leaves a search far less computing in it: at 15 s,
         // Qwen's walks across the campus's floors stopped short (2026-12-19).
         bot.pathfinder.thinkTimeout = 60_000;
@@ -337,7 +320,7 @@ export class MinecraftBody {
     this.walkMs = Math.max(1000, timeoutMs - 3000); // a bounded walk ends, and reports, before the action times out
     this.endsAt = Date.now() + this.walkMs;
     this.keepWalking = !!o.keepWalking;
-    const running = this.run(a).catch((e: Error): ActionResult => ({ ok: false, message: e.message }));
+    const running = (this.wild ? this.wild.outOfHole(a).then((out) => this.run(a).then((r) => (out ? { ...r, message: `you climbed out of the hole; ${r.message}` } : r))) : this.run(a)).catch((e: Error): ActionResult => ({ ok: false, message: e.message }));
     let timer: NodeJS.Timeout | undefined;
     const timedOut = new Promise<"timeout">((resolve) => { timer = setTimeout(() => resolve("timeout"), timeoutMs); });
     const first = await Promise.race([running, timedOut]);
@@ -573,6 +556,8 @@ export class MinecraftBody {
           const n = b.blockAt(p.offset(dx, dy, dz));
           return n?.boundingBox === "empty" || !!n?.name.endsWith("_leaves");
         });
+        // Only what one can get with what one holds: a walk to stone with bare hands is a walk for nothing.
+        this.wild?.canGather(kinds);
         const found = this.scan((n) => kinds.includes(n), 32, 12).filter((p) => open(p) && (this.wild?.ripe(p) ?? true));
         // Nothing of a building is broken: walls, floors, furniture and roof stay (Álvaro, 2026-12-21).
         const outside = found.filter((p) => !this.inBuilding?.(p));

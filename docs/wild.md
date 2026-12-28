@@ -44,7 +44,8 @@ tool is missing; `smelt` also cooks, on coal, charcoal, logs or planks.
 
 ## Limits
 
-- A walk digs through natural ground, or steps up on dirt or cobblestone it holds, when there is no way round; what people
-  made stays whole, so someone walled in must `dig` out.
+- A walk goes only where feet can go. In a hole, any action that goes somewhere first cuts steps up through natural ground;
+  what people made is never broken for it, so someone walled in must `dig` out.
+- Doors are walls to a walk, as in the campus: a house needs an opening.
 - No fishing, breeding, boats, shearing or armour yet.
 - One person's prompt still says it lives "with other people" (`src/agent/mind.ts`), as every recorded run's does.

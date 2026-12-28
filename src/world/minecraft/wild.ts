@@ -19,6 +19,8 @@ export interface Legs {
   /** Walks to within range of a spot, for at most ms; whether it got there. */
   walk(p: { x: number; y: number; z: number }, range: number, ms: number): Promise<boolean>;
   scan(match: (name: string) => boolean, radius: number, dy: number): Vec3[];
+  /** Whether a body can stand with its feet there. */
+  standable(p: Vec3): boolean;
   /** When the action now running must have answered (ms since the epoch). */
   endsAt(): number;
 }
@@ -34,6 +36,13 @@ const BLOW_MS = 650;
 const SETTLE_MS = 200;
 /** One explore walk is made in hops this long, each planned over ground already loaded. */
 const HOP = 20;
+/** Fewer cells than this to walk to, and one is in a hole. */
+const HOLE_CELLS = 40;
+/** What one climbs out through: natural ground. Whatever anyone made stays whole. */
+const GROUND = /^(grass_block|dirt|coarse_dirt|podzol|mud|sand|red_sand|gravel|clay|stone|andesite|diorite|granite|sandstone|tuff|deepslate|snow|snow_block|farmland)$|_(leaves|ore)$/;
+const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
+/** Actions that take one somewhere: they begin with getting out of the hole one is in. */
+const GOES: ReadonlySet<Action["action"]> = new Set(["go_to", "go_to_player", "explore", "hunt", "plant", "collect", "give", "sleep"]);
 const AROUND = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -110,9 +119,20 @@ export class Wild {
   async tool(block: Block): Promise<void> {
     const best = this.bot.pathfinder.bestHarvestTool(block);
     if (best) await this.bot.equip(best, "hand");
-    if (block.canHarvest(this.bot.heldItem?.type ?? null)) return;
-    const need = Object.keys(block.harvestTools ?? {}).map((id) => this.mc.items[Number(id)]?.name).filter((n) => /^(wooden|stone|iron|diamond)_/.test(n ?? ""));
-    throw new Error(`${block.name} gives nothing without the right tool: you need a ${need[0] ?? "better tool"}${need.length > 1 ? " or better" : ""}`);
+    if (!block.canHarvest(this.bot.heldItem?.type ?? null)) throw new Error(this.needs(block.name));
+  }
+
+  /** Throws when none of these blocks gives anything to what one holds. */
+  canGather(kinds: readonly string[]): void {
+    const held = this.bot.inventory.items().map((i) => i.type);
+    const tools = kinds.map((k) => this.mc.blocksByName[k]?.harvestTools);
+    if (kinds.length && tools.every((t) => t && !held.some((h) => t[h]))) throw new Error(this.needs(kinds[0]));
+  }
+
+  private needs(block: string): string {
+    const all = Object.keys(this.mc.blocksByName[block].harvestTools ?? {}).map((id) => this.mc.items[Number(id)]?.name ?? "");
+    const ladder = ["wooden", "stone", "iron", "diamond"].flatMap((m) => all.filter((n) => n.startsWith(`${m}_`)));
+    return `${block} gives nothing without the right tool: you need a ${ladder[0] ?? "better tool"}${ladder.length > 1 ? " or better" : ""}`;
   }
 
   /** What is put in a furnace for an item, when it is one of the open world's. */
@@ -124,6 +144,62 @@ export class Wild {
     const held = this.bot.inventory.items().filter((i) => burns(i.name)).sort((a, b) => burns(b.name)! - burns(a.name)!)[0];
     if (!held) throw new Error("you have nothing to burn: a furnace takes coal, charcoal, logs or planks");
     await furnace.putFuel(held.type, null, Math.min(held.count, Math.ceil(n / burns(held.name)!)));
+  }
+
+  // ---- Holes ----
+
+  /** How far one can get on foot from here, in cells, counted up to HOLE_CELLS: steps of one up, and drops of three. */
+  private reachable(): number {
+    const seen = new Set<string>(), start = this.bot.entity.position.offset(0, 0.2, 0).floored(), todo = [start];
+    seen.add(`${start}`);
+    while (todo.length && seen.size < HOLE_CELLS) {
+      const p = todo.pop()!;
+      const roof = this.bot.blockAt(p.offset(0, 2, 0))?.boundingBox !== "empty";
+      for (const [x, z] of SIDES) for (const y of roof ? [0, -1, -2, -3] : [1, 0, -1, -2, -3]) {
+        const q = p.offset(x, y, z);
+        if (y < 0 && this.bot.blockAt(p.offset(x, 1, z))?.boundingBox !== "empty") break;
+        if (!this.legs.standable(q) && this.bot.blockAt(q)?.name !== "water") continue;
+        if (!seen.has(`${q}`)) { seen.add(`${q}`); todo.push(q); }
+        break;
+      }
+    }
+    return seen.size;
+  }
+
+  /**
+   * Before an action that goes somewhere: out of a hole one cannot walk out of, by cutting steps up through natural ground.
+   * The pathfinder could dig its own way, but over open land its search among everything it might dig did not end in 20 s
+   * (2026-12-28). Whether it climbed; where there is no ground to cut, it stays for the action to say so.
+   */
+  async outOfHole(a: Action): Promise<boolean> {
+    if (!GOES.has(a.action) || this.bot.isSleeping || this.reachable() >= HOLE_CELLS) return false;
+    let climbed = false;
+    while (this.left() > 5000 && this.reachable() < HOLE_CELLS) {
+      if (!(await this.stepUp())) break;
+      climbed = true;
+    }
+    return climbed && this.reachable() >= HOLE_CELLS;
+  }
+
+  /** Cuts one step up on the side that takes the least digging, and stands on it. */
+  private async stepUp(): Promise<boolean> {
+    const b = this.bot, p = b.entity.position.offset(0, 0.2, 0).floored();
+    const solid = (q: Vec3) => b.blockAt(q)?.boundingBox === "block";
+    const wet = (q: Vec3) => AROUND.some(([x, y, z]) => /^(water|lava)$/.test(b.blockAt(q.offset(x, y, z))?.name ?? ""));
+    const ways = SIDES.flatMap(([x, z]) => {
+      const cut = [p.offset(0, 2, 0), p.offset(x, 2, z), p.offset(x, 1, z)], todo = cut.filter(solid);
+      if (!solid(p.offset(x, 0, z)) || todo.some((q) => !GROUND.test(b.blockAt(q)!.name) || wet(q))) return [];
+      return [{ to: p.offset(x, 1, z), cut, digs: todo.length }];
+    }).sort((m, n) => m.digs - n.digs);
+    if (!ways[0]) return false;
+    // Sand and gravel fall into what was cut: each is looked at again until it stays clear.
+    for (const q of ways[0].cut) for (let i = 0; i < 6 && solid(q) && this.left() > 1500; i++) {
+      const block = b.blockAt(q)!;
+      await this.tool(block).catch(() => undefined);
+      await b.dig(block, true);
+      await sleep(150);
+    }
+    return this.legs.walk(ways[0].to, 0, 4000);
   }
 
   // ---- Its own actions ----
