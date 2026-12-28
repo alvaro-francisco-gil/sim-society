@@ -9,6 +9,7 @@ import { FOOD_POINTS } from "../world/food.js";
 import { type Secret, tryTogether } from "../world/secrets.js";
 import type { RunLog } from "./log.js";
 import type { ActionResult, VillageSide } from "./run.js";
+import { Talk } from "./talk.js";
 import { ADULT_AT, OLD_AT, type Village, WALKS_AT, ageOn, cannotRaise, child, dyingToday, living, walking } from "./village.js";
 
 /** What raising a child takes: food put by, in points of the food bar, taken from both. */
@@ -38,8 +39,9 @@ export class VillageRules implements VillageSide {
   /** Who chose to raise a child with whom today, and the name they would give it. */
   private wishes = new Map<string, { with: string; name?: string }>();
   private endsToday = new Set<string>();
+  private talk = new Talk();
 
-  constructor(readonly village: Village, private world: VillageWorld, private log: RunLog, private secrets: readonly Secret[] = []) {}
+  constructor(readonly village: Village, private world: VillageWorld, private log: RunLog, private secrets: readonly Secret[] = [], private sayRadius = Infinity) {}
 
   private event(kind: string, more: Record<string, unknown>): void { this.log.event({ type: "world", village: kind, day: this.day, ...more }); }
   private person(name: string) { return living(this.village).find((p) => p.name === name); }
@@ -80,7 +82,8 @@ export class VillageRules implements VillageSide {
     return out;
   }
 
-  act(name: string, a: Action, _o: Observation): ActionResult | undefined {
+  act(name: string, a: Action, o: Observation): ActionResult | undefined {
+    if (a.action === "say") return this.talk.say(name, a.text, o.nearbyPlayers.filter((p) => p.distance <= this.sayRadius).map((p) => p.name));
     if (a.action === "combine") return this.combine(name, a.items);
     if (a.action === "raise_child") return this.raise(name, a.player, a.name);
     return undefined;

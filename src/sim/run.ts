@@ -8,6 +8,7 @@ import { Notebook } from "../agent/notebook.js";
 import { PeopleMemory, PeopleState, whenWords } from "../agent/people-memory.js";
 import { Observation } from "../agent/observation.js";
 import { LlmBackend } from "../llm/backend.js";
+import { contentWords } from "./words.js";
 import { CallCapReached } from "../llm/call-cap.js";
 import { Clock, realClock } from "./clock.js";
 import { night as nightPhase, withDays } from "./days.js";
@@ -36,7 +37,7 @@ export interface ActionResult {
   /** For a public message under hearing by distance: the agents it reached. */
   heard?: string[];
   /** A turn that changed nothing (`pnpm sim arrivals` counts them): a walk already under way, a note already written. */
-  wasted?: "on the way" | "already there" | "already written" | "nothing new" | "restates";
+  wasted?: "on the way" | "already there" | "already written" | "nothing new" | "restates" | "said already";
   /** A collect: each block broken and where (src/world/grounds.ts), so a run shows none was a building's. */
   gathered?: { block: string; x: number; y: number; z: number }[];
 }
@@ -232,9 +233,6 @@ const sameNote = (a: string, b: string) => { const k = (x: string) => x.trim().t
  *  2026-12-05), and refusing a repeat alone did not stop them: each refusal still cost a turn and
  *  the note's time. So a note already in the notebook is refused after its time is spent, and a second
  *  in a row puts the notebook away for a while, which the agent is told. */
-/** Words a note's sense does not hang on. */
-const FILLER = new Set("the and for with our your you are was were has have had will should need needs must can get got then next first here there now when what which who that this they them him her his its from into onto about also just all".split(" "));
-const contentWords = (s: string) => (s.toLowerCase().match(/[a-z0-9_-]+/g) ?? []).filter((w) => w.length >= 3 && !FILLER.has(w));
 /** At least this share of a note's words found in a line shown every turn, and the note says nothing new. */
 export const RESTATES_SHARE = 0.75;
 

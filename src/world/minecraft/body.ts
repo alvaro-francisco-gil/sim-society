@@ -301,7 +301,8 @@ export class MinecraftBody {
     const nearbyBlocks: Record<string, number> = {};
     for (const p of this.scan((n) => NOTABLE.test(n), 16, 8)) {
       if (this.wild && !this.wild.shows(p)) continue;
-      const n = b.blockAt(p)!.name;
+      const block = b.blockAt(p)!, n = block.name;
+      if (this.wild && n.endsWith("_bed") && block.getProperties().part === "foot") continue; // a bed is two blocks and one bed
       nearbyBlocks[n] = (nearbyBlocks[n] ?? 0) + 1;
     }
     const nearbyPlayers = Object.values(b.players)
