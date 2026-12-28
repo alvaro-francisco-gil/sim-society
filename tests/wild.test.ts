@@ -19,6 +19,13 @@ describe("an open-world scenario", () => {
     expect(problems({ wild: undefined, actions: ["say", "hunt"] })).toContain("hunt belongs to the open world");
     for (const a of WILD_ACTIONS) expect(actionDocs()).not.toContain(`"action":"${a}"`);
   });
+  it("shows its actions without values to play back, and leaves the others' examples as they were", () => {
+    const shown = actionDocs(scenario.actions, "beside", scenario.mind.examples);
+    expect(shown).toContain('{"action":"collect","block":"<block>","count":<number>}');
+    expect(shown).toContain('{"action":"build","block":"<block>","x":<x>,"y":<y>,"z":<z>}');
+    expect(shown.match(/^\{.*?\}/gm)!.join()).not.toMatch(/\d|oak|bread|north/);
+    expect(actionDocs()).toContain('"item":"oak_log","count":2');
+  });
   it("is not combined with the campus's machinery, and names its actions and its place", () => {
     expect(problems({ hunger: {} })).toContain("hunger is not combined with the open world");
     expect(problems({ actions: undefined })).toContain("names its actions");

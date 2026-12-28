@@ -257,11 +257,11 @@ export class Wild {
       const x = Math.floor(me.x + (way.x * Math.cos(turn) - way.z * Math.sin(turn)) * hop), z = Math.floor(me.z + (way.z * Math.cos(turn) + way.x * Math.sin(turn)) * hop);
       let y: number;
       try { y = groundY(b, x, z, true) + 1; } catch { await sleep(500); blocked++; continue; }
-      await this.legs.walk({ x, y, z }, 3, Math.min(this.left() - 500, 12_000));
+      await this.legs.walk({ x, y, z }, 3, Math.min(this.left() - 500, blocked ? 6000 : 12_000));
       blocked = b.entity.position.distanceTo(me) < 4 ? blocked + 1 : 0;
     }
     const p = b.entity.position, where = `you are at ${Math.round(p.x)} ${Math.round(p.y)} ${Math.round(p.z)}`, gone = Math.round(p.distanceTo(from));
-    if (gone < 4) return { ok: false, message: `you could not get further ${direction} from here; ${where}` };
+    if (gone < 4) return { ok: false, message: `you could not get further ${direction} from here, the way is blocked: go round it or another way; ${where}` };
     return { ok: true, message: `you walked ${gone} blocks, heading ${direction}${along() < blocks - 6 ? ", until the way was blocked" : ""}; ${where}` };
   }
 

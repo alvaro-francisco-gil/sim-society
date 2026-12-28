@@ -15,6 +15,7 @@ import type { ActionResult } from "../../sim/run.js";
 import { groundY } from "./grove.js";
 import { Pad } from "./pad.js";
 import type { Routes } from "./routes.js";
+import { SIGHT_BLOCKS } from "../wild.js";
 import { Wild, bedHead } from "./wild.js";
 
 const { pathfinder, Movements, goals } = pathfinderPkg;
@@ -294,6 +295,7 @@ export class MinecraftBody {
     const nearbyPlayers = Object.values(b.players)
       .filter((p) => p.username !== b.username && p.entity && p.gamemode !== SPECTATOR) // a person watching is not there
       .map((p) => ({ name: p.username, distance: p.entity!.position.distanceTo(b.entity.position) }))
+      .filter((p) => !this.wild || p.distance <= SIGHT_BLOCKS)
       .sort((a, c) => a.distance - c.distance);
     const chat = this.inbox.splice(0);
     const seen = this.seen.splice(0), hits = this.hits.splice(0);
@@ -714,6 +716,8 @@ export class MinecraftBody {
           if (a.action !== "look_in_chest") {
             const item = this.mc.itemsByName[a.item];
             if (!item) throw new Error(`there is no item called ${a.item}`);
+            const there = a.action === "store" ? this.count(a.item) : box.containerItems().reduce((n, it) => n + (it.name === a.item ? it.count : 0), 0);
+            if (!there) throw new Error(a.action === "store" ? `you have no ${a.item} to store` : `there is no ${a.item} in the chest: it holds ${[...new Set(box.containerItems().map((it) => it.name))].join(", ") || "nothing"}`);
             if (a.action === "store") await box.deposit(item.id, null, a.count);
             else await box.withdraw(item.id, null, a.count);
           }

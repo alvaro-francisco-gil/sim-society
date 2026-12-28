@@ -120,9 +120,16 @@ const NOTE_BESIDE_DOC = 'Any action may also carry "note":"..." to write in your
 const notesBeside = (allowed: readonly ActionName[] | undefined, notes: NotesMode) => notes === "beside" && offered(allowed).includes("note");
 const offeredWith = (allowed: readonly ActionName[] | undefined, notes: NotesMode) => notes === "beside" ? offered(allowed).filter((n) => n !== "note") : offered(allowed);
 
+/** How the actions' examples are filled in: "given", with values ("item":"oak_log","count":2); or "blank", with none
+ *  ("item":"<item>","count":<number>): small models left with no goal play the values back (scenario `mind.examples`). */
+export type ExamplesMode = "given" | "blank";
+const blank = (doc: string) => doc
+  .replace(/"(item|block|animal|direction)":"[a-z_]+"/g, '"$1":"<$1>"')
+  .replace(/"(count|seconds|blocks|x|y|z)":-?\d+/g, (_, k: string) => `"${k}":<${/^[xyz]$/.test(k) ? k : "number"}>`);
+
 /** How to answer, listing only the actions a scenario allows (all but the opt-in ones when none are named). */
-export function actionDocs(allowed?: readonly ActionName[], notes: NotesMode = "action"): string {
-  const lines = DOCS.filter(([n]) => offeredWith(allowed, notes).includes(n)).map(([, l]) => l);
+export function actionDocs(allowed?: readonly ActionName[], notes: NotesMode = "action", examples: ExamplesMode = "given"): string {
+  const lines = DOCS.filter(([n]) => offeredWith(allowed, notes).includes(n)).map(([, l]) => examples === "blank" ? blank(l) : l);
   return `Reply with exactly one JSON object and nothing else. Optionally include "thought" (one short sentence, private).${notesBeside(allowed, notes) ? `\n${NOTE_BESIDE_DOC}` : ""}\nActions:\n${lines.join("\n")}`;
 }
 export const ACTION_DOCS = actionDocs();

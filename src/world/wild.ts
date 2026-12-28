@@ -58,6 +58,8 @@ export function hourWords(timeOfDay: number): string {
 
 /** Ticks a day, and how long one goes without sleep before it is felt. */
 export const DAY_TICKS = 24000;
+/** How far off a person in the open world is still seen to be there. */
+export const SIGHT_BLOCKS = 48;
 const TIRED_TICKS = 16000, WORN_OUT_TICKS = 36000, LONELY_TICKS = 9000;
 
 /** What a body feels, as a person would say it, never what to do about it. awake: ticks since it last slept; silent: ticks since anyone last

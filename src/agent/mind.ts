@@ -1,6 +1,6 @@
 import { ChatMessage, LlmBackend } from "../llm/backend.js";
 import { z } from "zod";
-import { ActionName, Decision, NotesMode, actionDocs, firstJsonObject, parseDecision } from "./actions.js";
+import { ActionName, Decision, ExamplesMode, NotesMode, actionDocs, firstJsonObject, parseDecision } from "./actions.js";
 import { Notebook } from "./notebook.js";
 import { HistoryMode, Observation, PromptCaps, observationChanges, renderObservation } from "./observation.js";
 
@@ -18,6 +18,8 @@ export interface MindConfig extends PromptCaps {
   history?: HistoryMode;
   /** A note as an action of its own, or beside any action (parseDecision). */
   notes?: NotesMode;
+  /** Whether the actions' examples carry values (actionDocs). */
+  examples?: ExamplesMode;
   temperature: number;
   /** Tokens it may think for before each reply (a model that can); none when absent. */
   thinkTokens?: number;
@@ -150,7 +152,7 @@ export class LlmMind {
       ...(this.c.notebook ? [this.c.notebook.render()] : []),
       ...this.recalled,
       `Each turn you see what you perceive and choose one action.`,
-      actionDocs(this.c.actions, this.c.notes),
+      actionDocs(this.c.actions, this.c.notes, this.c.examples),
     ].join("\n\n");
   }
 
