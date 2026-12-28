@@ -18,6 +18,8 @@ type Entity = Bot["entities"][string];
 export interface Legs {
   /** Walks to within range of a spot, for at most ms; whether it got there. */
   walk(p: { x: number; y: number; z: number }, range: number, ms: number): Promise<boolean>;
+  /** Walks until it is that many blocks nearer to a spot, by whatever ground leads there; whether it is. */
+  nearer(p: { x: number; z: number }, by: number, ms: number): Promise<boolean>;
   scan(match: (name: string) => boolean, radius: number, dy: number): Vec3[];
   /** Whether a body can stand with its feet there. */
   standable(p: Vec3): boolean;
@@ -35,7 +37,11 @@ const BLOW_MS = 650;
 /** The server's word on what is left in the hand comes a moment after a block is placed. */
 const SETTLE_MS = 200;
 /** One explore walk is made in hops this long, each planned over ground already loaded. */
-const HOP = 20;
+const HOP = 16;
+/** What one leg may take: looking for its way (thinkTimeout, body.ts) and walking it. */
+const LEG_MS = 14_000;
+/** Which way a leg turns (radians) as the ones before it were blocked: straight on, then to either side. */
+const ROUND = [0, 1.1, -1.1];
 /** Fewer cells than this to walk to, and one is in a hole. */
 const HOLE_CELLS = 40;
 /** What one climbs out through: natural ground. Whatever anyone made stays whole. */
@@ -246,20 +252,35 @@ export class Wild {
 
   private left(): number { return this.legs.endsAt() - Date.now(); }
 
+  /**
+   * Walks toward a far spot in legs, each only asked to end nearer to it: a search for one exact spot on a hillside looks
+   * through the whole hill when that spot cannot be reached, and eight bodies searching at once left none able to walk
+   * (founders, 2026-12-28). Where a leg fails it goes round, to one side and then the other. Ends within `near` blocks,
+   * when nothing leads on, or when the action's time is up.
+   */
+  async toward(to: { x: number; z: number }, near: number): Promise<void> {
+    const b = this.bot, off = () => Math.hypot(to.x - b.entity.position.x, to.z - b.entity.position.z);
+    for (let blocked = 0; off() > near && blocked < ROUND.length && this.left() > 2500;) {
+      const me = b.entity.position.clone(), d = off(), turn = ROUND[blocked], ms = Math.min(this.left() - 1500, turn ? LEG_MS / 2 : LEG_MS);
+      const way = { x: (to.x - me.x) / d, z: (to.z - me.z) / d };
+      if (!turn) await this.legs.nearer(to, Math.min(HOP, d - near + 1), ms);
+      else await this.legs.nearer({ x: me.x + (way.x * Math.cos(turn) - way.z * Math.sin(turn)) * 40, z: me.z + (way.z * Math.cos(turn) + way.x * Math.sin(turn)) * 40 }, HOP / 2, ms);
+      const moved = b.entity.position.distanceTo(me) >= 4;
+      // A way round is a way round only if the next leg gets nearer: each side is tried once until one does.
+      blocked = moved && !turn ? 0 : blocked + 1;
+      if (turn && moved && this.left() > 3000) {
+        const at = off();
+        await this.legs.nearer(to, Math.min(HOP, at - near + 1), Math.min(this.left() - 1500, LEG_MS));
+        if (off() < Math.min(d, at) - 3) blocked = 0;
+      }
+    }
+  }
+
   private async explore(direction: Parameters<typeof step>[0], blocks: number): Promise<ActionResult> {
     const b = this.bot, from = b.entity.position.clone(), way = step(direction);
     const along = () => (b.entity.position.x - from.x) * way.x + (b.entity.position.z - from.z) * way.z;
-    let blocked = 0;
-    while (along() < blocks - 4 && blocked < 4 && this.left() > 2000) {
-      // Straight on; where the way is blocked, out of the hole or round to either side of what blocks it.
-      const turn = [0, 0.8, -0.8, 0][blocked], hop = Math.min(HOP, blocks - along()), me = b.entity.position.clone();
-      if (blocked === 3 && !(await this.outOfHole({ action: "explore", direction, blocks }))) break;
-      const x = Math.floor(me.x + (way.x * Math.cos(turn) - way.z * Math.sin(turn)) * hop), z = Math.floor(me.z + (way.z * Math.cos(turn) + way.x * Math.sin(turn)) * hop);
-      let y: number;
-      try { y = groundY(b, x, z, true) + 1; } catch { await sleep(500); blocked++; continue; }
-      await this.legs.walk({ x, y, z }, 3, Math.min(this.left() - 500, blocked ? 6000 : 12_000));
-      blocked = b.entity.position.distanceTo(me) < 4 ? blocked + 1 : 0;
-    }
+    const to = { x: from.x + way.x * blocks, z: from.z + way.z * blocks };
+    await this.toward(to, 6);
     const p = b.entity.position, where = `you are at ${Math.round(p.x)} ${Math.round(p.y)} ${Math.round(p.z)}`, gone = Math.round(p.distanceTo(from));
     if (gone < 4) return { ok: false, message: `you could not get further ${direction} from here, the way is blocked: go round it or another way; ${where}` };
     return { ok: true, message: `you walked ${gone} blocks, heading ${direction}${along() < blocks - 6 ? ", until the way was blocked" : ""}; ${where}` };

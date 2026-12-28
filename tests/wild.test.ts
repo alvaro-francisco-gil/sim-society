@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { analyzeWild, wildLines } from "../src/analysis/wild.js";
 import { renderObservation } from "../src/agent/observation.js";
@@ -127,4 +128,11 @@ describe("a life in numbers", () => {
     expect(wildLines(a)[0]).toContain("died on day 2: Ana drowned");
   });
   it("is nothing for any other run", () => { expect(analyzeWild([seen(0, {})])).toBeUndefined(); });
+});
+
+describe("a body's walks", () => {
+  it("are never ended with pathfinder.stop(), which leaves the body unable to walk again", () => {
+    const body = readFileSync("src/world/minecraft/body.ts", "utf8") + readFileSync("src/world/minecraft/wild.ts", "utf8");
+    expect(body.replace(/^\s*\*.*$/gm, "")).not.toMatch(/pathfinder\.stop\(/);
+  });
 });

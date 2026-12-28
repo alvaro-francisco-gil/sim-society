@@ -113,6 +113,16 @@ interface Diagonal {
   getMoveDiagonal(node: unknown, dir: { x: number; z: number }, neighbors: unknown[]): void;
 }
 
+/** Anywhere a body can stand that is within so many blocks of a spot on the map, whatever its height. */
+class Nearer extends goals.Goal {
+  constructor(private x: number, private z: number, private within: number) { super(); }
+  private off(n: { x: number; z: number }): number { return Math.hypot(n.x + 0.5 - this.x, n.z + 0.5 - this.z); }
+  override heuristic(n: { x: number; z: number }): number { return Math.max(0, this.off(n) - this.within); }
+  override isEnd(n: { x: number; z: number }): boolean { return this.off(n) <= this.within; }
+}
+/** In the open world a walk's last stretch, planned to the exact spot; what is longer goes in legs first. */
+const LEG_BLOCKS = 20;
+
 /** Block columns (x,z) an agent is felling right now, by its name. */
 const claims = new Map<string, string>();
 
@@ -151,6 +161,7 @@ export class MinecraftBody {
     this.mc = minecraftData(bot.version);
     if (wild) this.wild = new Wild(bot, {
       walk: (p, range, ms) => this.walk(new goals.GoalNear(p.x, p.y, p.z, range), Math.max(500, ms)),
+      nearer: (p, by, ms) => this.walk(new Nearer(p.x, p.z, Math.hypot(p.x - bot.entity.position.x, p.z - bot.entity.position.z) - by), Math.max(500, ms)),
       scan: (match, radius, dy) => this.scan(match, radius, dy), standable: (p) => this.standable(p.x, p.y, p.z), endsAt: () => this.endsAt,
     });
     const now = () => Date.now() - t0;
@@ -271,7 +282,8 @@ export class MinecraftBody {
         bot.pathfinder.setMovements(walkingOnly(new Movements(bot)));
         // Wall-clock time, so the short tickTimeout below leaves a search far less computing in it: at 15 s,
         // Qwen's walks across the campus's floors stopped short (2026-12-19).
-        bot.pathfinder.thinkTimeout = 60_000;
+        // In the open world long walks go in legs (Wild.toward), and a leg that leads nowhere is given up soon.
+        bot.pathfinder.thinkTimeout = o.wild ? 8000 : 60_000;
         // Every body of a run shares one event loop: at the default 40 ms of path search per 50 ms tick, nine
         // walking at once starved one another's movement (a 28 s walk across the campus took over 60 s, 2026-12-19).
         bot.pathfinder.tickTimeout = PATH_MS_PER_TICK;
@@ -356,13 +368,17 @@ export class MinecraftBody {
    * path, and a goal straight above or below gives empty ones until the search finds the way round (from
    * the hall, the library over it took 33 slices, so 62 of 68 walks into it ended where they began,
    * 2026-12-19). This waits for the search's verdict.
+   *
+   * A walk is ended with setGoal(null), never pathfinder.stop(): that only asks it to stop at the next step of its path,
+   * and with no path the request stays and drops the next goal, so after one walk ran out of time every later one stood
+   * still until its own time was up (founders, 2026-12-28).
    */
-  private walk(want: InstanceType<typeof goals.GoalNear>, ms: number): Promise<boolean> {
+  private walk(want: InstanceType<typeof goals.Goal>, ms: number): Promise<boolean> {
     const b = this.bot;
     // A walk to the same spot that is still going on (past its period, toward the bell's room) is joined, not
     // started again: a new goal throws away the path search, which across the campus's floors takes 20 s or more.
-    const cur = b.pathfinder.goal as InstanceType<typeof goals.GoalNear> | null;
-    const going = cur instanceof goals.GoalNear && cur.x === want.x && cur.y === want.y && cur.z === want.z && cur.rangeSq === want.rangeSq;
+    const cur = b.pathfinder.goal as InstanceType<typeof goals.Goal> | null;
+    const going = cur instanceof goals.GoalNear && want instanceof goals.GoalNear && cur.x === want.x && cur.y === want.y && cur.z === want.z && cur.rangeSq === want.rangeSq;
     const goal = going ? cur : want;
     return new Promise((resolve) => {
       let settled = false;
@@ -383,14 +399,14 @@ export class MinecraftBody {
         if (r.status !== "noPath" && r.status !== "timeout") return;
         this.walkEnd = r.status === "noPath" ? "no way on from there" : "the way took too long to find";
         done(there());
-        b.pathfinder.stop();
+        b.pathfinder.setGoal(null);
       };
       const stopped = () => done(there());
       const replaced = (g: unknown) => { if (g !== goal) done(there()); };
       const timer = setTimeout(() => {
         this.walkEnd = this.keepWalking ? "still walking there" : "out of time";
         done(there());
-        if (!this.keepWalking) b.pathfinder.stop();
+        if (!this.keepWalking) b.pathfinder.setGoal(null);
       }, ms);
       if (!going) b.pathfinder.setGoal(goal);
       b.on("goal_reached", reached_);
@@ -399,6 +415,17 @@ export class MinecraftBody {
       b.on("goal_updated", replaced);
     });
   }
+
+  /** In the open world, the legs of a long walk (Wild.toward); how far off it still is when they ended too far for the last
+   *  stretch, 0 when that can begin. */
+  private async legsTo(to: { x: number; z: number }): Promise<number> {
+    if (!this.wild) return 0;
+    const off = () => Math.round(Math.hypot(to.x - this.bot.entity.position.x, to.z - this.bot.entity.position.z));
+    if (off() > LEG_BLOCKS) await this.wild.toward(to, LEG_BLOCKS);
+    this.walkMs = Math.max(1000, this.endsAt - Date.now());
+    return off() > LEG_BLOCKS + 4 ? off() : 0;
+  }
+  private farWords(): string { return this.endsAt - Date.now() < 3000 ? "going on takes you nearer" : "the way is blocked, go round it"; }
 
   /**
    * Steps aside from whoever it stopped against: bodies pass through one another, and walks to one door ended with
@@ -452,7 +479,6 @@ export class MinecraftBody {
 
   private cancel(): void {
     const b = this.bot;
-    b.pathfinder.stop();
     b.pathfinder.setGoal(null);
     b.stopDigging();
     b.clearControlStates();
@@ -538,8 +564,11 @@ export class MinecraftBody {
         let y = a.y, note = "";
         try {
           const ground = groundY(b, Math.floor(x), Math.floor(z)) + 1;
-          if (!this.standable(x, y, z) && Math.abs(y - ground) > 2) { note = ` (the ground there is at y ${ground}, not ${a.y})`; y = ground; }
+          const beside = this.wild && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => this.standable(x + dx, y, z + dz)); // a wall's foot, not its top
+          if (!this.standable(x, y, z) && !beside && Math.abs(y - ground) > 2) { note = ` (the ground there is at y ${ground}, not ${a.y})`; y = ground; }
         } catch { /* not loaded yet: keep the y given */ }
+        const far = await this.legsTo({ x, z });
+        if (far) return { ok: false, message: `you have not reached ${x} ${y} ${z} yet, it is ${far} blocks from here: ${this.farWords()}` };
         await this.walk(this.goalNear(x, y, z, 1), this.walkMs);
         const left = b.entity.position.distanceTo(new Vec3(x, y, z));
         if (left > 2.5) return { ok: false, message: `you could not reach ${x} ${y} ${z}${note}; you stopped ${Math.round(left)} blocks away (${this.walkEnd})` };
@@ -547,6 +576,8 @@ export class MinecraftBody {
         return { ok: true, message: `you reached ${x} ${y} ${z}${note}` };
       }
       case "go_to_player": {
+        const far = await this.legsTo(this.player(a.player).position);
+        if (far) return { ok: false, message: `you have not reached ${a.player} yet, ${far} blocks from here: ${this.farWords()}` };
         const p = this.player(a.player).position;
         if (!(await this.walk(new goals.GoalNear(p.x, p.y, p.z, 2), this.walkMs)))
           return { ok: false, message: `you could not reach ${a.player}; you stopped ${Math.round(b.entity.position.distanceTo(this.player(a.player).position))} blocks away` };
