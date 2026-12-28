@@ -8,7 +8,7 @@ in the `filming-runs` skill. A lesson that turns out wrong is rewritten, not kep
 | Film | Run | What he said | What changed |
 |---|---|---|---|
 | The missing logs, acted out, two versions (2026-12-27) | `20261227-094646-campus-life-text-openai-s0-2e3f` | "there are some gaps, sometimes the players dissappear and appear"; "it doesnt feel real many times", "that hump of the camera makes me dizzy", "they all go at the same time so you cant see but a single avatr mixed with the names" | Runs are recorded live; cameras stand still |
-| The picnic, live (2026-12-28) | `20261228-184255-picnic-openai-s1-2fae` | "it looks good the new way of recording" | Nothing yet: how fast the cuts come and names over heads are still open |
+| The picnic, live (2026-12-28) | `20261228-184255-picnic-openai-s1-2fae` | "it looks good the new way of recording"; on the pace of the cuts and the names over heads: "they seem good for now" | Nothing: both stay as they are |
 
 ## Lessons
 
@@ -30,5 +30,5 @@ in the `filming-runs` skill. A lesson that turns out wrong is rewritten, not kep
 
 ## Not settled
 
-How long a shot may last before it needs a second angle; whether names belong over heads at all, with
-subtitles there; how to film people who hand things over on the move (they leave the picture).
+How long a shot may last before it needs a second angle; how to film people who hand things over on the move (they leave
+the picture); how it looks with a full campus of nine.
