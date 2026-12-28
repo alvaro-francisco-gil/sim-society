@@ -480,3 +480,7 @@ and about half the model's replies came back empty after the thought (154 of 316
 | shown the right pad, rule 134 | 0.67, 2 of 3, 1 of 3 | 0.00, 0 of 3, 3 of 3 |
 
 Shown minus told cannot be read from one shared rule. **Haiku mostly drops the wrong note and often finds the rule; not always**: 2 of 12 learners still laid the wrong rule whole. In the first two games all six noted that the scrap was wrong after one or two failed pads. A hint, from one model and three rules.
+
+## 28 Dec, Qwen3-4B, what undoes a wrong note? Stopped at 29 of 64 games (course-undo-note-4b; probes/2026-12-28T01-09-22-924Z.json)
+Stopped for good by Álvaro ("i want to stop it here"); no call failed. The note stays, told which slots were wrong (rules 134 to 149, all 16): score 0.00, wrong rule whole 43 of 48 learners. The note stays, shown the right pad (rules 134 to 146): 0.01, 37 of 39.
+None exact. Like the 8B, this model keeps laying the wrong rule. Rewriting the notebook was never reached, so (2) and (3) stay open; no no-note cell was run on this model.
