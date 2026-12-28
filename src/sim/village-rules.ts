@@ -13,8 +13,8 @@ import { ADULT_AT, OLD_AT, type Village, WALKS_AT, ageOn, cannotRaise, child, dy
 
 /** What raising a child takes: food put by, in points of the food bar, taken from both. */
 export const CHILD_FOOD = 20;
-/** How near two people are to choose it together, and how far from them a bed counts. */
-const TOGETHER_BLOCKS = 16;
+/** How far from them a bed, or someone who needs one, counts. */
+export const HOME_BLOCKS = 24;
 
 /** The world's side: what people hold, beds, and Minecraft's own means. */
 export interface VillageWorld {
@@ -105,7 +105,7 @@ export class VillageRules implements VillageSide {
     this.wishes.set(name, { with: other, name: called });
     const theirs = this.wishes.get(other);
     if (theirs?.with !== name) { this.event("wish", { agent: name, with: other }); return { ok: true, message: `you would like to raise a child with ${other}; it happens if ${other} chooses it too, today` }; }
-    if (this.world.bedsNear(name) <= this.world.peopleNear(name)) return { ok: false, message: `you both want it, but there is no bed to spare within ${TOGETHER_BLOCKS} blocks: make one more` };
+    if (this.world.bedsNear(name) <= this.world.peopleNear(name)) return { ok: false, message: `you both want it, but there is no bed to spare within ${HOME_BLOCKS} blocks: make one more` };
     const parents: [string, string] = [other, name], take = parents.map(() => ({}) as Record<string, number>);
     let need = CHILD_FOOD;
     for (const [i, n] of parents.entries()) for (const [item, have] of Object.entries(this.world.held(n))) {

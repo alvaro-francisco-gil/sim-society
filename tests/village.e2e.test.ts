@@ -18,7 +18,8 @@ const [secret] = drawSecrets(5, 1);
 
 /** What each does in the evening of the first day; then everyone sleeps, and wakes to the next chapter. */
 const EVENING: Record<string, unknown[]> = {
-  EvAna: [{ action: "take", item: "bread", count: 6 }, { action: "raise_child", player: "EvBea", name: "Nil" }, { action: "combine", items: secret.needs }],
+  // A child needs a bed to spare, and the shelter has one each.
+  EvAna: [{ action: "place", block: "white_bed" }, { action: "take", item: "bread", count: 6 }, { action: "raise_child", player: "EvBea", name: "Nil" }, { action: "combine", items: secret.needs }],
   EvBea: [{ action: "wait", seconds: 12 }, { action: "raise_child", player: "EvAna" }, { action: "hit", player: "EvAna" }],
 };
 
@@ -27,7 +28,7 @@ const base = Scenario.parse({
   agents: [{ name: "EvAna", age: 30, description: "" }, { name: "EvBea", age: 31, description: "" }],
   wild: { days: 1, villages: [{ name: "first", people: ["EvAna", "EvBea"] }], secrets: { count: 1, seed: 5 } },
   setup: ["time set 11600", "weather clear"], spread: { biome: "minecraft:plains", radius: 4 },
-  afterPlacement: secret.needs.map((n) => `give EvAna ${n} 1`),
+  afterPlacement: ["white_bed", ...secret.needs].map((n) => `give EvAna ${n} 1`),
   actions: ["take", "raise_child", "combine", "hit", "sleep", "wait", "place"], hearing: { sayRadius: 16 },
   mind: { memorySteps: 2, stream: {} }, budget: { seconds: 300, stepsPerAgent: 200 }, actionTimeoutSeconds: 30,
 });
@@ -64,7 +65,7 @@ describe("a village lived in chapters", () => {
   afterAll(clean);
 
   it("finds a shelter with a bed for each, and food", () => {
-    expect(log(0).find((e) => e.type === "result" && e.agent === "EvAna" && e.step === 1)).toMatchObject({ ok: true, message: expect.stringContaining("you took 6 bread") });
+    expect(log(0).find((e) => e.type === "result" && e.agent === "EvAna" && e.step === 2)).toMatchObject({ ok: true, message: expect.stringContaining("you took 6 bread") });
   });
   it("lets two choose a child, which is born at sunrise", () => {
     expect(log(0).some((e) => e.type === "world" && e.village === "expecting")).toBe(true);

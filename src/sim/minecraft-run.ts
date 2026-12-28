@@ -34,7 +34,7 @@ import { routesFor } from "../world/minecraft/routes.js";
 import { watchHits } from "../world/minecraft/hits.js";
 import { outfitCommands } from "../world/minecraft/outfit.js";
 import { keepDays, setNature } from "./wild.js";
-import { VillageRules } from "./village-rules.js";
+import { HOME_BLOCKS, VillageRules } from "./village-rules.js";
 import { type Village, WALKS_AT, ageOn, foundVillage } from "./village.js";
 import { drawSecrets, secretWords } from "../world/secrets.js";
 import { shelter } from "../world/shelter.js";
@@ -298,8 +298,8 @@ function villageRules(village: Village, scenario: Scenario, bodies: MinecraftBod
   const body = (n: string) => bodies.find((b) => b.name === n);
   return new VillageRules(village, {
     held: (n) => body(n)?.held() ?? {}, hand,
-    bedsNear: (n) => body(n)?.bedsNear(24) ?? 0,
-    peopleNear: (n) => { const me = body(n)?.where(); return me ? bodies.filter((b) => { const p = b.where(); return Math.hypot(p.x - me.x, p.y - me.y, p.z - me.z) <= 24; }).length : 0; },
+    bedsNear: (n) => body(n)?.bedsNear(HOME_BLOCKS) ?? 0,
+    peopleNear: (n) => { const me = body(n)?.where(); return me ? bodies.filter((b) => { const p = b.where(); return Math.hypot(p.x - me.x, p.y - me.y, p.z - me.z) <= HOME_BLOCKS; }).length : 0; },
     end: (n) => { rcon(`kill ${n}`); },
     size: (n, k) => { rcon(`attribute ${n} minecraft:generic.scale base set ${k}`); },
   }, log, secrets);

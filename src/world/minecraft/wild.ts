@@ -421,12 +421,13 @@ export class Wild {
 
   /** Sleeps until morning; Minecraft skips the night once everyone sleeps. */
   private async sleep(): Promise<ActionResult> {
-    const b = this.bot, beds = this.legs.scan((n) => n.endsWith("_bed"), 24, 6);
-    if (!beds.length) throw new Error("there is no bed within 24 blocks (a bed is crafted from 3 wool and 3 planks)");
+    const b = this.bot, beds = () => this.legs.scan((n) => n.endsWith("_bed"), 24, 6);
+    if (!beds().length) throw new Error("there is no bed within 24 blocks (a bed is crafted from 3 wool and 3 planks)");
     if (b.time.timeOfDay < 12541 && !b.isRaining) throw new Error("it is not night: nobody can sleep now");
-    // By its head: Mineflayer did not find the head of a bed whose foot it was given ("there's only half bed", 2026-12-28).
+    // A bed is two blocks, and the client hears of its head a moment after its foot: just placed, it is half a bed.
+    for (let i = 0; i < 10 && !beds().some((p) => bedHead(b.blockAt(p)!)); i++) await sleep(100);
     // The nearest nobody lies in; two may set out for the same one, so the next is tried when it turns out taken.
-    const free = beds.filter((p) => bedHead(b.blockAt(p)!) === "free");
+    const free = beds().filter((p) => bedHead(b.blockAt(p)!) === "free");
     let why = "every bed near you is taken";
     for (const at of free.slice(0, 4)) {
       if (this.left() < 5000 || b.isSleeping) break;
