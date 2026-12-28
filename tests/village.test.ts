@@ -122,6 +122,17 @@ function rules(v = found(), beds = 9) {
   return { v, r, clock, bags, events, ended, raise: (a: string, b: string, name?: string) => r.act(a, { action: "raise_child", player: b, name }, {} as Observation)! };
 }
 
+describe("going up to people", () => {
+  it("is nothing done when one is beside them, and is not offered to one with nothing new to say", () => {
+    const { r } = rules(), o = { nearbyPlayers: [{ name: "Vera", distance: 2 }, { name: "Pau", distance: 9 }] } as Observation;
+    expect(r.act("Marc", { action: "go_to_player", player: "Vera" }, o)).toMatchObject({ ok: false, wasted: "already there" });
+    expect(r.act("Marc", { action: "go_to_player", player: "Pau" }, o)).toBeUndefined();
+    expect(r.heldBack("Marc")).toEqual([]);
+    for (let i = 0; i < 3; i++) r.act("Marc", { action: "say", text: "Let us divide the beds and the chests fairly." }, o);
+    expect(r.heldBack("Marc")).toContain("go_to_player");
+  });
+});
+
 describe("wants", () => {
   const with_ = (...near: number[]) => ({ nearbyPlayers: near.map((distance, i) => ({ name: `N${i}`, distance })) }) as Observation;
   it("are felt once long unmet, more so later, and rest when met", () => {
