@@ -446,3 +446,16 @@ In the runs read, learners laid the wrong rule on pad after pad beside the right
 **Claude Haiku**, rules 134 to 137 as above, the note stays: told which were wrong | shown the right pad. Capped at 3000 calls. To be read: wrong rule whole at the test, and score, shown minus told, beside Qwen's on the same four rules. Four rules and one model: a hint at most.
 **Qwen3-8B that thinks** (`mind.think`, 600 tokens), new rules 158 to 165, always shown the right pad: no note | wrong note, each without and with thinking. To be read, rule by rule: (1) wrong note minus no note without thinking: is it the note, or can this model not work the rule out at all?
 (2) thinking minus not, with the note; (3) thinking minus not, with no note.
+
+## 28 Dec, starting the class in the room, on both Qwen models (campus-convene-8b, -4b; probes/2026-12-27T02-47-57-036Z.json, 2026-12-27T19-39-00-131Z.json)
+Rules 150 to 157, 32 games a model, 8 students a game, no call failed.
+| gain | walks | teacher there | all there | all there, told to note it once heard |
+|---|---|---|---|---|
+| Qwen3-8B | 0.58 | 0.12 | 0.27 | 0.60 |
+| Qwen3-4B | 0.07 | 0.01 | 0.17 | 0.22 |
+
+(1) Tellings to nobody, 8B: 5 of 27, 0 of 11, 0 of 17, 0 of 15; 4B: 20 of 38, 6 of 39, 1 of 30, 0 of 18. Being moved there mends the empty room. But on the 8B nobody was ever told the rule in 2 of 8 games with the teacher there and 2 of 8 with all there; never so in the other two cells.
+(2) Teacher there minus walks: **8B -0.46 [-0.64, -0.26]**, 4B -0.06 [-0.14, 0.02]. All there minus teacher there: 8B +0.15 [-0.03, 0.34], 4B +0.16 [0.06, 0.28]. All there minus walks (read afterwards): 8B -0.31 [-0.45, -0.16], 4B +0.10 [0.01, 0.18].
+(3) Everyone there, told to wait and note it minus plain: **8B +0.33 [0.22, 0.43], up on 8 of 8 rules**; 4B +0.05 [-0.09, 0.21]. Students with a note naming all the rule's colours: 8B 0.58 to 0.95, 4B 0.64 to 0.67. Against walking it adds nothing on the 8B (+0.02 [-0.09, 0.16]).
+(4) The 4B still trails once its pupils hear the rule: 8B minus 4B +0.38 [0.20, 0.55] in the last cell, where nearly all heard it on both.
+In the 8B games read, a teacher that starts in the room gives the lesson to the pickaxe and says the rule late or never; pupils who walk in ask for the rule. That the instruction to note the rule is what makes the teacher say it is a guess, not tested.
