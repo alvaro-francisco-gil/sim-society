@@ -31,7 +31,7 @@ One rule family (level 2 unless said), the text twin, small open models. Leads t
 - **Ask for a note only once the rule has been heard** (8B, 8 rules): asked from the start, a third of students write a made-up rule; asked to wait, 5 %. It did not raise the gain.
 - **In a chain of pupils, saying it back needs a note beside it** (8B, 16 rules, six hand-overs): last link, nothing asked 0.78, says it back 0.56, notes it 0.78, both 0.90. Both minus nothing is slight (+0.12 [0.01, 0.25]). On Qwen3-4B none of the four differ visibly (0.40 to 0.54).
 - **A wrong rule in the notebook stays, on Qwen3-8B.** Told every slot was wrong, shown the right pad, or made to rewrite the notebook: 0 of 192 learners laid the right pad, 81 to 94 % laid the wrong rule whole.
-  Claude Haiku mostly left such a rule during its tries (4 rules, other wording of the corrections). But with no note at all Qwen3-8B does not work the rule out from its tries either (0.25, chance; 8 rules),
+  Claude Haiku mostly drops such a rule (4 games, 3 rules): 5 of 12 learners exact, 2 of 12 the wrong rule whole; Qwen3-8B on the same games 0 and 12. But with no note at all Qwen3-8B does not work the rule out from its tries either (0.25, chance; 8 rules),
   so the note turns guesses into a steady wrong answer; it is not what stops the model learning. Whether thinking changes that is still to run.
 - **Did not hold**: a short lesson beating a long one (12 rules: 0.80 against 0.52; 16 new ones: no difference). Practice
   and talk after a lesson looked good only until the short lesson alone was run beside them.
@@ -472,5 +472,10 @@ Rules 158 to 165, 24 learners a cell, always shown the right pad, no call failed
 **So the wrong note is not what stops this model finding the rule: with no note it does not find it either.** What the note does is replace guesses with a steady wrong answer. The earlier "nothing undoes it" (course-undo-note-8b) is to be read that way: no way of correcting could show in the score.
 (2) and (3), thinking: all 16 runs refused to start, as the prompt and a 600-token thought may need 6200 tokens and the server gave 6144 (my setup, not the model). To be run again on a server with 6656.
 
-**Claude Haiku, 2 of 8 games (course-undo-note-haiku; probes/2026-12-27T11-04-30-370Z.json), stopped by low memory**: rules 134 and 135, told which slots were wrong. Haiku 0.78, 2 of 6 learners exact, none laid the wrong rule whole; Qwen3-8B on the same two rules 0, 0 of 6, 6 of 6.
-All six Haiku learners noted that the scrap was wrong after one or two failed pads. 2205 of 3000 calls used, many in runs that were cut off. Two games: an anecdote.
+**Claude Haiku, 4 of 8 games, closed there (course-undo-note-haiku; probes/2026-12-27T11-04-30-370Z.json).** The 3000 calls are spent, over half of them in runs cut off by low memory or by the cap; Álvaro chose to start nothing new. No call failed in the 4 games.
+| | Haiku: score, exact, wrong rule whole | Qwen3-8B, same rules |
+|---|---|---|
+| told which slots were wrong, rules 134, 135, 137 | 0.72, 3 of 9, 1 of 9 | 0.00, 0 of 9, 9 of 9 |
+| shown the right pad, rule 134 | 0.67, 2 of 3, 1 of 3 | 0.00, 0 of 3, 3 of 3 |
+
+Shown minus told cannot be read from one shared rule. **Haiku mostly drops the wrong note and often finds the rule; not always**: 2 of 12 learners still laid the wrong rule whole. In the first two games all six noted that the scrap was wrong after one or two failed pads. A hint, from one model and three rules.
