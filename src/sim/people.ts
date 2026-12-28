@@ -152,6 +152,8 @@ export interface PeopleRulesOptions {
   pathFor?: (from: Pos, to: Pos) => Promise<Pos[] | undefined>;
   /** The presentation day's stops, for the schedule panel. */
   tour?: string[];
+  /** The open world has no rules, kit or modes of ours: people play plain Minecraft, and are welcomed as they arrive (src/sim/wild.ts). */
+  open?: boolean;
 }
 
 export class PeopleRules implements PeopleSide {
@@ -255,6 +257,7 @@ export class PeopleRules implements PeopleSide {
   get unmarkCommands(): readonly string[] { return this.unmark; }
 
   ready(): void {
+    if (this.o.open) return;
     this.startKit();
     for (const p of this.names) {
       this.tell(p, this.kit
@@ -403,6 +406,7 @@ export class PeopleRules implements PeopleSide {
   }
 
   private help(name: string): void {
+    if (this.o.open) return this.tell(name, "Just play: talk in chat, and whoever is near hears you. /msg <name> <text> talks to one person.");
     const test = this.testing && this.exam?.personTest(name, this.testing);
     if (test) return this.tell(name, test);
     const parts = [button("my money", "!money"), button("shop", "!shop"), button("pay someone", "!pay "), button("my role", "!role")];

@@ -99,6 +99,9 @@ export class VillageRules implements VillageSide {
     return undefined;
   }
 
+  /** A person playing said this to those near: it is something new to answer, or an echo, as anyone's words are. */
+  heard(from: string, text: string, near: readonly string[]): void { this.talk.say(from, text, near); }
+
   /** With nothing new to say one does not go up to people either: Qwen3-8B walked round the circle instead (2026-12-29). */
   heldBack(name: string): readonly ActionName[] { return this.talk.quiet(name) ? ["say", "whisper", "go_to_player"] : []; }
 

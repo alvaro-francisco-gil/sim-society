@@ -54,6 +54,8 @@ export interface HumanRecorderOptions {
   sayRadius?: number;
   observeMs?: number;
   statusMs?: number;
+  /** What a person said aloud, and to whom near them (the open world's talk). */
+  onSaid?: (from: string, text: string, heard: string[]) => void;
   /** The run's bank and rules for people: speech checked, "!" commands handled. */
   rules?: PeopleRules;
 }
@@ -64,9 +66,13 @@ export class HumanRecorder {
   private timers: NodeJS.Timeout[] = [];
   private seenDrops = new Set<number>();
   private off: (() => void)[] = [];
+  /** The agents' clients still in the world: one who dies in the open world leaves it. */
+  private eyes: Bot[];
   private ended?: (AgentSummary & { human: true })[];
 
   constructor(private o: HumanRecorderOptions) {
+    this.eyes = [...o.bots];
+    for (const b of o.bots) b.once("end", () => { this.eyes = this.eyes.filter((e) => e !== b); });
     for (const h of o.humans) {
       this.sums.set(h, { name: h, steps: 0, actions: {}, failedActions: 0, noDecision: 0, llmErrors: 0, llmCalls: 0, llmMs: 0, inputTokens: 0, outputTokens: 0, finalInventory: {} });
       this.status.set(h, { health: 20, food: 20, inventory: {} });
@@ -88,7 +94,7 @@ export class HumanRecorder {
 
   /** Where a person is, from the first agent's client that sees them. */
   private sighting(name: string): { x: number; y: number; z: number; yaw: number; pitch: number } | undefined {
-    for (const b of this.o.bots) {
+    for (const b of this.eyes) {
       const p = b.players[name];
       if (p?.entity && p.gamemode !== SPECTATOR) return { ...p.entity.position, yaw: p.entity.yaw, pitch: p.entity.pitch };
     }
@@ -98,24 +104,23 @@ export class HumanRecorder {
   private distances(from: { x: number; y: number; z: number }, me: string): { name: string; distance: number }[] {
     const out: { name: string; distance: number }[] = [];
     const d = (p: { x: number; y: number; z: number }) => Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z);
-    for (const b of this.o.bots) if (b.entity) out.push({ name: b.username, distance: d(b.entity.position) });
+    for (const b of this.eyes) if (b.entity) out.push({ name: b.username, distance: d(b.entity.position) });
     for (const h of this.o.humans) if (h !== me) { const s = this.sighting(h); if (s) out.push({ name: h, distance: d(s) }); }
     return out.sort((a, b) => a.distance - b.distance);
   }
 
-  /** Is every person online? */
+  /** The people online now. */
   online(): string[] {
-    const eye = this.o.bots[0];
-    return this.o.humans.filter((h) => !!eye.players[h]);
+    return this.o.humans.filter((h) => !!this.eyes[0]?.players[h]);
   }
 
-  /** Waits until every person has joined, up to `seconds`; returns who is still missing. */
-  async waitForAll(seconds: number, tell: (missing: string[]) => void): Promise<string[]> {
+  /** Waits until every person has joined (or, with `any`, one of them), up to `seconds`; returns who is still missing. */
+  async waitForAll(seconds: number, tell: (missing: string[]) => void, any = false): Promise<string[]> {
     const until = Date.now() + seconds * 1000;
     let told = 0;
     for (;;) {
       const missing = this.o.humans.filter((h) => !this.online().includes(h));
-      if (!missing.length || Date.now() >= until) return missing;
+      if (!missing.length || (any && missing.length < this.o.humans.length) || Date.now() >= until) return missing;
       if (Date.now() - told > 15_000) { tell(missing); told = Date.now(); }
       await new Promise((r) => setTimeout(r, 500));
     }
@@ -123,8 +128,7 @@ export class HumanRecorder {
 
   start(): void {
     const { bots, log } = this.o;
-    const eye = bots[0];
-    for (const h of this.o.humans) log.event({ type: "join", agent: h, human: true });
+    for (const h of this.online()) log.event({ type: "join", agent: h, human: true });
     const rules = this.o.rules;
     const onChat = (from: string, text: string) => {
       if (!this.isHuman(from)) return;
@@ -134,10 +138,12 @@ export class HumanRecorder {
       const r = this.o.sayRadius;
       const heard = result.ok && r !== undefined && pos ? this.distances(pos, from).filter((p) => p.distance <= r).map((p) => p.name) : undefined;
       this.record(from, { action: "say", text }, heard ? { ...result, heard } : result);
+      if (result.ok) this.o.onSaid?.(from, text, heard ?? []);
     };
-    eye.on("chat", onChat);
-    this.off.push(() => eye.off("chat", onChat));
     for (const b of bots) {
+      const onPublic = (from: string, text: string) => { if (b === this.eyes[0]) onChat(from, text); };
+      b.on("chat", onPublic);
+      this.off.push(() => b.off("chat", onPublic));
       const onWhisper = (from: string, text: string) => {
         if (!this.isHuman(from)) return;
         const action = { action: "whisper" as const, player: b.username, text };
@@ -170,7 +176,6 @@ export class HumanRecorder {
   }
 
   private observe(): void {
-    const eye = this.o.bots[0];
     for (const h of this.o.humans) {
       const pos = this.sighting(h);
       if (!pos) continue; // no agent can see the person now
@@ -178,7 +183,7 @@ export class HumanRecorder {
       sum.steps++;
       const observation: Observation = {
         t: this.now(), position: { x: pos.x, y: pos.y, z: pos.z }, health: s.health, food: s.food,
-        timeOfDay: eye.time?.timeOfDay ?? 0, inventory: s.inventory, nearbyBlocks: {},
+        timeOfDay: this.eyes[0]?.time?.timeOfDay ?? 0, inventory: s.inventory, nearbyBlocks: {},
         nearbyPlayers: this.distances(pos, h), chat: [], look: { yaw: pos.yaw, pitch: pos.pitch },
       };
       this.o.log.event({ type: "observation", agent: h, human: true, step: sum.steps, observation });

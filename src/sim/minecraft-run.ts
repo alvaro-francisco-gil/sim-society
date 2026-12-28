@@ -33,7 +33,7 @@ import { forServer, putBack, raiseBoxes, withLoaded } from "../world/minecraft/b
 import { routesFor } from "../world/minecraft/routes.js";
 import { watchHits } from "../world/minecraft/hits.js";
 import { outfitCommands } from "../world/minecraft/outfit.js";
-import { appetiteSeconds, keepDays, setNature } from "./wild.js";
+import { appetiteSeconds, keepDays, setNature, welcomePeople } from "./wild.js";
 import { HOME_BLOCKS, VillageRules } from "./village-rules.js";
 import { type Village, WALKS_AT, ageOn, foundVillage } from "./village.js";
 import { drawSecrets, secretWords } from "../world/secrets.js";
@@ -81,7 +81,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   const version = env("MINECRAFT_VERSION", "1.21.1");
 
   const bodies: MinecraftBody[] = [];
-  let humans: HumanRecorder | undefined;
+  let humans: HumanRecorder | undefined, village: VillageRules | undefined;
   // A body the server drops ends the run: the rest would go on beside a body that no longer acts
   // (three agents timed out during a slow campus build and the run went on, 2026-12-20).
   let lost: Error | undefined, leaving = false, onLost = (_: Error) => {};
@@ -114,6 +114,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     }
     // People are held to the run's bank and rules through the same engine code as the agents.
     const people = scenario.humans.length ? new PeopleRules({
+      open: !!scenario.wild,
       names: scenario.humans, log, rcon, record: (n, a, r) => humans!.record(n, a, r),
       agentsAt: () => bodies.flatMap((b) => b.bot.entity ? [{ name: b.name, ...b.bot.entity.position }] : []),
       travel: scenario.travel, pathFor: (from, to) => bodies[0].pathBetween(from, to),
@@ -123,7 +124,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     // A team project's pieces change hands at once: tossed, they went to whoever stood nearest (src/world/minecraft/body.ts).
     // In the open world too: a loaf tossed to a child went to whoever stood nearest.
     if (scenario.project || scenario.wild) for (const b of bodies) b.handOver = (to, item, n) => { rcon(`clear ${b.name} ${item} ${n}`); rcon(`give ${to} ${item} ${n}`); };
-    humans = people ? new HumanRecorder({ humans: scenario.humans, bots: bodies.map((b) => b.bot), log, t0, rcon, sayRadius: scenario.hearing?.sayRadius, rules: people }) : undefined;
+    humans = people ? new HumanRecorder({ humans: scenario.humans, bots: bodies.map((b) => b.bot), log, t0, rcon, sayRadius: scenario.hearing?.sayRadius, rules: people, onSaid: (from, text, heard) => village?.heard(from, text, heard) }) : undefined;
     if (humans) {
       const port = env("MINECRAFT_PORT", "25565");
       const missing = await humans.waitForAll(scenario.humanJoinSeconds, (m) => {
@@ -132,16 +133,17 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
         if (bedrock.length) console.log(`waiting for ${bedrock.join(", ")} to join from the Switch (Minecraft -> Play -> Friends -> the world, under Joinable Friends)`);
         const signIn = bedrock.length ? xboxSignIn() : undefined;
         if (signIn) console.log(`  first, the world's Xbox account signs in once (not your own account): ${signIn}`);
-      });
-      if (missing.length) throw new Error(`${missing.join(", ")} did not join within ${scenario.humanJoinSeconds} s`);
-      console.log(`${scenario.humans.join(", ")} joined: the run starts`);
+      }, !!scenario.wild);
+      // In the open world whoever is not here yet arrives later.
+      if (missing.length && (!scenario.wild || missing.length === scenario.humans.length)) throw new Error(`${missing.join(", ")} did not join within ${scenario.humanJoinSeconds} s`);
+      console.log(`${humans.online().join(", ")} joined: the run starts`);
     }
     if (staged) log.event({ type: "setup", command: `staged snapshot ${o.snapshot}: agents rejoin where it left them` });
     // A run stopped short in the open world leaves the server on hard: everyone else's is peaceful.
     if (scenario.wild) { calm = setNature(rcon, log, scenario.wild.monsters); calmStop = onStop(calm); }
     else if (!/peaceful/i.test(rcon("difficulty"))) rcon("difficulty peaceful");
     const center = staged ? staged.center : await place(scenario, log);
-    if (scenario.wild && center) await settle(scenario, center, bodies, !staged, o.village, log);
+    const door = scenario.wild && center ? await settle(scenario, center, bodies, !staged, o.village, log) : undefined;
     buildings = scenario.buildings ? await raise(scenario, center, bodies, log, version) : undefined;
     grounds = scenario.grounds ? await raiseGrounds(scenario, center, bodies, buildings?.placed ?? [], log) : undefined;
     const routes = buildings && routesFor(buildings.placed, version, (line) => log.event({ type: "setup", command: "routes", output: line }));
@@ -151,7 +153,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     // A building's walls mark its zone, and rooms are within walls: the rest are fenced for people to see.
     if (people) await markZones(people, zones.filter((z) => !z.boxes && !buildings?.placed.some((b) => b.name === z.name)), bodies[0].bot, log);
     const tables = scenario.project ? projectTables(scenario.project.rooms, needsFurnace(scenario.project), new Map([...namedRoomsOf(buildings?.placed ?? [])].map(([n, { room }]) => [n, room])), log) : undefined;
-    if (people) {
+    if (people && !scenario.wild) {
       const placed = buildings?.placed ?? [];
       const rooms = new Map([...namedRoomsOf(placed)].map(([n, { room }]) => [n, room]));
       const signs = await waySigns(scenario, rooms, bodies[0], log);
@@ -180,15 +182,20 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     // Hits between players are seen, heard or felt by the bodies near them, and judged by no rule (src/world/hits.ts).
     const stopHits = watchHits(bodies, log);
     const beacons = scenario.beacons ? startBeacons(scenario, zones, bodies, log, o.seed, t0) : undefined;
-    const village = scenario.wild ? villageRules(o.village ?? foundVillage(scenario, o.seed), scenario, bodies, hand, log) : undefined;
+    village = scenario.wild ? villageRules(o.village ?? foundVillage(scenario, o.seed), scenario, bodies, hand, log) : undefined;
     const stopDays = scenario.wild ? keepDays(scenario.wild, {
       morning: (day) => village!.morning(day), died: (name, day, said) => village!.died(name, day, said),
       people: bodies, removed: control.removed, log,
       time: () => Math.max(...bodies.filter((b) => !control.removed.has(b.name)).map((b) => b.bot.time.time), 0),
       every: (ms, f) => { const timer = setInterval(f, ms); return () => clearInterval(timer); },
     }).stop : () => {};
+    const stopWelcome = scenario.wild && humans ? welcomePeople({
+      online: () => humans!.online(), agentsAlive: () => bodies.filter((b) => !control.removed.has(b.name)).length,
+      door: () => door ?? bodies.find((b) => !control.removed.has(b.name))?.where() ?? bodies[0].where(),
+      rcon, log, every: (ms, f) => { const timer = setInterval(f, ms); return () => clearInterval(timer); },
+    }) : () => {};
     const appetite = scenario.wild?.appetite, hungers = appetite ? setInterval(() => {
-      for (const b of bodies) if (!control.removed.has(b.name)) rcon(`effect give ${b.name} hunger ${appetiteSeconds(appetite)} 0 true`);
+      for (const n of [...bodies.map((b) => b.name).filter((n) => !control.removed.has(n)), ...humans?.online() ?? []]) rcon(`effect give ${n} hunger ${appetiteSeconds(appetite)} 0 true`);
     }, 60_000) : undefined;
     const died = new Promise<never>((_, reject) => { onLost = (e) => { for (const b of bodies) control.removed.add(b.name); reject(e); }; });
     const summaries = await Promise.race([died, runScenario({ control,
@@ -228,6 +235,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       },
     })]);
     stopDays();
+    stopWelcome();
     clearInterval(hungers);
     seasons?.end();
     beacons?.end();
@@ -264,9 +272,10 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
 /**
  * Where people are as the open world begins or goes on. As it begins, each village's shelter is built at its spot and its
  * people stand before the door. As it goes on, everyone is where they were; a child who can now walk, or one come from
- * elsewhere, appears beside its parents or the first person here.
+ * elsewhere, appears beside its parents or the first person here. Returns the first shelter's door as it begins.
  */
-async function settle(scenario: Scenario, center: { x: number; z: number }, bodies: MinecraftBody[], begins: boolean, village: Village | undefined, log: RunLog): Promise<void> {
+async function settle(scenario: Scenario, center: { x: number; z: number }, bodies: MinecraftBody[], begins: boolean, village: Village | undefined, log: RunLog): Promise<{ x: number; y: number; z: number } | undefined> {
+  let door: { x: number; y: number; z: number } | undefined;
   const run = (c: string) => { const output = rcon(c); log.event({ type: "setup", command: c, output }); return output; };
   const eye = bodies[0].bot;
   if (begins) for (const v of scenario.wild!.villages) {
@@ -276,7 +285,8 @@ async function settle(scenario: Scenario, center: { x: number; z: number }, bodi
     await sleep(3000);
     const near = bodies.find((b) => v.people.includes(b.name))!.bot;
     if (!v.shelter) continue;
-    const s = shelter(at, groundY(near, at.x, at.z), v.people.length, 4 * v.people.length);
+    const s = shelter(at, groundY(near, at.x, at.z), v.people.length, 4 * (v.people.length + scenario.humans.length));
+    door ??= s.door;
     for (const c of s.commands) run(c);
     v.people.forEach((n, i) => run(`tp ${n} ${s.door.x + (i % 6) - 2.5} ${s.door.y} ${s.door.z + 0.5 - Math.floor(i / 6)}`));
     run("kill @e[type=item]");
@@ -293,6 +303,7 @@ async function settle(scenario: Scenario, center: { x: number; z: number }, bodi
   }
   await sleep(1000);
   for (const b of bodies) b.forget();
+  return door;
 }
 
 /** The rules of a village for this run's bodies, with its secrets drawn. */

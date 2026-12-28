@@ -96,6 +96,19 @@ An untouched copy beside it shows what would have happened anyway, and several o
 | `src/world/secrets.ts`, `src/world/shelter.ts` | The invented facts; the one building people find |
 | `src/analysis/wild.ts` | Each life in numbers (`analysis.json`, `wild`; printed after the run) |
 
+## Playing in it
+
+    pnpm sim village scenarios/village-with-people.json --id ours --days 3 --set 'humans=[".YourGamertag","YourJavaName"]'
+
+People join with their own Minecraft (`docs/watching.md`; from a Switch, `docs/playing-the-features.md`), and play it plain: no
+kit, book or rules of ours. The world starts when the first of those named is in (within `humanJoinSeconds`); the others arrive
+whenever they like, and anyone may leave and come back. Who comes for the first time appears at the shelter's door with nothing.
+Agents hear what they type when near, and remember them.
+
+A person gets hungry as agents do, but comes back at the door after a death. A night passes once every agent sleeps, whoever
+stays up. Nobody can raise a child with them. Everyone is sent off when a chapter ends, so play with `--chapter` as long as
+`--days`; run the command again and the village goes on, each person where they stood. It is never research data.
+
 ## Limits
 
 - A walk goes only where feet can go. In a hole, any action that goes somewhere first cuts steps up through natural ground;
