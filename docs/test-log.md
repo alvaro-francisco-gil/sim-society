@@ -5,7 +5,7 @@ no finding (AGENTS.md, "Hard stops"). Each entry says the model, the settings, h
 numbers with a 95 % interval over rules, and the saved table under `~/.cache/sim-society/probes/`. Oldest first; add at the end.
 The grids are `probes/<name>.json`.
 
-## What the tests say so far (2026-12-27)
+## What the tests say so far (2026-12-28)
 
 One rule family (level 2 unless said), the text twin, small open models. Leads to test properly, not findings.
 
@@ -25,12 +25,14 @@ One rule family (level 2 unless said), the text twin, small open models. Leads t
 - **On the campus with Qwen3-8B, what varies most is whether the teacher teaches the rule at all** (12 runs; seen after the fact in six, again in the next six):
   0.81 in the 7 where it did, 0.32 in the 5 where it did not. Needing teammates or not made no visible difference (+0.33 and +0.35).
 - **What seems to matter in a class is that the rule is said early, to a full room** (campus, Qwen3-8B; read after the fact). In 7 of 24 games the teacher began from its dorm and mostly nobody heard it: gain 0.11 against 0.67.
-  But starting the teacher in the room does not mend it (`institution.convene`, 8 rules, two games still to come): it spends the lesson on the pickaxe and says the rule late or never.
+  But starting the teacher in the room does not mend it (`institution.convene`, 8 rules; gain 0.12 against 0.58 when it walks): it spends the lesson on the pickaxe and says the rule late or never.
+  With everyone there, telling students to note the rule once heard brings the 8B from 0.27 to 0.60, up on 8 of 8 rules, no better than walking; on Qwen3-4B no clear difference.
   In an earlier Qwen3-4B campus test (write-it-down, 16 games) the teacher never went to class first, so its low scores say little about notes. Read who heard the rule before reading any campus gain.
 - **Ask for a note only once the rule has been heard** (8B, 8 rules): asked from the start, a third of students write a made-up rule; asked to wait, 5 %. It did not raise the gain.
-- **In a chain of pupils, saying it back needs a note beside it** (8B, 16 rules, six hand-overs): last link, nothing asked 0.78, says it back 0.56, notes it 0.78, both 0.90. Both minus nothing is slight (+0.12 [0.01, 0.25]).
+- **In a chain of pupils, saying it back needs a note beside it** (8B, 16 rules, six hand-overs): last link, nothing asked 0.78, says it back 0.56, notes it 0.78, both 0.90. Both minus nothing is slight (+0.12 [0.01, 0.25]). On Qwen3-4B none of the four differ visibly (0.40 to 0.54).
 - **A wrong rule in the notebook stays, on Qwen3-8B.** Told every slot was wrong, shown the right pad, or made to rewrite the notebook: 0 of 192 learners laid the right pad, 81 to 94 % laid the wrong rule whole.
-  Claude Haiku mostly left such a rule during its tries (4 rules, other wording of the corrections). Whether a no-note Qwen3-8B can work the rule out from its tries is being tested.
+  Claude Haiku mostly left such a rule during its tries (4 rules, other wording of the corrections). But with no note at all Qwen3-8B does not work the rule out from its tries either (0.25, chance; 8 rules),
+  so the note turns guesses into a steady wrong answer; it is not what stops the model learning. Whether thinking changes that is still to run.
 - **Did not hold**: a short lesson beating a long one (12 rules: 0.80 against 0.52; 16 new ones: no difference). Practice
   and talk after a lesson looked good only until the short lesson alone was run beside them.
 - **For the next grid**: run the control in the same grid, and repeat on new rules before calling a gap a lead.
@@ -464,3 +466,11 @@ In the 8B games read, a teacher that starts in the room gives the lesson to the 
 Rules 118 to 133, 64 chains, no call failed. Last link: nothing 0.51, asks back 0.49, note 0.40, both 0.54; exact 4, 3, 1, 3 of 16.
 (1) Note minus nothing -0.11 [-0.28, 0.05]. (2) Both minus asks back alone +0.06 [-0.14, 0.27]; the 8B's +0.33 does not show here. (3) From an exact teacher, pupils with a full note: 28 of 30, 32 of 35, 19 of 22, 32 of 36; those with one scored 0.73 to 0.85, not the 8B's 1.00.
 Pupils with a long note on "the rule" naming no colour, a rough sign of an empty or made-up one: 0.46, 0.24, 0.33, 0.01. So on this model a written rule is there and still misapplied or miswritten; a lack of notes is not what breaks the chain.
+
+## 28 Dec, Qwen3-8B, a wrong note against no note; the thinking half did not run (course-undo-think-8b; probes/2026-12-27T18-34-46-052Z.json)
+Rules 158 to 165, 24 learners a cell, always shown the right pad, no call failed in the 16 runs that ran. (1) No note 0.25, chance, none exact; wrong note 0.03, 21 of 24 laid the wrong rule whole. Wrong note minus no note -0.22 [-0.29, -0.15], down on 8 of 8.
+**So the wrong note is not what stops this model finding the rule: with no note it does not find it either.** What the note does is replace guesses with a steady wrong answer. The earlier "nothing undoes it" (course-undo-note-8b) is to be read that way: no way of correcting could show in the score.
+(2) and (3), thinking: all 16 runs refused to start, as the prompt and a 600-token thought may need 6200 tokens and the server gave 6144 (my setup, not the model). To be run again on a server with 6656.
+
+**Claude Haiku, 2 of 8 games (course-undo-note-haiku; probes/2026-12-27T11-04-30-370Z.json), stopped by low memory**: rules 134 and 135, told which slots were wrong. Haiku 0.78, 2 of 6 learners exact, none laid the wrong rule whole; Qwen3-8B on the same two rules 0, 0 of 6, 6 of 6.
+All six Haiku learners noted that the scrap was wrong after one or two failed pads. 2205 of 3000 calls used, many in runs that were cut off. Two games: an anecdote.
