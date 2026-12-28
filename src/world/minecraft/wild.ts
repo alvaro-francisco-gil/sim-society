@@ -28,7 +28,8 @@ export interface Legs {
 }
 
 /** How far one sees animals, and how far landmarks. */
-const ANIMAL_BLOCKS = 32, LANDMARK_BLOCKS = 40;
+const ANIMAL_BLOCKS = 32;
+export const LANDMARK_BLOCKS = 40;
 /** Looked for apart, so a forest does not hide the pond behind it. */
 const LANDMARKS = [/_log$/, /^water$/, /^(lava|sugar_cane|sweet_berry_bush|pumpkin|melon|wheat|carrots|potatoes|beetroots|chest|furnace|crafting_table)$|_bed$/];
 const WEAPONS = ["netherite_sword", "diamond_sword", "iron_sword", "stone_axe", "stone_sword", "wooden_sword", "iron_axe", "wooden_axe"];
@@ -82,8 +83,8 @@ export class Wild {
     return feelings({ ...(others ? { silent: this.bot.time.age - this.spoken } : {}), food: this.bot.food, health: this.bot.health, awake: this.bot.time.age - this.woke });
   }
 
-  /** The World lines: the hour, the land, the animals and landmarks in sight. */
-  around(): string[] {
+  /** The World lines: the hour, the land, the animals and landmarks in sight, and which blocks near are too hard for what one holds. */
+  around(near: readonly string[]): string[] {
     const b = this.bot, me = b.entity.position;
     const at = (name: string, p: Vec3): Sight => ({ name, distance: p.distanceTo(me), direction: directionTo(me, p) });
     const animals = this.animals().map((e) => at(e.name!, e.position));
@@ -93,6 +94,7 @@ export class Wild {
       const s = at(b.blockAt(p)!.name, p);
       if (s.distance < (nearest.get(s.name)?.distance ?? Infinity)) nearest.set(s.name, s);
     }
+    const hard = near.filter((n) => { try { this.canGather([n]); return false; } catch { return true; } });
     const biome = b.blockAt(me)?.biome?.id, land = biome === undefined ? undefined : this.mc.biomes[biome]?.name;
     return [
       `it is ${hourWords(b.time.timeOfDay)}${b.isRaining ? ", and it rains" : ""}`,
@@ -100,6 +102,7 @@ export class Wild {
       ...(monsters.length ? [`danger: ${sightsLine(monsters)}`] : []),
       `animals in sight: ${sightsLine(animals) || "none"}`,
       `you can also see: ${sightsLine([...nearest.values()].sort((x, y) => x.distance - y.distance)) || "nothing of note"}`,
+      ...(hard.length ? [`too hard to break with what you hold: ${hard.join(", ")}`] : []),
     ];
   }
 

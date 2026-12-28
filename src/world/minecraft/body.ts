@@ -15,8 +15,8 @@ import type { ActionResult } from "../../sim/run.js";
 import { groundY } from "./grove.js";
 import { Pad } from "./pad.js";
 import type { Routes } from "./routes.js";
-import { SIGHT_BLOCKS } from "../wild.js";
-import { Wild, bedHead } from "./wild.js";
+import { LUCKY_DROPS, SIGHT_BLOCKS } from "../wild.js";
+import { LANDMARK_BLOCKS, Wild, bedHead } from "./wild.js";
 
 const { pathfinder, Movements, goals } = pathfinderPkg;
 type CraftRecipe = ReturnType<Bot["recipesFor"]>[number];
@@ -319,7 +319,7 @@ export class MinecraftBody {
       inventory, nearbyBlocks, nearbyPlayers, chat, seen, lastResult,
       ...(hits.length ? { hits } : {}),
       ...(this.worldStatus ? { world: this.worldStatus() } : {}),
-      ...(this.wild ? { feel: this.wild.feel(), world: this.wild.around() } : {}),
+      ...(this.wild ? { feel: this.wild.feel(), world: this.wild.around(Object.keys(nearbyBlocks)) } : {}),
       look: { yaw: b.entity.yaw, pitch: b.entity.pitch },
     };
   }
@@ -606,7 +606,7 @@ export class MinecraftBody {
         });
         // Only what one can get with what one holds: a walk to stone with bare hands is a walk for nothing.
         this.wild?.canGather(kinds);
-        const found = this.scan((n) => kinds.includes(n), 32, 12).filter((p) => open(p) && (this.wild?.ripe(p) ?? true));
+        const range = this.wild ? LANDMARK_BLOCKS : 32, found = this.scan((n) => kinds.includes(n), range, 12).filter((p) => open(p) && (this.wild?.ripe(p) ?? true));
         // Nothing of a building is broken: walls, floors, furniture and roof stay (Álvaro, 2026-12-21).
         const outside = found.filter((p) => !this.inBuilding?.(p));
         if (found.length && !outside.length) throw new Error(`every ${a.block} within 32 blocks is part of a building, and nothing of a building is broken: gather in the grounds outside`);
@@ -614,7 +614,7 @@ export class MinecraftBody {
           .sort((p, q) => Number(p.y > feet + 3) - Number(q.y > feet + 3) || taken(p) - taken(q) || flat(p) - flat(q) || p.x - q.x || p.z - q.z || p.y - q.y)
           .slice(0, a.count)
           .map((p) => b.blockAt(p)).filter((x): x is NonNullable<typeof x> => !!x);
-        if (!targets.length) throw new Error(nothingNear(a.block, 32));
+        if (!targets.length) throw new Error(nothingNear(a.block, range));
         const items = [...new Set(this.wild ? kinds.flatMap((k) => this.wild!.drops(k)) : kinds.map(dropOf))], held = () => Object.fromEntries(items.map((i) => [i, this.count(i)]));
         const mine = [...new Set(targets.map((t) => col(t.position)))].filter((k) => !claims.has(k));
         for (const k of mine) claims.set(k, b.username);
@@ -626,6 +626,7 @@ export class MinecraftBody {
           for (const target of targets) {
             const block = b.blockAt(target.position);
             if (!block || !kinds.includes(block.name)) continue; // "cobblestone" names stone: the kinds, not the word asked for
+            await this.legsTo(block.position);
             if (!b.canDigBlock(block)) await this.walk(new goals.GoalNear(block.position.x, block.position.y, block.position.z, 2), 15_000);
             if (this.wild) await this.wild.tool(block);
             if (b.canDigBlock(block)) { await b.dig(block, true); dug.push(block.position); broke.push({ block: block.name, x: block.position.x, y: block.position.y, z: block.position.z }); }
@@ -641,10 +642,10 @@ export class MinecraftBody {
           await until(() => gotAny() || mineDrops().length > 0);
           // To the drop's column at one's own height: a drop still in the air (a block's height up as it pops out)
           // made a goal no one standing could reach.
-          for (const d of mineDrops()) if (d.isValid) await this.walk(new goals.GoalNear(d.position.x, b.entity.position.y, d.position.z, 1), 3_000);
+          for (const d of mineDrops()) if (d.isValid) await this.walk(new goals.GoalNear(d.position.x, this.wild ? d.position.y : b.entity.position.y, d.position.z, 1), 3_000);
           await until(gotAny);
           const after = held(), got = items.map((i) => [i, after[i] - before[i]] as const).filter(([, n]) => n > 0);
-          if (!got.length && dug.length && this.wild) return { ok: false, message: `you broke ${dug.length} ${kinds.join(" or ")}, and none gave ${a.block} this time: it is a matter of luck`, gathered: broke };
+          if (!got.length && dug.length && this.wild) return { ok: false, message: `you broke ${dug.length} ${kinds.join(" or ")}, ${LUCKY_DROPS[a.block] ? `and none gave ${a.block} this time: it is a matter of luck` : "but what fell lies out of your reach"}`, gathered: broke };
           return { ok: got.length > 0, message: `you collected ${got.length ? got.map(([i, n]) => `${n} ${i}`).join(" and ") : `0 ${a.block}`}`, gathered: broke };
         } finally { for (const k of mine) claims.delete(k); }
       }
@@ -743,19 +744,21 @@ export class MinecraftBody {
         if (!(await this.walk(new goals.GoalNear(chest.position.x, chest.position.y, chest.position.z, 2), this.walkMs))) throw new Error("you could not get within reach of the chest");
         const box = await b.openContainer(chest);
         await new Promise((r) => setTimeout(r, 400)); // the chest's contents arrive just after it opens
+        let moved = 0;
         try {
           if (a.action !== "look_in_chest") {
             const item = this.mc.itemsByName[a.item];
             if (!item) throw new Error(`there is no item called ${a.item}`);
             const there = a.action === "store" ? this.count(a.item) : box.containerItems().reduce((n, it) => n + (it.name === a.item ? it.count : 0), 0);
             if (!there) throw new Error(a.action === "store" ? `you have no ${a.item} to store` : `there is no ${a.item} in the chest: it holds ${[...new Set(box.containerItems().map((it) => it.name))].join(", ") || "nothing"}`);
-            if (a.action === "store") await box.deposit(item.id, null, a.count);
-            else await box.withdraw(item.id, null, a.count);
+            moved = Math.min(a.count, there);
+            if (a.action === "store") await box.deposit(item.id, null, moved);
+            else await box.withdraw(item.id, null, moved);
           }
           const inside: Record<string, number> = {};
           for (const it of box.containerItems()) inside[it.name] = (inside[it.name] ?? 0) + it.count;
           const contents = Object.entries(inside).map(([k, v]) => `${k} x${v}`).join(", ") || "nothing";
-          const did = a.action === "store" ? `you stored ${a.count} ${a.item}; ` : a.action === "take" ? `you took ${a.count} ${a.item}; ` : "";
+          const did = a.action === "store" ? `you stored ${moved} ${a.item}; ` : a.action === "take" ? `you took ${moved} ${a.item}; ` : "";
           return { ok: true, message: `${did}the chest holds ${contents}` };
         } finally { box.close(); }
       }
