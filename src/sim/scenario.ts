@@ -18,6 +18,7 @@ import { Project, projectProblems } from "./project.js";
 import { Exam, examProblems } from "./exam.js";
 import { Hunger, hungerProblems } from "./hunger.js";
 import { Lives, livesProblems } from "./lives.js";
+import { WANT_NAMES } from "./wants.js";
 import { Wild, wildProblems } from "./wild.js";
 import { StreamConfig } from "../agent/memory-stream.js";
 import { PeopleConfig } from "../agent/people-memory.js";
@@ -88,6 +89,8 @@ export const Scenario = z.object({
     temperament: z.string().optional(),
     /** Its age in years, in the open world, where a day is a year (src/sim/village.ts). */
     age: z.number().int().min(5).max(90).optional(),
+    /** What it wants besides staying alive, in the open world (src/sim/wants.ts). */
+    wants: z.array(z.enum(WANT_NAMES)).optional(),
     /** Lines in the agent's notebook when the run starts: prior knowledge it really has. */
     notes: z.array(z.string()).optional(),
     /** The traits drawn for it by the population; written by the engine, read by analyses. */

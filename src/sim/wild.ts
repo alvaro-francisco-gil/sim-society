@@ -13,6 +13,9 @@ export const Wild = z.object({
   days: z.number().int().min(1).max(100),
   /** Whether Minecraft's monsters come out in the dark. */
   monsters: z.boolean().default(false),
+  /** Food points a day one needs for sitting still. Minecraft spends food on effort alone, so eight people who only talked
+   *  were as full at sunset as at dawn, and nothing made them look for food (2026-12-29). Of a bar of 20; a loaf gives 5. */
+  appetite: z.number().int().min(1).max(30).optional(),
   /** Where people settle: each group arrives around its spot (blocks from the placement centre), beside a shelter with beds
    *  and food when `shelter`. Without groups, everyone arrives at the centre, with nothing built. */
   villages: z.array(z.object({ name: z.string().regex(/^[a-z0-9-]+$/), x: z.number().int().default(0), z: z.number().int().default(0), people: z.array(z.string()).min(1).max(16), shelter: z.boolean().default(true) })).default([]),
@@ -65,6 +68,10 @@ export function setNature(rcon: (c: string) => string, log: RunLog, monsters = f
   run("difficulty hard");
   return () => { for (const c of back) rcon(c); };
 }
+
+/** The hunger effect takes a tenth of a point of exhaustion a second, and four make a food point: how long it lasts of each
+ *  minute of a day of 20, for so many points a day. */
+export const appetiteSeconds = (points: number): number => points * 2;
 
 /** One body as the days are kept: what the server tells of it. */
 export interface Living { name: string; health(): number; food(): number; onDeath(f: (cause: string) => void): void; quit(): void }

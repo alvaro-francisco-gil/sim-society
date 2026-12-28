@@ -7,6 +7,7 @@ import type { RunEvent, RunLog } from "../src/sim/log.js";
 import { loadScenario } from "../src/sim/scenario.js";
 import { type Village, ageOn, cannotRaise, child, childName, copyVillage, dyingChance, dyingToday, foundVillage, kin, living, nextToWalk, today, villageProblems, walking } from "../src/sim/village.js";
 import { VillageRules, scaleAt } from "../src/sim/village-rules.js";
+import { WANTS } from "../src/sim/wants.js";
 import { arrive, chapterScenario, makeCopy, readVillage, rewindLives, saveVillage, villageLines } from "../src/sim/village-run.js";
 import { STUFF, drawSecrets, secretWords, tryTogether } from "../src/world/secrets.js";
 import { SHELTER_BEDS, shelter } from "../src/world/shelter.js";
@@ -111,14 +112,46 @@ describe("a village's people", () => {
 
 /** The rules over a world of plain inventories. */
 function rules(v = found(), beds = 9) {
+  const clock = { now: 0 };
   const bags: Record<string, Record<string, number>> = {}, events: RunEvent[] = [], ended: string[] = [];
   const r = new VillageRules(v, {
-    held: (n) => bags[n] ?? {}, bedsNear: () => beds, peopleNear: () => 8, end: (n) => { ended.push(n); }, size: () => {},
+    held: (n) => bags[n] ?? {}, bedsNear: () => beds, peopleNear: () => 8, end: (n) => { ended.push(n); }, size: () => {}, now: () => clock.now,
     hand: (n, give, take) => { const b = (bags[n] ??= {}); for (const [i, k] of Object.entries(take)) b[i] -= k; for (const [i, k] of Object.entries(give)) b[i] = (b[i] ?? 0) + k; },
   }, { event: (e: RunEvent) => events.push(e) } as unknown as RunLog, drawSecrets(11, 4));
   r.morning(1);
-  return { v, r, bags, events, ended, raise: (a: string, b: string, name?: string) => r.act(a, { action: "raise_child", player: b, name }, {} as Observation)! };
+  return { v, r, clock, bags, events, ended, raise: (a: string, b: string, name?: string) => r.act(a, { action: "raise_child", player: b, name }, {} as Observation)! };
 }
+
+describe("wants", () => {
+  const with_ = (...near: number[]) => ({ nearbyPlayers: near.map((distance, i) => ({ name: `N${i}`, distance })) }) as Observation;
+  it("are felt once long unmet, more so later, and rest when met", () => {
+    const { r, clock } = rules();
+    const feels = (at: number) => { clock.now = at; return r.feels("Marc", with_(3)); };
+    expect(feels(100)).toEqual([]);
+    expect(feels(3100)).toEqual(["your hands feel idle"]);
+    expect(feels(12100)[0]).toContain("you miss making things");
+    r.did("Marc", { action: "say", text: "hello" });
+    expect(feels(12200)).toHaveLength(1);
+    r.did("Marc", { action: "craft", item: "stick", count: 4 });
+    expect(feels(12300)).toEqual([]);
+  });
+  it("say nothing of what would meet them", () => {
+    for (const w of Object.values(WANTS)) for (const words of w.words) for (const a of (w as { by?: readonly string[] }).by ?? []) expect(words).not.toMatch(new RegExp(`\\b${a}\\b`));
+  });
+  it("quiet comes of being alone a while, and a child ends the longing for one", () => {
+    const { r, v, clock } = rules();
+    v.people.find((p) => p.name === "Teo")!.wants = ["quiet", "child"];
+    const teo = (at: number, ...near: number[]) => { clock.now = at; return r.feels("Teo", with_(...near)).join("; "); };
+    teo(0, 2);
+    expect(teo(7000, 2)).toMatch(/quiet.*child|child.*quiet/);
+    teo(7100); teo(8400);
+    expect(teo(8500, 2)).not.toContain("quiet");
+    v.people.push(child(v, ["Teo", "Nuria"], "Nil", 1));
+    expect(teo(8600, 2)).not.toContain("child");
+    expect(v.people.at(-1)!.wants).toContain("child");
+    expect(r.feels("Nil", with_(2)).join()).not.toContain("child of your own");
+  });
+});
 
 describe("raising a child", () => {
   it("takes both, on one day, with food and a bed, and the child is born at sunrise", () => {

@@ -3,9 +3,9 @@
   "description": "The open world, step 1 (docs/plans/ongoing/open-world.md), a test, not an experiment: one person lives alone on natural land for three Minecraft days. Proves that a body can eat, sleep, farm, hunt and build before anyone else moves in.",
   "world": "You have come to live on this land, and you arrived this morning with a little bread. Nobody else lives here. Nobody asks anything of you: how you live is up to you. The world is Minecraft's: days and nights pass, you get hungry, and if you die you do not come back. A furnace cooks raw food and burns coal, charcoal, logs or planks.",
   "agents": [
-    { "name": "Vera", "description": "You are 31. You grew up in a village by a river, with two brothers. You are curious and stubborn, and you like to finish what you start." }
+    { "name": "Vera", "age": 31, "wants": ["making", "building", "finding"], "description": "You grew up in a village by a river, with two brothers. You are curious and stubborn, and you like to finish what you start." }
   ],
-  "wild": { "days": 3 },
+  "wild": { "days": 3, "appetite": 12 },
   "setup": ["time set 0", "weather clear"],
   "spread": { "biome": "minecraft:plains", "radius": 4 },
   "afterPlacement": ["give Vera minecraft:bread 3"],

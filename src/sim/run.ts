@@ -29,6 +29,7 @@ import { FOOD_POINTS, FULL, foodIn } from "../world/food.js";
 import { LifeState, RunLives } from "./lives.js";
 import type { Zone } from "../world/beacons.js";
 import { PlacedBuilding, type PlacedRoom, describePlace, namedRoomsOf, roomAt, roomNameAt, roomWords, roomsLine } from "../world/buildings.js";
+import { WELL } from "../world/wild.js";
 import type { AdapterRecord } from "../generations/lineage.js";
 
 export interface ActionResult {
@@ -113,6 +114,10 @@ export interface VillageSide {
   lines(name: string): string[];
   /** The answer to an action the body cannot do alone; undefined when it is the body's. */
   act(name: string, a: Action, o: Observation): ActionResult | undefined;
+  /** What it wants and goes without, as it feels it. */
+  feels?(name: string, o: Observation): string[];
+  /** An action of its went well. */
+  did?(name: string, a: Action): void;
   /** Actions one cannot take just now, and is not offered. */
   heldBack?(name: string): readonly ActionName[];
 }
@@ -678,7 +683,11 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
           if (line) obs.project = line;
         }
         mind.heldBack = o.village?.heldBack?.(body.name) ?? [];
-        if (o.village) obs.world = [...o.village.lines(body.name), ...(obs.world ?? [])];
+        if (o.village) {
+          obs.world = [...o.village.lines(body.name), ...(obs.world ?? [])];
+          const wants = o.village.feels?.(body.name, obs) ?? [];
+          if (wants.length) obs.feel = [...(obs.feel && obs.feel !== WELL ? [obs.feel] : []), ...wants].join("; ");
+        }
         if (hunger && !test) obs.hunger = hunger.line(body.name, roomOf(body.where?.()), obs.inventory);
         if (s.mood?.visible) for (const p of obs.nearbyPlayers) { const look = looks.look(p.name, clock.now()); if (look) p.look = look; }
         log.event({ type: "observation", agent: body.name, step: sum.steps, observation: obs });
@@ -729,6 +738,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
             : action.action === "save_skill" ? await saveSkill(a, action, until)
               : action.action === "use_skill" ? await useSkill(a, action.name, until)
                 : o.village?.act(body.name, action, obs) ?? await act(body, action, until);
+        if (a.last.ok) o.village?.did?.(body.name, action);
         a.wastedInRow = a.last.wasted ? a.wastedInRow + 1 : 0;
         if (s.mind.wastedTurns === "told") a.last = tellWasted(a.last, a.wastedInRow);
         if (note) {

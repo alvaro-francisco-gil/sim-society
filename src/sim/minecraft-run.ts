@@ -33,7 +33,7 @@ import { forServer, putBack, raiseBoxes, withLoaded } from "../world/minecraft/b
 import { routesFor } from "../world/minecraft/routes.js";
 import { watchHits } from "../world/minecraft/hits.js";
 import { outfitCommands } from "../world/minecraft/outfit.js";
-import { keepDays, setNature } from "./wild.js";
+import { appetiteSeconds, keepDays, setNature } from "./wild.js";
 import { HOME_BLOCKS, VillageRules } from "./village-rules.js";
 import { type Village, WALKS_AT, ageOn, foundVillage } from "./village.js";
 import { drawSecrets, secretWords } from "../world/secrets.js";
@@ -187,6 +187,9 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       time: () => Math.max(...bodies.filter((b) => !control.removed.has(b.name)).map((b) => b.bot.time.time), 0),
       every: (ms, f) => { const timer = setInterval(f, ms); return () => clearInterval(timer); },
     }).stop : () => {};
+    const appetite = scenario.wild?.appetite, hungers = appetite ? setInterval(() => {
+      for (const b of bodies) if (!control.removed.has(b.name)) rcon(`effect give ${b.name} hunger ${appetiteSeconds(appetite)} 0 true`);
+    }, 60_000) : undefined;
     const died = new Promise<never>((_, reject) => { onLost = (e) => { for (const b of bodies) control.removed.add(b.name); reject(e); }; });
     const summaries = await Promise.race([died, runScenario({ control,
       scenario, scenarioSha256: o.scenarioSha256, backend: o.backend, agentBackends: o.agentBackends, bodies, log, runId, seed: o.seed, t0,
@@ -225,6 +228,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       },
     })]);
     stopDays();
+    clearInterval(hungers);
     seasons?.end();
     beacons?.end();
     stopHits();
@@ -302,6 +306,7 @@ function villageRules(village: Village, scenario: Scenario, bodies: MinecraftBod
     peopleNear: (n) => { const me = body(n)?.where(); return me ? bodies.filter((b) => { const p = b.where(); return Math.hypot(p.x - me.x, p.y - me.y, p.z - me.z) <= HOME_BLOCKS; }).length : 0; },
     end: (n) => { rcon(`kill ${n}`); },
     size: (n, k) => { rcon(`attribute ${n} minecraft:generic.scale base set ${k}`); },
+    now: () => Math.max(...bodies.map((b) => b.bot.time.time)),
   }, log, secrets, scenario.hearing?.sayRadius, scenario.hearing?.whisperRadius);
 }
 
