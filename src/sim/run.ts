@@ -219,6 +219,8 @@ export const STUDY_MS = 5000;
 
 /** The longest a sleep may last: Minecraft's night, with the walk to the bed. */
 export const NIGHT_MS = 620_000;
+/** How many calls in a row, for each agent there is, may go unanswered in a village before its run is given up. */
+export const UNANSWERED_PER_AGENT = 3;
 
 /** Per agent: refused repeats in a row, and until when its notebook is put away. */
 export interface NoteState { repeats: number; awayUntil: number }
@@ -644,6 +646,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
 
   // Each loop runs under its agent's index, so a windowed clock wakes agents due together in that order.
   let phase: Phase | undefined;
+  let unanswered = 0;
   const loop = (a: Agent, until: number): Promise<void> => clock.as(agents.indexOf(a), async () => {
     const { body, mind, notebook, sum } = a;
     // An exam's turns are its own: they are not taken from the run's.
@@ -683,10 +686,13 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
           if (e instanceof CallCapReached) throw e;
           sum.llmErrors++;
           log.event({ type: "error", agent: body.name, step: sum.steps, where: "llm", message: (e as Error).message });
+          // A day in which nobody could think is not a day lived: a village's chapter ends here and is not kept.
+          if (o.village && ++unanswered >= UNANSWERED_PER_AGENT * agents.length) throw new Error(`the model stopped answering (${unanswered} calls in a row): ${(e as Error).message}`);
           a.last = { ok: false, message: "you hesitated and did nothing" };
           await clock.think([1]); // a failed call still took a call's time
           continue;
         }
+        unanswered = 0;
         await clock.think(decided.attempts.map((at) => at.latencyMs));
         for (const at of decided.attempts) {
           sum.llmCalls++; sum.llmMs += at.latencyMs; sum.inputTokens += at.inputTokens ?? 0; sum.outputTokens += at.outputTokens ?? 0;
