@@ -13,6 +13,8 @@ import { Talk } from "./talk.js";
 import { QUIET_TICKS, felt, metBy } from "./wants.js";
 import { ADULT_AT, LAST_CHILD_AT, OLD_AT, type Village, WALKS_AT, ageOn, cannotRaise, child, dyingToday, living, walking } from "./village.js";
 
+/** Within this many blocks one is beside a person already. */
+const BESIDE = 3;
 /** What raising a child takes: food put by, in points of the food bar, taken from both. */
 export const CHILD_FOOD = 20;
 /** How far from them a bed, or someone who needs one, counts. */
@@ -91,6 +93,7 @@ export class VillageRules implements VillageSide {
   act(name: string, a: Action, o: Observation): ActionResult | undefined {
     if (a.action === "say") return this.talk.say(name, a.text, o.nearbyPlayers.filter((p) => p.distance <= this.sayRadius).map((p) => p.name));
     if (a.action === "whisper" && o.nearbyPlayers.some((p) => p.name === a.player && p.distance <= this.whisperRadius)) return this.talk.say(name, a.text, [a.player]);
+    if (a.action === "go_to_player" && o.nearbyPlayers.some((p) => p.name === a.player && p.distance <= BESIDE)) return { ok: false, wasted: "already there", message: `you are already beside ${a.player}` };
     if (a.action === "combine") return this.combine(name, a.items);
     if (a.action === "raise_child") return this.raise(name, a.player, a.name);
     return undefined;
@@ -99,7 +102,8 @@ export class VillageRules implements VillageSide {
   /** A person playing said this to those near: it is something new to answer, or an echo, as anyone's words are. */
   heard(from: string, text: string, near: readonly string[]): void { this.talk.say(from, text, near); }
 
-  heldBack(name: string): readonly ActionName[] { return this.talk.quiet(name) ? ["say", "whisper"] : []; }
+  /** With nothing new to say one does not go up to people either: Qwen3-8B walked round the circle instead (2026-12-29). */
+  heldBack(name: string): readonly ActionName[] { return this.talk.quiet(name) ? ["say", "whisper", "go_to_player"] : []; }
 
   /** What it wants and has long gone without, as it feels it; the strongest two, for nobody feels everything at once. */
   feels(name: string, o: Observation): string[] {
