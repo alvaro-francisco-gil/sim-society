@@ -2,7 +2,7 @@
 
 **Priority:** high
 **Gate:** none
-**Next:** Álvaro says whether the filmed scene is what he wants; then step 4's footage inside narrated videos, then step 2.
+**Next:** Álvaro says how the first live recording looks; then step 4's footage inside narrated videos, then step 2.
 
 **Goal.** Every finished question becomes a narrated video that shows the result and the interactions that explain
 it, made by agents on their own.
@@ -18,11 +18,10 @@ day and a Sunday recap; a library page on this PC and a copy in his personal Dri
    him, never silent. On only once he likes the style. Its method becomes a skill in `.agents/skills/`.
 3. **Scenes for what the course does not have**: conversations among several, the campus map, chains, a measure over
    time. Each with the first grid that needs it.
-4. **Footage of the game**: `pnpm film`, `docs/videos.md`. Built 2026-12-27, when Álvaro asked for it ahead of the
-   drawn scenes: "i want recordings of the game itself. i want to see the agents moving around and interacting". The log
-   is acted out again, so any run can be filmed after the fact, text runs too, and nothing is captured during runs.
-   Acting out rather than recording live, because the camera has to know what matters, which is known only after the
-   run, and text runs have no bodies to record. For Minecraft runs the log has a position about once a second and the
-   ways between are walked again: log positions several times a second there, so a film repeats the very steps.
-   Next: a `footage` scene in a story, so a narrated video shows the game where it showed drawings; then the pads of
-   courses and exams on the set.
+4. **Footage of the game**: runs recorded live, `docs/videos.md`, "Footage". Built 2026-12-28. Álvaro, 2026-12-27: "i
+   want recordings of the game itself. i want to see the agents moving around and interacting"; 2026-12-28, after two films
+   of a text run acted out: "i dont like the replaying cause it doesnt feel real many times", "i prefer to recrod live
+   interactions, we can have a growing mindset to understand better and better how to record and place cameras to not use
+   too much of compute. also, not all of the experiments need recording, that should be a config param". So acting out is
+   gone, `record` is a setting, off by default, and what we learn goes in `docs/filming-lessons.md`.
+   Next: a `footage` scene in a story, so a narrated video shows the game where it showed drawings.

@@ -28,15 +28,17 @@
     "probe": "node scripts/deps-fresh.mjs && tsx scripts/probe.ts",
     "battery": "node scripts/deps-fresh.mjs && tsx scripts/battery.ts",
     "video": "node scripts/deps-fresh.mjs && video/node_modules/.bin/tsx video/src/cli.ts",
-    "film": "node scripts/deps-fresh.mjs && flock -w 10 \"${SIM_HOME:-$HOME/.cache/sim-society}/server.lock\" tsx src/filming/cli.ts",
+    "film": "node scripts/deps-fresh.mjs && tsx src/filming/cli.ts",
     "gpu:status": "node scripts/deps-fresh.mjs && tsx scripts/gpu-status.ts",
     "gen": "node scripts/deps-fresh.mjs && tsx src/generations/cli.ts"
   },
   "dependencies": {
     "minecraft-data": "3.119.0",
+    "minecraft-protocol": "1.68.0",
     "mineflayer": "4.39.0",
     "mineflayer-pathfinder": "2.4.5",
     "prismarine-block": "1.23.0",
+    "prismarine-chunk": "1.41.0",
     "prismarine-registry": "1.12.0",
     "vec3": "^0.1.10",
     "zod": "^4.6.7"

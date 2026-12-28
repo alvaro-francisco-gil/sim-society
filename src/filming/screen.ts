@@ -1,15 +1,17 @@
 /**
  * The camera's own screen and game: a hidden display on the GPU (sway with no monitor, an X server in it), the
- * Minecraft client Álvaro installed with Prism Launcher, joined to the local offline server as a spectator named
- * Camera, and ffmpeg recording it. It reads Prism's game files and no account.
+ * Minecraft client Álvaro installed with Prism Launcher, joined to the server that plays a tape (player.ts),
+ * and ffmpeg recording it. It reads Prism's game files and no account.
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { FOV } from "./camera.js";
+import { VERSION } from "./packets.js";
+import { CAMERA } from "./tape.js";
 
-export const CAMERA = "Camera";
-const DISPLAY = ":77", VERSION = "1.21.1", SIZE = "1920x1080";
+const DISPLAY = ":77", SIZE = "1920x1080";
 const PRISM = join(homedir(), ".local/share/PrismLauncher");
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -31,7 +33,7 @@ function classpath(): string {
 }
 
 const OPTIONS = { version: 3955, renderDistance: 8, simulationDistance: 5, maxFps: 60, enableVsync: false, guiScale: 2, gamma: 1, graphicsMode: 0, chatVisibility: 2, narrator: 0,
-  soundCategory_master: 0, pauseOnLostFocus: false, skipMultiplayerWarning: true, onboardAccessibility: false, tutorialStep: "none", joinedFirstServer: true, bobView: false, fovEffectScale: 0 };
+  soundCategory_master: 0, pauseOnLostFocus: false, skipMultiplayerWarning: true, onboardAccessibility: false, tutorialStep: "none", joinedFirstServer: true, bobView: false, fovEffectScale: 0, fov: (FOV - 70) / 40 };
 
 /** The NVIDIA card's render node, when there is one: a second card would draw in software. */
 function renderNode(): string | undefined {
@@ -88,7 +90,6 @@ export class Screen {
     return async () => { p.stdin!.end("q"); const code = await ended; if (code !== 0) throw new Error(`ffmpeg ended with ${code}`); };
   }
 
-  still(out: string): void { execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "x11grab", "-video_size", SIZE, "-draw_mouse", "0", "-i", DISPLAY, "-frames:v", "1", out]); }
 
   /** Ends everything at once, for a process that is being stopped. */
   kill(): void { for (const p of this.running) p.kill(); }

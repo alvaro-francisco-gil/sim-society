@@ -1,24 +1,32 @@
-/** `pnpm film <run> --from <s> --to <s> --who A,B [--out file] [--keep-set]`, and `pnpm film strike`: docs/videos.md. */
+/** `pnpm film <run|last> [--seconds 60] [--from <s>] [--to <s>] [--who A,B] [--out file] [--plan]`: docs/videos.md, "Footage". */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { simHome } from "../env.js";
 import { graph, retime } from "./edit.js";
-import { film, strike } from "./film.js";
+import { film, plan } from "./film.js";
 import { subtitles } from "./subtitles.js";
+import { TAPE_FILE } from "./tape.js";
 
-const { positionals: [run], values: v } = parseArgs({ allowPositionals: true, options: { from: { type: "string" }, to: { type: "string" }, who: { type: "string" }, out: { type: "string" }, "keep-set": { type: "boolean" } } });
+const { positionals: [asked], values: v } = parseArgs({ allowPositionals: true, options: { seconds: { type: "string", default: "60" }, from: { type: "string" }, to: { type: "string" }, who: { type: "string" }, out: { type: "string" }, plan: { type: "boolean" } } });
+const ms = (s: string | undefined) => (s === undefined ? undefined : Number(s) * 1000);
+
+/** `last`: the newest run that was recorded (a run's name begins with its time). */
+const runs = join(simHome(), "runs"), run = asked === "last" ? readdirSync(runs).sort().findLast((r) => existsSync(join(runs, r, TAPE_FILE))) : asked;
 
 async function main(): Promise<void> {
-  if (run === "strike") return console.log(strike() ? "the set is down" : "no set is standing");
-  const from = Number(v.from) * 1000, to = Number(v.to) * 1000, who = v.who?.split(",") ?? [];
-  if (!run || !(to > from) || !who.length) throw new Error("pnpm film <run> --from <seconds> --to <seconds> --who Ana,Bruno [--out file.mp4] [--keep-set] | strike");
-  const out = resolve(v.out ?? join(simHome(), "film", "takes", `${run}-${v.from}-${v.to}-${who.join("-")}.mp4`));
+  if (!run || !(Number(v.seconds) > 0) || [v.from, v.to].some((s) => s !== undefined && !Number.isFinite(Number(s)))) throw new Error("pnpm film <run|last> [--seconds 60] [--from <seconds>] [--to <seconds>] [--who Ana,Bruno] [--out file.mp4] [--plan]");
+  const out = resolve(v.out ?? join(simHome(), "film", "takes", `${run}.mp4`)), raw = out.replace(/(\.\w+)?$/, ".raw.mp4"), ass = out.replace(/(\.\w+)?$/, ".ass");
+  const shoot = { run, out: raw, seconds: Number(v.seconds), from: ms(v.from), to: ms(v.to), who: v.who?.split(",") };
+  if (v.plan) {
+    const { planned, missed } = plan(shoot);
+    for (const s of planned) console.log(`${(s.from / 1000).toFixed(1)}-${(s.until / 1000).toFixed(1)} s  ${s.people.join(", ")} (${Math.round(s.shown * 100)} % in view)\n${s.beats.map((b) => `    ${b.agent}${b.to ? ` to ${b.to}` : ""}: ${b.text ?? `gives ${b.item}`}`).join("\n")}`);
+    return missed.forEach((m) => console.log(`  missed: ${m}`));
+  }
   mkdirSync(dirname(out), { recursive: true });
-  const raw = out.replace(/(\.\w+)?$/, ".raw.mp4"), ass = out.replace(/(\.\w+)?$/, ".ass");
-  const { missed, lines, parts } = await film({ run, from, to, who, out: raw, keepSet: v["keep-set"] });
-  writeFileSync(ass, subtitles(retime(parts, lines), "Acted out in Minecraft from the run's log"));
+  const { missed, lines, parts } = await film(shoot);
+  writeFileSync(ass, subtitles(retime(parts, lines), "Recorded as it happened; waits and repeats are cut"));
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", raw, "-filter_complex", `${graph(parts)};[cut]ass=${ass.replace(/([\\\\':,\\[\\];])/g, "\\\\$1")}[film]`, "-map", "[film]", "-c:v", "h264_nvenc", "-preset", "p5", "-cq", "30", "-maxrate", "8M", "-bufsize", "16M", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], { stdio: "inherit" });
   console.log(out);
   for (const m of missed) console.log(`  missed: ${m}`);
