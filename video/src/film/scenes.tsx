@@ -150,7 +150,7 @@ function Wall({ s }: { s: S<"wall"> }) {
 
 /** The game, as recorded; its own words are written in the picture. */
 function Footage({ s }: { s: S<"footage"> }) {
-  return <OffthreadVideo muted src={staticFile(s.clip)} style={{ display: "block", width: 1280, height: 720, margin: "0 auto", borderRadius: 8 }} />;
+  return <Box name="clip" style={{ width: 1216, height: 684, margin: "0 auto", fontSize: 28 }}><OffthreadVideo muted src={staticFile(s.clip)} style={{ display: "block", width: "100%", height: "100%", borderRadius: 8 }} /></Box>;
 }
 
 export function SceneBody({ scene, beat }: { scene: Film["scenes"][number]; beat: number }) {
