@@ -113,6 +113,8 @@ export interface VillageSide {
   lines(name: string): string[];
   /** The answer to an action the body cannot do alone; undefined when it is the body's. */
   act(name: string, a: Action, o: Observation): ActionResult | undefined;
+  /** Actions one cannot take just now, and is not offered. */
+  heldBack?(name: string): readonly ActionName[];
 }
 
 export interface RunOptions {
@@ -675,6 +677,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
           const line = project.line(body.name, peopleFirst);
           if (line) obs.project = line;
         }
+        mind.heldBack = o.village?.heldBack?.(body.name) ?? [];
         if (o.village) obs.world = [...o.village.lines(body.name), ...(obs.world ?? [])];
         if (hunger && !test) obs.hunger = hunger.line(body.name, roomOf(body.where?.()), obs.inventory);
         if (s.mood?.visible) for (const p of obs.nearbyPlayers) { const look = looks.look(p.name, clock.now()); if (look) p.look = look; }

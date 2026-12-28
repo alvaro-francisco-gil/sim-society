@@ -29,6 +29,10 @@ export interface Legs {
 
 /** How far one sees animals, and how far landmarks. */
 const ANIMAL_BLOCKS = 32;
+/** Home is worth mentioning from this far off. */
+const HOME_FAR = 24;
+/** How far above the ground a standing body breaks a block. */
+const REACH_UP = 5;
 export const LANDMARK_BLOCKS = 40;
 /** Looked for apart, so a forest does not hide the pond behind it. */
 const LANDMARKS = [/_log$/, /^water$/, /^(lava|sugar_cane|sweet_berry_bush|pumpkin|melon|wheat|carrots|potatoes|beetroots|chest|furnace|crafting_table)$|_bed$/];
@@ -63,12 +67,14 @@ export class Wild {
   private mc: ReturnType<typeof minecraftData>;
   /** The world's age when the body last woke (or arrived rested). */
   private woke?: number;
+  /** Where it last slept, or came to when it arrived: what one finds the way back to. */
+  private home?: { at: Vec3; slept: boolean };
   /** The world's age when someone last spoke to it. */
   private spoken?: number;
 
   constructor(private bot: Bot, private legs: Legs) {
     this.mc = minecraftData(bot.version);
-    bot.on("wake", () => { this.woke = bot.time.age; });
+    bot.on("wake", () => { this.woke = bot.time.age; this.home = { at: bot.entity.position.clone(), slept: true }; });
   }
 
   // ---- What it perceives ----
@@ -95,15 +101,23 @@ export class Wild {
       if (s.distance < (nearest.get(s.name)?.distance ?? Infinity)) nearest.set(s.name, s);
     }
     const hard = near.filter((n) => { try { this.canGather([n]); return false; } catch { return true; } });
+    this.home ??= { at: me.clone(), slept: false };
     const biome = b.blockAt(me)?.biome?.id, land = biome === undefined ? undefined : this.mc.biomes[biome]?.name;
     return [
       `it is ${hourWords(b.time.timeOfDay)}${b.isRaining ? ", and it rains" : ""}`,
       ...(land ? [`you are in ${land.replaceAll("_", " ")} land`] : []),
       ...(monsters.length ? [`danger: ${sightsLine(monsters)}`] : []),
+      ...(this.home.at.distanceTo(me) > HOME_FAR ? [this.wayHome()] : []),
       `animals in sight: ${sightsLine(animals) || "none"}`,
       `you can also see: ${sightsLine([...nearest.values()].sort((x, y) => x.distance - y.distance)) || "nothing of note"}`,
       ...(hard.length ? [`too hard to break with what you hold: ${hard.join(", ")}`] : []),
     ];
+  }
+
+  /** Where home lies, in words. */
+  private wayHome(): string {
+    const { at, slept } = this.home!, me = this.bot.entity.position;
+    return `${slept ? "the bed you last slept in" : "the place you first came to"} is ${Math.round(at.distanceTo(me))} blocks ${directionTo(me, at)}, at ${Math.round(at.x)} ${Math.round(at.y)} ${Math.round(at.z)}`;
   }
 
   /** Whether a block shows: a face of it open to the air. Ore inside the rock is not seen. */
@@ -133,6 +147,15 @@ export class Wild {
   drops(block: string): string[] {
     const known = (this.mc.blocksByName[block]?.drops ?? []).flatMap((d) => (typeof d === "number" ? this.mc.items[d]?.name ?? [] : []));
     return [...new Set([...known, ...Object.keys(LUCKY_DROPS).filter((i) => LUCKY_DROPS[i].includes(block))])];
+  }
+
+  /** Whether one can get at a block from the ground below it: the upper logs of a tall trunk are out of reach. */
+  inReach(p: Vec3): boolean {
+    for (let y = p.y - 1; y >= p.y - REACH_UP; y--) {
+      const b = this.bot.blockAt(new Vec3(p.x, y, p.z));
+      if (b?.boundingBox === "block" && !/_(log|leaves)$/.test(b.name)) return true;
+    }
+    return !/_log$/.test(this.bot.blockAt(p)?.name ?? "");
   }
 
   /** A crop still growing is left alone. */
@@ -462,7 +485,7 @@ export class Wild {
   /** Sleeps until morning; Minecraft skips the night once everyone sleeps. */
   private async sleep(): Promise<ActionResult> {
     const b = this.bot, beds = () => this.legs.scan((n) => n.endsWith("_bed"), 24, 6);
-    if (!beds().length) throw new Error("there is no bed within 24 blocks (a bed is crafted from 3 wool and 3 planks)");
+    if (!beds().length) throw new Error(`there is no bed within 24 blocks${this.home && this.home.at.distanceTo(b.entity.position) > HOME_FAR ? `; ${this.wayHome()}` : ""} (a bed is crafted from 3 wool and 3 planks)`);
     if (b.time.timeOfDay < 12541 && !b.isRaining) throw new Error("it is not night: nobody can sleep now");
     // A bed is two blocks, and the client hears of its head a moment after its foot: just placed, it is half a bed.
     for (let i = 0; i < 10 && !beds().some((p) => bedHead(b.blockAt(p)!)); i++) await sleep(100);

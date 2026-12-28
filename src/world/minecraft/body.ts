@@ -606,10 +606,12 @@ export class MinecraftBody {
           return n?.boundingBox === "empty" || !!n?.name.endsWith("_leaves");
         });
         // Only what one can get with what one holds: a walk to stone with bare hands is a walk for nothing.
+        if (this.wild && a.block === "water") throw new Error("water cannot be gathered by hand, only in a bucket, and nobody here needs to drink");
         this.wild?.canGather(kinds);
         const range = this.wild ? LANDMARK_BLOCKS : 32, found = this.scan((n) => kinds.includes(n), range, 12).filter((p) => open(p) && (this.wild?.ripe(p) ?? true));
+        if (this.wild && found.length && !found.some((p) => this.wild!.inReach(p))) throw new Error(`every ${a.block} in sight is too high up to reach: look for another tree`);
         // Nothing of a building is broken: walls, floors, furniture and roof stay (Álvaro, 2026-12-21).
-        const outside = found.filter((p) => !this.inBuilding?.(p));
+        const outside = found.filter((p) => !this.inBuilding?.(p) && (this.wild?.inReach(p) ?? true));
         if (found.length && !outside.length) throw new Error(`every ${a.block} within 32 blocks is part of a building, and nothing of a building is broken: gather in the grounds outside`);
         const targets = outside
           .sort((p, q) => Number(p.y > feet + 3) - Number(q.y > feet + 3) || taken(p) - taken(q) || flat(p) - flat(q) || p.x - q.x || p.z - q.z || p.y - q.y)
@@ -647,6 +649,7 @@ export class MinecraftBody {
           await until(gotAny);
           const after = held(), got = items.map((i) => [i, after[i] - before[i]] as const).filter(([, n]) => n > 0);
           if (!got.length && dug.length && this.wild) return { ok: false, message: `you broke ${dug.length} ${kinds.join(" or ")}, ${LUCKY_DROPS[a.block] ? `and none gave ${a.block} this time: it is a matter of luck` : "but what fell lies out of your reach"}`, gathered: broke };
+          if (!dug.length && this.wild) return { ok: false, message: `you could not get within reach of any ${a.block}: ${this.walkEnd}` };
           return { ok: got.length > 0, message: `you collected ${got.length ? got.map(([i, n]) => `${n} ${i}`).join(" and ") : `0 ${a.block}`}`, gathered: broke };
         } finally { for (const k of mine) claims.delete(k); }
       }

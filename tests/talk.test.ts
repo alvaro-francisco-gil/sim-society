@@ -10,6 +10,16 @@ describe("talk in the open world", () => {
     expect(t.say("Vera", BEDS, ["Marc"])).toMatchObject({ ok: false, wasted: "said already", message: expect.stringContaining("you have just said") });
     expect(t.say("Pau", `${BEDS.slice(0, -1)} too!`, ["Marc", "Vera"])?.message).toContain("Vera has just said");
   });
+  it("leaves who twice repeats what was said with nothing to add, until somebody says something new", () => {
+    const t = new Talk(() => 0);
+    t.say("Vera", BEDS, ["Marc"]);
+    t.say("Vera", BEDS, ["Marc"]);
+    expect(t.quiet("Vera")).toBe(false);
+    expect(t.say("Vera", BEDS, ["Marc"])?.message).toContain("nothing to add");
+    expect(t.quiet("Vera")).toBe(true);
+    t.say("Marc", "I will go and look for trees to the west before dark.", ["Vera"]);
+    expect(t.quiet("Vera")).toBe(false);
+  });
   it("lets through something new, a short yes, someone who has not heard it, and what is no longer fresh", () => {
     let now = 0;
     const t = new Talk(() => now);

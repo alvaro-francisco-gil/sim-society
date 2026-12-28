@@ -3,7 +3,7 @@
  * child, ends a long life, and answers what is put together. It tells each one what a person would know of themselves, and
  * decides nothing for them.
  */
-import type { Action } from "../agent/actions.js";
+import type { Action, ActionName } from "../agent/actions.js";
 import type { Observation } from "../agent/observation.js";
 import { FOOD_POINTS } from "../world/food.js";
 import { type Secret, tryTogether } from "../world/secrets.js";
@@ -88,6 +88,8 @@ export class VillageRules implements VillageSide {
     if (a.action === "raise_child") return this.raise(name, a.player, a.name);
     return undefined;
   }
+
+  heldBack(name: string): readonly ActionName[] { return this.talk.quiet(name) ? ["say"] : []; }
 
   private combine(name: string, items: readonly string[]): ActionResult {
     const put = [...new Set(items.map((i) => i.trim()))], held = this.world.held(name);

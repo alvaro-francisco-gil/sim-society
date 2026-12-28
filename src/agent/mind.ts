@@ -99,7 +99,11 @@ export class LlmMind {
   private brief?: string;
   /** The parts' sections of the system prompt, recalled for the current decision. */
   private recalled: string[] = [];
+  /** Actions held back for now, though the scenario offers them (VillageSide.heldBack). */
+  heldBack: readonly ActionName[] = [];
   constructor(private llm: LlmBackend, private c: MindConfig) {}
+  private actions(): readonly ActionName[] | undefined { return this.heldBack.length ? this.c.actions?.filter((a) => !this.heldBack.includes(a)) : this.c.actions; }
+
 
   /** Starts a new phase: its instructions and actions; the recent steps are forgotten unless kept.
    *  The notebook always stays. */
@@ -152,7 +156,7 @@ export class LlmMind {
       ...(this.c.notebook ? [this.c.notebook.render()] : []),
       ...this.recalled,
       `Each turn you see what you perceive and choose one action.`,
-      actionDocs(this.c.actions, this.c.notes, this.c.examples),
+      actionDocs(this.actions(), this.c.notes, this.c.examples),
     ].join("\n\n");
   }
 
@@ -246,7 +250,7 @@ export class LlmMind {
         seed: this.c.seed === undefined ? undefined : this.c.seed + attempt,
       });
       try {
-        step.decision = parseDecision(res.text, this.c.actions, this.c.notes);
+        step.decision = parseDecision(res.text, this.actions(), this.c.notes);
         step.attempts.push({ reply: res.text, ...(res.thinking ? { thinking: res.thinking } : {}), latencyMs: res.latencyMs, inputTokens: res.inputTokens, outputTokens: res.outputTokens });
         this.history.push(user, { role: "assistant", content: JSON.stringify({ ...step.decision.action, ...(step.decision.note ? { note: step.decision.note } : {}) }) });
         for (const p of this.c.parts ?? []) p.decided?.(o, step.decision);
