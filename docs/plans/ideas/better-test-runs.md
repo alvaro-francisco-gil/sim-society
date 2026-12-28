@@ -1,6 +1,10 @@
 # Better test runs: what 22 to 28 December taught
 
-Ideas, not approved. Each comes from something that went wrong or slow in `docs/test-log.md`.
+**Priority:** medium
+**Gate:** Álvaro picks which
+**Next:** 1, the one-game trial, before the next grid
+
+Each comes from something that went wrong or slow in `docs/test-log.md`.
 
 1. **A one-game trial of every cell before the grid.** `pnpm probe <grid> --trial`: one game a cell on the real model, then the time the whole grid would take, the share of empty replies and of
    steps with no action, and a stop if either is high. It would have caught, in minutes, the 16 thinking games that the server's context refused (56 tokens short) and that later proved to need most of a day with a quarter of the turns lost.
