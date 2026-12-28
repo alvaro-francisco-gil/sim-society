@@ -30,6 +30,7 @@ export interface VillageWorld {
   end(name: string): void;
   /** Makes a body the size of its age (1: full grown). */
   size(name: string, scale: number): void;
+  asleep(name: string): boolean;
   /** Ticks since the world's first sunrise. */
   now(): number;
 }
@@ -110,6 +111,8 @@ export class VillageRules implements VillageSide {
       .map((w) => ({ unmet: now - (met[w] ??= now), w })).sort((a, b) => b.unmet - a.unmet)
       .flatMap(({ w, unmet }) => felt(w, unmet) ?? []).slice(0, 2);
   }
+
+  asleep(name: string): boolean { return this.world.asleep(name); }
 
   /** An action of its went well: the wants it meets are quiet for a while. */
   did(name: string, a: Action): void {

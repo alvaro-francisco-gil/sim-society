@@ -116,6 +116,8 @@ export interface VillageSide {
   act(name: string, a: Action, o: Observation): ActionResult | undefined;
   /** What it wants and goes without, as it feels it. */
   feels?(name: string, o: Observation): string[];
+  /** Whether one lies asleep, as anyone near can see. */
+  asleep?(name: string): boolean;
   /** An action of its went well. */
   did?(name: string, a: Action): void;
   /** Actions one cannot take just now, and is not offered. */
@@ -685,6 +687,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
         mind.heldBack = o.village?.heldBack?.(body.name) ?? [];
         if (o.village) {
           obs.world = [...o.village.lines(body.name), ...(obs.world ?? [])];
+          for (const p of obs.nearbyPlayers) if (o.village.asleep?.(p.name)) p.look = "asleep";
           const wants = o.village.feels?.(body.name, obs) ?? [];
           if (wants.length) obs.feel = [...(obs.feel && obs.feel !== WELL ? [obs.feel] : []), ...wants].join("; ");
         }

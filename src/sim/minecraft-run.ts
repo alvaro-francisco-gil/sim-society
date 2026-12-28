@@ -306,6 +306,7 @@ function villageRules(village: Village, scenario: Scenario, bodies: MinecraftBod
     peopleNear: (n) => { const me = body(n)?.where(); return me ? bodies.filter((b) => { const p = b.where(); return Math.hypot(p.x - me.x, p.y - me.y, p.z - me.z) <= HOME_BLOCKS; }).length : 0; },
     end: (n) => { rcon(`kill ${n}`); },
     size: (n, k) => { rcon(`attribute ${n} minecraft:generic.scale base set ${k}`); },
+    asleep: (n) => body(n)?.bot.isSleeping ?? false,
     now: () => Math.max(...bodies.map((b) => b.bot.time.time)),
   }, log, secrets, scenario.hearing?.sayRadius, scenario.hearing?.whisperRadius);
 }

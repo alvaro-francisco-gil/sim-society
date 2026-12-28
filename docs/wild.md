@@ -33,6 +33,8 @@ Besides what every body perceives (`src/agent/observation.ts`):
 - `World:` the hour, the kind of land, the way home from far off, what is too hard to break with what one holds, the animals in sight, and the nearest of each landmark (water, trees, crops, a bed, a
   furnace) with how far and which way. Ore is seen only where a face of it is open.
 
+People near are named with how far they are, and whether they lie asleep.
+
 ## Wants
 
 Besides hunger and the rest, each person has two or three wants of its own (`wants` in the scenario; `src/sim/wants.ts`): making,
