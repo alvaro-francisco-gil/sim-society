@@ -24,6 +24,9 @@ export const CROPS: Readonly<Record<string, { block: string; ripe: number }>> = 
   wheat_seeds: { block: "wheat", ripe: 7 }, carrot: { block: "carrots", ripe: 7 }, potato: { block: "potatoes", ripe: 7 }, beetroot_seeds: { block: "beetroots", ripe: 3 },
 };
 
+/** What each animal is fed to have young. */
+export const FEED: Readonly<Record<string, string>> = { sheep: "wheat", cow: "wheat", goat: "wheat", chicken: "wheat_seeds", pig: "carrot", rabbit: "carrot" };
+
 /** Items gathered from blocks whose drop is a matter of luck, which minecraft-data leaves out. */
 export const LUCKY_DROPS: Readonly<Record<string, readonly string[]>> = {
   wheat_seeds: ["short_grass", "tall_grass"], wheat: ["wheat"], potato: ["potatoes"], sweet_berries: ["sweet_berry_bush"],
@@ -55,14 +58,16 @@ export function hourWords(timeOfDay: number): string {
 
 /** Ticks a day, and how long one goes without sleep before it is felt. */
 export const DAY_TICKS = 24000;
-const TIRED_TICKS = 16000, WORN_OUT_TICKS = 36000;
+const TIRED_TICKS = 16000, WORN_OUT_TICKS = 36000, LONELY_TICKS = 9000;
 
-/** What a body feels, as a person would say it, never what to do about it. awake: ticks since it last slept. */
-export function feelings(b: { food: number; health: number; awake: number }): string {
+/** What a body feels, as a person would say it, never what to do about it. awake: ticks since it last slept; silent: ticks since anyone last
+ *  spoke to it, where there is someone who could. */
+export function feelings(b: { food: number; health: number; awake: number; silent?: number }): string {
   const out = [
     b.food <= 0 ? "you are starving, and it is killing you" : b.food <= 6 ? "you are very hungry and weak" : b.food <= 13 ? "you are getting hungry" : undefined,
     b.health <= 6 ? "you are badly hurt" : b.health < 14 ? "you are hurt" : undefined,
     b.awake >= WORN_OUT_TICKS ? "you are worn out: you have not slept for more than a day" : b.awake >= TIRED_TICKS ? "you are sleepy" : undefined,
+    (b.silent ?? 0) >= LONELY_TICKS ? "you feel lonely: nobody has spoken to you for a long while" : undefined,
   ].filter((x) => x);
   return out.length ? out.join("; ") : "you feel well";
 }

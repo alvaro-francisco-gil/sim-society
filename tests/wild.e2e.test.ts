@@ -60,8 +60,9 @@ describe("living in the open world", () => {
     const backend = new ScriptedBackend("wild", (req) => {
       if (!req.system.includes("You are WildAna,")) return '{"action":"wait","seconds":3}';
       const [, x, y, z] = /Position: (-?\d+) (-?\d+) (-?\d+)/.exec(req.messages.at(-1)!.content)!.map(Number);
+      // Before the turn that fails at once, so the body knows where it is by the next.
       home ??= { x, y, z };
-      if (turn === 10) for (const c of ["execute at WildAna run fill ~ ~-4 ~ ~ ~-1 ~ air", "execute at WildAna run tp WildAna ~ ~-4 ~"]) rcon(c);
+      if (turn === 9) for (const c of ["execute at WildAna run fill ~ ~-4 ~ ~ ~-1 ~ air", "execute at WildAna run tp WildAna ~ ~-4 ~"]) rcon(c);
       return JSON.stringify(LIFE[turn++]?.(home) ?? { action: "wait", seconds: 2 });
     });
     const run = await runInMinecraft({ scenario, scenarioSha256: "e2e", backend, label: "e2e", seed: 0, freshWorld: false, snapshot: await baseSnapshot() });
@@ -74,7 +75,12 @@ describe("living in the open world", () => {
   it("tills soil and sows it", () => { ok(6, "you planted wheat_seeds"); });
   it("cooks on wood", () => { ok(8, "furnace"); ok(9, "1 cooked_beef"); });
   it("is told what a block takes, or that there is none", () => { expect(result(10)).toMatchObject({ ok: false, message: expect.stringMatching(/you need a wooden_pickaxe or better|no cobblestone within/) }); });
-  it("climbs out of a pit four deep, and explores", () => { ok(11, "heading east"); });
+  it("climbs out of a pit four deep, and explores", () => {
+    const y = (n: number) => (events.find((e) => e.type === "observation" && e.agent === "WildAna" && e.step === n)!.observation as { position: At }).position.y;
+    expect(y(9) - Math.min(y(10), y(11))).toBeLessThan(6);
+    expect(y(12)).toBeGreaterThan(y(9) - 3);
+    ok(11, "heading east");
+  });
   it("sleeps through the night, though someone died, and the run ends with its days", () => {
     ok(13, "you slept until morning");
     expect(events.some((e) => e.type === "world" && e.wild === "over")).toBe(true);

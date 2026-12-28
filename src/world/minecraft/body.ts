@@ -15,7 +15,7 @@ import type { ActionResult } from "../../sim/run.js";
 import { groundY } from "./grove.js";
 import { Pad } from "./pad.js";
 import type { Routes } from "./routes.js";
-import { Wild } from "./wild.js";
+import { Wild, bedHead } from "./wild.js";
 
 const { pathfinder, Movements, goals } = pathfinderPkg;
 type CraftRecipe = ReturnType<Bot["recipesFor"]>[number];
@@ -154,7 +154,7 @@ export class MinecraftBody {
     });
     const now = () => Date.now() - t0;
     bot.on("chat", (from, text) => {
-      if (from !== bot.username && this.canHear(from) && (this.hears?.(from, text) ?? true)) this.inbox.push({ from, text, t: now() });
+      if (from !== bot.username && this.canHear(from) && (this.hears?.(from, text) ?? true)) { this.inbox.push({ from, text, t: now() }); this.wild?.talked(); }
     });
     // Announcements from the world itself (seasons, the state of a commons).
     // Mineflayer reports one tellraw twice, so a line just heard is not heard again.
@@ -165,7 +165,7 @@ export class MinecraftBody {
       this.inbox.push(line);
     });
     bot.on("whisper", (from, text) => {
-      if (from !== bot.username && (this.hears?.(from, text, bot.username) ?? true)) this.inbox.push({ from, text, t: now(), private: true });
+      if (from !== bot.username && (this.hears?.(from, text, bot.username) ?? true)) { this.inbox.push({ from, text, t: now(), private: true }); this.wild?.talked(); }
     });
     // What others do within sight: who picked up what, and notable blocks broken or placed.
     bot.on("playerCollect", (collector, collected) => {
@@ -192,6 +192,16 @@ export class MinecraftBody {
   where(): { x: number; y: number; z: number } { const p = this.bot.entity.position; return { x: p.x, y: p.y, z: p.z }; }
   ground(): string { return this.bot.blockAt(this.bot.entity.position.offset(0, -0.5, 0))?.name ?? "unknown"; }
   food(): number { return this.bot.food; }
+  /** What it holds, by item. */
+  held(): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const it of this.bot.inventory.items()) out[it.name] = (out[it.name] ?? 0) + it.count;
+    return out;
+  }
+  /** Beds within a distance, each counted once. */
+  bedsNear(blocks: number): number {
+    return this.scan((n) => n.endsWith("_bed"), blocks, 8).filter((p) => bedHead(this.bot.blockAt(p)!)).length;
+  }
   health(): number { return this.bot.health; }
   /** Calls f once if the body dies, with the cause in the server's words ("Eva starved to death"). */
   onDeath(f: (cause: string) => void): void {
@@ -499,11 +509,16 @@ export class MinecraftBody {
       case "plant":
       case "build":
       case "dig":
-      case "sleep": {
+      case "sleep":
+      case "breed":
+      case "hit": {
         const done = this.wild?.run(a);
         if (!done) throw new Error(`you cannot ${a.action} here`);
         return done;
       }
+      case "combine":
+      case "raise_child":
+        throw new Error("the world answers these (src/sim/village-rules.ts), not the body");
       case "say":
         await this.face(addressee(a.text, this.others()));
         b.chat(a.text);
@@ -848,7 +863,7 @@ export class MinecraftBody {
   /** A solid block next to the agent with air above it, to place a block on. */
   private placeSpot() {
     const b = this.bot;
-    const feet = b.entity.position.floored();
+    const feet = b.entity.position.offset(0, 0.2, 0).floored(); // on tilled soil the feet are a little under its top
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
       const below = b.blockAt(feet.offset(dx, -1, dz));
       const at = b.blockAt(feet.offset(dx, 0, dz));

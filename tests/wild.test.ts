@@ -53,6 +53,11 @@ describe("the land in words", () => {
 });
 
 describe("nature", () => {
+  it("has monsters only where a scenario wants them", () => {
+    const sent = (monsters?: boolean) => { const out: string[] = []; setNature((c) => { out.push(c); return ""; }, fakeLog().log, monsters); return out; };
+    expect(sent()).toContain("gamerule doMobSpawning false");
+    expect(sent(true)).toContain("gamerule doMobSpawning true");
+  });
   it("is put back as it was", () => {
     const sent: string[] = [];
     const undo = setNature((c) => { sent.push(c); return /^gamerule \w+$/.test(c) ? "Gamerule x is currently set to: true" : "ok"; }, fakeLog().log);
@@ -69,9 +74,10 @@ describe("nature", () => {
 function world(days: number) {
   let time = 5, tick = () => {};
   const { events, log } = fakeLog(), removed = new Set<string>(), left: string[] = [], kill: Record<string, (c: string) => void> = {};
+  const mornings: number[] = [];
   const person = (name: string): Living => ({ name, health: () => 20, food: () => 15, onDeath: (f) => { kill[name] = f; }, quit: () => left.push(name) });
-  keepDays({ days }, { people: [person("Ana"), person("Bea")], removed, time: () => time, log, every: (_, f) => { tick = f; return () => {}; } });
-  return { events, removed, left, kill, to: (day: number) => { time = day * DAY_TICKS + 10; tick(); } };
+  keepDays({ days }, { people: [person("Ana"), person("Bea")], removed, time: () => time, log, every: (_, f) => { tick = f; return () => {}; }, morning: (d) => { mornings.push(d); } });
+  return { mornings, events, removed, left, kill, to: (day: number) => { time = day * DAY_TICKS + 10; tick(); } };
 }
 
 describe("the days", () => {
@@ -83,6 +89,7 @@ describe("the days", () => {
     expect([...w.removed]).toEqual(["Ana", "Bea"]);
     w.to(3);
     expect(w.events.map((e) => e.wild)).toEqual(["day", "day", "over"]);
+    expect(w.mornings).toEqual([1, 2]);
   });
   it("go on without the dead, who leave for good", () => {
     const w = world(3);

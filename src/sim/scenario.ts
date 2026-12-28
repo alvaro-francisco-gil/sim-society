@@ -86,6 +86,8 @@ export const Scenario = z.object({
     /** One line of how the agent tends to meet others and what happens to it (confronts, lets it go, tells the
      *  teacher…): shown in its system prompt as its temperament (src/agent/mind.ts). */
     temperament: z.string().optional(),
+    /** Its age in years, in the open world, where a day is a year (src/sim/village.ts). */
+    age: z.number().int().min(5).max(90).optional(),
     /** Lines in the agent's notebook when the run starts: prior knowledge it really has. */
     notes: z.array(z.string()).optional(),
     /** The traits drawn for it by the population; written by the engine, read by analyses. */

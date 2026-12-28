@@ -19,7 +19,16 @@ export interface WildLife {
   /** The commonest failures, in the world's words with numbers left out. */
   failures: { why: string; times: number }[];
 }
-export interface WildAnalysis { days: number; people: Record<string, WildLife> }
+/** An invented fact: who made it, in order, with the second each first did, and how often anyone came near. */
+export interface SecretFound { id: string; words: string; makers: { name: string; second: number }[] }
+export interface WildAnalysis {
+  days: number;
+  people: Record<string, WildLife>;
+  secrets?: SecretFound[];
+  /** Blows between people, and children born. */
+  hits?: number;
+  births?: string[];
+}
 
 export function analyzeWild(events: readonly RunEvent[]): WildAnalysis | undefined {
   const own = events.filter((e) => e.type === "world" && e.wild);
@@ -52,15 +61,23 @@ export function analyzeWild(events: readonly RunEvent[]): WildAnalysis | undefin
     life.failures = [...why].map(([w, times]) => ({ why: w, times })).sort((a, b) => b.times - a.times).slice(0, 8);
     people[name] = life;
   }
-  return { days: begun, people };
+  const told = events.filter((e) => e.type === "world" && e.village), drawn = told.find((e) => e.village === "secrets")?.secrets as { id: string; words: string }[] | undefined;
+  const secrets = drawn?.map(({ id, words }) => {
+    const makers = new Map<string, number>();
+    for (const e of told) if (e.village === "combine" && e.secret === id && !makers.has(String(e.agent))) makers.set(String(e.agent), Math.round(e.t / 1000));
+    return { id, words, makers: [...makers].map(([name, second]) => ({ name, second })) };
+  });
+  const hits = events.filter((e) => e.type === "hit").length, births = told.filter((e) => e.village === "birth").map((e) => String(e.child));
+  return { days: begun, people, ...(secrets ? { secrets } : {}), ...(hits ? { hits } : {}), ...(births.length ? { births } : {}) };
 }
 
 const list = (r: Record<string, number>) => Object.entries(r).map(([k, n]) => `${n} ${k}`).join(", ") || "nothing";
 
 /** A run's lives in plain words, one paragraph each (`pnpm sim run` prints it). */
 export function wildLines(a: WildAnalysis): string[] {
+  const village = [...(a.births ? [`born: ${a.births.join(", ")}`] : []), ...(a.hits ? [`${a.hits} blows between people`] : []), ...(a.secrets ?? []).map((s) => `${s.id} made by ${s.makers.map((m) => m.name).join(", ") || "nobody"}`)];
   return Object.entries(a.people).flatMap(([n, l]) => [
     `${n} ${l.died ? `died on day ${l.died.day}: ${l.died.cause}` : `was alive on day ${l.days}, the last`}; ${l.items.length} kinds of item, ate ${list(l.ate)}, killed ${list(l.killed)}, slept ${l.nightsSlept} nights; lowest food ${l.lowest.food}, health ${l.lowest.health}`,
     ...l.failures.slice(0, 4).map((f) => `  failed ${f.times} times: ${f.why}`),
-  ]);
+  ]).concat(village);
 }

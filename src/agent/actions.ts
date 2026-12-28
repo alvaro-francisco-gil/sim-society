@@ -39,13 +39,17 @@ export const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("build"), block: name, x: z.number().int(), y: z.number().int(), z: z.number().int() }),
   z.object({ action: z.literal("dig"), x: z.number().int(), y: z.number().int(), z: z.number().int() }),
   z.object({ action: z.literal("sleep") }),
+  z.object({ action: z.literal("breed"), animal: name }),
+  z.object({ action: z.literal("hit"), player: name }),
+  z.object({ action: z.literal("combine"), items: z.array(name).min(2).max(3) }),
+  z.object({ action: z.literal("raise_child"), player: name, name: name.optional() }),
 ]);
 export type Action = z.infer<typeof Action>;
 
 export type ActionName = Action["action"];
 
 /** Actions that change the world when they succeed (a skill needs one; a memory of one weighs more). */
-export const CHANGES_WORLD: ReadonlySet<ActionName> = new Set(["collect", "give", "craft", "smelt", "place", "eat", "store", "take", "place_at", "place_pattern", "pay", "buy", "hunt", "plant", "build", "dig"]);
+export const CHANGES_WORLD: ReadonlySet<ActionName> = new Set(["collect", "give", "craft", "smelt", "place", "eat", "store", "take", "place_at", "place_pattern", "pay", "buy", "hunt", "plant", "build", "dig", "combine", "breed"]);
 export const ACTION_NAMES = Action.options.map((o) => o.shape.action.value) as ActionName[];
 
 const DOCS: [ActionName, string][] = [
@@ -81,6 +85,10 @@ const DOCS: [ActionName, string][] = [
   ["build", '{"action":"build","block":"oak_planks","x":0,"y":64,"z":0}   put a block from your inventory at a position, against a block already there'],
   ["dig", '{"action":"dig","x":0,"y":64,"z":0}                 dig out the block at a position and pick up what it drops'],
   ["sleep", '{"action":"sleep"}                                 sleep in the nearest bed until morning (only at night)'],
+  ["breed", '{"action":"breed","animal":"sheep"}                 feed two grown animals of a kind near you, so they have young (sheep and cows eat wheat, chickens wheat_seeds, pigs carrots)'],
+  ["hit", '{"action":"hit","player":"<name>"}                   hit a person next to you, once'],
+  ["combine", '{"action":"combine","items":["<item>","<item>","<item>"]}   put one each of three things you hold together, to see whether something comes of it'],
+  ["raise_child", '{"action":"raise_child","player":"<name>","name":"<a name>"}   choose to raise a child with another adult; it happens when both of you choose it on the same day, with food put by and a bed to spare'],
 ];
 
 /** Offered only when a scenario names them: a world without name tags has no button to press, one
@@ -88,7 +96,7 @@ const DOCS: [ActionName, string][] = [
  *  library (src/agent/skills.ts) has no skills to save or use, and a world without named rooms
  *  (src/world/rooms.ts) none to walk into (go_to_room comes with go_to there: withRooms), one without a furnace
  *  nothing to smelt, one without a team project's shelf of recipes (src/sim/project.ts) nothing to study, and one without a team project no quest to start over; exploring, hunting, planting, building, digging and sleeping belong to the open world (src/sim/wild.ts). done is a test of the battery's (src/battery/): elsewhere a part lasts its time. */
-export const OPT_IN: readonly ActionName[] = ["smelt", "study", "restart_quest", "press", "done", "pay", "buy", "save_skill", "use_skill", "go_to_room", "explore", "hunt", "plant", "build", "dig", "sleep"];
+export const OPT_IN: readonly ActionName[] = ["smelt", "study", "restart_quest", "press", "done", "pay", "buy", "save_skill", "use_skill", "go_to_room", "explore", "hunt", "plant", "build", "dig", "sleep", "breed", "hit", "combine", "raise_child"];
 export const SKILL_ACTIONS: readonly ActionName[] = ["save_skill", "use_skill"];
 const offered = (allowed?: readonly ActionName[]) => allowed ?? ACTION_NAMES.filter((n) => !OPT_IN.includes(n));
 

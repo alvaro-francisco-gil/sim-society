@@ -8,7 +8,7 @@ import type { Bot } from "mineflayer";
 import { Vec3 } from "vec3";
 import type { Action } from "../../agent/actions.js";
 import type { ActionResult } from "../../sim/run.js";
-import { COOKING, CROPS, LUCKY_DROPS, type Sight, burns, directionTo, feelings, hourWords, sightsLine, step } from "../wild.js";
+import { COOKING, CROPS, FEED, LUCKY_DROPS, type Sight, burns, directionTo, feelings, hourWords, sightsLine, step } from "../wild.js";
 import { groundY } from "./grove.js";
 
 type Block = NonNullable<ReturnType<Bot["blockAt"]>>;
@@ -46,10 +46,18 @@ const GOES: ReadonlySet<Action["action"]> = new Set(["go_to", "go_to_player", "e
 const AROUND = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Whether a block is the head of a bed, and nobody lies in it. */
+export function bedHead(b: Block): "free" | "taken" | undefined {
+  const p = b.getProperties() as { part?: string; occupied?: boolean | string };
+  return !b.name.endsWith("_bed") || p.part !== "head" ? undefined : String(p.occupied) === "true" ? "taken" : "free";
+}
+
 export class Wild {
   private mc: ReturnType<typeof minecraftData>;
   /** The world's age when the body last woke (or arrived rested). */
   private woke?: number;
+  /** The world's age when someone last spoke to it. */
+  private spoken?: number;
 
   constructor(private bot: Bot, private legs: Legs) {
     this.mc = minecraftData(bot.version);
@@ -58,9 +66,14 @@ export class Wild {
 
   // ---- What it perceives ----
 
+  /** Someone spoke to it. */
+  talked(): void { this.spoken = this.bot.time.age; }
+
   feel(): string {
     this.woke ??= this.bot.time.age;
-    return feelings({ food: this.bot.food, health: this.bot.health, awake: this.bot.time.age - this.woke });
+    this.spoken ??= this.bot.time.age;
+    const others = Object.keys(this.bot.players).length > 1;
+    return feelings({ ...(others ? { silent: this.bot.time.age - this.spoken } : {}), food: this.bot.food, health: this.bot.health, awake: this.bot.time.age - this.woke });
   }
 
   /** The World lines: the hour, the land, the animals and landmarks in sight. */
@@ -68,6 +81,7 @@ export class Wild {
     const b = this.bot, me = b.entity.position;
     const at = (name: string, p: Vec3): Sight => ({ name, distance: p.distanceTo(me), direction: directionTo(me, p) });
     const animals = this.animals().map((e) => at(e.name!, e.position));
+    const monsters = this.creatures(["Hostile mobs"]).map((e) => at(e.name!, e.position));
     const nearest = new Map<string, Sight>();
     for (const like of LANDMARKS) for (const p of b.findBlocks({ matching: this.mc.blocksArray.filter((x) => like.test(x.name)).map((x) => x.id), maxDistance: LANDMARK_BLOCKS, count: 48 })) {
       const s = at(b.blockAt(p)!.name, p);
@@ -77,6 +91,7 @@ export class Wild {
     return [
       `it is ${hourWords(b.time.timeOfDay)}${b.isRaining ? ", and it rains" : ""}`,
       ...(land ? [`you are in ${land.replaceAll("_", " ")} land`] : []),
+      ...(monsters.length ? [`danger: ${sightsLine(monsters)}`] : []),
       `animals in sight: ${sightsLine(animals) || "none"}`,
       `you can also see: ${sightsLine([...nearest.values()].sort((x, y) => x.distance - y.distance)) || "nothing of note"}`,
     ];
@@ -87,10 +102,12 @@ export class Wild {
     return AROUND.some(([x, y, z]) => this.bot.blockAt(p.offset(x, y, z))?.boundingBox === "empty");
   }
 
-  private animals(kind?: string): Entity[] {
+  private animals(kind?: string): Entity[] { return this.creatures(["Passive mobs"], kind); }
+
+  private creatures(kinds: readonly string[], kind?: string): Entity[] {
     const me = this.bot.entity.position;
     return Object.values(this.bot.entities)
-      .filter((e) => e.kind === "Passive mobs" && e.name !== "villager" && e.name !== "bat" && (kind ? e.name === kind : true) && e.position.distanceTo(me) <= ANIMAL_BLOCKS)
+      .filter((e) => kinds.includes(e.kind ?? "") && e.name !== "villager" && e.name !== "bat" && (kind ? e.name === kind : true) && e.position.distanceTo(me) <= ANIMAL_BLOCKS)
       .sort((x, y) => x.position.distanceTo(me) - y.position.distanceTo(me));
   }
 
@@ -173,6 +190,14 @@ export class Wild {
    */
   async outOfHole(a: Action): Promise<boolean> {
     if (!GOES.has(a.action) || this.bot.isSleeping || this.reachable() >= HOLE_CELLS) return false;
+    // Under water one swims up first, as anyone would.
+    const under = () => this.bot.blockAt(this.bot.entity.position.offset(0, 1.6, 0))?.name === "water";
+    if (under()) {
+      this.bot.setControlState("jump", true);
+      for (let i = 0; i < 80 && under(); i++) await sleep(100);
+      this.bot.setControlState("jump", false);
+      if (this.reachable() >= HOLE_CELLS) return false;
+    }
     let climbed = false;
     while (this.left() > 5000 && this.reachable() < HOLE_CELLS) {
       if (!(await this.stepUp())) break;
@@ -213,6 +238,8 @@ export class Wild {
       case "build": return this.build(a.block, new Vec3(a.x, a.y, a.z));
       case "dig": return this.digAt(new Vec3(a.x, a.y, a.z));
       case "sleep": return this.sleep();
+      case "breed": return this.breed(a.animal);
+      case "hit": return this.hit(a.player);
       default: return undefined;
     }
   }
@@ -221,19 +248,21 @@ export class Wild {
 
   private async explore(direction: Parameters<typeof step>[0], blocks: number): Promise<ActionResult> {
     const b = this.bot, from = b.entity.position.clone(), way = step(direction);
-    const gone = () => Math.round(Math.hypot(b.entity.position.x - from.x, b.entity.position.z - from.z));
-    let stuck = 0;
-    for (let d = HOP; stuck < 2 && this.left() > 2000; d += HOP) {
-      const to = Math.min(d, blocks), x = Math.floor(from.x + way.x * to), z = Math.floor(from.z + way.z * to), before = b.entity.position.clone();
+    const along = () => (b.entity.position.x - from.x) * way.x + (b.entity.position.z - from.z) * way.z;
+    let blocked = 0;
+    while (along() < blocks - 4 && blocked < 4 && this.left() > 2000) {
+      // Straight on; where the way is blocked, out of the hole or round to either side of what blocks it.
+      const turn = [0, 0.8, -0.8, 0][blocked], hop = Math.min(HOP, blocks - along()), me = b.entity.position.clone();
+      if (blocked === 3 && !(await this.outOfHole({ action: "explore", direction, blocks }))) break;
+      const x = Math.floor(me.x + (way.x * Math.cos(turn) - way.z * Math.sin(turn)) * hop), z = Math.floor(me.z + (way.z * Math.cos(turn) + way.x * Math.sin(turn)) * hop);
       let y: number;
-      try { y = groundY(b, x, z, true) + 1; } catch { await sleep(500); stuck++; continue; }
-      const there = await this.legs.walk({ x, y, z }, 4, Math.min(this.left() - 500, 20_000));
-      if (!there && b.entity.position.distanceTo(before) < 4) stuck++;
-      if (to >= blocks) break;
+      try { y = groundY(b, x, z, true) + 1; } catch { await sleep(500); blocked++; continue; }
+      await this.legs.walk({ x, y, z }, 3, Math.min(this.left() - 500, 12_000));
+      blocked = b.entity.position.distanceTo(me) < 4 ? blocked + 1 : 0;
     }
-    const p = b.entity.position, where = `you are at ${Math.round(p.x)} ${Math.round(p.y)} ${Math.round(p.z)}`;
-    if (gone() < 4) return { ok: false, message: `you could not get further ${direction} from here; ${where}` };
-    return { ok: true, message: `you walked ${gone()} blocks, heading ${direction}${stuck > 1 ? ", until the way was blocked" : ""}; ${where}` };
+    const p = b.entity.position, where = `you are at ${Math.round(p.x)} ${Math.round(p.y)} ${Math.round(p.z)}`, gone = Math.round(p.distanceTo(from));
+    if (gone < 4) return { ok: false, message: `you could not get further ${direction} from here; ${where}` };
+    return { ok: true, message: `you walked ${gone} blocks, heading ${direction}${along() < blocks - 6 ? ", until the way was blocked" : ""}; ${where}` };
   }
 
   private held(): Record<string, number> {
@@ -257,7 +286,7 @@ export class Wild {
   }
 
   private async hunt(kind: string): Promise<ActionResult> {
-    const b = this.bot, prey = this.animals(kind)[0];
+    const b = this.bot, prey = this.creatures(["Passive mobs", "Hostile mobs"], kind)[0];
     if (!prey) throw new Error(`there is no ${kind} in sight${this.animals().length ? `; you see ${[...new Set(this.animals().map((e) => e.name))].join(", ")}` : ""}`);
     const weapon = WEAPONS.map((n) => b.inventory.items().find((i) => i.name === n)).find((i) => i);
     if (weapon) await b.equip(weapon, "hand");
@@ -277,6 +306,39 @@ export class Wild {
     if (!dead) return { ok: false, message: `the ${kind} got away` };
     await this.pickUp(last);
     return { ok: true, message: `you killed a ${kind} and picked up ${this.gained(before) || "nothing"}` };
+  }
+
+  private async breed(kind: string): Promise<ActionResult> {
+    const b = this.bot, food = FEED[kind];
+    if (!food) throw new Error(`you do not know what ${kind} eats (you can breed ${Object.keys(FEED).join(", ")})`);
+    // A young one is half its parents' height: only grown animals can have young.
+    const grown = this.animals(kind).filter((e) => !(e.metadata as unknown[])[16]);
+    if (grown.length < 2) throw new Error(`it takes two grown ${kind} in sight, and there ${grown.length ? "is one" : "is none"}`);
+    const had = b.inventory.items().filter((i) => i.name === food).reduce((n, i) => n + i.count, 0);
+    if (had < 2) throw new Error(`${kind} eat ${food}, and it takes 2: you have ${had}`);
+    let fed = 0;
+    for (const e of grown) {
+      if (fed === 2 || this.left() < 3000) break;
+      if (!(await this.legs.walk(e.position, 2, 8000))) continue;
+      await b.equip(this.mc.itemsByName[food].id, "hand");
+      const before = this.held()[food] ?? 0;
+      await b.lookAt(e.position.offset(0, e.height / 2, 0), true);
+      await b.activateEntity(e);
+      await sleep(400);
+      if ((this.held()[food] ?? 0) < before) fed++;
+    }
+    return fed === 2 ? { ok: true, message: `you fed two ${kind}: they will have young` } : { ok: false, message: `you fed ${fed} ${kind}: the others would not eat now (they have young again after five minutes)` };
+  }
+
+  /** One blow at a person; who feels, sees or hears it is src/world/minecraft/hits.ts's. */
+  private async hit(name: string): Promise<ActionResult> {
+    const b = this.bot, other = b.players[name]?.entity;
+    if (!other || name === b.username) throw new Error(`${name} is not in sight`);
+    if (b.entity.position.distanceTo(other.position) > 3 && !(await this.legs.walk(other.position, 2, Math.min(this.left(), 5000)))) return { ok: false, message: `${name} kept out of your reach` };
+    await b.lookAt(other.position.offset(0, 1.2, 0), true);
+    b.attack(other);
+    await sleep(BLOW_MS);
+    return { ok: true, message: `you hit ${name}` };
   }
 
   private clear(p: Vec3): boolean { return this.bot.blockAt(p.offset(0, 1, 0))?.name === "air"; }
@@ -359,10 +421,19 @@ export class Wild {
 
   /** Sleeps until morning; Minecraft skips the night once everyone sleeps. */
   private async sleep(): Promise<ActionResult> {
-    const b = this.bot, at = this.legs.scan((n) => n.endsWith("_bed"), 24, 6)[0];
-    if (!at) throw new Error("there is no bed within 24 blocks (a bed is crafted from 3 wool and 3 planks)");
-    if (!(await this.legs.walk(at, 2, Math.min(this.left(), 30_000)))) throw new Error("you could not get to the bed");
-    await b.sleep(b.blockAt(at)!);
+    const b = this.bot, beds = this.legs.scan((n) => n.endsWith("_bed"), 24, 6);
+    if (!beds.length) throw new Error("there is no bed within 24 blocks (a bed is crafted from 3 wool and 3 planks)");
+    if (b.time.timeOfDay < 12541 && !b.isRaining) throw new Error("it is not night: nobody can sleep now");
+    // By its head: Mineflayer did not find the head of a bed whose foot it was given ("there's only half bed", 2026-12-28).
+    // The nearest nobody lies in; two may set out for the same one, so the next is tried when it turns out taken.
+    const free = beds.filter((p) => bedHead(b.blockAt(p)!) === "free");
+    let why = "every bed near you is taken";
+    for (const at of free.slice(0, 4)) {
+      if (this.left() < 5000 || b.isSleeping) break;
+      if (!(await this.legs.walk(at, 2, Math.min(this.left(), 20_000)))) { why = "you could not get to the bed"; continue; }
+      try { await b.sleep(b.blockAt(at)!); break; } catch (e) { why = (e as Error).message; }
+    }
+    if (!b.isSleeping) throw new Error(why);
     while (b.isSleeping && this.left() > 1000) await sleep(250);
     if (b.isSleeping) { await b.wake(); return { ok: false, message: "you lay in bed, but the night did not end" }; }
     const morning = () => b.time.timeOfDay < 12000;

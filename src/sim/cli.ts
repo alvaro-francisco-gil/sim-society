@@ -7,6 +7,7 @@ import { OpenAiCompatibleBackend, REPLY_TOKENS } from "../llm/openai-compatible.
 import { coursePolicy } from "./course-policy.js";
 import { withRuleSeed } from "./course.js";
 import { courseLine } from "../analysis/course.js";
+import { arrive, liveOn, makeCopy, readVillage, saveVillage, villageLines } from "./village-run.js";
 import { wildLines } from "../analysis/wild.js";
 import { batteryLine } from "../analysis/battery.js";
 import { withBatterySeed } from "../battery/battery.js";
@@ -49,6 +50,11 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
        pnpm sim branch <run-id|last> --at <seconds|first-message:Name> [--remove Name]... [--say text]...
                     [--set path=value]... [--repeat N] [--no-control] [--backend ...] [--agent-model ...]
                                         a text run continued from a virtual time with one change (docs/branches.md)
+       pnpm sim village <scenario.json> --id <name> [--days N] [--chapter N] [--world base] [--seed N] [--backend ...]
+                    [--copy <new name> --from <day>] [--add <person.json>]...
+                                        a village founded, or gone on with, for N more days, saved every --chapter days (3);
+                                        --copy: a copy as it stood at a day's sunrise, to change (--add) and go on with;
+                                        without --days: who lives there (docs/wild.md)
        pnpm sim run <scenario.json> [--backend openai|claude|scripted] [--seed N] [--reset]
                     [--setting minecraft|text] [--set path=value]... [--agent-model Name=model@baseUrl]...
                     [--adapter name] [--agent-adapter Name=name]... [--stand-in Name]
@@ -139,12 +145,12 @@ async function main(): Promise<void> {
     allowPositionals: true,
     options: { backend: { type: "string", default: "openai" }, seed: { type: "string", default: "0" }, reset: { type: "boolean", default: false }, world: { type: "string" }, help: { type: "boolean" },
       set: { type: "string", multiple: true, default: [] }, at: { type: "string" }, remove: { type: "string", multiple: true, default: [] },
-      say: { type: "string", multiple: true, default: [] }, adapter: { type: "string" }, "agent-adapter": { type: "string", multiple: true, default: [] }, repeat: { type: "string", default: "1" }, "no-control": { type: "boolean", default: false }, setting: { type: "string", default: "minecraft" }, "agent-model": { type: "string", multiple: true, default: [] }, "stand-in": { type: "string", multiple: true, default: [] } },
+      say: { type: "string", multiple: true, default: [] }, adapter: { type: "string" }, "agent-adapter": { type: "string", multiple: true, default: [] }, repeat: { type: "string", default: "1" }, id: { type: "string" }, days: { type: "string" }, chapter: { type: "string", default: "3" }, copy: { type: "string" }, from: { type: "string" }, add: { type: "string", multiple: true, default: [] }, "no-control": { type: "boolean", default: false }, setting: { type: "string", default: "minecraft" }, "agent-model": { type: "string", multiple: true, default: [] }, "stand-in": { type: "string", multiple: true, default: [] } },
   });
   const seed = wholeNumber("--seed", values.seed!), repeat = wholeNumber("--repeat", values.repeat!, 1);
   // A run against a model server that is down still ends and is graded, all zeros (2026-12-09):
   // check that every server a run will call answers before it starts.
-  if (positionals[0] === "run" || positionals[0] === "branch") {
+  if (positionals[0] === "run" || positionals[0] === "branch" || (positionals[0] === "village" && values.days)) {
     const urls = new Set<string>();
     if (values.backend === "openai") urls.add(env("LLM_BASE_URL"));
     for (const spec of values["agent-model"]!) { const u = /@(https?:\/\/.+)$/.exec(spec)?.[1]; if (u) urls.add(u); }
@@ -236,6 +242,31 @@ async function main(): Promise<void> {
       console.log(`  ${r.arm} k${r.salt}: checkpoint ${r.checkpointSha256?.slice(0, 12)}${r.divergences?.length ? `, REPLAY DIVERGED ${JSON.stringify(r.divergences[0])}` : ""}${diff}; differs from the parent from ${d.length ? d.join(" ") : "nowhere"}`);
       console.log(`    ${r.dir}`);
     }
+    return;
+  }
+  if (positionals[0] === "village" && positionals[1]) {
+    const { scenario: base } = loadScenario(positionals[1], values.set);
+    if (!base.wild) throw new Error(`${base.id} is not an open world: a village needs wild (docs/wild.md)`);
+    if (!values.id) throw new Error("a village has a name: --id <name>");
+    let id = values.id;
+    if (values.copy) {
+      const from = readVillage(id);
+      if (!from) throw new Error(`there is no village ${id}`);
+      id = makeCopy(from, values.copy, wholeNumber("--from", values.from ?? "", 2)).id;
+    }
+    if (values.add!.length) {
+      const v = readVillage(id);
+      if (!v) throw new Error(`there is no village ${id}`);
+      for (const f of values.add!) arrive(v, JSON.parse(readFileSync(f, "utf8")));
+      saveVillage(v);
+    }
+    if (values.days) {
+      const backend = backendFor(values.backend!, values.adapter);
+      if (backend instanceof OpenAiCompatibleBackend) await checkContext(backend.baseUrl, base.mind.promptChars, base.mind.think?.tokens);
+      await liveOn({ base, id, days: wholeNumber("--days", values.days, 1), chapterDays: wholeNumber("--chapter", values.chapter!, 1), seed, world: values.world ?? "base", backend, label: values.backend! });
+    }
+    const v = readVillage(id);
+    console.log(v ? villageLines(v).join("\n") : `there is no village ${id} yet: --days <n> founds it`);
     return;
   }
   if (values.help || positionals[0] !== "run" || !positionals[1]) { console.log(USAGE); process.exit(values.help ? 0 : 2); }

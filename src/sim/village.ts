@@ -6,6 +6,7 @@
  * One Minecraft day is one year. A child is born at the sunrise after two adults both chose to raise one, is too small to
  * walk until WALKS_AT, and then lives as everyone does, with its parents' temperaments mixed and no memory of anything.
  */
+import { drawSecrets, secretWords } from "../world/secrets.js";
 import { NAMES } from "./population.js";
 import { rng } from "./teach.js";
 
@@ -25,14 +26,16 @@ export interface Villager {
 }
 
 /** A stretch of the village's life: one run, from a sunrise to a sunrise, and the world saved at its end. */
-export interface Chapter { runId: string; from: number; to: number; snapshot: string }
+export interface Chapter { runId: string; from: number; to: number; snapshot: string; expecting: Expected[] }
+export interface Expected { parents: [string, string]; name?: string }
 export interface Village {
   id: string;
   scenario: string;
   seed: number;
   people: Villager[];
-  /** Pairs who both chose to raise a child, whose child comes with the next chapter. */
   chapters: Chapter[];
+  /** Children two people have chosen to raise, born at the next sunrise. */
+  expecting: Expected[];
   /** The village and day this one was copied from. */
   copyOf?: { id: string; day: number };
   /** Everything done to it from outside, and when. */
@@ -40,6 +43,16 @@ export interface Village {
 }
 
 export const WALKS_AT = 5, ADULT_AT = 16, LAST_CHILD_AT = 50, OLD_AT = 55;
+
+/** A village as its founders arrive: the scenario's people, with their ages, and nobody's child yet. */
+export function foundVillage(s: { id: string; wild?: { secrets?: { count: number; seed: number; known: Record<string, number> } }; agents: readonly { name: string; description: string; temperament?: string; age?: number; notes?: string[] }[] }, seed: number, id = s.id): Village {
+  const w = s.wild?.secrets, secrets = w ? drawSecrets(w.seed, w.count) : [];
+  const notes = (a: { name: string; notes?: string[] }) => [...(a.notes ?? []), ...(w?.known[a.name] ? [secretWords(secrets[w.known[a.name] - 1])] : [])];
+  return {
+    id, scenario: s.id, seed, chapters: [], expecting: [], interventions: [],
+    people: s.agents.map((a) => ({ name: a.name, born: 1 - (a.age ?? 30), description: a.description, traits: a.temperament?.split("; ") ?? [], ...(notes(a).length ? { notes: notes(a) } : {}) })),
+  };
+}
 
 /** The day the village has reached: the one its next chapter begins with. */
 export const today = (v: Village): number => (v.chapters.at(-1)?.to ?? 0) + 1;
@@ -111,8 +124,8 @@ export function child(v: Village, parents: [string, string], wanted: string | un
 export function copyVillage(v: Village, id: string, day: number): Village {
   const chapters = v.chapters.filter((c) => c.to < day);
   if ((chapters.at(-1)?.to ?? 0) + 1 !== day || !chapters.length) throw new Error(`${v.id} has no saved sunrise of day ${day}: ${v.chapters.map((c) => c.to + 1).join(", ") || "none yet"}`);
-  const people = v.people.filter((p) => (p.arrived ?? p.born) <= day).map((p) => { const { died, ...rest } = p; return structuredClone(died && died.day < day ? p : rest); });
-  return { ...structuredClone(v), id, chapters: structuredClone(chapters), people, copyOf: { id: v.id, day }, interventions: v.interventions.filter((i) => i.day < day) };
+  const people = v.people.filter((p) => (p.arrived ?? p.born) < day).map((p) => { const { died, ...rest } = p; return structuredClone(died && died.day < day ? p : rest); });
+  return { ...structuredClone(v), id, chapters: structuredClone(chapters), people, expecting: structuredClone(chapters.at(-1)!.expecting), copyOf: { id: v.id, day }, interventions: v.interventions.filter((i) => i.day < day) };
 }
 
 /** What is wrong with a village's data, so a chapter never starts from a broken one. */
