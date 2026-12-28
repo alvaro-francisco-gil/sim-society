@@ -459,3 +459,8 @@ Rules 150 to 157, 32 games a model, 8 students a game, no call failed.
 (3) Everyone there, told to wait and note it minus plain: **8B +0.33 [0.22, 0.43], up on 8 of 8 rules**; 4B +0.05 [-0.09, 0.21]. Students with a note naming all the rule's colours: 8B 0.58 to 0.95, 4B 0.64 to 0.67. Against walking it adds nothing on the 8B (+0.02 [-0.09, 0.16]).
 (4) The 4B still trails once its pupils hear the rule: 8B minus 4B +0.38 [0.20, 0.55] in the last cell, where nearly all heard it on both.
 In the 8B games read, a teacher that starts in the room gives the lesson to the pickaxe and says the rule late or never; pupils who walk in ask for the rule. That the instruction to note the rule is what makes the teacher say it is a guess, not tested.
+
+## 28 Dec, Qwen3-4B, asking pupils to write it down in the telephone chain: no difference seen (chain-notes-4b; probes/2026-12-28T00-11-25-922Z.json)
+Rules 118 to 133, 64 chains, no call failed. Last link: nothing 0.51, asks back 0.49, note 0.40, both 0.54; exact 4, 3, 1, 3 of 16.
+(1) Note minus nothing -0.11 [-0.28, 0.05]. (2) Both minus asks back alone +0.06 [-0.14, 0.27]; the 8B's +0.33 does not show here. (3) From an exact teacher, pupils with a full note: 28 of 30, 32 of 35, 19 of 22, 32 of 36; those with one scored 0.73 to 0.85, not the 8B's 1.00.
+Pupils with a long note on "the rule" naming no colour, a rough sign of an empty or made-up one: 0.46, 0.24, 0.33, 0.01. So on this model a written rule is there and still misapplied or miswritten; a lack of notes is not what breaks the chain.
