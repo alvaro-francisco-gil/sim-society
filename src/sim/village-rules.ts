@@ -41,7 +41,7 @@ export class VillageRules implements VillageSide {
   private endsToday = new Set<string>();
   private talk = new Talk();
 
-  constructor(readonly village: Village, private world: VillageWorld, private log: RunLog, private secrets: readonly Secret[] = [], private sayRadius = Infinity) {}
+  constructor(readonly village: Village, private world: VillageWorld, private log: RunLog, private secrets: readonly Secret[] = [], private sayRadius = Infinity, private whisperRadius = Infinity) {}
 
   private event(kind: string, more: Record<string, unknown>): void { this.log.event({ type: "world", village: kind, day: this.day, ...more }); }
   private person(name: string) { return living(this.village).find((p) => p.name === name); }
@@ -84,12 +84,13 @@ export class VillageRules implements VillageSide {
 
   act(name: string, a: Action, o: Observation): ActionResult | undefined {
     if (a.action === "say") return this.talk.say(name, a.text, o.nearbyPlayers.filter((p) => p.distance <= this.sayRadius).map((p) => p.name));
+    if (a.action === "whisper" && o.nearbyPlayers.some((p) => p.name === a.player && p.distance <= this.whisperRadius)) return this.talk.say(name, a.text, [a.player]);
     if (a.action === "combine") return this.combine(name, a.items);
     if (a.action === "raise_child") return this.raise(name, a.player, a.name);
     return undefined;
   }
 
-  heldBack(name: string): readonly ActionName[] { return this.talk.quiet(name) ? ["say"] : []; }
+  heldBack(name: string): readonly ActionName[] { return this.talk.quiet(name) ? ["say", "whisper"] : []; }
 
   private combine(name: string, items: readonly string[]): ActionResult {
     const put = [...new Set(items.map((i) => i.trim()))], held = this.world.held(name);

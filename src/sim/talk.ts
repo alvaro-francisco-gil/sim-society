@@ -33,7 +33,7 @@ export class Talk {
         const n = (this.echoes.get(by) ?? 0) + 1, quiet = n >= ECHOES_BEFORE_QUIET;
         this.echoes.set(by, quiet ? 0 : n);
         if (quiet) this.quietUntil.set(by, t + QUIET_MS);
-        return { ok: false, wasted: "said already", message: `you did not say it: ${before.by === by ? "you have just said as much" : `${before.by} has just said as much`}, and everyone here heard it${quiet ? "; you have nothing to add for now" : ""}` };
+        return { ok: false, wasted: "said already", message: `you did not say it: ${before.by === by ? "you have just said as much" : `${before.by} has just said as much`}, and ${near.length === 1 ? `${near[0]} knows` : "everyone here heard it"}${quiet ? "; you have nothing to add for now" : ""}` };
       }
     }
     this.echoes.set(by, 0);

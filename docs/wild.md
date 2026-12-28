@@ -65,7 +65,8 @@ its last sunrise.
 
 **Talk.** A message that says what everyone near has just heard, from the speaker or from another, is not said, and the
 speaker is told so (`src/sim/talk.ts`): on small models an agreement turned into the same sentence passed round for minutes.
-New words, or someone near who has not heard it, and it is said.
+New words, or someone near who has not heard it, and it is said. Whispers count the same. Who does it twice in a row is
+offered no talking for a minute, or until somebody says something new to them.
 
 **We do not meddle in a village; we copy it.** `--copy` makes one as it stood at a saved sunrise, and only a copy takes `--add`, a
 person from elsewhere: `{ "name", "age", "description", "temperament", "notes" }`. Each such change is kept in the village's file.

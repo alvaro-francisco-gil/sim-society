@@ -302,7 +302,7 @@ function villageRules(village: Village, scenario: Scenario, bodies: MinecraftBod
     peopleNear: (n) => { const me = body(n)?.where(); return me ? bodies.filter((b) => { const p = b.where(); return Math.hypot(p.x - me.x, p.y - me.y, p.z - me.z) <= HOME_BLOCKS; }).length : 0; },
     end: (n) => { rcon(`kill ${n}`); },
     size: (n, k) => { rcon(`attribute ${n} minecraft:generic.scale base set ${k}`); },
-  }, log, secrets, scenario.hearing?.sayRadius);
+  }, log, secrets, scenario.hearing?.sayRadius, scenario.hearing?.whisperRadius);
 }
 
 /** The recorder stands over the middle of the scene; one that breaks off later is told, and the run goes on. */
