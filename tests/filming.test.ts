@@ -1,10 +1,11 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import protocol from "minecraft-protocol";
 import { describe, expect, it } from "vitest";
 import { type Moment, type Subject, aim, shows, stand } from "../src/filming/camera.js";
+import { score, worsened } from "../src/filming/check.js";
 import { graph, retime } from "../src/filming/edit.js";
 import { VERSION } from "../src/filming/packets.js";
 import { Reel } from "../src/filming/reel.js";
@@ -110,5 +111,25 @@ describe("the record setting", () => {
     const base = { id: "x", description: "", world: "", agents: [{ name: "Ana", description: "" }], budget: { seconds: 10, stepsPerAgent: 1 } };
     expect(Scenario.parse(base).record).toBe(false);
     expect(Scenario.parse({ ...base, record: true }).record).toBe(true);
+  });
+});
+
+describe("getting better at filming", () => {
+  it("weighs a shot's view by its length, and tells a poorer film from a better one", () => {
+    const was = score([{ from: 0, until: 3000, shown: 1 }, { from: 3000, until: 4000, shown: 0.6 }], 1);
+    expect(was).toEqual({ seconds: 4, shots: 2, view: 90, leftOut: 1 });
+    expect(worsened({ ...was, view: 80 }, was)).toBe("view 90 to 80 %");
+    expect(worsened({ ...was, leftOut: 2 }, was)).toMatch(/left out/);
+    expect(worsened({ ...was, view: 95, leftOut: 0 }, was)).toBeUndefined();
+  });
+  it("has code behind every lesson: what `Held by` names is still there", () => {
+    const text = readFileSync("docs/filming-lessons.md", "utf8"), rows = text.slice(text.indexOf("## Lessons"), text.indexOf("## Not settled")).split("\n").filter((l) => l.startsWith("| ")).slice(1);
+    const files = Object.fromEntries(["src/filming", "src/world/minecraft"].flatMap((d) => readdirSync(d).filter((f) => f.endsWith(".ts")).map((f) => [f, `${d}/${f}`])));
+    expect(rows.length).toBeGreaterThan(10);
+    for (const row of rows) {
+      const [, name, file] = /`(\w+)` in `([\w.]+)` \|$/.exec(row) ?? [];
+      expect(files[file], row).toBeDefined();
+      expect(readFileSync(files[file], "utf8"), row).toMatch(new RegExp(`\\b${name}\\b`));
+    }
   });
 });

@@ -2,7 +2,7 @@
 
 **Priority:** high
 **Gate:** none
-**Next:** Álvaro says how the first live recording looks; then step 4's footage inside narrated videos, then step 2.
+**Next:** step 4's footage inside narrated videos (Álvaro on the first live film, 2026-12-28: "it looks good the new way of recording"), then step 2.
 
 **Goal.** Every finished question becomes a narrated video that shows the result and the interactions that explain
 it, made by agents on their own.
