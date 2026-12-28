@@ -26,7 +26,7 @@ export function watchHits(bodies: readonly MinecraftBody[], log: RunLog): () => 
       const p = entity.position, hit: Hit = { by: source.username, victim: entity.username, at: { x: p.x, y: p.y + 1, z: p.z } };
       const onlookers = bodies.flatMap((b) => {
         const e = b.bot.entity;
-        return e ? [{ name: b.name, eye: { x: e.position.x, y: e.position.y + EYE, z: e.position.z }, yaw: e.yaw }] : [];
+        return e && b.bot.health > 0 ? [{ name: b.name, eye: { x: e.position.x, y: e.position.y + EYE, z: e.position.z }, yaw: e.yaw }] : [];
       });
       const solid = (x: number, y: number, z: number) => told.bot.blockAt(new Vec3(x, y, z))?.boundingBox === "block";
       const seen = perceive(hit, onlookers, (from, to) => solidBlocksOnLine(from, to, solid) === 0);

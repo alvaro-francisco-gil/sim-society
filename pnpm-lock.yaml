@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  prismarine-physics@1.11.1:
+    hash: edb67093ee85145d28e8fffa3d9ab325350580941919d81ae2b7d53d3f6bb2be
+    path: patches/prismarine-physics@1.11.1.patch
+
 importers:
 
   .:
@@ -1526,7 +1531,7 @@ snapshots:
       prismarine-entity: 2.6.0
       prismarine-item: 1.18.0
       prismarine-nbt: 2.8.0
-      prismarine-physics: 1.11.1
+      prismarine-physics: 1.11.1(patch_hash=edb67093ee85145d28e8fffa3d9ab325350580941919d81ae2b7d53d3f6bb2be)
       vec3: 0.1.10
     transitivePeerDependencies:
       - supports-color
@@ -1543,7 +1548,7 @@ snapshots:
       prismarine-entity: 2.6.0
       prismarine-item: 1.18.0
       prismarine-nbt: 2.8.0
-      prismarine-physics: 1.11.1
+      prismarine-physics: 1.11.1(patch_hash=edb67093ee85145d28e8fffa3d9ab325350580941919d81ae2b7d53d3f6bb2be)
       prismarine-recipe: 1.5.0(prismarine-registry@1.12.0)
       prismarine-registry: 1.12.0
       prismarine-windows: 2.10.0
@@ -1661,7 +1666,7 @@ snapshots:
     dependencies:
       protodef: 1.19.0
 
-  prismarine-physics@1.11.1:
+  prismarine-physics@1.11.1(patch_hash=edb67093ee85145d28e8fffa3d9ab325350580941919d81ae2b7d53d3f6bb2be):
     dependencies:
       minecraft-data: 3.119.0
       prismarine-nbt: 2.8.0

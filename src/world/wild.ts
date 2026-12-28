@@ -64,8 +64,9 @@ const TIRED_TICKS = 16000, WORN_OUT_TICKS = 36000, LONELY_TICKS = 9000;
 
 /** What a body feels, as a person would say it, never what to do about it. awake: ticks since it last slept; silent: ticks since anyone last
  *  spoke to it, where there is someone who could. */
-export function feelings(b: { food: number; health: number; awake: number; silent?: number }): string {
+export function feelings(b: { food: number; health: number; awake: number; silent?: number; breathless?: boolean }): string {
   const out = [
+    b.breathless ? "your head is under water and you cannot breathe" : undefined,
     b.food <= 0 ? "you are starving, and it is killing you" : b.food <= 6 ? "you are very hungry and weak" : b.food <= 13 ? "you are getting hungry" : undefined,
     b.health <= 6 ? "you are badly hurt" : b.health < 14 ? "you are hurt" : undefined,
     b.awake >= WORN_OUT_TICKS ? "you are worn out: you have not slept for more than a day" : b.awake >= TIRED_TICKS ? "you are sleepy" : undefined,

@@ -731,6 +731,7 @@ export class MinecraftBody {
       case "eat": {
         const item = this.mc.itemsByName[a.item];
         if (!item || this.count(a.item) < 1) throw new Error(`you have no ${a.item}`);
+        if (!this.mc.foodsByName[a.item]) throw new Error(`${a.item} cannot be eaten`);
         if (b.food >= 20) throw new Error("you are not hungry");
         await b.equip(item.id, "hand");
         const before = b.food;
