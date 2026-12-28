@@ -32,7 +32,7 @@ One rule family (level 2 unless said), the text twin, small open models. Leads t
 - **In a chain of pupils, saying it back needs a note beside it** (8B, 16 rules, six hand-overs): last link, nothing asked 0.78, says it back 0.56, notes it 0.78, both 0.90. Both minus nothing is slight (+0.12 [0.01, 0.25]). On Qwen3-4B none of the four differ visibly (0.40 to 0.54).
 - **A wrong rule in the notebook stays, on Qwen3-8B.** Told every slot was wrong, shown the right pad, or made to rewrite the notebook: 0 of 192 learners laid the right pad, 81 to 94 % laid the wrong rule whole.
   Claude Haiku mostly drops such a rule (4 games, 3 rules): 5 of 12 learners exact, 2 of 12 the wrong rule whole; Qwen3-8B on the same games 0 and 12. But with no note at all Qwen3-8B does not work the rule out from its tries either (0.25, chance; 8 rules),
-  so the note turns guesses into a steady wrong answer; it is not what stops the model learning. Whether thinking changes that is still to run.
+  so the note turns guesses into a steady wrong answer; it is not what stops the model learning. Whether thinking changes that is not known: too slow to test on this card.
 - **Did not hold**: a short lesson beating a long one (12 rules: 0.80 against 0.52; 16 new ones: no difference). Practice
   and talk after a lesson looked good only until the short lesson alone was run beside them.
 - **For the next grid**: run the control in the same grid, and repeat on new rules before calling a gap a lead.
@@ -470,7 +470,8 @@ Pupils with a long note on "the rule" naming no colour, a rough sign of an empty
 ## 28 Dec, Qwen3-8B, a wrong note against no note; the thinking half did not run (course-undo-think-8b; probes/2026-12-27T18-34-46-052Z.json)
 Rules 158 to 165, 24 learners a cell, always shown the right pad, no call failed in the 16 runs that ran. (1) No note 0.25, chance, none exact; wrong note 0.03, 21 of 24 laid the wrong rule whole. Wrong note minus no note -0.22 [-0.29, -0.15], down on 8 of 8.
 **So the wrong note is not what stops this model finding the rule: with no note it does not find it either.** What the note does is replace guesses with a steady wrong answer. The earlier "nothing undoes it" (course-undo-note-8b) is to be read that way: no way of correcting could show in the score.
-(2) and (3), thinking: all 16 runs refused to start, as the prompt and a 600-token thought may need 6200 tokens and the server gave 6144 (my setup, not the model). To be run again on a server with 6656.
+(2) and (3), thinking: all 16 runs refused to start, as the prompt and a 600-token thought may need 6200 tokens and the server gave 6144 (my setup, not the model). Run again on a server with 6656 and closed unfinished: after 34 minutes the first three games were at 22 to 26 of their 150 seconds, so the 16 would have taken most of a day on this card,
+and about half the model's replies came back empty after the thought (154 of 316; read in part, thoughts cut at 600 tokens), so about one step in four ended with no action. So a cell run this way would mix thinking with lost turns. Questions (2) and (3) stay open; they need a faster card or a bigger allowance.
 
 **Claude Haiku, 4 of 8 games, closed there (course-undo-note-haiku; probes/2026-12-27T11-04-30-370Z.json).** The 3000 calls are spent, over half of them in runs cut off by low memory or by the cap; Álvaro chose to start nothing new. No call failed in the 4 games.
 | | Haiku: score, exact, wrong rule whole | Qwen3-8B, same rules |
@@ -479,3 +480,7 @@ Rules 158 to 165, 24 learners a cell, always shown the right pad, no call failed
 | shown the right pad, rule 134 | 0.67, 2 of 3, 1 of 3 | 0.00, 0 of 3, 3 of 3 |
 
 Shown minus told cannot be read from one shared rule. **Haiku mostly drops the wrong note and often finds the rule; not always**: 2 of 12 learners still laid the wrong rule whole. In the first two games all six noted that the scrap was wrong after one or two failed pads. A hint, from one model and three rules.
+
+## 28 Dec, Qwen3-4B, what undoes a wrong note? Stopped at 29 of 64 games (course-undo-note-4b; probes/2026-12-28T01-09-22-924Z.json)
+Stopped for good by Álvaro ("i want to stop it here"); no call failed. The note stays, told which slots were wrong (rules 134 to 149, all 16): score 0.00, wrong rule whole 43 of 48 learners. The note stays, shown the right pad (rules 134 to 146): 0.01, 37 of 39.
+None exact. Like the 8B, this model keeps laying the wrong rule. Rewriting the notebook was never reached, so (2) and (3) stay open; no no-note cell was run on this model.

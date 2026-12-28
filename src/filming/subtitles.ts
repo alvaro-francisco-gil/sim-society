@@ -12,5 +12,5 @@ export function subtitles(lines: readonly Line[], label: string): string {
     "Style: Said,Noto Sans,46,&H00FFFFFF,&H00201A17,&H00000000,0,1,3,0,2,220,220,56", "Style: Label,Noto Sans,28,&H00FFFFFF,&H00201A17,&H00000000,0,1,2,0,7,40,40,32", "",
     "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     row("Label", 0, 36_000_000, plain(label)),
-    ...lines.map((l) => row("Said", l.from, l.until, l.gift !== undefined ? `{\\i1}${plain(l.agent)} ${plain(l.gift)}{\\i0}` : `{\\b1}${plain(l.agent)}${l.to ? ` to ${plain(l.to)}` : ""}:{\\b0} ${plain(l.text)}`))].join("\n") + "\n";
+    ...lines.map((l) => row("Said", l.from, l.until, l.does !== undefined ? `{\\i1}${plain(l.agent)} ${plain(l.does)}{\\i0}` : `{\\b1}${plain(l.agent)}${l.to ? ` to ${plain(l.to)}` : ""}:{\\b0} ${plain(l.text)}`))].join("\n") + "\n";
 }
