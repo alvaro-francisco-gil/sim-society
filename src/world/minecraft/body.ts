@@ -643,6 +643,7 @@ export class MinecraftBody {
       case "place": {
         const item = this.mc.itemsByName[a.block];
         if (!item || this.count(a.block) < 1) throw new Error(`you have no ${a.block}`);
+        if (this.wild && a.block.endsWith("_bed")) return this.wild.placeBed(a.block);
         const ref = this.placeSpot();
         if (!ref) throw new Error("there is no free spot next to you to place it");
         await b.equip(item.id, "hand");

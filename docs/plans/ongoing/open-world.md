@@ -4,7 +4,7 @@
 **Status:** ongoing. He asked for "a real minecraft setup in which the agents are left fully on their own", then "as close as
 human life", and approved the picks below with "go, dont overwrite what has been done in the repo so far. and reuse some of
 the code or library that may be useful to standardize".
-**Next:** step 2, once step 1's test run shows one person living three days.
+**Next:** eight founders through three days on a model that can live there, read turn by turn; then thirty.
 
 ## The idea
 
@@ -35,14 +35,17 @@ society.**
 
 ## Steps, each begun once the one before works
 
-1. **One person survives alone for a few days.** Built: `docs/wild.md`, `scenarios/alone.json`.
-2. **Eight founders, three days:** the shelter, families, loneliness, talk by distance, `give`, hits; possessions that can be
-   taken. What each does with its time, with nobody told to do anything.
-3. **The same eight, thirty days:** a main world in chapters. A chapter ends by saving the land, what everyone holds and
-   every life together (`mc:snapshot` staged, `src/sim/lives.ts`), so any morning can be copied and changed.
-4. **Births, ageing, death.** Two adults of a household choose to raise a child when food and room allow. The child has a mixed
-   temperament and no memories, and knows none of the invented facts: a real learner.
-5. **More families, then a second village.**
+1. **One person survives alone for a few days.** Built (`scenarios/alone.json`).
+2. **Eight founders, three days.** Built (`scenarios/founders.json`): the shelter, families, loneliness, talk by distance,
+   hits, chests open to anyone, invented facts of which one founder knows one.
+3. **The same people, thirty days.** Built: chapters saved at sunrise, and copies to change (`pnpm sim village`).
+4. **Births, ageing, death.** Built: a day is a year. A child has a mixed temperament, no memories and none of the invented
+   facts: a real learner.
+5. **More families, then a second village.** The setting takes several villages; no scenario with two has been run.
+6. **Monsters:** a setting (`monsters`), off, never run.
+
+"Built" means it works in Minecraft with scripted people (`tests/wild.e2e.test.ts`, `tests/village.e2e.test.ts`). What people
+make of it with a model is in `docs/test-log.md`.
 
 Then the questions: a generous teacher, one who sells what it knows, one who is wrong; a teacher who leaves; a school one may
 skip; newcomers; books against people. Several copies with and without the change, never one story.

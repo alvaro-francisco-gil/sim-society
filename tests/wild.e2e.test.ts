@@ -62,7 +62,7 @@ describe("living in the open world", () => {
       const [, x, y, z] = /Position: (-?\d+) (-?\d+) (-?\d+)/.exec(req.messages.at(-1)!.content)!.map(Number);
       // Before the turn that fails at once, so the body knows where it is by the next.
       home ??= { x, y, z };
-      if (turn === 9) for (const c of ["execute at WildAna run fill ~ ~-4 ~ ~ ~-1 ~ air", "execute at WildAna run tp WildAna ~ ~-4 ~"]) rcon(c);
+      if (turn === 9) for (const c of ["execute at WildAna run fill ~ ~-4 ~ ~ ~-1 ~ air", "execute at WildAna align xz run tp WildAna ~0.5 ~-4 ~0.5"]) rcon(c);
       return JSON.stringify(LIFE[turn++]?.(home) ?? { action: "wait", seconds: 2 });
     });
     const run = await runInMinecraft({ scenario, scenarioSha256: "e2e", backend, label: "e2e", seed: 0, freshWorld: false, snapshot: await baseSnapshot() });

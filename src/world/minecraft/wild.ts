@@ -378,6 +378,22 @@ export class Wild {
     if (!(await this.legs.walk(p, 3, this.left()))) throw new Error(`you could not get within reach of ${p.x} ${p.y} ${p.z}`);
   }
 
+  /** A bed lies two blocks long, away from whoever puts it down: a side with both free, and nobody standing there. */
+  async placeBed(what: string): Promise<ActionResult> {
+    const b = this.bot, feet = b.entity.position.offset(0, 0.2, 0).floored();
+    const people = Object.values(b.players).flatMap((p) => (p.entity ? [p.entity.position.offset(0, 0.2, 0).floored()] : []));
+    const free = (q: Vec3) => b.blockAt(q)?.name === "air" && b.blockAt(q.offset(0, -1, 0))?.boundingBox === "block" && !people.some((p) => p.equals(q));
+    for (const [x, z] of SIDES) {
+      const foot = feet.offset(x, 0, z), head = feet.offset(2 * x, 0, 2 * z);
+      if (!free(foot) || !free(head)) continue;
+      await b.equip(this.mc.itemsByName[what].id, "hand");
+      try { await b.placeBlock(b.blockAt(foot.offset(0, -1, 0))!, new Vec3(0, 1, 0)); } catch { continue; }
+      await sleep(SETTLE_MS);
+      return { ok: true, message: `you placed ${what} at ${foot.x} ${foot.y} ${foot.z}` };
+    }
+    throw new Error("a bed needs two free blocks in a line next to you: there is no room for it here");
+  }
+
   private groundWords(p: Vec3): string {
     try { return `the ground there ends at y ${groundY(this.bot, p.x, p.z)}, so a first block goes at y ${groundY(this.bot, p.x, p.z) + 1}`; } catch { return "build from the ground or from a block already there"; }
   }
