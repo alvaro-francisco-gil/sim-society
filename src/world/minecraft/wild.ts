@@ -29,6 +29,8 @@ export interface Legs {
 
 /** How far one sees animals, and how far landmarks. */
 const ANIMAL_BLOCKS = 32;
+/** How far above the feet one breathes. */
+const HEAD = 1.6;
 /** Home is worth mentioning from this far off. */
 const HOME_FAR = 24;
 /** How far above the ground a standing body breaks a block. */
@@ -75,6 +77,22 @@ export class Wild {
   constructor(private bot: Bot, private legs: Legs) {
     this.mc = minecraftData(bot.version);
     bot.on("wake", () => { this.woke = bot.time.age; this.home = { at: bot.entity.position.clone(), slept: true }; });
+    bot.on("physicsTick", () => this.float());
+  }
+
+  /** Whether a spot this far above its feet is in water. */
+  private wet(up: number): boolean { return this.bot.blockAt(this.bot.entity.position.offset(0, up, 0))?.name === "water"; }
+
+  private floating = false;
+  /**
+   * Standing in deep water it treads water, as anyone would without deciding to: a body left alone sinks, and six of the
+   * eight founders drowned talking in the river (2026-12-28). A walk swims by itself (mineflayer-pathfinder).
+   */
+  private float(): void {
+    if (this.bot.pathfinder.isMoving()) { this.floating = false; return; }
+    const deep = this.wet(1);
+    if (deep || this.floating) this.bot.setControlState("jump", deep);
+    this.floating = deep;
   }
 
   // ---- What it perceives ----
@@ -86,7 +104,7 @@ export class Wild {
     this.woke ??= this.bot.time.age;
     this.spoken ??= this.bot.time.age;
     const others = Object.keys(this.bot.players).length > 1;
-    return feelings({ ...(others ? { silent: this.bot.time.age - this.spoken } : {}), food: this.bot.food, health: this.bot.health, awake: this.bot.time.age - this.woke });
+    return feelings({ breathless: this.wet(HEAD), ...(others ? { silent: this.bot.time.age - this.spoken } : {}), food: this.bot.food, health: this.bot.health, awake: this.bot.time.age - this.woke });
   }
 
   /** The World lines: the hour, the land, the animals and landmarks in sight, and which blocks near are too hard for what one holds. */
@@ -223,11 +241,8 @@ export class Wild {
   async outOfHole(a: Action): Promise<boolean> {
     if (!GOES.has(a.action) || this.bot.isSleeping || this.reachable() >= HOLE_CELLS) return false;
     // Under water one swims up first, as anyone would.
-    const under = () => this.bot.blockAt(this.bot.entity.position.offset(0, 1.6, 0))?.name === "water";
-    if (under()) {
-      this.bot.setControlState("jump", true);
-      for (let i = 0; i < 80 && under(); i++) await sleep(100);
-      this.bot.setControlState("jump", false);
+    if (this.wet(HEAD)) {
+      for (let i = 0; i < 80 && this.wet(HEAD); i++) await sleep(100);
       if (this.reachable() >= HOLE_CELLS) return false;
     }
     let climbed = false;

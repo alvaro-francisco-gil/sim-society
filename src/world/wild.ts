@@ -62,16 +62,20 @@ export const DAY_TICKS = 24000;
 export const SIGHT_BLOCKS = 48;
 const TIRED_TICKS = 16000, WORN_OUT_TICKS = 36000, LONELY_TICKS = 9000;
 
+/** What one with nothing the matter feels. */
+export const WELL = "you feel well";
+
 /** What a body feels, as a person would say it, never what to do about it. awake: ticks since it last slept; silent: ticks since anyone last
  *  spoke to it, where there is someone who could. */
-export function feelings(b: { food: number; health: number; awake: number; silent?: number }): string {
+export function feelings(b: { food: number; health: number; awake: number; silent?: number; breathless?: boolean }): string {
   const out = [
+    b.breathless ? "your head is under water and you cannot breathe" : undefined,
     b.food <= 0 ? "you are starving, and it is killing you" : b.food <= 6 ? "you are very hungry and weak" : b.food <= 13 ? "you are getting hungry" : undefined,
     b.health <= 6 ? "you are badly hurt" : b.health < 14 ? "you are hurt" : undefined,
     b.awake >= WORN_OUT_TICKS ? "you are worn out: you have not slept for more than a day" : b.awake >= TIRED_TICKS ? "you are sleepy" : undefined,
     (b.silent ?? 0) >= LONELY_TICKS ? "you feel lonely: nobody has spoken to you for a long while" : undefined,
   ].filter((x) => x);
-  return out.length ? out.join("; ") : "you feel well";
+  return out.length ? out.join("; ") : WELL;
 }
 
 /** Something seen at a distance. */

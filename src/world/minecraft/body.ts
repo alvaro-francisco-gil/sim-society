@@ -731,6 +731,7 @@ export class MinecraftBody {
       case "eat": {
         const item = this.mc.itemsByName[a.item];
         if (!item || this.count(a.item) < 1) throw new Error(`you have no ${a.item}`);
+        if (!this.mc.foodsByName[a.item]) throw new Error(`${a.item} cannot be eaten`);
         if (b.food >= 20) throw new Error("you are not hungry");
         await b.equip(item.id, "hand");
         const before = b.food;
@@ -763,7 +764,9 @@ export class MinecraftBody {
           for (const it of box.containerItems()) inside[it.name] = (inside[it.name] ?? 0) + it.count;
           const contents = Object.entries(inside).map(([k, v]) => `${k} x${v}`).join(", ") || "nothing";
           const did = a.action === "store" ? `you stored ${moved} ${a.item}; ` : a.action === "take" ? `you took ${moved} ${a.item}; ` : "";
-          return { ok: true, message: `${did}the chest holds ${contents}` };
+          // Two chests in one room, spoken of only as "the chest", had eight people looking for loaves that were in the other (2026-12-29).
+          const { x, y, z } = chest.position;
+          return { ok: true, message: `${did}the chest${this.wild ? ` at ${x} ${y} ${z}` : ""} holds ${contents}` };
         } finally { box.close(); }
       }
       case "craft": {

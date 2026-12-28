@@ -10,7 +10,8 @@ import { type Secret, tryTogether } from "../world/secrets.js";
 import type { RunLog } from "./log.js";
 import type { ActionResult, VillageSide } from "./run.js";
 import { Talk } from "./talk.js";
-import { ADULT_AT, OLD_AT, type Village, WALKS_AT, ageOn, cannotRaise, child, dyingToday, living, walking } from "./village.js";
+import { QUIET_TICKS, felt, metBy } from "./wants.js";
+import { ADULT_AT, LAST_CHILD_AT, OLD_AT, type Village, WALKS_AT, ageOn, cannotRaise, child, dyingToday, living, walking } from "./village.js";
 
 /** What raising a child takes: food put by, in points of the food bar, taken from both. */
 export const CHILD_FOOD = 20;
@@ -29,6 +30,9 @@ export interface VillageWorld {
   end(name: string): void;
   /** Makes a body the size of its age (1: full grown). */
   size(name: string, scale: number): void;
+  asleep(name: string): boolean;
+  /** Ticks since the world's first sunrise. */
+  now(): number;
 }
 
 /** A child of five is a little over half as tall, and grown at sixteen. */
@@ -40,6 +44,8 @@ export class VillageRules implements VillageSide {
   private wishes = new Map<string, { with: string; name?: string }>();
   private endsToday = new Set<string>();
   private talk = new Talk();
+  /** Since when each has had nobody near. */
+  private alone = new Map<string, number>();
 
   constructor(readonly village: Village, private world: VillageWorld, private log: RunLog, private secrets: readonly Secret[] = [], private sayRadius = Infinity, private whisperRadius = Infinity) {}
 
@@ -91,6 +97,28 @@ export class VillageRules implements VillageSide {
   }
 
   heldBack(name: string): readonly ActionName[] { return this.talk.quiet(name) ? ["say", "whisper"] : []; }
+
+  /** What it wants and has long gone without, as it feels it; the strongest two, for nobody feels everything at once. */
+  feels(name: string, o: Observation): string[] {
+    const p = this.person(name), now = this.world.now();
+    if (!p?.wants) return [];
+    const met = (p.met ??= {}), age = ageOn(p, this.day);
+    if (o.nearbyPlayers.some((q) => q.distance <= this.sayRadius)) this.alone.delete(name);
+    else if (!this.alone.has(name)) this.alone.set(name, now);
+    else if (now - this.alone.get(name)! >= QUIET_TICKS) met.quiet = now;
+    if (living(this.village).some((c) => c.parents?.includes(name)) || this.village.expecting.some((e) => e.parents.includes(name))) met.child = now;
+    return p.wants.filter((w) => w !== "child" || (age >= ADULT_AT && age <= LAST_CHILD_AT))
+      .map((w) => ({ unmet: now - (met[w] ??= now), w })).sort((a, b) => b.unmet - a.unmet)
+      .flatMap(({ w, unmet }) => felt(w, unmet) ?? []).slice(0, 2);
+  }
+
+  asleep(name: string): boolean { return this.world.asleep(name); }
+
+  /** An action of its went well: the wants it meets are quiet for a while. */
+  did(name: string, a: Action): void {
+    const p = this.person(name);
+    for (const w of metBy(p?.wants ?? [], a.action)) (p!.met ??= {})[w] = this.world.now();
+  }
 
   private combine(name: string, items: readonly string[]): ActionResult {
     const put = [...new Set(items.map((i) => i.trim()))], held = this.world.held(name);

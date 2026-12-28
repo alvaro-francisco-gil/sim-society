@@ -4,8 +4,8 @@
 **Status:** ongoing. He asked for "a real minecraft setup in which the agents are left fully on their own", then "as close as
 human life", and approved the picks below with "go, dont overwrite what has been done in the repo so far. and reuse some of
 the code or library that may be useful to standardize".
-**Next:** the founders' first whole days are lived (28 Dec, `docs/test-log.md`): Qwen3-8B shares, quarrels and sleeps, but hardly
-works. Three days in a row, read turn by turn, on the best model that can be had; then thirty.
+**Next:** people have the wants of point 3 and grow hungry at rest (29 Dec, `docs/test-log.md`): a day with Claude Haiku shares
+bread, keeps a tally, makes a tool and sleeps. Three days in a row, read turn by turn; then thirty.
 
 ## The idea
 

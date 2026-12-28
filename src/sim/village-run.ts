@@ -13,6 +13,7 @@ import { listSnapshots, snapshot } from "../world/minecraft/server.js";
 import type { LifeFile } from "./lives.js";
 import { type MinecraftRunResult, runInMinecraft } from "./minecraft-run.js";
 import { Scenario } from "./scenario.js";
+import type { WantName } from "./wants.js";
 import { type Villager, type Village, ageOn, copyVillage, foundVillage, living, nextToWalk, today, villageProblems, walking } from "./village.js";
 
 const villagesDir = (home = simHome()) => join(home, "villages");
@@ -117,11 +118,11 @@ function lastDay(dir: string): number | undefined {
 }
 
 /** Someone from elsewhere joins a copy of a village at its next sunrise: an intervention, never made in a village lived whole. */
-export function arrive(v: Village, p: { name: string; age: number; description: string; temperament?: string; notes?: string[] }): void {
+export function arrive(v: Village, p: { name: string; age: number; description: string; temperament?: string; wants?: WantName[]; notes?: string[] }): void {
   if (!v.copyOf) throw new Error(`${v.id} is lived without interference: copy it first (--copy <new name> --from <day>)`);
   if (v.people.some((q) => q.name.toLowerCase() === p.name.toLowerCase())) throw new Error(`${v.id} already has or had a ${p.name}`);
   const day = today(v);
-  v.people.push({ name: p.name, born: day - p.age, description: p.description, traits: p.temperament?.split("; ") ?? [], ...(p.notes ? { notes: p.notes } : {}), arrived: day });
+  v.people.push({ name: p.name, born: day - p.age, description: p.description, traits: p.temperament?.split("; ") ?? [], ...(p.wants ? { wants: p.wants } : {}), ...(p.notes ? { notes: p.notes } : {}), arrived: day });
   v.interventions.push({ day, what: `${p.name} (${p.age}) arrives: ${p.description}` });
 }
 

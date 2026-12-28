@@ -19,6 +19,9 @@ lasts 20 minutes, about 11 when everyone sleeps through the night.
 hunger kills only there; days and weather that pass; monsters only with `"monsters": true`. Without them no animal is born
 wild either, so a herd lasts only if it is bred. Any other run finding the server not peaceful makes it so.
 
+**Sitting still makes one hungry too**, with `"appetite": 12` (food points a day, of a bar of 20; a loaf gives 5). Minecraft spends
+food on effort alone, so people who only talked were as full at sunset as at dawn.
+
 **A death is final.** It is logged with the server's own words (`"wild": "death"`, "Vera starved to death"), and the dead leave the
 server: Minecraft would wait for them to lie down before it skips a night.
 
@@ -26,9 +29,18 @@ server: Minecraft would wait for them to lie down before it skips a night.
 
 Besides what every body perceives (`src/agent/observation.ts`):
 
-- `You feel:` hunger, wounds, tiredness and loneliness in words, never what to do about them;
+- `You feel:` hunger, wounds, want of air, tiredness and loneliness in words, never what to do about them;
 - `World:` the hour, the kind of land, the way home from far off, what is too hard to break with what one holds, the animals in sight, and the nearest of each landmark (water, trees, crops, a bed, a
   furnace) with how far and which way. Ore is seen only where a face of it is open.
+
+People near are named with how far they are, and whether they lie asleep.
+
+## Wants
+
+Besides hunger and the rest, each person has two or three wants of its own (`wants` in the scenario; `src/sim/wants.ts`): making,
+building, growing, roaming, finding, quiet, a child. One long unmet is felt ("your hands feel idle"), more strongly later, two at a
+time at most, and rests once something is done that meets it. It is said as a feeling; what would meet it is not said. A child
+born here takes some of each parent's.
 
 ## What a person can do
 
@@ -36,6 +48,8 @@ Offered only in an open-world scenario: `explore`, `hunt`, `breed`, `plant`, `bu
 `raise_child` (`src/agent/actions.ts`). The campus's own actions reach further here: `collect` takes any block, with the best
 tool held, leaves unripe crops alone and says which tool is missing; `smelt` also cooks, on coal, charcoal, logs or planks.
 A `hit` is felt, seen or heard by whoever is near and judged by nobody (`docs/institutions.md`, "Hits"); a chest opens to anyone.
+
+In deep water a body with nowhere to go treads water by itself.
 
 ## What nobody knows
 
@@ -75,6 +89,7 @@ An untouched copy beside it shows what would have happened anyway, and several o
 | File | |
 |---|---|
 | `src/sim/wild.ts` | The setting, nature, the days and the dead |
+| `src/sim/wants.ts` | What people want, how long before it is felt, and what meets it |
 | `src/world/wild.ts` | Words and tables: feelings, hours, directions, what cooks, burns and grows |
 | `src/world/minecraft/wild.ts` | The acting, on Mineflayer and its pathfinder: paths, digging, choice of tool, beds |
 | `src/sim/village.ts`, `village-rules.ts`, `village-run.ts` | Who lives, ages, is born; what the world answers while a run lasts; chapters and copies |

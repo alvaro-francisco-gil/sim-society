@@ -1,0 +1,2 @@
+patchedDependencies:
+  prismarine-physics@1.11.1: patches/prismarine-physics@1.11.1.patch

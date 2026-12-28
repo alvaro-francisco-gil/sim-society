@@ -9,6 +9,7 @@
 import { drawSecrets, secretWords } from "../world/secrets.js";
 import { NAMES } from "./population.js";
 import { rng } from "./teach.js";
+import type { WantName } from "./wants.js";
 
 export interface Villager {
   name: string;
@@ -18,6 +19,9 @@ export interface Villager {
   /** How it tends to be, a few words each; a child draws each of its own from one parent or the other. */
   traits: string[];
   parents?: [string, string];
+  /** What it wants besides staying alive (src/sim/wants.ts), and the world's tick when each was last met. */
+  wants?: WantName[];
+  met?: Partial<Record<WantName, number>>;
   /** What it knows as it arrives. */
   notes?: string[];
   died?: { day: number; cause: string };
@@ -45,12 +49,12 @@ export interface Village {
 export const WALKS_AT = 5, ADULT_AT = 16, LAST_CHILD_AT = 50, OLD_AT = 55;
 
 /** A village as its founders arrive: the scenario's people, with their ages, and nobody's child yet. */
-export function foundVillage(s: { id: string; wild?: { secrets?: { count: number; seed: number; known: Record<string, number> } }; agents: readonly { name: string; description: string; temperament?: string; age?: number; notes?: string[] }[] }, seed: number, id = s.id): Village {
+export function foundVillage(s: { id: string; wild?: { secrets?: { count: number; seed: number; known: Record<string, number> } }; agents: readonly { name: string; description: string; temperament?: string; age?: number; wants?: WantName[]; notes?: string[] }[] }, seed: number, id = s.id): Village {
   const w = s.wild?.secrets, secrets = w ? drawSecrets(w.seed, w.count) : [];
   const notes = (a: { name: string; notes?: string[] }) => [...(a.notes ?? []), ...(w?.known[a.name] ? [secretWords(secrets[w.known[a.name] - 1])] : [])];
   return {
     id, scenario: s.id, seed, chapters: [], expecting: [], interventions: [],
-    people: s.agents.map((a) => ({ name: a.name, born: 1 - (a.age ?? 30), description: a.description, traits: a.temperament?.split("; ") ?? [], ...(notes(a).length ? { notes: notes(a) } : {}) })),
+    people: s.agents.map((a) => ({ name: a.name, born: 1 - (a.age ?? 30), description: a.description, traits: a.temperament?.split("; ") ?? [], ...(a.wants ? { wants: a.wants } : {}), ...(notes(a).length ? { notes: notes(a) } : {}) })),
   };
 }
 
@@ -117,7 +121,9 @@ export function child(v: Village, parents: [string, string], wanted: string | un
     const [x, y] = [a.traits[i], b.traits[i]];
     return x && y ? (lot(v.seed, "trait", name, i) < 0.5 ? x : y) : x ?? y;
   });
-  return { name, born: day, parents, traits: [...new Set(traits)], description: `You were born here. Your parents are ${a.name} and ${b.name}.` };
+  // Of what its parents want, it wants some; a child of its own is for later, as it is for everyone.
+  const wants = [...new Set([...(a.wants ?? []), ...(b.wants ?? [])])].filter((w) => w === "child" || lot(v.seed, "want", name, w) < 0.5);
+  return { name, born: day, parents, ...(a.wants || b.wants ? { wants } : {}), traits: [...new Set(traits)], description: `You were born here. Your parents are ${a.name} and ${b.name}.` };
 }
 
 /** A copy of a village as it stood at a sunrise, to change one thing in: the chapters up to that day, and nobody born or dead after it. */
