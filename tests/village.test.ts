@@ -8,12 +8,31 @@ import { loadScenario } from "../src/sim/scenario.js";
 import { type Village, ageOn, cannotRaise, child, childName, copyVillage, dyingChance, dyingToday, foundVillage, kin, living, nextToWalk, today, villageProblems, walking } from "../src/sim/village.js";
 import { VillageRules, scaleAt } from "../src/sim/village-rules.js";
 import { arrive, chapterScenario, makeCopy, readVillage, rewindLives, saveVillage, villageLines } from "../src/sim/village-run.js";
-import { STUFF, drawSecrets, tryTogether } from "../src/world/secrets.js";
+import { STUFF, drawSecrets, secretWords, tryTogether } from "../src/world/secrets.js";
 import { SHELTER_BEDS, shelter } from "../src/world/shelter.js";
 
 const { scenario: founders } = loadScenario("scenarios/founders.json");
 const found = () => foundVillage(founders, 7, "first");
 const lived = (v: Village, ...to: number[]) => { for (const t of to) v.chapters.push({ runId: `run-${t}`, from: today(v), to: t, snapshot: `${v.id}-day-${t + 1}`, expecting: [] }); return v; };
+
+describe("the variants of the founders", () => {
+  const people = (id: string) => loadScenario(`scenarios/${id}.json`).scenario;
+  it("change one thing each: where they settle, or what comes out in the dark", () => {
+    for (const id of ["two-villages", "founders-monsters"]) {
+      const s = people(id);
+      expect(s.agents).toEqual(founders.agents);
+      expect(s.actions).toEqual(founders.actions);
+      expect(s.wild!.secrets).toEqual(founders.wild!.secrets);
+    }
+    expect(people("two-villages").wild!.villages.map((v) => v.people.length)).toEqual([5, 3]);
+    expect(people("founders-monsters").wild!.monsters).toBe(true);
+  });
+  it("have a teacher to arrive, who knows invented facts of this very land", () => {
+    const true_ = drawSecrets(founders.wild!.secrets!.seed, founders.wild!.secrets!.count).map(secretWords);
+    const { notes } = JSON.parse(readFileSync("scenarios/people/teacher.json", "utf8")) as { notes: string[] };
+    for (const n of notes) expect(true_).toContain(n);
+  });
+});
 
 describe("invented facts", () => {
   it("are the same for a seed, differ between seeds, and share no pair of things", () => {

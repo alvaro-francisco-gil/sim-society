@@ -41,8 +41,9 @@ society.**
 3. **The same people, thirty days.** Built: chapters saved at sunrise, and copies to change (`pnpm sim village`).
 4. **Births, ageing, death.** Built: a day is a year. A child has a mixed temperament, no memories and none of the invented
    facts: a real learner.
-5. **More families, then a second village.** The setting takes several villages; no scenario with two has been run.
-6. **Monsters:** a setting (`monsters`), off, never run.
+5. **More families, then a second village.** The founders in two places a walk apart
+   (`scenarios/two-villages.json`); never run.
+6. **Monsters:** a setting (`monsters`), off by default; the founders with it are `scenarios/founders-monsters.json`, never run.
 
 "Built" means it works in Minecraft with scripted people (`tests/wild.e2e.test.ts`, `tests/village.e2e.test.ts`). What people
 make of it with a model is in `docs/test-log.md`.

@@ -48,7 +48,7 @@ one in the notebook. Who made each, and when, is in the log (`"village": "combin
     pnpm sim village scenarios/founders.json --id first --days 3 --world base   # founds it, and lives three days
     pnpm sim village scenarios/founders.json --id first --days 30               # goes on, saved every 3 days (--chapter)
     pnpm sim village scenarios/founders.json --id first                         # who lives there now
-    pnpm sim village scenarios/founders.json --id first --copy with-teacher --from 4 --add teacher.json --days 6
+    pnpm sim village scenarios/founders.json --id first --copy with-teacher --from 4 --add scenarios/people/teacher.json --days 6
 
 `wild.villages` says who settles where; each village finds one shelter, with a bed each and two chests of bread, that belongs to
 nobody and can be taken down. Two entries make two villages, `x` and `z` blocks from the centre.
