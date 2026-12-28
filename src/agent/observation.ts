@@ -16,6 +16,8 @@ export interface Observation {
   project?: string;
   /** The food bar in words, what being hungry costs, where the meal is (src/sim/hunger.ts). */
   hunger?: string;
+  /** What the body feels, in words, in the open world: hunger, wounds, tiredness (src/world/wild.ts). */
+  feel?: string;
   health: number;
   food: number;
   timeOfDay: number;               // 0..24000 game ticks
@@ -93,6 +95,7 @@ export function renderObservation(o: Observation, caps: PromptCaps = {}): string
     ...(o.place ? [`Place: ${o.place}`] : []),
     ...(o.rooms ? [`Rooms: ${o.rooms}`] : []),
     ...(o.schedule ? [`Timetable: ${o.schedule}`] : []),
+    ...(o.feel ? [`You feel: ${o.feel}`] : []),
     ...(o.hunger ? [`Hunger: ${o.hunger}`] : []),
     ...(o.project ? [`Project: ${o.project}`] : []),
     `Inventory: ${inv}`,

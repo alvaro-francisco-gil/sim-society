@@ -17,6 +17,7 @@ import { BatteryAnalysis, analyzeBattery } from "./battery.js";
 import { MoodAnalysis, analyzeMood } from "./mood.js";
 import { DevelopmentTrend, development, trendOf } from "./development.js";
 import { ExamAnalysis, analyzeExam } from "./exam.js";
+import { WildAnalysis, analyzeWild } from "./wild.js";
 import { BuildingsAnalysis, analyzeBuildings } from "./buildings.js";
 
 export const ANALYSIS_VERSION = "4";
@@ -42,13 +43,15 @@ export interface Analysis {
   development: DevelopmentTrend;
   /** A run with buildings: seconds each agent spent inside each one, and outdoors. */
   buildings?: BuildingsAnalysis;
+  /** An open-world run: each life in numbers (docs/wild.md). */
+  wild?: WildAnalysis;
 }
 
 export function analyze(runId: string, events: RunEvent[]): Analysis {
-  const diffusion = analyzeDiffusion(events), chain = analyzeChain(events), course = analyzeCourse(events), battery = analyzeBattery(events), exam = analyzeExam(events), mood = analyzeMood(events), buildings = analyzeBuildings(events);
+  const diffusion = analyzeDiffusion(events), chain = analyzeChain(events), course = analyzeCourse(events), battery = analyzeBattery(events), exam = analyzeExam(events), mood = analyzeMood(events), buildings = analyzeBuildings(events), wild = analyzeWild(events);
   return {
     analysisVersion: ANALYSIS_VERSION, runId, attention: analyzeAttention(events), rhythm: analyzeRhythm(events), development: trendOf(development(events)),
-    ...(diffusion ? { diffusion } : {}), ...(chain ? { chain } : {}), ...(course ? { course } : {}), ...(battery ? { battery } : {}), ...(exam ? { exam } : {}), ...(mood ? { mood } : {}), ...(buildings ? { buildings } : {}),
+    ...(diffusion ? { diffusion } : {}), ...(chain ? { chain } : {}), ...(course ? { course } : {}), ...(battery ? { battery } : {}), ...(exam ? { exam } : {}), ...(mood ? { mood } : {}), ...(buildings ? { buildings } : {}), ...(wild ? { wild } : {}),
   };
 }
 

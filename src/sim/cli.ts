@@ -7,6 +7,7 @@ import { OpenAiCompatibleBackend, REPLY_TOKENS } from "../llm/openai-compatible.
 import { coursePolicy } from "./course-policy.js";
 import { withRuleSeed } from "./course.js";
 import { courseLine } from "../analysis/course.js";
+import { wildLines } from "../analysis/wild.js";
 import { batteryLine } from "../analysis/battery.js";
 import { withBatterySeed } from "../battery/battery.js";
 import { batteryPolicy } from "../battery/policy.js";
@@ -282,6 +283,7 @@ async function main(): Promise<void> {
   if (an.chain) console.log(`  chain (${an.chain.mode}, analysis): ${an.chain.links.map((l) => `${l.agent} ${l.score}`).join(" → ")}, chance ${an.chain.summary.chance}`);
   if (an.course) console.log(`  course (analysis): ${courseLine(an.course)}`);
   if (an.battery) console.log(`  battery (analysis): ${batteryLine(an.battery)}`);
+  if (an.wild) for (const l of wildLines(an.wild)) console.log(`  ${l}`);
   if (an.mood) console.log(`  mood (analysis): ${an.mood.samples} samples, r ${an.mood.r ?? "–"}${an.mood.baseline ? `, shuffled pairs ${an.mood.baseline.mean} [${an.mood.baseline.low}, ${an.mood.baseline.high}]` : ""}`);
   console.log(`log: ${dir}`);
   console.log(`replay: file://${writeView(dir)}`);

@@ -15,6 +15,7 @@ import type { ActionResult } from "../../sim/run.js";
 import { groundY } from "./grove.js";
 import { Pad } from "./pad.js";
 import type { Routes } from "./routes.js";
+import { Wild } from "./wild.js";
 
 const { pathfinder, Movements, goals } = pathfinderPkg;
 type CraftRecipe = ReturnType<Bot["recipesFor"]>[number];
@@ -63,6 +64,8 @@ export interface ConnectOptions {
   username: string; host: string; port: number; version: string;
   /** Run start, so every timestamp is relative to it. */
   t0: number;
+  /** In the open world (docs/wild.md): the body can do what living there takes, and a death is final. */
+  wild?: boolean;
 }
 
 /** One agent's body in the Minecraft world: it perceives and acts, and knows nothing of minds. */
@@ -103,6 +106,23 @@ export function walkingOnly(moves: Moves): Moves {
   return moves;
 }
 
+/** Ground one digs through on a walk in the open world; whatever anyone made stays whole. */
+const GROUND = /^(grass_block|dirt|coarse_dirt|podzol|mud|sand|red_sand|gravel|clay|stone|andesite|diorite|granite|sandstone|tuff|deepslate|snow|snow_block)$|_leaves$/;
+
+/** A walk in the open world, where nobody carves the way: out of a hole one digs through natural ground, or steps up on the
+ *  dirt or cobblestone one holds, both dearer than walking round (docs/wild.md). */
+export function wildWalking(moves: Moves): Moves {
+  walkingOnly(moves);
+  const { blocksArray, itemsByName } = moves.bot.registry;
+  moves.canDig = true;
+  moves.digCost = 8;
+  moves.placeCost = 8;
+  moves.allow1by1towers = true;
+  moves.scafoldingBlocks = ["dirt", "cobblestone"].map((n) => itemsByName[n].id);
+  for (const b of blocksArray) if (!GROUND.test(b.name)) moves.blocksCantBreak.add(b.id);
+  return moves;
+}
+
 /** The parts of mineflayer-pathfinder's Movements a diagonal step is made of (lib/movements.js). */
 interface Diagonal {
   getBlock(node: unknown, dx: number, dy: number, dz: number): { physical: boolean; safe: boolean };
@@ -140,9 +160,15 @@ export class MinecraftBody {
   pads: Pad[] = [];
   /** The building's walking routes (src/world/minecraft/routes.ts): a walk to a room's entry follows them. */
   routes?: Routes;
+  /** What a body in the open world can do, sees and feels besides (src/world/minecraft/wild.ts). */
+  private wild?: Wild;
   private mc: ReturnType<typeof minecraftData>;
-  private constructor(readonly bot: Bot, private t0: number) {
+  private constructor(readonly bot: Bot, private t0: number, wild = false) {
     this.mc = minecraftData(bot.version);
+    if (wild) this.wild = new Wild(bot, {
+      walk: (p, range, ms) => this.walk(new goals.GoalNear(p.x, p.y, p.z, range), Math.max(500, ms)),
+      scan: (match, radius, dy) => this.scan(match, radius, dy), endsAt: () => this.endsAt,
+    });
     const now = () => Date.now() - t0;
     bot.on("chat", (from, text) => {
       if (from !== bot.username && this.canHear(from) && (this.hears?.(from, text) ?? true)) this.inbox.push({ from, text, t: now() });
@@ -183,6 +209,13 @@ export class MinecraftBody {
   where(): { x: number; y: number; z: number } { const p = this.bot.entity.position; return { x: p.x, y: p.y, z: p.z }; }
   ground(): string { return this.bot.blockAt(this.bot.entity.position.offset(0, -0.5, 0))?.name ?? "unknown"; }
   food(): number { return this.bot.food; }
+  health(): number { return this.bot.health; }
+  /** Calls f once if the body dies, with the cause in the server's words ("Eva starved to death"). */
+  onDeath(f: (cause: string) => void): void {
+    let said = "";
+    this.bot.on("messagestr", (text) => { if (text.startsWith(`${this.name} `)) said = text; });
+    this.bot.once("death", () => { this.halt(); setTimeout(() => f(said || `${this.name} died`), 300); }); // the words come just after
+  }
   walkingTo(): { x: number; y: number; z: number } | undefined {
     const g = this.bot.pathfinder.goal as { x?: number; y?: number; z?: number } | null;
     return g && g.x !== undefined && g.y !== undefined && g.z !== undefined ? { x: g.x, y: g.y, z: g.z } : undefined;
@@ -221,7 +254,7 @@ export class MinecraftBody {
     return new Promise((resolve, reject) => {
       // Mineflayer prints every protocol error by default. Some 1.21.1 packets fail to parse in
       // part (PartialReadError) and are harmless, so those are dropped; every other error is printed.
-      const bot = mineflayer.createBot({ host: o.host, port: o.port, username: o.username, version: o.version, auth: "offline", logErrors: false });
+      const bot = mineflayer.createBot({ host: o.host, port: o.port, username: o.username, version: o.version, auth: "offline", logErrors: false, respawn: !o.wild });
       bot.on("error", (err) => { if (!isPartialRead(err)) console.error(err); });
       stateIdPerWindow(bot._client as unknown as PacketClient);
       // The packet parser prints partial reads itself, outside any event; its parser is rebuilt
@@ -241,14 +274,14 @@ export class MinecraftBody {
         clearTimeout(timer);
         bot.off("error", joinError);
         bot.loadPlugin(pathfinder);
-        bot.pathfinder.setMovements(walkingOnly(new Movements(bot)));
+        bot.pathfinder.setMovements((o.wild ? wildWalking : walkingOnly)(new Movements(bot)));
         // Wall-clock time, so the short tickTimeout below leaves a search far less computing in it: at 15 s,
         // Qwen's walks across the campus's floors stopped short (2026-12-19).
         bot.pathfinder.thinkTimeout = 60_000;
         // Every body of a run shares one event loop: at the default 40 ms of path search per 50 ms tick, nine
         // walking at once starved one another's movement (a 28 s walk across the campus took over 60 s, 2026-12-19).
         bot.pathfinder.tickTimeout = PATH_MS_PER_TICK;
-        resolve(new MinecraftBody(bot, o.t0));
+        resolve(new MinecraftBody(bot, o.t0, o.wild));
       });
     });
   }
@@ -261,6 +294,7 @@ export class MinecraftBody {
     for (const it of b.inventory.items()) inventory[it.name] = (inventory[it.name] ?? 0) + it.count;
     const nearbyBlocks: Record<string, number> = {};
     for (const p of this.scan((n) => NOTABLE.test(n), 16, 8)) {
+      if (this.wild && !this.wild.shows(p)) continue;
       const n = b.blockAt(p)!.name;
       nearbyBlocks[n] = (nearbyBlocks[n] ?? 0) + 1;
     }
@@ -278,6 +312,7 @@ export class MinecraftBody {
       inventory, nearbyBlocks, nearbyPlayers, chat, seen, lastResult,
       ...(hits.length ? { hits } : {}),
       ...(this.worldStatus ? { world: this.worldStatus() } : {}),
+      ...(this.wild ? { feel: this.wild.feel(), world: this.wild.around() } : {}),
       look: { yaw: b.entity.yaw, pitch: b.entity.pitch },
     };
   }
@@ -476,6 +511,16 @@ export class MinecraftBody {
   private async run(a: Action): Promise<ActionResult> {
     const b = this.bot;
     switch (a.action) {
+      case "explore":
+      case "hunt":
+      case "plant":
+      case "build":
+      case "dig":
+      case "sleep": {
+        const done = this.wild?.run(a);
+        if (!done) throw new Error(`you cannot ${a.action} here`);
+        return done;
+      }
       case "say":
         await this.face(addressee(a.text, this.others()));
         b.chat(a.text);
@@ -511,7 +556,7 @@ export class MinecraftBody {
       }
       case "collect": {
         // An item names the blocks that drop it (cobblestone: stone); a block names itself (src/world/grounds.ts).
-        const kinds = [...new Set([...(this.mc.blocksByName[a.block] ? [a.block] : []), ...blocksFor(a.block)])];
+        const kinds = this.wild ? this.wild.kinds(a.block) : [...new Set([...(this.mc.blocksByName[a.block] ? [a.block] : []), ...blocksFor(a.block)])];
         if (!kinds.length) throw new Error(`there is no block called ${a.block}`);
         // As a person fells a tree: within reach of the ground first (top logs cost a long climb
         // through leaves), then the nearest column to the end, bottom up, before the next one.
@@ -528,7 +573,7 @@ export class MinecraftBody {
           const n = b.blockAt(p.offset(dx, dy, dz));
           return n?.boundingBox === "empty" || !!n?.name.endsWith("_leaves");
         });
-        const found = this.scan((n) => kinds.includes(n), 32, 12).filter(open);
+        const found = this.scan((n) => kinds.includes(n), 32, 12).filter((p) => open(p) && (this.wild?.ripe(p) ?? true));
         // Nothing of a building is broken: walls, floors, furniture and roof stay (Álvaro, 2026-12-21).
         const outside = found.filter((p) => !this.inBuilding?.(p));
         if (found.length && !outside.length) throw new Error(`every ${a.block} within 32 blocks is part of a building, and nothing of a building is broken: gather in the grounds outside`);
@@ -537,7 +582,7 @@ export class MinecraftBody {
           .slice(0, a.count)
           .map((p) => b.blockAt(p)).filter((x): x is NonNullable<typeof x> => !!x);
         if (!targets.length) throw new Error(nothingNear(a.block, 32));
-        const items = [...new Set(kinds.map(dropOf))], held = () => Object.fromEntries(items.map((i) => [i, this.count(i)]));
+        const items = [...new Set(this.wild ? kinds.flatMap((k) => this.wild!.drops(k)) : kinds.map(dropOf))], held = () => Object.fromEntries(items.map((i) => [i, this.count(i)]));
         const mine = [...new Set(targets.map((t) => col(t.position)))].filter((k) => !claims.has(k));
         for (const k of mine) claims.set(k, b.username);
         try {
@@ -549,6 +594,7 @@ export class MinecraftBody {
             const block = b.blockAt(target.position);
             if (!block || !kinds.includes(block.name)) continue; // "cobblestone" names stone: the kinds, not the word asked for
             if (!b.canDigBlock(block)) await this.walk(new goals.GoalNear(block.position.x, block.position.y, block.position.z, 2), 15_000);
+            if (this.wild) await this.wild.tool(block);
             if (b.canDigBlock(block)) { await b.dig(block, true); dug.push(block.position); broke.push({ block: block.name, x: block.position.x, y: block.position.y, z: block.position.z }); }
           }
           // Only what this agent's own digging dropped: a neighbour's drops are theirs to pick up.
@@ -565,6 +611,7 @@ export class MinecraftBody {
           for (const d of mineDrops()) if (d.isValid) await this.walk(new goals.GoalNear(d.position.x, b.entity.position.y, d.position.z, 1), 3_000);
           await until(gotAny);
           const after = held(), got = items.map((i) => [i, after[i] - before[i]] as const).filter(([, n]) => n > 0);
+          if (!got.length && dug.length && this.wild) return { ok: false, message: `you broke ${dug.length} ${kinds.join(" or ")}, and none gave ${a.block} this time: it is a matter of luck`, gathered: broke };
           return { ok: got.length > 0, message: `you collected ${got.length ? got.map(([i, n]) => `${n} ${i}`).join(" and ") : `0 ${a.block}`}`, gathered: broke };
         } finally { for (const k of mine) claims.delete(k); }
       }
@@ -756,9 +803,9 @@ export class MinecraftBody {
    * waits for the next smelt, which takes it out.
    */
   private async smelt(item: string, n: number): Promise<ActionResult> {
-    const b = this.bot, r = RECIPES[item];
-    if (r?.at !== "furnace") throw new Error(`${item} is not made in a furnace (it makes ${Object.keys(RECIPES).filter((k) => RECIPES[k].at === "furnace").join(", ")})`);
-    const input = Object.keys(r.from)[0];
+    const b = this.bot, r = RECIPES[item], raw = this.wild?.rawFor(item);
+    if (r?.at !== "furnace" && !raw) throw new Error(`${item} is not made in a furnace (it makes ${Object.keys(RECIPES).filter((k) => RECIPES[k].at === "furnace").join(", ")})`);
+    const input = raw ?? Object.keys(r.from)[0];
     const at = this.scan((x) => x === "furnace", TABLE_BLOCKS, 2)[0];
     if (!at) throw new Error(`there is no furnace within ${TABLE_BLOCKS} blocks`);
     if (b.entity.position.distanceTo(at) > 3.5 && !(await this.walk(new goals.GoalNear(at.x, at.y, at.z, 2), this.walkMs)))
@@ -766,21 +813,26 @@ export class MinecraftBody {
     const f = await b.openFurnace(b.blockAt(at)!);
     try {
       await new Promise((res) => setTimeout(res, 300)); // the furnace's slots arrive just after it opens
-      const before = this.count(item);
+      // The furnace's window holds the inventory while it is open; the body's own copy follows once it closes.
+      const held = () => f.items().filter((i) => i.name === item).reduce((n, i) => n + i.count, 0);
+      const before = held();
       const takeOut = async () => { if (f.outputItem()) await f.takeOutput(); };
       await takeOut();
       const put = Math.min(this.count(input), n);
       if (put > 0) {
-        const fuel = Math.max(0, Math.ceil(put / FUEL.smelts) - (f.fuelItem()?.count ?? 0));
-        if (fuel > this.count(FUEL.item)) throw new Error(`smelting ${put} ${input} takes ${fuel} ${FUEL.item} as fuel, and you have ${this.count(FUEL.item)}`);
-        if (fuel > 0) await f.putFuel(this.mc.itemsByName[FUEL.item].id, null, fuel);
+        if (this.wild) await this.wild.stoke(f, put);
+        else {
+          const fuel = Math.max(0, Math.ceil(put / FUEL.smelts) - (f.fuelItem()?.count ?? 0));
+          if (fuel > this.count(FUEL.item)) throw new Error(`smelting ${put} ${input} takes ${fuel} ${FUEL.item} as fuel, and you have ${this.count(FUEL.item)}`);
+          if (fuel > 0) await f.putFuel(this.mc.itemsByName[FUEL.item].id, null, fuel);
+        }
         await f.putInput(this.mc.itemsByName[input].id, null, put);
-      } else if (!f.inputItem() && this.count(item) === before) throw new Error(`you have no ${input} to smelt, and the furnace holds none`);
+      } else if (!f.inputItem() && held() === before) throw new Error(`you have no ${input} to smelt, and the furnace holds none`);
       const until = Math.min(this.endsAt, Date.now() + ((f.inputItem()?.count ?? 0) * SMELT_SECONDS + 2) * 1000);
       while (Date.now() < until && (f.inputItem() || f.outputItem())) { await takeOut(); await new Promise((res) => setTimeout(res, 500)); }
       await takeOut();
-      for (let i = 0; i < 10 && this.count(item) === before && !f.inputItem(); i++) await new Promise((res) => setTimeout(res, 100));
-      const made = this.count(item) - before, left = f.inputItem()?.count ?? 0;
+      for (let i = 0; i < 10 && held() === before && !f.inputItem(); i++) await new Promise((res) => setTimeout(res, 100));
+      const made = held() - before, left = f.inputItem()?.count ?? 0;
       return { ok: true, message: `you smelted ${made} ${item}${left ? `; ${left} ${input} still in the furnace: smelt again later to take it out` : ""}` };
     } finally { f.close(); }
   }

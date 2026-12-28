@@ -207,6 +207,9 @@ export const ROOM_WALK_TRIES = 3;
 /** Reading the shelf of recipe books takes a while, as studying does. */
 export const STUDY_MS = 5000;
 
+/** The longest a sleep may last: Minecraft's night, with the walk to the bed. */
+export const NIGHT_MS = 620_000;
+
 /** Per agent: refused repeats in a row, and until when its notebook is put away. */
 export interface NoteState { repeats: number; awayUntil: number }
 
@@ -513,7 +516,8 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     if (action.action === "go_to_room") return goToRoom(body, action.room, until);
     // A smelt waits by the furnace while its items cook, longer than other actions may take.
     const ms = action.action === "smelt" ? Math.max(timeout(until), Math.min((action.count * SMELT_SECONDS + 15) * 1000, until - clock.now())) : timeout(until);
-    const r = await body.execute(action, ms);
+    // A sleeper sleeps until morning: a night lasts under ten minutes when nobody skips it.
+    const r = await body.execute(action, action.action === "sleep" ? Math.max(1000, Math.min(NIGHT_MS, until - clock.now())) : ms);
     const rate = s.speechCharsPerSecond;
     if (rate !== null && r.ok && (action.action === "say" || action.action === "whisper"))
       await clock.sleep(Math.max(0, Math.min(speakingMs(action.text, rate), until - clock.now())));

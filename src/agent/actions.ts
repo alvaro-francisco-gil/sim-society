@@ -2,6 +2,9 @@ import { z } from "zod";
 
 const name = z.string().min(1).max(40);
 
+/** The ways one can set off (explore) and things are said to lie (src/world/wild.ts). */
+export const DIRECTIONS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"] as const;
+
 /** Every action an agent may take. The model answers with one JSON object of this shape. */
 export const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("say"), text: z.string().min(1).max(300) }),
@@ -30,13 +33,19 @@ export const Action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("buy"), item: name }),
   z.object({ action: z.literal("save_skill"), name: z.string().regex(/^[a-z0-9-]{1,40}$/, "a skill's name is lowercase words joined by -"), description: z.string().min(1).max(200), steps: z.number().int().min(1).max(32) }),
   z.object({ action: z.literal("use_skill"), name }),
+  z.object({ action: z.literal("explore"), direction: z.enum(DIRECTIONS), blocks: z.number().int().min(8).max(96) }),
+  z.object({ action: z.literal("hunt"), animal: name }),
+  z.object({ action: z.literal("plant"), item: name }),
+  z.object({ action: z.literal("build"), block: name, x: z.number().int(), y: z.number().int(), z: z.number().int() }),
+  z.object({ action: z.literal("dig"), x: z.number().int(), y: z.number().int(), z: z.number().int() }),
+  z.object({ action: z.literal("sleep") }),
 ]);
 export type Action = z.infer<typeof Action>;
 
 export type ActionName = Action["action"];
 
 /** Actions that change the world when they succeed (a skill needs one; a memory of one weighs more). */
-export const CHANGES_WORLD: ReadonlySet<ActionName> = new Set(["collect", "give", "craft", "smelt", "place", "eat", "store", "take", "place_at", "place_pattern", "pay", "buy"]);
+export const CHANGES_WORLD: ReadonlySet<ActionName> = new Set(["collect", "give", "craft", "smelt", "place", "eat", "store", "take", "place_at", "place_pattern", "pay", "buy", "hunt", "plant", "build", "dig"]);
 export const ACTION_NAMES = Action.options.map((o) => o.shape.action.value) as ActionName[];
 
 const DOCS: [ActionName, string][] = [
@@ -66,14 +75,20 @@ const DOCS: [ActionName, string][] = [
   ["done", '{"action":"done"}                                  finish here: you have done all you want to in this part, and act no more until the next one'],
   ["save_skill", '{"action":"save_skill","name":"lay-the-row","description":"...","steps":3}   save your last 3 actions as a skill to run again later; kept only if they all worked and changed the world (on a tested pad: only if the test shows them right)'],
   ["use_skill", '{"action":"use_skill","name":"lay-the-row"}          run a skill you saved: its actions in order, stopping at the first that fails'],
+  ["explore", '{"action":"explore","direction":"north","blocks":48}   walk that way over open land to see what is there (8 to 96 blocks; north, north-east, east, ...)'],
+  ["hunt", '{"action":"hunt","animal":"sheep"}                  chase the nearest animal of a kind, kill it and pick up what it drops'],
+  ["plant", '{"action":"plant","item":"wheat_seeds"}             plant seeds, carrots or potatoes (you need a hoe to till the soil; they grow best by water) or a sapling; ripe crops are gathered with collect'],
+  ["build", '{"action":"build","block":"oak_planks","x":0,"y":64,"z":0}   put a block from your inventory at a position, against a block already there'],
+  ["dig", '{"action":"dig","x":0,"y":64,"z":0}                 dig out the block at a position and pick up what it drops'],
+  ["sleep", '{"action":"sleep"}                                 sleep in the nearest bed until morning (only at night)'],
 ];
 
 /** Offered only when a scenario names them: a world without name tags has no button to press, one
  *  without an economy (src/sim/economy.ts) has no money to pay or spend, a mind without a skill
  *  library (src/agent/skills.ts) has no skills to save or use, and a world without named rooms
  *  (src/world/rooms.ts) none to walk into (go_to_room comes with go_to there: withRooms), one without a furnace
- *  nothing to smelt, one without a team project's shelf of recipes (src/sim/project.ts) nothing to study, and one without a team project no quest to start over. done is a test of the battery's (src/battery/): elsewhere a part lasts its time. */
-export const OPT_IN: readonly ActionName[] = ["smelt", "study", "restart_quest", "press", "done", "pay", "buy", "save_skill", "use_skill", "go_to_room"];
+ *  nothing to smelt, one without a team project's shelf of recipes (src/sim/project.ts) nothing to study, and one without a team project no quest to start over; exploring, hunting, planting, building, digging and sleeping belong to the open world (src/sim/wild.ts). done is a test of the battery's (src/battery/): elsewhere a part lasts its time. */
+export const OPT_IN: readonly ActionName[] = ["smelt", "study", "restart_quest", "press", "done", "pay", "buy", "save_skill", "use_skill", "go_to_room", "explore", "hunt", "plant", "build", "dig", "sleep"];
 export const SKILL_ACTIONS: readonly ActionName[] = ["save_skill", "use_skill"];
 const offered = (allowed?: readonly ActionName[]) => allowed ?? ACTION_NAMES.filter((n) => !OPT_IN.includes(n));
 

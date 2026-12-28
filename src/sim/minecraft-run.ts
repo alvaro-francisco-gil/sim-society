@@ -33,6 +33,7 @@ import { forServer, putBack, raiseBoxes, withLoaded } from "../world/minecraft/b
 import { routesFor } from "../world/minecraft/routes.js";
 import { watchHits } from "../world/minecraft/hits.js";
 import { outfitCommands } from "../world/minecraft/outfit.js";
+import { keepDays, setNature } from "./wild.js";
 import { onStop } from "./on-stop.js";
 import { skinCommands, skinProfiles } from "../world/minecraft/skins.js";
 import { allowListCommands, gatewayDown, gatewayUp, isBedrock, parseAllowList, xboxSignIn } from "../world/minecraft/gateway.js";
@@ -62,6 +63,8 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   if (scenario.battery) throw new Error("the battery runs in the text twin only for now (docs/battery.md): --setting text");
   if (scenario.course) throw new Error("a course runs in the text twin only for now (docs/course.md): --setting text");
   if (scenario.chain) throw new Error("a transmission chain runs in the text twin only for now (docs/chains.md): --setting text");
+  // People in the open world change the land for good: they start from a saved world, never from what the last run left.
+  if (scenario.wild && !o.snapshot && !o.freshWorld) throw new Error("the open world starts from a saved world: --world base (or --reset)");
   if (o.freshWorld) await reset();
   if (health() !== "healthy") throw new Error("the Minecraft server is not running: pnpm mc:up");
 
@@ -81,6 +84,8 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   let grounds: Awaited<ReturnType<typeof raiseGrounds>> | undefined;
   let exam: Awaited<ReturnType<typeof raiseExamRoom>> | undefined;
   let tape: Taping | undefined;
+  let calm = () => {}, calmStop = () => {};
+  const control = { removed: new Set<string>() };
   const switchPeople = scenario.humans.filter(isBedrock);
   if (scenario.record && switchPeople.length) throw new Error("a run with a Switch player is not recorded: its allow-list holds the run's own names alone");
   const dressed = new Set<string>();
@@ -90,10 +95,10 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     await openGateway(scenario, switchPeople, log);
     wearSkins(scenario, log);
     for (const a of scenario.agents) {
-      bodies.push(await MinecraftBody.connect({ username: a.name, host: "127.0.0.1", port: Number(env("MINECRAFT_PORT", "25565")), version, t0 }));
+      bodies.push(await MinecraftBody.connect({ username: a.name, host: "127.0.0.1", port: Number(env("MINECRAFT_PORT", "25565")), version, t0, wild: !!scenario.wild }));
       bodies.at(-1)!.hearing = scenario.hearing;
       bodies.at(-1)!.bot.once("end", (reason) => {
-        if (leaving || lost) return;
+        if (leaving || lost || control.removed.has(a.name)) return;
         lost = new Error(`${a.name} lost its connection to the server (${reason}): the run stops`);
         log.event({ type: "setup", command: `connection ${a.name}`, output: lost.message });
         onLost(lost);
@@ -125,6 +130,9 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       console.log(`${scenario.humans.join(", ")} joined: the run starts`);
     }
     if (staged) log.event({ type: "setup", command: `staged snapshot ${o.snapshot}: agents rejoin where it left them` });
+    // A run stopped short in the open world leaves the server on hard: everyone else's is peaceful.
+    if (scenario.wild) { calm = setNature(rcon, log); calmStop = onStop(calm); }
+    else if (!/peaceful/i.test(rcon("difficulty"))) rcon("difficulty peaceful");
     const center = staged ? staged.center : await place(scenario, log);
     buildings = scenario.buildings ? await raise(scenario, center, bodies, log, version) : undefined;
     grounds = scenario.grounds ? await raiseGrounds(scenario, center, bodies, buildings?.placed ?? [], log) : undefined;
@@ -164,7 +172,11 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     // Hits between players are seen, heard or felt by the bodies near them, and judged by no rule (src/world/hits.ts).
     const stopHits = watchHits(bodies, log);
     const beacons = scenario.beacons ? startBeacons(scenario, zones, bodies, log, o.seed, t0) : undefined;
-    const control = { removed: new Set<string>() };
+    const stopDays = scenario.wild ? keepDays(scenario.wild, {
+      people: bodies, removed: control.removed, log,
+      time: () => Math.max(...bodies.filter((b) => !control.removed.has(b.name)).map((b) => b.bot.time.time), 0),
+      every: (ms, f) => { const timer = setInterval(f, ms); return () => clearInterval(timer); },
+    }) : () => {};
     const died = new Promise<never>((_, reject) => { onLost = (e) => { for (const b of bodies) control.removed.add(b.name); reject(e); }; });
     const summaries = await Promise.race([died, runScenario({ control,
       scenario, scenarioSha256: o.scenarioSha256, backend: o.backend, agentBackends: o.agentBackends, bodies, log, runId, seed: o.seed, t0,
@@ -202,6 +214,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
         slow: (name, slow) => { rcon(slow ? `effect give ${name} minecraft:slowness infinite 0 true` : `effect clear ${name} minecraft:slowness`); },
       },
     })]);
+    stopDays();
     seasons?.end();
     beacons?.end();
     stopHits();
@@ -224,6 +237,8 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     for (const n of dressed) for (const c of outfitCommands(n)) try { rcon(c); } catch { /* gone */ }
     humans?.end();
     for (const b of bodies) b.quit();
+    calmStop();
+    try { calm(); } catch { /* the server is gone */ }
     exam?.remove();
     grounds?.remove();
     buildings?.remove();

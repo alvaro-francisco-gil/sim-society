@@ -1,0 +1,116 @@
+import { describe, expect, it } from "vitest";
+import { analyzeWild, wildLines } from "../src/analysis/wild.js";
+import { renderObservation } from "../src/agent/observation.js";
+import { actionDocs } from "../src/agent/actions.js";
+import type { RunEvent, RunLog } from "../src/sim/log.js";
+import { loadScenario, Scenario } from "../src/sim/scenario.js";
+import { runInText } from "../src/sim/text-run.js";
+import { ScriptedBackend } from "../src/llm/scripted.js";
+import { type Living, keepDays, setNature, WILD_ACTIONS } from "../src/sim/wild.js";
+import { DAY_TICKS, burns, directionTo, feelings, hourWords, sightsLine, step } from "../src/world/wild.js";
+
+const { scenario } = loadScenario("scenarios/alone.json");
+const raw = JSON.parse(JSON.stringify(scenario)) as Record<string, unknown>;
+const problems = (change: Record<string, unknown>) => Scenario.safeParse({ ...raw, ...change }).error?.issues.map((i) => i.message).join("; ") ?? "";
+const fakeLog = () => { const events: RunEvent[] = []; return { events, log: { event: (e: RunEvent) => events.push(e) } as unknown as RunLog }; };
+
+describe("an open-world scenario", () => {
+  it("keeps its actions out of every other scenario", () => {
+    expect(problems({ wild: undefined, actions: ["say", "hunt"] })).toContain("hunt belongs to the open world");
+    for (const a of WILD_ACTIONS) expect(actionDocs()).not.toContain(`"action":"${a}"`);
+  });
+  it("is not combined with the campus's machinery, and names its actions and its place", () => {
+    expect(problems({ hunger: {} })).toContain("hunger is not combined with the open world");
+    expect(problems({ actions: undefined })).toContain("names its actions");
+    expect(problems({ spread: undefined })).toContain("where people arrive");
+  });
+  it("is refused by the text twin", async () => {
+    await expect(runInText({ scenario, scenarioSha256: "x", backend: new ScriptedBackend("x", () => ""), label: "t", seed: 0 })).rejects.toThrow("Minecraft only");
+  });
+});
+
+describe("the land in words", () => {
+  it("names directions as Minecraft has them, there and back", () => {
+    expect(directionTo({ x: 0, z: 0 }, { x: 0, z: -9 })).toBe("north");
+    for (const d of ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"] as const) expect(directionTo({ x: 0, z: 0 }, step(d))).toBe(d);
+  });
+  it("groups what is seen by kind, with the nearest", () => {
+    expect(sightsLine([{ name: "sheep", distance: 20, direction: "east" }, { name: "sheep", distance: 11.6, direction: "north" }, { name: "water", distance: 5, direction: "west" }]))
+      .toBe("2 sheep (nearest 12 blocks north), water (5 blocks west)");
+  });
+  it("tells the hour, and what burns", () => {
+    expect(hourWords(0)).toBe("early morning");
+    expect(hourWords(12600)).toBe("night");
+    expect([burns("coal"), burns("birch_log"), burns("stone")]).toEqual([8, 1.5, undefined]);
+  });
+  it("says what a body feels, never what to do", () => {
+    expect(feelings({ food: 20, health: 20, awake: 0 })).toBe("you feel well");
+    expect(feelings({ food: 0, health: 5, awake: 40000 })).toBe("you are starving, and it is killing you; you are badly hurt; you are worn out: you have not slept for more than a day");
+    const o = { t: 0, position: { x: 0, y: 0, z: 0 }, health: 20, food: 6, timeOfDay: 0, inventory: {}, nearbyBlocks: {}, nearbyPlayers: [], chat: [] };
+    expect(renderObservation({ ...o, feel: "you are sleepy" })).toContain("You feel: you are sleepy");
+    expect(renderObservation(o)).not.toContain("You feel");
+  });
+});
+
+describe("nature", () => {
+  it("is put back as it was", () => {
+    const sent: string[] = [];
+    const undo = setNature((c) => { sent.push(c); return /^gamerule \w+$/.test(c) ? "Gamerule x is currently set to: true" : "ok"; }, fakeLog().log);
+    expect(sent.at(-1)).toBe("difficulty hard");
+    sent.length = 0;
+    undo();
+    expect(sent).toContain("difficulty peaceful");
+    expect(sent).toContain("gamerule doMobSpawning true");
+    expect(sent).not.toContain("gamerule doDaylightCycle true");
+  });
+});
+
+/** Two people, a clock moved by hand, and the means to kill one. */
+function world(days: number) {
+  let time = 5, tick = () => {};
+  const { events, log } = fakeLog(), removed = new Set<string>(), left: string[] = [], kill: Record<string, (c: string) => void> = {};
+  const person = (name: string): Living => ({ name, health: () => 20, food: () => 15, onDeath: (f) => { kill[name] = f; }, quit: () => left.push(name) });
+  keepDays({ days }, { people: [person("Ana"), person("Bea")], removed, time: () => time, log, every: (_, f) => { tick = f; return () => {}; } });
+  return { events, removed, left, kill, to: (day: number) => { time = day * DAY_TICKS + 10; tick(); } };
+}
+
+describe("the days", () => {
+  it("are counted from the first, and end the run after the last", () => {
+    const w = world(2);
+    w.to(1);
+    expect(w.removed.size).toBe(0);
+    w.to(2);
+    expect([...w.removed]).toEqual(["Ana", "Bea"]);
+    w.to(3);
+    expect(w.events.map((e) => e.wild)).toEqual(["day", "day", "over"]);
+  });
+  it("go on without the dead, who leave for good", () => {
+    const w = world(3);
+    w.kill.Ana("Ana starved to death");
+    w.kill.Ana("Ana starved to death");
+    expect([...w.removed]).toEqual(["Ana"]);
+    expect(w.left).toEqual(["Ana"]);
+    w.to(1);
+    expect(w.events.filter((e) => e.wild === "death")).toEqual([{ type: "world", wild: "death", agent: "Ana", day: 1, cause: "Ana starved to death" }]);
+    expect(Object.keys(w.events.at(-1)!.people as object)).toEqual(["Bea"]);
+  });
+});
+
+describe("a life in numbers", () => {
+  const ev = (e: Record<string, unknown>) => ({ t: 0, ...e }) as unknown as RunEvent;
+  const seen = (t: number, inventory: Record<string, number>, food = 20) => ev({ t, type: "observation", agent: "Ana", observation: { inventory, food, health: 20 } });
+  const did = (action: Record<string, unknown>, ok: boolean, message = "") => [ev({ type: "action", agent: "Ana", action }), ev({ type: "result", agent: "Ana", ok, message })];
+  const events = [
+    ev({ type: "world", wild: "day", day: 1, people: { Ana: {} } }), seen(1000, { bread: 3 }),
+    ...did({ action: "eat", item: "bread" }, true), ...did({ action: "hunt", animal: "cow" }, true),
+    ...did({ action: "dig", x: 1, y: 2, z: 3 }, false, "nothing to dig at 1 2 3"), ...did({ action: "dig", x: 1, y: 2, z: 4 }, false, "nothing to dig at 1 2 4"),
+    seen(9000, { bread: 2, beef: 1 }, 4), ev({ type: "world", wild: "day", day: 2, people: { Ana: {} } }), ...did({ action: "sleep" }, true),
+    ev({ type: "world", wild: "death", agent: "Ana", day: 2, cause: "Ana drowned" }),
+  ];
+  it("counts what was held, eaten, killed and slept, and groups failures", () => {
+    const a = analyzeWild(events)!;
+    expect(a.people.Ana).toMatchObject({ days: 2, died: { day: 2, cause: "Ana drowned" }, items: [{ item: "bread", second: 1 }, { item: "beef", second: 9 }], ate: { bread: 1 }, killed: { cow: 1 }, nightsSlept: 1, lowest: { food: 4, health: 20 }, failures: [{ why: "dig: nothing to dig at N N N", times: 2 }] });
+    expect(wildLines(a)[0]).toContain("died on day 2: Ana drowned");
+  });
+  it("is nothing for any other run", () => { expect(analyzeWild([seen(0, {})])).toBeUndefined(); });
+});

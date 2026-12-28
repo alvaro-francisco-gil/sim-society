@@ -72,6 +72,7 @@ export async function runInText(o: TextRunOptions): Promise<TextRunResult> {
   const course = o.scenario.course && withRuleSeed(o.scenario.course, o.seed);
   const battery = o.scenario.battery && withBatterySeed(o.scenario.battery, o.seed);
   const scenario = { ...o.scenario, ...(course ? { course } : {}), ...(battery ? { battery } : {}) };
+  if (scenario.wild) throw new Error("the open world runs in Minecraft only (docs/wild.md): the text twin has no land");
   const timing = o.timing ?? TEXT_TIMING;
   const t0 = Date.now();
   const windowMs = scenario.twin?.windowMs ?? 0;

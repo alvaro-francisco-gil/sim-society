@@ -18,6 +18,7 @@ import { Project, projectProblems } from "./project.js";
 import { Exam, examProblems } from "./exam.js";
 import { Hunger, hungerProblems } from "./hunger.js";
 import { Lives, livesProblems } from "./lives.js";
+import { Wild, wildProblems } from "./wild.js";
 import { StreamConfig } from "../agent/memory-stream.js";
 import { PeopleConfig } from "../agent/people-memory.js";
 import { SkillsConfig } from "../agent/skills.js";
@@ -225,6 +226,8 @@ export const Scenario = z.object({
   grounds: Grounds.optional(),
   /** Agents who live on across runs, from SIM_HOME/lives (src/sim/lives.ts, docs/memory.md). */
   lives: Lives.optional(),
+  /** The open world: natural land, real hunger and nights, a death is final (src/sim/wild.ts, docs/wild.md). Minecraft only. */
+  wild: Wild.optional(),
 }).transform((s, ctx) => {
   if (!s.population) return s;
   const problems = populationProblems(s.population, s.agents.length);
@@ -250,6 +253,7 @@ export const Scenario = z.object({
   }
   if (s.course && s.days) ctx.addIssue({ code: "custom", path: ["days"], message: "days are not combined with a course: its steps are the run's phases (a rest lets time pass)" });
   if ([s.teach, s.commons, s.diffusion, s.chain, s.course, s.battery].filter(Boolean).length > 1) ctx.addIssue({ code: "custom", path: ["teach"], message: "a scenario has one of a grove, a teach-skill task, a diffusion, a chain, a course or a test of the battery, not several" });
+  for (const message of wildProblems(s)) ctx.addIssue({ code: "custom", path: ["wild"], message });
   for (const n of s.mind.think?.agents ?? []) if (!names.includes(n)) ctx.addIssue({ code: "custom", path: ["mind", "think"], message: `${n} is not one of the scenario's agents` });
   if (s.lives) for (const message of livesProblems(s.lives, names, s.humans)) ctx.addIssue({ code: "custom", path: ["lives"], message });
   if (s.institution) for (const message of institutionProblems(s.institution, { agents: names, humans: s.humans, zones: s.zones.map((z) => z.name), phased: !!(s.teach || s.diffusion || s.chain || s.course), days: !!s.days, budgetSeconds: s.budget.seconds, rooms: () => scenarioRoomNames(s.buildings) })) ctx.addIssue({ code: "custom", path: ["institution"], message });

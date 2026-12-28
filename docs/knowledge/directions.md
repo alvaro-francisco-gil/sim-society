@@ -2,7 +2,10 @@
 
 **Phase: explore.**
 
-**The research is decided: D-academy** (Álvaro, 2026-12-09, "go" to these picks): which structures and
+**Since 2026-12-28 the main direction is D-village** (Álvaro, "go"): an open world where people live on their own, and the
+academy's structures and teachers are changes tested inside it. The text below on D-academy holds for those changes.
+
+**The research was decided on 2026-12-09: D-academy** (Álvaro, 2026-12-09, "go" to these picks): which structures and
 incentives of a residential academy foster learning, measured by what learners can then do in the world
 (D-teach-skill's test). D-embodiment, Minecraft against text, is run once as a check. The same "go" took the
 shifted score and the economy into the judge (v4), the standard student setup, and teach-skill@2 as the task
@@ -15,7 +18,8 @@ Until then, tests on this GPU only, as before (2026-12-05).
 
 | Rank | Direction | Status | Budget | Kill criterion |
 |---|---|---|---|---|
-| 1 | D-academy | decided (2026-12-09); waits for a stronger model | to set with Álvaro | to set with Álvaro |
+| 1 | D-village | decided (2026-12-28); being built, tests only | to set with Álvaro | to set with Álvaro |
+| 1b | D-academy | decided (2026-12-09), its conditions now tested inside D-village (2026-12-28); waits for a stronger model | to set with Álvaro | to set with Álvaro |
 | 2 | D-place | proposed (Álvaro, 2026-12-09); buildings are built; recorded runs wait for a stronger model (Álvaro, 2026-12-23) | 6 experiments, local GPU, text twin first | no place condition moves a social measure beyond seed spread in 2 experiments (see entry) |
 | 3 | D-teach-skill | the academy's measure; blocked until a stronger model (told ceiling at chance at 4B) | 12 experiments, local GPU | the scripted controls cannot separate (see entry) |
 | 4 | D-embodiment | one check inside D-academy (2026-12-09); the text twin is built | 6 experiments | Minecraft and text rank conditions alike in 3 experiments |
@@ -55,6 +59,19 @@ Done and dropped directions keep their row here; their entries move verbatim to
   - 2026-12-05-told-ceiling-llama-l2: refutes; 0.271 at level 2, a right start then drift. Next: level 1.
   - 2026-12-05-told-ceiling-llama-l1: supports (prediction: under 0.5); 0.296 at level 1. F-small-students-at-chance;
     A-small-model-can-follow refuted for Llama. Blocked: 7 of 12 experiments spent (one abandoned).
+
+### D-village: what does a school, a teacher or a rule do to a village that also lives without one?
+- **Status:** decided (Álvaro, 2026-12-28, "go"); being built (`docs/plans/ongoing/open-world.md`); recorded runs wait for a
+  stronger model
+- **Approved:** Álvaro, 2026-12-28
+- **Budget:** to set with Álvaro
+- **Why:** a school can only be seen to change a society that exists without it. People live on natural land with real needs;
+  the same saved village is run with and without the change. Learning shows in invented facts, which no model knows.
+- **Map:** none until the first record names a task.
+- **Expected gain:** what a kind of teaching does beyond the lesson: who learns, who is left out, what lasts when it ends.
+- **Kill criterion:** to set with Álvaro, before the first record.
+- **Gates:** the plan's steps 1 to 3; a stronger model for records.
+- **Progress:** (none yet)
 
 ### D-embodiment: what does the Minecraft world show that text-only agents do not?
 - **Status:** proposed (the text twin is built, `docs/text-twin.md`, 2026-12-05)
