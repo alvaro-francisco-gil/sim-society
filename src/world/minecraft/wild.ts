@@ -324,12 +324,17 @@ export class Wild {
     return Object.keys(now).filter((i) => now[i] > (before[i] ?? 0)).map((i) => `${now[i] - (before[i] ?? 0)} ${i}`).join(" and ");
   }
 
-  /** Walks onto what lies near a spot, for a few seconds at most. */
+  /** Walks onto what lies near a spot, for a few seconds at most: twice round, as what falls is told of late and rolls on. */
   private async pickUp(at: Vec3): Promise<void> {
+    const lying = () => Object.values(this.bot.entities).filter((x) => x.name === "item" && x.isValid && x.position.distanceTo(at) < 5);
     await sleep(600); // the drops land, and can be picked up half a second later
-    for (const e of Object.values(this.bot.entities).filter((x) => x.name === "item" && x.position.distanceTo(at) < 5))
-      if (e.isValid && this.left() > 1000) await this.legs.walk(e.position, 1, 3000);
-    await sleep(400);
+    for (let round = 0; round < 2; round++) {
+      for (let i = 0; i < 6 && !lying().length; i++) await sleep(100);
+      for (const e of lying()) if (e.isValid && this.left() > 1000) await this.legs.walk(e.position, 1, 3000);
+      await sleep(400);
+      if (!lying().length) return;
+      for (const e of lying()) if (e.isValid && this.left() > 1000) await this.legs.walk(e.position, 0, 2000);
+    }
   }
 
   private async hunt(kind: string): Promise<ActionResult> {
@@ -500,7 +505,7 @@ export class Wild {
     if (!b.isSleeping) throw new Error(why);
     while (b.isSleeping && this.left() > 1000) await sleep(250);
     if (b.isSleeping) { await b.wake(); return { ok: false, message: "you lay in bed, but the night did not end" }; }
-    const morning = () => b.time.timeOfDay < 12000;
+    const morning = () => b.time.timeOfDay < 12000 || b.time.timeOfDay >= 23_450; // the sun wakes sleepers a little before the day turns
     for (let i = 0; i < 15 && !morning(); i++) await sleep(200); // the hour is told once a second
     if (!morning()) return { ok: false, message: "something woke you before morning" };
     return { ok: true, message: "you slept until morning" };
