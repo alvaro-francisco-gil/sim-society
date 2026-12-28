@@ -24,7 +24,10 @@ society.**
 3. **Needs:** hunger, tiredness, loneliness, safety, and wants that differ by person; told as feelings, never instructions.
 4. **Death** is real and permanent, from hunger or old age. What someone taught or wrote remains.
 5. **Violence and theft** are possible, never suggested, with no automatic punishment.
-6. **Nature:** real hunger and nights, no monsters at first.
+6. **Nature:** real hunger and nights, no monsters at first. Monsters come later (Álvaro, 2026-12-28: "at some point it may be
+   interesting to include monsters"): a setting of `wild`, off by default, tried once the founders live through their days
+   without them, so that the same village can be compared with and without a shared danger. It needs a body that can fight,
+   flee and shelter, and nights that are dangerous outdoors.
 7. **Invented facts**, a few: models already know Minecraft, so only what is not in it has to be found out or taught.
 8. **Our interventions** happen only in copies of the main world, and are always logged.
 9. **Time:** one Minecraft day is one year once births begin.
