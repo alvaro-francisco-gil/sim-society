@@ -382,7 +382,7 @@ export class Wild {
   async placeBed(what: string): Promise<ActionResult> {
     const b = this.bot, feet = b.entity.position.offset(0, 0.2, 0).floored();
     const people = Object.values(b.players).flatMap((p) => (p.entity ? [p.entity.position.offset(0, 0.2, 0).floored()] : []));
-    const free = (q: Vec3) => b.blockAt(q)?.name === "air" && b.blockAt(q.offset(0, -1, 0))?.boundingBox === "block" && !people.some((p) => p.equals(q));
+    const free = (q: Vec3) => ["air", "cave_air", "short_grass"].includes(b.blockAt(q)?.name ?? "") && b.blockAt(q.offset(0, -1, 0))?.boundingBox === "block" && !people.some((p) => p.equals(q));
     for (const [x, z] of SIDES) {
       const foot = feet.offset(x, 0, z), head = feet.offset(2 * x, 0, 2 * z);
       if (!free(foot) || !free(head)) continue;
