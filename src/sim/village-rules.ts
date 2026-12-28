@@ -96,6 +96,9 @@ export class VillageRules implements VillageSide {
     return undefined;
   }
 
+  /** A person playing said this to those near: it is something new to answer, or an echo, as anyone's words are. */
+  heard(from: string, text: string, near: readonly string[]): void { this.talk.say(from, text, near); }
+
   heldBack(name: string): readonly ActionName[] { return this.talk.quiet(name) ? ["say", "whisper"] : []; }
 
   /** What it wants and has long gone without, as it feels it; the strongest two, for nobody feels everything at once. */

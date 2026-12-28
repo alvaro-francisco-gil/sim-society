@@ -7,7 +7,7 @@ import type { RunEvent, RunLog } from "../src/sim/log.js";
 import { loadScenario, Scenario } from "../src/sim/scenario.js";
 import { runInText } from "../src/sim/text-run.js";
 import { ScriptedBackend } from "../src/llm/scripted.js";
-import { type Living, keepDays, setNature, WILD_ACTIONS } from "../src/sim/wild.js";
+import { ARRIVED, type Living, keepDays, setNature, sleepingShare, welcomePeople, WILD_ACTIONS } from "../src/sim/wild.js";
 import { DAY_TICKS, burns, directionTo, feelings, hourWords, sightsLine, step } from "../src/world/wild.js";
 
 const { scenario } = loadScenario("scenarios/alone.json");
@@ -34,6 +34,36 @@ describe("an open-world scenario", () => {
   });
   it("is refused by the text twin", async () => {
     await expect(runInText({ scenario, scenarioSha256: "x", backend: new ScriptedBackend("x", () => ""), label: "t", seed: 0 })).rejects.toThrow("Minecraft only");
+  });
+});
+
+describe("people playing in the open world", () => {
+  it("may be named in a scenario, and none is by default", () => {
+    expect(problems({ humans: ["Guest", ".Guest_2"] })).toBe("");
+    expect(loadScenario("scenarios/village-with-people.json").scenario.humans).toEqual([]);
+  });
+  it("lets a night pass once every agent sleeps, whoever stays up", () => {
+    const needed = (agents: number, people: number) => Math.max(1, Math.ceil(((agents + people) * sleepingShare(agents, people)) / 100));
+    for (let a = 1; a <= 16; a++) for (let p = 0; p <= 4; p++) expect(needed(a, p)).toBe(a);
+  });
+  it("brings each to the door once, whenever they come, and only greets one who was here before", () => {
+    const said: string[] = [], { events, log } = fakeLog();
+    let online = ["Guest"], tick = () => {};
+    const stop = welcomePeople({
+      online: () => online, agentsAlive: () => 5, door: () => ({ x: 1.5, y: 70, z: -2.5 }), log,
+      rcon: (c) => { said.push(c); return c === "tag .Old list" ? `.Old has 1 tags: ${ARRIVED}` : ""; },
+      every: (_, f) => { tick = f; return () => { tick = () => {}; }; },
+    });
+    expect(said).toContain("tp Guest 1 70 -3");
+    expect(said).toContain("spawnpoint Guest 1 70 -3");
+    tick();
+    expect(said.filter((c) => c.startsWith("tp "))).toHaveLength(1);
+    online = ["Guest", ".Old"];
+    tick();
+    expect(said).not.toContain("clear .Old");
+    expect(events.filter((e) => e.type === "world").map((e) => [e.agent, e.wild])).toEqual([["Guest", "arrives"], [".Old", "back"]]);
+    stop();
+    expect(said.at(-1)).toBe("gamerule playersSleepingPercentage 100");
   });
 });
 

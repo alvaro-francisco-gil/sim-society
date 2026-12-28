@@ -46,7 +46,7 @@ society.**
    (`scenarios/two-villages.json`); never run.
 6. **Monsters:** a setting (`monsters`), off by default; the founders with it are `scenarios/founders-monsters.json`, never run.
 
-"Built" means it works in Minecraft with scripted people (`tests/wild.e2e.test.ts`, `tests/village.e2e.test.ts`). What people
+"Built" means it works in Minecraft with scripted people (`tests/wild.e2e.test.ts`, `tests/village.e2e.test.ts`, `tests/wild-people.e2e.test.ts`). What people
 make of it with a model is in `docs/test-log.md`.
 
 Then the questions: a generous teacher, one who sells what it knows, one who is wrong; a teacher who leaves; a school one may

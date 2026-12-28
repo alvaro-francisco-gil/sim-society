@@ -43,7 +43,6 @@ export function wildProblems(s: { wild?: Wild; actions?: readonly ActionName[]; 
   }
   for (const [n, k] of Object.entries(s.wild.secrets?.known ?? {})) if (!names.includes(n) || k > s.wild.secrets!.count) out.push(`${n} cannot know secret ${k}`);
   if (s.actions?.includes("combine") && !s.wild.secrets) out.push("combine needs secrets to find");
-  if (s.humans.length) out.push("people do not join the open world yet");
   return out;
 }
 
@@ -72,6 +71,41 @@ export function setNature(rcon: (c: string) => string, log: RunLog, monsters = f
 /** The hunger effect takes a tenth of a point of exhaustion a second, and four make a food point: how long it lasts of each
  *  minute of a day of 20, for so many points a day. */
 export const appetiteSeconds = (points: number): number => points * 2;
+
+/** The share of those in bed that skips a night: every agent alive, and none of the people playing, who may stay up. */
+export const sleepingShare = (agents: number, people: number): number => agents ? Math.floor((100 * agents) / (agents + people)) : 100;
+
+/** Marks a person as having arrived in this world: kept with them in the saved world, so they arrive once. */
+export const ARRIVED = "sim-arrived";
+
+/**
+ * People playing in the open world come and go as they like: each is looked for every few seconds, and one here for the
+ * first time arrives at `door` with nothing, and comes back there after a death. Theirs is not final, as an agent's is.
+ */
+export function welcomePeople(o: {
+  online: () => string[]; agentsAlive: () => number; door: () => { x: number; y: number; z: number };
+  rcon: (c: string) => string; log: RunLog; every: (ms: number, f: () => void) => () => void;
+}): () => void {
+  let share: number | undefined, here = new Set<string>();
+  const look = () => {
+    const online = o.online();
+    for (const p of online.filter((n) => !here.has(n))) {
+      const known = o.rcon(`tag ${p} list`).includes(ARRIVED);
+      if (!known) {
+        const { x, y, z } = o.door(), at = `${Math.floor(x)} ${Math.floor(y)} ${Math.floor(z)}`;
+        for (const c of [`gamemode survival ${p}`, `clear ${p}`, `tp ${p} ${at}`, `spawnpoint ${p} ${at}`, `tag ${p} add ${ARRIVED}`]) o.log.event({ type: "setup", command: c, output: o.rcon(c) });
+      }
+      o.log.event({ type: "world", wild: known ? "back" : "arrives", agent: p, human: true });
+      o.rcon(`tellraw ${p} ${JSON.stringify({ text: "[World] This is an open world: gather, build and eat to live. The people here hear you when you are near; just type in chat. If you die, you come back by the shelter.", color: "gold" })}`);
+    }
+    here = new Set(online);
+    const now = sleepingShare(o.agentsAlive(), online.length);
+    if (now !== share) { o.rcon(`gamerule playersSleepingPercentage ${now}`); share = now; }
+  };
+  look();
+  const stop = o.every(2000, look);
+  return () => { stop(); o.rcon(`gamerule playersSleepingPercentage ${NATURE.playersSleepingPercentage}`); };
+}
 
 /** One body as the days are kept: what the server tells of it. */
 export interface Living { name: string; health(): number; food(): number; onDeath(f: (cause: string) => void): void; quit(): void }
