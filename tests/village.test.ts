@@ -1,0 +1,216 @@
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import type { Observation } from "../src/agent/observation.js";
+import type { RunEvent, RunLog } from "../src/sim/log.js";
+import { loadScenario } from "../src/sim/scenario.js";
+import { type Village, ageOn, cannotRaise, child, childName, copyVillage, dyingChance, dyingToday, foundVillage, kin, living, nextToWalk, today, villageProblems, walking } from "../src/sim/village.js";
+import { VillageRules, scaleAt } from "../src/sim/village-rules.js";
+import { arrive, chapterScenario, makeCopy, readVillage, rewindLives, saveVillage, villageLines } from "../src/sim/village-run.js";
+import { STUFF, drawSecrets, secretWords, tryTogether } from "../src/world/secrets.js";
+import { SHELTER_BEDS, shelter } from "../src/world/shelter.js";
+
+const { scenario: founders } = loadScenario("scenarios/founders.json");
+const found = () => foundVillage(founders, 7, "first");
+const lived = (v: Village, ...to: number[]) => { for (const t of to) v.chapters.push({ runId: `run-${t}`, from: today(v), to: t, snapshot: `${v.id}-day-${t + 1}`, expecting: [] }); return v; };
+
+describe("the variants of the founders", () => {
+  const people = (id: string) => loadScenario(`scenarios/${id}.json`).scenario;
+  it("change one thing each: where they settle, or what comes out in the dark", () => {
+    for (const id of ["two-villages", "founders-monsters"]) {
+      const s = people(id);
+      expect(s.agents).toEqual(founders.agents);
+      expect(s.actions).toEqual(founders.actions);
+      expect(s.wild!.secrets).toEqual(founders.wild!.secrets);
+    }
+    expect(people("two-villages").wild!.villages.map((v) => v.people.length)).toEqual([5, 3]);
+    expect(people("founders-monsters").wild!.monsters).toBe(true);
+  });
+  it("have a teacher to arrive, who knows invented facts of this very land", () => {
+    const true_ = drawSecrets(founders.wild!.secrets!.seed, founders.wild!.secrets!.count).map(secretWords);
+    const { notes } = JSON.parse(readFileSync("scenarios/people/teacher.json", "utf8")) as { notes: string[] };
+    for (const n of notes) expect(true_).toContain(n);
+  });
+});
+
+describe("invented facts", () => {
+  it("are the same for a seed, differ between seeds, and share no pair of things", () => {
+    expect(drawSecrets(11, 4)).toEqual(drawSecrets(11, 4));
+    expect(drawSecrets(11, 4)).not.toEqual(drawSecrets(12, 4));
+    for (let seed = 0; seed < 50; seed++) {
+      const all = drawSecrets(seed, 6);
+      for (const s of all) { expect(new Set(s.needs).size).toBe(3); expect(s.needs.every((n) => (STUFF as readonly string[]).includes(n))).toBe(true); }
+      for (const [i, s] of all.entries()) for (const t of all.slice(i + 1)) expect(s.needs.filter((n) => t.needs.includes(n)).length).toBeLessThan(2);
+    }
+  });
+  it("answer the three things in any order, and say when two are right", () => {
+    const [s] = drawSecrets(11, 1), other = STUFF.find((x) => !s.needs.includes(x))!;
+    expect(tryTogether([s], [...s.needs].reverse()).secret).toBe(s);
+    expect(tryTogether([s], [s.needs[0], s.needs[1], other])).toEqual({ secret: undefined, near: true });
+    expect(tryTogether([s], [s.needs[0], other])).toEqual({ secret: undefined, near: false });
+  });
+});
+
+describe("the shelter", () => {
+  it("has a bed for each, whole, with a way in", () => {
+    const { commands, door } = shelter({ x: 100, z: 50 }, 63, 8, 32);
+    const at = (part: string) => commands.filter((c) => c.includes(`part=${part}`)).map((c) => c.split(" ").slice(1, 4).join(" "));
+    expect(at("foot")).toHaveLength(8);
+    expect(new Set([...at("foot"), ...at("head")]).size).toBe(16);
+    expect(door).toEqual({ x: 100, y: 64, z: 56 });
+    expect(shelter({ x: 0, z: 0 }, 0, 99, 1).commands.filter((c) => c.includes("part=foot"))).toHaveLength(SHELTER_BEDS);
+  });
+});
+
+describe("a village's people", () => {
+  it("are founded with their ages and what one of them knows", () => {
+    const v = found();
+    expect(villageProblems(v)).toEqual([]);
+    expect(ageOn(v.people.find((p) => p.name === "Vera")!, 1)).toBe(31);
+    expect(v.people.filter((p) => p.notes).map((p) => p.name)).toEqual(["Ines"]);
+    expect(v.people.find((p) => p.name === "Ines")!.notes![0]).toContain("combine");
+  });
+  it("are grown, not kin and not too old to raise a child together", () => {
+    const v = found();
+    expect(cannotRaise(v, "Vera", "Marc", 1)).toBeUndefined();
+    expect(cannotRaise(v, "Vera", "Ines", 1)).toContain("too old");
+    expect(cannotRaise(v, "Vera", "Vera", 1)).toBeDefined();
+    const nil = child(v, ["Vera", "Marc"], "nil", 2);
+    v.people.push(nil);
+    expect(nil).toMatchObject({ name: "Nil", born: 2, parents: ["Vera", "Marc"] });
+    expect(nil.notes).toBeUndefined();
+    expect(nil.traits.every((t) => [...v.people[0].traits, ...v.people[1].traits].includes(t))).toBe(true);
+    expect(cannotRaise(v, "Vera", "Marc", 4)).toContain("too small");
+    expect(cannotRaise(v, "Vera", "Marc", 7)).toBeUndefined();
+    expect(cannotRaise(v, "Nil", "Pau", 12)).toContain("too young");
+    expect(kin(v, "Nil", "Vera")).toBe(true);
+    const lia = child(v, ["Vera", "Marc"], "Lia", 8);
+    v.people.push(lia);
+    expect(cannotRaise(v, "Nil", "Lia", 30)).toContain("family");
+    expect(kin(v, "Nil", "Teo")).toBe(false);
+  });
+  it("walk at five, and die of age later rather than sooner", () => {
+    const v = found();
+    v.people.push(child(v, ["Vera", "Marc"], undefined, 3));
+    expect(nextToWalk(v, 3)).toBe(8);
+    expect(walking(v, 7)).toHaveLength(8);
+    expect(walking(v, 8)).toHaveLength(9);
+    expect([dyingChance(55), dyingChance(65), dyingChance(95)]).toEqual([0, 0.3, 1]);
+    expect(dyingToday(v, 1)).toEqual([]);
+    const gone = new Set<string>();
+    for (let d = 1; d < 70; d++) for (const p of dyingToday(v, d)) gone.add(p.name);
+    expect(gone.has("Ines") && gone.has("Joan")).toBe(true);
+  });
+  it("never share a name, whatever the parents want", () => {
+    const v = found();
+    expect(childName(v, "vera")).not.toBe("Vera");
+    expect(childName(v, "x!")).toMatch(/^[A-Za-z]{3,16}$/);
+  });
+});
+
+/** The rules over a world of plain inventories. */
+function rules(v = found(), beds = 9) {
+  const bags: Record<string, Record<string, number>> = {}, events: RunEvent[] = [], ended: string[] = [];
+  const r = new VillageRules(v, {
+    held: (n) => bags[n] ?? {}, bedsNear: () => beds, peopleNear: () => 8, end: (n) => { ended.push(n); }, size: () => {},
+    hand: (n, give, take) => { const b = (bags[n] ??= {}); for (const [i, k] of Object.entries(take)) b[i] -= k; for (const [i, k] of Object.entries(give)) b[i] = (b[i] ?? 0) + k; },
+  }, { event: (e: RunEvent) => events.push(e) } as unknown as RunLog, drawSecrets(11, 4));
+  r.morning(1);
+  return { v, r, bags, events, ended, raise: (a: string, b: string, name?: string) => r.act(a, { action: "raise_child", player: b, name }, {} as Observation)! };
+}
+
+describe("raising a child", () => {
+  it("takes both, on one day, with food and a bed, and the child is born at sunrise", () => {
+    const w = rules();
+    w.bags.Vera = { bread: 3 }; w.bags.Marc = { bread: 1 };
+    expect(w.raise("Vera", "Marc", "Nil")).toMatchObject({ ok: true, message: expect.stringContaining("if Marc chooses it too") });
+    expect(w.r.lines("Marc").join()).toContain("Vera would like to raise a child with you and call it Nil");
+    expect(w.v.expecting).toEqual([]);
+    expect(w.raise("Marc", "Vera", "Roc").message).toContain("are to have a child");
+    expect(w.bags).toEqual({ Vera: { bread: 0 }, Marc: { bread: 0 } });
+    w.r.morning(2);
+    expect(w.v.people.at(-1)).toMatchObject({ name: "Nil", born: 2 });
+    expect(w.r.lines("Marc").join()).toContain("your child Nil, with Vera, is newborn");
+    expect(w.r.lines("Pau").join()).not.toContain("Nil");
+  });
+  it("does not happen by one's wish, over two days, or on too little", () => {
+    const w = rules();
+    w.raise("Vera", "Marc");
+    w.r.morning(2);
+    expect(w.raise("Marc", "Vera").message).toContain("if Vera chooses it too");
+    expect(w.raise("Vera", "Marc").message).toContain("too little food");
+    const crowded = rules(found(), 8);
+    crowded.raise("Vera", "Marc");
+    expect(crowded.raise("Marc", "Vera").message).toContain("no bed to spare");
+  });
+});
+
+describe("the world's answers", () => {
+  it("make the fourth thing out of the three, once each", () => {
+    const w = rules(), [s] = drawSecrets(11, 4);
+    w.bags.Teo = Object.fromEntries(s.needs.map((n) => [n, 1]));
+    expect(w.r.act("Teo", { action: "combine", items: s.needs }, {} as Observation)).toMatchObject({ ok: true });
+    expect(w.bags.Teo[s.gives.item]).toBe(s.gives.count);
+    expect(w.r.act("Teo", { action: "combine", items: s.needs }, {} as Observation)!.message).toContain("you have no");
+    expect(w.events.filter((e) => e.village === "combine" && e.secret === s.id)).toHaveLength(1);
+  });
+  it("tell a long life's end in the village's words, and others' deaths in the server's", () => {
+    const v = found();
+    v.people[0].born = -99;
+    const w = rules(v);
+    expect(w.ended).toEqual(["Vera"]);
+    expect(w.r.died("Vera", 1, "Vera was killed")).toBe("Vera died of old age at 100");
+    expect(w.r.died("Pau", 1, "Pau drowned")).toBe("Pau drowned");
+    expect(living(v)).toHaveLength(6);
+  });
+  it("make a child small and a grown one whole", () => { expect([scaleAt(5), scaleAt(16), scaleAt(40)]).toEqual([0.6, 1, 1]); });
+});
+
+describe("chapters", () => {
+  it("begin with the founding, go on from the last sunrise, and stop where a child joins", () => {
+    const v = found(), a = chapterScenario(founders, v, 3);
+    expect(a.agents).toHaveLength(8);
+    expect(a.wild).toMatchObject({ days: 3, villages: [{ name: "first" }] });
+    expect(a.agents[0].description).not.toContain("31");
+    lived(v, 3);
+    v.people.push(child(v, ["Vera", "Marc"], "Nil", 2));
+    const b = chapterScenario(founders, v, 6);
+    expect(b.wild).toMatchObject({ days: 3, villages: [] });
+    expect(b.setup).toEqual([]);
+    lived(v, 6);
+    expect(chapterScenario(founders, v, 3).agents.map((x) => x.name)).toContain("Nil");
+  });
+  it("are copied as they stood at a sunrise: nobody dead or born after it", () => {
+    const v = lived(found(), 3, 6);
+    v.chapters[0].expecting = [{ parents: ["Vera", "Marc"], name: "Nil" }];
+    v.people.push(child(v, ["Vera", "Marc"], "Nil", 4));
+    v.people[2].died = { day: 5, cause: "Pau starved to death" };
+    const c = copyVillage(v, "with-teacher", 4);
+    expect(today(c)).toBe(4);
+    expect(c.people.map((p) => p.name)).not.toContain("Nil");
+    expect(c.expecting).toEqual([{ parents: ["Vera", "Marc"], name: "Nil" }]);
+    expect(living(c)).toHaveLength(8);
+    expect(v.people[2].died).toBeDefined();
+    expect(() => copyVillage(v, "x", 5)).toThrow("no saved sunrise of day 5: 4, 7");
+  });
+  it("keep memories of the days kept, and only copies are interfered with", () => {
+    const home = mkdtempSync(join(tmpdir(), "village-")), v = lived(found(), 3, 6);
+    const dir = join(home, "lives", "first", "Vera"), run = (n: number) => ({ runId: `run-${n}`, scenarioId: "founders", setting: "minecraft", startedAt: "", endedAt: "", start: null, end: `sha-${n}` });
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "life.json"), JSON.stringify({ life: "first/Vera", lives: "first", agent: "Vera", head: "sha-failed", runs: [run(3), run(6), { ...run(9), runId: "failed", end: "sha-failed" }] }));
+    const head = (id: string) => JSON.parse(readFileSync(join(home, "lives", id, "Vera", "life.json"), "utf8")) as { head: string; lives: string };
+    rewindLives(join(home, "lives"), v);
+    expect(head("first").head).toBe("sha-6");
+    saveVillage(v, home);
+    const c = makeCopy(readVillage("first", home)!, "with-teacher", 4, home);
+    expect(head("with-teacher")).toMatchObject({ head: "sha-3", lives: "with-teacher" });
+    expect(head("first").head).toBe("sha-6");
+    expect(() => makeCopy(v, "with-teacher", 4, home)).toThrow("already a village");
+    const teacher = { name: "Tomas", age: 40, description: "You have taught all your life." };
+    expect(() => arrive(v, teacher)).toThrow("without interference");
+    arrive(c, teacher);
+    expect(chapterScenario(founders, c, 2).agents.map((a) => a.name)).toContain("Tomas");
+    expect(villageLines(c).join("\n")).toMatch(/a copy of first from day 4[\s\S]*day 4, from outside: Tomas \(40\) arrives/);
+  });
+});

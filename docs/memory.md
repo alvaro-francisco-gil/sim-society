@@ -17,6 +17,11 @@ written", "restates", "notebook away"); `pnpm sim arrivals` counts them on a lin
 Code: `parseDecision`/`actionDocs` in `src/agent/actions.ts`, `noteBeside` in `src/sim/run.ts`; tests:
 `tests/notes-beside.test.ts`.
 
+How the actions' examples are filled in is `mind.examples`. `"given"` (the default): with values, `"item":"oak_log","count":2`.
+`"blank"`: with none, `"item":"<item>","count":<number>`. With no goal set, eight people on Qwen3-4B played the values
+back: they stored 2 oak_log they did not have and walked to 0 64 0 again and again (founders, 2026-12-28). Code: `blank` in
+`src/agent/actions.ts`; tests: `tests/wild.test.ts`.
+
 What a wasted turn is told is `mind.wastedTurns`. `"plain"` (the default): the result alone, such as "you are already in
 classroom 3". `"told"`: the result, then "That turn changed nothing, the 3rd in a row: choose a different action now".
 Only the words change: the same turns count as wasted either way (`tellWasted` in `src/sim/run.ts`,

@@ -8,6 +8,7 @@ import { Notebook } from "../agent/notebook.js";
 import { PeopleMemory, PeopleState, whenWords } from "../agent/people-memory.js";
 import { Observation } from "../agent/observation.js";
 import { LlmBackend } from "../llm/backend.js";
+import { contentWords } from "./words.js";
 import { CallCapReached } from "../llm/call-cap.js";
 import { Clock, realClock } from "./clock.js";
 import { night as nightPhase, withDays } from "./days.js";
@@ -36,7 +37,7 @@ export interface ActionResult {
   /** For a public message under hearing by distance: the agents it reached. */
   heard?: string[];
   /** A turn that changed nothing (`pnpm sim arrivals` counts them): a walk already under way, a note already written. */
-  wasted?: "on the way" | "already there" | "already written" | "nothing new" | "restates";
+  wasted?: "on the way" | "already there" | "already written" | "nothing new" | "restates" | "said already";
   /** A collect: each block broken and where (src/world/grounds.ts), so a run shows none was a building's. */
   gathered?: { block: string; x: number; y: number; z: number }[];
 }
@@ -106,6 +107,16 @@ export interface Phase {
   logNotebooks?: boolean;
 }
 
+/** The open world's people (src/sim/village-rules.ts): what each knows of itself, and the actions the world answers. */
+export interface VillageSide {
+  /** World lines only this one is told. */
+  lines(name: string): string[];
+  /** The answer to an action the body cannot do alone; undefined when it is the body's. */
+  act(name: string, a: Action, o: Observation): ActionResult | undefined;
+  /** Actions one cannot take just now, and is not offered. */
+  heldBack?(name: string): readonly ActionName[];
+}
+
 export interface RunOptions {
   scenario: Scenario;
   scenarioSha256: string;
@@ -154,6 +165,8 @@ export interface RunOptions {
   examRoom?: ExamRoom;
   /** The food bars and food of the world: hunger (src/sim/hunger.ts). */
   foodBars?: FoodBars;
+  /** The open world's people (src/sim/village-rules.ts). */
+  village?: VillageSide;
 }
 
 /** What the runner needs from the people in a run: who they are, and where to hand its bank and rules. */
@@ -207,6 +220,11 @@ export const ROOM_WALK_TRIES = 3;
 /** Reading the shelf of recipe books takes a while, as studying does. */
 export const STUDY_MS = 5000;
 
+/** The longest a sleep may last: Minecraft's night, with the walk to the bed. */
+export const NIGHT_MS = 620_000;
+/** How many calls in a row, for each agent there is, may go unanswered in a village before its run is given up. */
+export const UNANSWERED_PER_AGENT = 3;
+
 /** Per agent: refused repeats in a row, and until when its notebook is put away. */
 export interface NoteState { repeats: number; awayUntil: number }
 
@@ -217,9 +235,6 @@ const sameNote = (a: string, b: string) => { const k = (x: string) => x.trim().t
  *  2026-12-05), and refusing a repeat alone did not stop them: each refusal still cost a turn and
  *  the note's time. So a note already in the notebook is refused after its time is spent, and a second
  *  in a row puts the notebook away for a while, which the agent is told. */
-/** Words a note's sense does not hang on. */
-const FILLER = new Set("the and for with our your you are was were has have had will should need needs must can get got then next first here there now when what which who that this they them him her his its from into onto about also just all".split(" "));
-const contentWords = (s: string) => (s.toLowerCase().match(/[a-z0-9_-]+/g) ?? []).filter((w) => w.length >= 3 && !FILLER.has(w));
 /** At least this share of a note's words found in a line shown every turn, and the note says nothing new. */
 export const RESTATES_SHARE = 0.75;
 
@@ -420,7 +435,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     if (known) known.when = () => whenWords(phase?.name);
     const parts: MindPart[] = [...(s.mind.stream ? [new MemoryStream(s.mind.stream, kept.stream as StreamState | undefined)] : []), ...(skills ? [skills] : []), ...(known ? [known] : [])];
     const mind = new LlmMind(o.wrapBackend ? o.wrapBackend(body.name, own) : own, {
-      persona, world: s.world, memorySteps: s.mind.memorySteps, history: s.mind.history, notes: s.mind.notes, heardChars: s.mind.heardChars, seenChars: s.mind.seenChars, promptChars: s.mind.promptChars, temperature: s.mind.temperature,
+      persona, world: s.world, memorySteps: s.mind.memorySteps, history: s.mind.history, notes: s.mind.notes, examples: s.mind.examples, heardChars: s.mind.heardChars, seenChars: s.mind.seenChars, promptChars: s.mind.promptChars, temperature: s.mind.temperature,
       thinkTokens: s.mind.think && (s.mind.think.agents?.includes(body.name) ?? true) ? s.mind.think.tokens : undefined, seed: o.seed * 1000 + idx * 100, actions: offer(s.actions), notebook, parts,
     });
     const sum: AgentSummary = { name: body.name, steps: 0, actions: {}, failedActions: 0, noDecision: 0, llmErrors: 0, llmCalls: 0, llmMs: 0, inputTokens: 0, outputTokens: 0, finalInventory: {} };
@@ -513,7 +528,8 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     if (action.action === "go_to_room") return goToRoom(body, action.room, until);
     // A smelt waits by the furnace while its items cook, longer than other actions may take.
     const ms = action.action === "smelt" ? Math.max(timeout(until), Math.min((action.count * SMELT_SECONDS + 15) * 1000, until - clock.now())) : timeout(until);
-    const r = await body.execute(action, ms);
+    // A sleeper sleeps until morning: a night lasts under ten minutes when nobody skips it.
+    const r = await body.execute(action, action.action === "sleep" ? Math.max(1000, Math.min(NIGHT_MS, until - clock.now())) : ms);
     const rate = s.speechCharsPerSecond;
     if (rate !== null && r.ok && (action.action === "say" || action.action === "whisper"))
       await clock.sleep(Math.max(0, Math.min(speakingMs(action.text, rate), until - clock.now())));
@@ -630,6 +646,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
 
   // Each loop runs under its agent's index, so a windowed clock wakes agents due together in that order.
   let phase: Phase | undefined;
+  let unanswered = 0;
   const loop = (a: Agent, until: number): Promise<void> => clock.as(agents.indexOf(a), async () => {
     const { body, mind, notebook, sum } = a;
     // An exam's turns are its own: they are not taken from the run's.
@@ -660,6 +677,8 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
           const line = project.line(body.name, peopleFirst);
           if (line) obs.project = line;
         }
+        mind.heldBack = o.village?.heldBack?.(body.name) ?? [];
+        if (o.village) obs.world = [...o.village.lines(body.name), ...(obs.world ?? [])];
         if (hunger && !test) obs.hunger = hunger.line(body.name, roomOf(body.where?.()), obs.inventory);
         if (s.mood?.visible) for (const p of obs.nearbyPlayers) { const look = looks.look(p.name, clock.now()); if (look) p.look = look; }
         log.event({ type: "observation", agent: body.name, step: sum.steps, observation: obs });
@@ -668,10 +687,13 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
           if (e instanceof CallCapReached) throw e;
           sum.llmErrors++;
           log.event({ type: "error", agent: body.name, step: sum.steps, where: "llm", message: (e as Error).message });
+          // A day in which nobody could think is not a day lived: a village's chapter ends here and is not kept.
+          if (o.village && ++unanswered >= UNANSWERED_PER_AGENT * agents.length) throw new Error(`the model stopped answering (${unanswered} calls in a row): ${(e as Error).message}`);
           a.last = { ok: false, message: "you hesitated and did nothing" };
           await clock.think([1]); // a failed call still took a call's time
           continue;
         }
+        unanswered = 0;
         await clock.think(decided.attempts.map((at) => at.latencyMs));
         for (const at of decided.attempts) {
           sum.llmCalls++; sum.llmMs += at.latencyMs; sum.inputTokens += at.inputTokens ?? 0; sum.outputTokens += at.outputTokens ?? 0;
@@ -706,7 +728,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
             : action.action === "restart_quest" ? project?.restart(body.name) ?? { ok: false, message: "there is no team project here" }
             : action.action === "save_skill" ? await saveSkill(a, action, until)
               : action.action === "use_skill" ? await useSkill(a, action.name, until)
-                : await act(body, action, until);
+                : o.village?.act(body.name, action, obs) ?? await act(body, action, until);
         a.wastedInRow = a.last.wasted ? a.wastedInRow + 1 : 0;
         if (s.mind.wastedTurns === "told") a.last = tellWasted(a.last, a.wastedInRow);
         if (note) {

@@ -32,12 +32,13 @@ Each decision opens with a `**Summary:**` / `**Binds:**` / `**Recheck:**` block;
 | `src/world/hits.ts` | Hits seen, not judged: who felt, saw or heard a person's hit (read off the server by `src/world/minecraft/hits.ts`), shown in their Seen lines and logged (`docs/institutions.md`, "Hits") |
 | `src/world/grounds.ts` | The grounds: a scenario's wood, quarry and pond outside the buildings, where students gather a quest's materials by hand; raised beside the campus in Minecraft on levelled pads at its floor height, cells in the text twin; `inBuilding`, where nothing breaks (`docs/institutions.md`, "Gathering in the grounds") |
 | `src/world/buildings.ts` | Parametric buildings on zones (the variable of D-place), schematic buildings (a downloaded `.schem` from `SIM_HOME/schematics`, read by `src/world/schematic.ts`; its rooms found by `src/world/rooms.ts`, `pnpm sim rooms`) and the `Place:` line telling an agent where it is; built and undone in Minecraft by `src/world/minecraft/buildings.ts`; walking routes to its rooms worked out from the schematic and cached by `src/world/minecraft/routes.ts` (`docs/buildings.md`) |
+| `src/sim/wild.ts`, `src/sim/village*.ts`, `src/sim/talk.ts`, `src/world/wild.ts`, `src/world/minecraft/wild.ts` | The open world, and villages that go on in chapters (`pnpm sim village`): people on natural land, left to themselves, with real hunger, nights and a final death; the main direction since 2026-12-28 (`docs/wild.md`, `docs/plans/ongoing/open-world.md`) |
 | `src/judge/` | **The frozen judge**: every reported number, computed from a run's log alone (`judge.json` per run, `pnpm sim judge <run>`) |
 | `src/battery/` | The battery: twelve tests graded by the world, from one person alone through pairs and teams to a society, each beside a floor and a ceiling (`pnpm battery` lists them, `docs/battery.md`; text twin only) |
 | `src/generations/` | Learning in the weights: a generation's runs → a training set (replayed prompts, a selection rule) → a LoRA adapter the next generation thinks with; lineage in every manifest (`pnpm gen`, `docs/generations.md`) |
 | `train/` | The LoRA trainer (Python, uv): QLoRA on the base model, under the GPU lock (`pnpm gen train`) |
 | `src/sim/` | Scenario schema, the runner (one loop per agent, budgets), the Minecraft run and staging, the run log, run comparison, the CLI; people in a run (`humans.ts` records them, `people.ts` holds them to the bank and rules, `zone-guard.ts` where they may stand as zones close, `kit.ts` drives their student kit: `docs/playing-the-features.md`); a team project, the jigsaw classroom (`project.ts`, `docs/institutions.md`); a course, a lesson plan as configuration: tests, lessons, practice, peer talk, reading and rests in any order (`course*.ts`, `scenarios/course.json`, `docs/course.md`; text twin only); exams, each student alone on an invented rule before and after a run's days (`exam.ts`, `docs/exam.md`); the smoke check a Minecraft run with grounds passes before it starts (`smoke.ts`) |
-| `scenarios/` | Scenario files. `hello-world.json`, `grove-commons.json` (GovSim's regrowing commons as a grove of trees), `teach-skill.json` (a teacher, three students, a dev skill) and `place-field`/`place-shed`/`place-hall`/`place-none.json` (one society in three buildings, and told nothing) are plumbing checks until an experiment record names them, as is `campus-life.json` (a teacher and eight students living three days on the campus: docs/playing-the-features.md); `rooms/` holds the names of a schematic's rooms (`docs/buildings.md`, "Rooms as places") |
+| `scenarios/` | Scenario files. `hello-world.json`, `grove-commons.json` (GovSim's regrowing commons as a grove of trees), `teach-skill.json` (a teacher, three students, a dev skill) and `place-field`/`place-shed`/`place-hall`/`place-none.json` (one society in three buildings, and told nothing) are plumbing checks until an experiment record names them, as are `alone.json` (one person in the open world), `founders.json` (eight who found a village) and `campus-life.json` (a teacher and eight students living three days on the campus: docs/playing-the-features.md); `rooms/` holds the names of a schematic's rooms (`docs/buildings.md`, "Rooms as places") |
 | `infra/minecraft/compose.yml` | The research server: Paper 1.21.1, localhost only (`docs/decisions/0004-paper-server.md`) |
 | `infra/minecraft/plugin/` | The student kit, our Paper plugin (Java 21, Maven, unit tests in `src/test`): menus, compass, the schedule and profile panels (sidebar without the pack), chat as people read it with a label saying where theirs goes, only the campus's slash commands, boss bar, labels and team blackboards for people in a run, the grounds' rules for every player (Grounds.java), driven by `src/sim/kit.ts` over RCON; `pnpm mc:up` builds and mounts it |
 | `infra/minecraft/gateway.compose.yml` | The gateway: a Switch player joins a run on the research server through it (Velocity, Geyser), up only during that run (`docs/playing-the-features.md`, "From a Nintendo Switch") |
@@ -52,7 +53,8 @@ Each decision opens with a `**Summary:**` / `**Binds:**` / `**Recheck:**` block;
 Runs, the world, snapshots and job state live in `SIM_HOME` (default `~/.cache/sim-society`), never in
 the repo and never in `/tmp`: `runs/<run-id>/manifest.json` (code commit, scenario hash,
 backend, seed, world), `events.jsonl` (every observation, model call, action and result),
-`summary.json`; and `lives/<id>/<name>/`, an agent's life across runs (`docs/memory.md`).
+`summary.json`; and `lives/<id>/<name>/`, an agent's life across runs (`docs/memory.md`);
+`villages/<id>.json`, who lives in a village and its chapters (`docs/wild.md`).
 A generation's data set and adapter live in `generations/<name>/`.
 
 ## Sharing the machine
@@ -168,6 +170,8 @@ The world and the model, when you want a live run:
     pnpm gen train g1.json        # its LoRA adapter, under the GPU lock (no vLLM meanwhile)
     VLLM_LORA="g1=$HOME/.cache/sim-society/generations/g1/adapter" pnpm model:serve
     pnpm sim run scenarios/teach-skill-v2.json --setting text --adapter g1   # the next generation
+    pnpm sim run scenarios/alone.json --world base   # one person alone in the open world (docs/wild.md)
+    pnpm sim village scenarios/founders.json --id first --days 3 --world base   # a village, founded or gone on with
     pnpm sim arrivals last        # who reached each period's room, and when; quests, wasted turns, hits (the campus check)
     pnpm sim view last            # replay a run in the browser: map, talk, actions, beacons, scores,
                                   # and how the population developed (money, tests, contact, mood, per day)

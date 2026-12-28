@@ -1,0 +1,27 @@
+{
+  "id": "founders-monsters",
+  "description": "The open world, step 6 (docs/plans/ongoing/open-world.md), a test, not an experiment: the founders, on a land where monsters come out in the dark.",
+  "world": "You have just settled on this land with seven others, some of them your family. There is one shelter, with beds and two chests of bread, and it is everyone's or no one's: nothing here has been decided yet. There are no other people anywhere near, and nobody asks anything of you: how you live, and with whom, is up to you. The world is Minecraft's: nights pass, you get hungry though never thirsty, monsters come out in the dark, and whoever dies does not come back. People hear you only if they are near. A furnace cooks raw food and burns coal, charcoal, logs or planks. There are things about this land that nobody has found out.",
+  "agents": [
+    { "name": "Vera", "age": 31, "temperament": "curious; stubborn; warm with children", "description": "You grew up in a village by a river. Marc is your husband. Your brother Pau came with you." },
+    { "name": "Marc", "age": 33, "temperament": "patient; quiet; careful with his things", "description": "You learned to work wood from your father. Vera is your wife." },
+    { "name": "Pau", "age": 24, "temperament": "restless; funny; quick to anger and to forget", "description": "You left home to follow your sister Vera. You have never stayed long anywhere." },
+    { "name": "Rosa", "age": 44, "temperament": "plain-spoken; generous; likes things settled", "description": "You kept a shop for twenty years. Joan is your husband, and Nuria is your daughter." },
+    { "name": "Joan", "age": 47, "temperament": "cheerful; forgetful; hard-working", "description": "You were a farmer until the land was sold. Rosa is your wife, and Nuria is your daughter." },
+    { "name": "Nuria", "age": 20, "temperament": "ambitious; reads people well; easily bored", "description": "You are the daughter of Rosa and Joan. You wanted to come more than they did." },
+    { "name": "Teo", "age": 26, "temperament": "shy; observant; keeps his word", "description": "You came with your aunt Ines, who raised you." },
+    { "name": "Ines", "age": 52, "temperament": "proud; protective; slow to trust", "description": "You raised your nephew Teo. You have buried a husband, and you speak of him seldom." }
+  ],
+  "wild": {
+    "days": 3,
+    "monsters": true,
+    "villages": [{ "name": "first", "people": ["Vera", "Marc", "Pau", "Rosa", "Joan", "Nuria", "Teo", "Ines"] }],
+    "secrets": { "count": 4, "seed": 11, "known": { "Ines": 1 } }
+  },
+  "setup": ["time set 0", "weather clear"],
+  "spread": { "biome": "minecraft:plains", "radius": 6 },
+  "hearing": { "sayRadius": 16, "wallsBlock": false, "whisperRadius": 4 },
+  "actions": ["say", "whisper", "go_to_player", "go_to", "explore", "collect", "hunt", "breed", "craft", "smelt", "eat", "give", "store", "take", "look_in_chest", "plant", "place", "build", "dig", "combine", "sleep", "raise_child", "hit", "wait", "note"],
+  "mind": { "memorySteps": 6, "temperature": 0.7, "history": "changes", "notes": "beside", "examples": "blank", "wastedTurns": "told", "stream": {}, "people": {} },
+  "budget": { "seconds": 3700, "stepsPerAgent": 5000 }
+}

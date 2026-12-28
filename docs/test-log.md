@@ -484,3 +484,21 @@ Shown minus told cannot be read from one shared rule. **Haiku mostly drops the w
 ## 28 Dec, Qwen3-4B, what undoes a wrong note? Stopped at 29 of 64 games (course-undo-note-4b; probes/2026-12-28T01-09-22-924Z.json)
 Stopped for good by Álvaro ("i want to stop it here"); no call failed. The note stays, told which slots were wrong (rules 134 to 149, all 16): score 0.00, wrong rule whole 43 of 48 learners. The note stays, shown the right pad (rules 134 to 146): 0.01, 37 of 39.
 None exact. Like the 8B, this model keeps laying the wrong rule. Rewriting the notebook was never reached, so (2) and (3) stay open; no no-note cell was run on this model.
+
+## 28 Dec, eight founders left alone for a day in the open world (runs 20261228-202549, -203149, -205503, -210245, -211126, -213226; docs/wild.md)
+The first days any model has lived in the village (`scenarios/founders.json`), to find what stops people living there; the code changed between runs, so they are not compared with one another. No question asked beforehand, no rule family: what follows is read from the logs.
+| run | model | lasted | what stopped them | mended by |
+|---|---|---|---|---|
+| 202549 | Qwen3-4B | 5 min | half the turns repeat one of the last six; the examples' own values played back (stored 2 oak_log they did not have, walked to 0 64 0) | examples without values, notes beside an action, a wasted turn told |
+| 203149 | Qwen3-4B | 5 min | five stood in the hills: a walk that ran out of time left the body unable to walk ever again | `body.ts`, `walk`: **this was so in campus runs too** |
+| 205503 | Qwen3-8B, 400 tokens to think | 6 min | thoughts cut short: 33 of 81 turns with no decision, 21 s a call | no thinking |
+| 210245 | Qwen3-8B | 7 min | one sentence about the beds passed round for five minutes; each bed counted as two | `src/sim/talk.ts` |
+| 211126 | Qwen3-8B | the whole day | Vera looked all night for a bed; trunks too tall to fell were tried again and again | the way home is told; reach |
+| 213226 | Qwen3-8B | the whole day | the same echo, now whispered | whispers count too |
+
+Both whole days ended with all eight alive. Nobody crafted, built, hunted or spoke of a child. What was seen, once each:
+- In 210245 they agreed on four loaves each, and Nuria ("ambitious") had by then taken all 32 from the chest; she gave Joan four and kept 28.
+- In 213226 they counted the bread, disagreed for hours on how much there was (4, 10, 14, 18), and handed it round one or two loaves at a time (44 `give`, a few refused). Pau ("quick to anger") said three times that whoever took more than their share would be hit, then hit Ines, who had just announced the same rule. Nobody answered the blow.
+- In 211126 three walked 70 blocks to the trees; Rosa came to hold ten logs and made nothing of them.
+
+This model talks about work far more than it works: in 211126 586 of 1097 turns were `say` by 884 s, 381 of them refused as already said.

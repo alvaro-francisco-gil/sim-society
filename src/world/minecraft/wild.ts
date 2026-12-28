@@ -1,0 +1,513 @@
+/**
+ * What a body can do in the open world beyond the campus's actions (docs/wild.md): explore, hunt, farm, build anywhere,
+ * dig anywhere and sleep; and what it sees and feels there. Mineflayer and its pathfinder do the moving, the digging, the
+ * choice of tool and the sleeping; this puts them together, and says what happened in words an agent can act on.
+ */
+import minecraftData from "minecraft-data";
+import type { Bot } from "mineflayer";
+import { Vec3 } from "vec3";
+import type { Action } from "../../agent/actions.js";
+import type { ActionResult } from "../../sim/run.js";
+import { COOKING, CROPS, FEED, LUCKY_DROPS, type Sight, burns, directionTo, feelings, hourWords, sightsLine, step } from "../wild.js";
+import { groundY } from "./grove.js";
+
+type Block = NonNullable<ReturnType<Bot["blockAt"]>>;
+type Entity = Bot["entities"][string];
+
+/** What the body lends: its walks and its look around (src/world/minecraft/body.ts). */
+export interface Legs {
+  /** Walks to within range of a spot, for at most ms; whether it got there. */
+  walk(p: { x: number; y: number; z: number }, range: number, ms: number): Promise<boolean>;
+  /** Walks until it is that many blocks nearer to a spot, by whatever ground leads there; whether it is. */
+  nearer(p: { x: number; z: number }, by: number, ms: number): Promise<boolean>;
+  scan(match: (name: string) => boolean, radius: number, dy: number): Vec3[];
+  /** Whether a body can stand with its feet there. */
+  standable(p: Vec3): boolean;
+  /** When the action now running must have answered (ms since the epoch). */
+  endsAt(): number;
+}
+
+/** How far one sees animals, and how far landmarks. */
+const ANIMAL_BLOCKS = 32;
+/** Home is worth mentioning from this far off. */
+const HOME_FAR = 24;
+/** How far above the ground a standing body breaks a block. */
+const REACH_UP = 5;
+export const LANDMARK_BLOCKS = 40;
+/** Looked for apart, so a forest does not hide the pond behind it. */
+const LANDMARKS = [/_log$/, /^water$/, /^(lava|sugar_cane|sweet_berry_bush|pumpkin|melon|wheat|carrots|potatoes|beetroots|chest|furnace|crafting_table)$|_bed$/];
+const WEAPONS = ["netherite_sword", "diamond_sword", "iron_sword", "stone_axe", "stone_sword", "wooden_sword", "iron_axe", "wooden_axe"];
+/** A full blow needs a moment after the last one: a sword's 0.6 s. */
+const BLOW_MS = 650;
+/** The server's word on what is left in the hand comes a moment after a block is placed. */
+const SETTLE_MS = 200;
+/** One explore walk is made in hops this long, each planned over ground already loaded. */
+const HOP = 16;
+/** What one leg may take: looking for its way (thinkTimeout, body.ts) and walking it. */
+const LEG_MS = 14_000;
+/** Which way a leg turns (radians) as the ones before it were blocked: straight on, then to either side. */
+const ROUND = [0, 1.1, -1.1];
+/** Fewer cells than this to walk to, and one is in a hole. */
+const HOLE_CELLS = 40;
+/** What one climbs out through: natural ground. Whatever anyone made stays whole. */
+const GROUND = /^(grass_block|dirt|coarse_dirt|podzol|mud|sand|red_sand|gravel|clay|stone|andesite|diorite|granite|sandstone|tuff|deepslate|snow|snow_block|farmland)$|_(leaves|ore)$/;
+const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
+/** Actions that take one somewhere: they begin with getting out of the hole one is in. */
+const GOES: ReadonlySet<Action["action"]> = new Set(["go_to", "go_to_player", "explore", "hunt", "plant", "collect", "give", "sleep"]);
+const AROUND = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Whether a block is the head of a bed, and nobody lies in it. */
+export function bedHead(b: Block): "free" | "taken" | undefined {
+  const p = b.getProperties() as { part?: string; occupied?: boolean | string };
+  return !b.name.endsWith("_bed") || p.part !== "head" ? undefined : String(p.occupied) === "true" ? "taken" : "free";
+}
+
+export class Wild {
+  private mc: ReturnType<typeof minecraftData>;
+  /** The world's age when the body last woke (or arrived rested). */
+  private woke?: number;
+  /** Where it last slept, or came to when it arrived: what one finds the way back to. */
+  private home?: { at: Vec3; slept: boolean };
+  /** The world's age when someone last spoke to it. */
+  private spoken?: number;
+
+  constructor(private bot: Bot, private legs: Legs) {
+    this.mc = minecraftData(bot.version);
+    bot.on("wake", () => { this.woke = bot.time.age; this.home = { at: bot.entity.position.clone(), slept: true }; });
+  }
+
+  // ---- What it perceives ----
+
+  /** Someone spoke to it. */
+  talked(): void { this.spoken = this.bot.time.age; }
+
+  feel(): string {
+    this.woke ??= this.bot.time.age;
+    this.spoken ??= this.bot.time.age;
+    const others = Object.keys(this.bot.players).length > 1;
+    return feelings({ ...(others ? { silent: this.bot.time.age - this.spoken } : {}), food: this.bot.food, health: this.bot.health, awake: this.bot.time.age - this.woke });
+  }
+
+  /** The World lines: the hour, the land, the animals and landmarks in sight, and which blocks near are too hard for what one holds. */
+  around(near: readonly string[]): string[] {
+    const b = this.bot, me = b.entity.position;
+    const at = (name: string, p: Vec3): Sight => ({ name, distance: p.distanceTo(me), direction: directionTo(me, p) });
+    const animals = this.animals().map((e) => at(e.name!, e.position));
+    const monsters = this.creatures(["Hostile mobs"]).map((e) => at(e.name!, e.position));
+    const nearest = new Map<string, Sight>();
+    for (const like of LANDMARKS) for (const p of b.findBlocks({ matching: this.mc.blocksArray.filter((x) => like.test(x.name)).map((x) => x.id), maxDistance: LANDMARK_BLOCKS, count: 48 })) {
+      const s = at(b.blockAt(p)!.name, p);
+      if (s.distance < (nearest.get(s.name)?.distance ?? Infinity)) nearest.set(s.name, s);
+    }
+    const hard = near.filter((n) => { try { this.canGather([n]); return false; } catch { return true; } });
+    this.home ??= { at: me.clone(), slept: false };
+    const biome = b.blockAt(me)?.biome?.id, land = biome === undefined ? undefined : this.mc.biomes[biome]?.name;
+    return [
+      `it is ${hourWords(b.time.timeOfDay)}${b.isRaining ? ", and it rains" : ""}`,
+      ...(land ? [`you are in ${land.replaceAll("_", " ")} land`] : []),
+      ...(monsters.length ? [`danger: ${sightsLine(monsters)}`] : []),
+      ...(this.home.at.distanceTo(me) > HOME_FAR ? [this.wayHome()] : []),
+      `animals in sight: ${sightsLine(animals) || "none"}`,
+      `you can also see: ${sightsLine([...nearest.values()].sort((x, y) => x.distance - y.distance)) || "nothing of note"}`,
+      ...(hard.length ? [`too hard to break with what you hold: ${hard.join(", ")}`] : []),
+    ];
+  }
+
+  /** Where home lies, in words. */
+  private wayHome(): string {
+    const { at, slept } = this.home!, me = this.bot.entity.position;
+    return `${slept ? "the bed you last slept in" : "the place you first came to"} is ${Math.round(at.distanceTo(me))} blocks ${directionTo(me, at)}, at ${Math.round(at.x)} ${Math.round(at.y)} ${Math.round(at.z)}`;
+  }
+
+  /** Whether a block shows: a face of it open to the air. Ore inside the rock is not seen. */
+  shows(p: Vec3): boolean {
+    return AROUND.some(([x, y, z]) => this.bot.blockAt(p.offset(x, y, z))?.boundingBox === "empty");
+  }
+
+  private animals(kind?: string): Entity[] { return this.creatures(["Passive mobs"], kind); }
+
+  private creatures(kinds: readonly string[], kind?: string): Entity[] {
+    const me = this.bot.entity.position;
+    return Object.values(this.bot.entities)
+      .filter((e) => kinds.includes(e.kind ?? "") && e.name !== "villager" && e.name !== "bat" && (kind ? e.name === kind : true) && e.position.distanceTo(me) <= ANIMAL_BLOCKS)
+      .sort((x, y) => x.position.distanceTo(me) - y.position.distanceTo(me));
+  }
+
+  // ---- Gathering, lent to the body's collect and smelt ----
+
+  /** The blocks that give an item, and a block's own name: any of Minecraft's, not the grounds' alone. */
+  kinds(what: string): string[] {
+    const item = this.mc.itemsByName[what], own = this.mc.blocksByName[what] ? [what] : [];
+    const giving = item ? this.mc.blocksArray.filter((b) => (b.drops ?? []).some((d) => d === item.id)).map((b) => b.name) : [];
+    return [...new Set([...own, ...giving, ...(LUCKY_DROPS[what] ?? [])])];
+  }
+
+  /** Every item a block may give. */
+  drops(block: string): string[] {
+    const known = (this.mc.blocksByName[block]?.drops ?? []).flatMap((d) => (typeof d === "number" ? this.mc.items[d]?.name ?? [] : []));
+    return [...new Set([...known, ...Object.keys(LUCKY_DROPS).filter((i) => LUCKY_DROPS[i].includes(block))])];
+  }
+
+  /** Whether one can get at a block from the ground below it: the upper logs of a tall trunk are out of reach. */
+  inReach(p: Vec3): boolean {
+    for (let y = p.y - 1; y >= p.y - REACH_UP; y--) {
+      const b = this.bot.blockAt(new Vec3(p.x, y, p.z));
+      if (b?.boundingBox === "block" && !/_(log|leaves)$/.test(b.name)) return true;
+    }
+    return !/_log$/.test(this.bot.blockAt(p)?.name ?? "");
+  }
+
+  /** A crop still growing is left alone. */
+  ripe(p: Vec3): boolean {
+    const b = this.bot.blockAt(p), crop = Object.values(CROPS).find((c) => c.block === b?.name);
+    return !crop || Number(b!.getProperties().age) >= crop.ripe;
+  }
+
+  /** Takes the best tool one holds for a block in hand; throws when the block gives nothing without a better one. */
+  async tool(block: Block): Promise<void> {
+    const best = this.bot.pathfinder.bestHarvestTool(block);
+    if (best) await this.bot.equip(best, "hand");
+    if (!block.canHarvest(this.bot.heldItem?.type ?? null)) throw new Error(this.needs(block.name));
+  }
+
+  /** Throws when none of these blocks gives anything to what one holds. */
+  canGather(kinds: readonly string[]): void {
+    const held = this.bot.inventory.items().map((i) => i.type);
+    const tools = kinds.map((k) => this.mc.blocksByName[k]?.harvestTools);
+    if (kinds.length && tools.every((t) => t && !held.some((h) => t[h]))) throw new Error(this.needs(kinds[0]));
+  }
+
+  private needs(block: string): string {
+    const all = Object.keys(this.mc.blocksByName[block].harvestTools ?? {}).map((id) => this.mc.items[Number(id)]?.name ?? "");
+    const ladder = ["wooden", "stone", "iron", "diamond"].flatMap((m) => all.filter((n) => n.startsWith(`${m}_`)));
+    return `${block} gives nothing without the right tool: you need a ${ladder[0] ?? "better tool"}${ladder.length > 1 ? " or better" : ""}`;
+  }
+
+  /** What is put in a furnace for an item, when it is one of the open world's. */
+  rawFor(item: string): string | undefined { return COOKING[item]; }
+
+  /** Puts fuel for n items into a furnace that has none: of what one holds, what burns longest. */
+  async stoke(furnace: Awaited<ReturnType<Bot["openFurnace"]>>, n: number): Promise<void> {
+    if (furnace.fuelItem()) return;
+    const held = this.bot.inventory.items().filter((i) => burns(i.name)).sort((a, b) => burns(b.name)! - burns(a.name)!)[0];
+    if (!held) throw new Error("you have nothing to burn: a furnace takes coal, charcoal, logs or planks");
+    await furnace.putFuel(held.type, null, Math.min(held.count, Math.ceil(n / burns(held.name)!)));
+  }
+
+  // ---- Holes ----
+
+  /** How far one can get on foot from here, in cells, counted up to HOLE_CELLS: steps of one up, and drops of three. */
+  private reachable(): number {
+    const seen = new Set<string>(), start = this.bot.entity.position.offset(0, 0.2, 0).floored(), todo = [start];
+    seen.add(`${start}`);
+    while (todo.length && seen.size < HOLE_CELLS) {
+      const p = todo.pop()!;
+      const roof = this.bot.blockAt(p.offset(0, 2, 0))?.boundingBox !== "empty";
+      for (const [x, z] of SIDES) for (const y of roof ? [0, -1, -2, -3] : [1, 0, -1, -2, -3]) {
+        const q = p.offset(x, y, z);
+        if (y < 0 && this.bot.blockAt(p.offset(x, 1, z))?.boundingBox !== "empty") break;
+        if (!this.legs.standable(q) && this.bot.blockAt(q)?.name !== "water") continue;
+        if (!seen.has(`${q}`)) { seen.add(`${q}`); todo.push(q); }
+        break;
+      }
+    }
+    return seen.size;
+  }
+
+  /**
+   * Before an action that goes somewhere: out of a hole one cannot walk out of, by cutting steps up through natural ground.
+   * The pathfinder could dig its own way, but over open land its search among everything it might dig did not end in 20 s
+   * (2026-12-28). Whether it climbed; where there is no ground to cut, it stays for the action to say so.
+   */
+  async outOfHole(a: Action): Promise<boolean> {
+    if (!GOES.has(a.action) || this.bot.isSleeping || this.reachable() >= HOLE_CELLS) return false;
+    // Under water one swims up first, as anyone would.
+    const under = () => this.bot.blockAt(this.bot.entity.position.offset(0, 1.6, 0))?.name === "water";
+    if (under()) {
+      this.bot.setControlState("jump", true);
+      for (let i = 0; i < 80 && under(); i++) await sleep(100);
+      this.bot.setControlState("jump", false);
+      if (this.reachable() >= HOLE_CELLS) return false;
+    }
+    let climbed = false;
+    while (this.left() > 5000 && this.reachable() < HOLE_CELLS) {
+      if (!(await this.stepUp())) break;
+      climbed = true;
+    }
+    return climbed && this.reachable() >= HOLE_CELLS;
+  }
+
+  /** Cuts one step up on the side that takes the least digging, and stands on it. */
+  private async stepUp(): Promise<boolean> {
+    const b = this.bot, p = b.entity.position.offset(0, 0.2, 0).floored();
+    const solid = (q: Vec3) => b.blockAt(q)?.boundingBox === "block";
+    const wet = (q: Vec3) => AROUND.some(([x, y, z]) => /^(water|lava)$/.test(b.blockAt(q.offset(x, y, z))?.name ?? ""));
+    const ways = SIDES.flatMap(([x, z]) => {
+      const cut = [p.offset(0, 2, 0), p.offset(x, 2, z), p.offset(x, 1, z)], todo = cut.filter(solid);
+      if (!solid(p.offset(x, 0, z)) || todo.some((q) => !GROUND.test(b.blockAt(q)!.name) || wet(q))) return [];
+      return [{ to: p.offset(x, 1, z), cut, digs: todo.length }];
+    }).sort((m, n) => m.digs - n.digs);
+    if (!ways[0]) return false;
+    // Sand and gravel fall into what was cut: each is looked at again until it stays clear.
+    for (const q of ways[0].cut) for (let i = 0; i < 6 && solid(q) && this.left() > 1500; i++) {
+      const block = b.blockAt(q)!;
+      await this.tool(block).catch(() => undefined);
+      await b.dig(block, true);
+      await sleep(150);
+    }
+    return this.legs.walk(ways[0].to, 0, 4000);
+  }
+
+  // ---- Its own actions ----
+
+  /** Runs one of the open world's actions; undefined for any other. */
+  run(a: Action): Promise<ActionResult> | undefined {
+    switch (a.action) {
+      case "explore": return this.explore(a.direction, a.blocks);
+      case "hunt": return this.hunt(a.animal);
+      case "plant": return this.plant(a.item);
+      case "build": return this.build(a.block, new Vec3(a.x, a.y, a.z));
+      case "dig": return this.digAt(new Vec3(a.x, a.y, a.z));
+      case "sleep": return this.sleep();
+      case "breed": return this.breed(a.animal);
+      case "hit": return this.hit(a.player);
+      default: return undefined;
+    }
+  }
+
+  private left(): number { return this.legs.endsAt() - Date.now(); }
+
+  /**
+   * Walks toward a far spot in legs, each only asked to end nearer to it: a search for one exact spot on a hillside looks
+   * through the whole hill when that spot cannot be reached, and eight bodies searching at once left none able to walk
+   * (founders, 2026-12-28). Where a leg fails it goes round, to one side and then the other. Ends within `near` blocks,
+   * when nothing leads on, or when the action's time is up.
+   */
+  async toward(to: { x: number; z: number }, near: number): Promise<void> {
+    const b = this.bot, off = () => Math.hypot(to.x - b.entity.position.x, to.z - b.entity.position.z);
+    for (let blocked = 0; off() > near && blocked < ROUND.length && this.left() > 2500;) {
+      const me = b.entity.position.clone(), d = off(), turn = ROUND[blocked], ms = Math.min(this.left() - 1500, turn ? LEG_MS / 2 : LEG_MS);
+      const way = { x: (to.x - me.x) / d, z: (to.z - me.z) / d };
+      if (!turn) await this.legs.nearer(to, Math.min(HOP, d - near + 1), ms);
+      else await this.legs.nearer({ x: me.x + (way.x * Math.cos(turn) - way.z * Math.sin(turn)) * 40, z: me.z + (way.z * Math.cos(turn) + way.x * Math.sin(turn)) * 40 }, HOP / 2, ms);
+      const moved = b.entity.position.distanceTo(me) >= 4;
+      // A way round is a way round only if the next leg gets nearer: each side is tried once until one does.
+      blocked = moved && !turn ? 0 : blocked + 1;
+      if (turn && moved && this.left() > 3000) {
+        const at = off();
+        await this.legs.nearer(to, Math.min(HOP, at - near + 1), Math.min(this.left() - 1500, LEG_MS));
+        if (off() < Math.min(d, at) - 3) blocked = 0;
+      }
+    }
+  }
+
+  private async explore(direction: Parameters<typeof step>[0], blocks: number): Promise<ActionResult> {
+    const b = this.bot, from = b.entity.position.clone(), way = step(direction);
+    const along = () => (b.entity.position.x - from.x) * way.x + (b.entity.position.z - from.z) * way.z;
+    const to = { x: from.x + way.x * blocks, z: from.z + way.z * blocks };
+    await this.toward(to, 6);
+    const p = b.entity.position, where = `you are at ${Math.round(p.x)} ${Math.round(p.y)} ${Math.round(p.z)}`, gone = Math.round(p.distanceTo(from));
+    if (gone < 4) return { ok: false, message: `you could not get further ${direction} from here, the way is blocked: go round it or another way; ${where}` };
+    return { ok: true, message: `you walked ${gone} blocks, heading ${direction}${along() < blocks - 6 ? ", until the way was blocked" : ""}; ${where}` };
+  }
+
+  private held(): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const i of this.bot.inventory.items()) out[i.name] = (out[i.name] ?? 0) + i.count;
+    return out;
+  }
+
+  /** What came into the inventory since, in words. */
+  private gained(before: Record<string, number>): string {
+    const now = this.held();
+    return Object.keys(now).filter((i) => now[i] > (before[i] ?? 0)).map((i) => `${now[i] - (before[i] ?? 0)} ${i}`).join(" and ");
+  }
+
+  /** Walks onto what lies near a spot, for a few seconds at most: twice round, as what falls is told of late and rolls on. */
+  private async pickUp(at: Vec3): Promise<void> {
+    const lying = () => Object.values(this.bot.entities).filter((x) => x.name === "item" && x.isValid && x.position.distanceTo(at) < 5);
+    await sleep(600); // the drops land, and can be picked up half a second later
+    for (let round = 0; round < 2; round++) {
+      for (let i = 0; i < 6 && !lying().length; i++) await sleep(100);
+      for (const e of lying()) if (e.isValid && this.left() > 1000) await this.legs.walk(e.position, 1, 3000);
+      await sleep(400);
+      if (!lying().length) return;
+      for (const e of lying()) if (e.isValid && this.left() > 1000) await this.legs.walk(e.position, 0, 2000);
+    }
+  }
+
+  private async hunt(kind: string): Promise<ActionResult> {
+    const b = this.bot, prey = this.creatures(["Passive mobs", "Hostile mobs"], kind)[0];
+    if (!prey) throw new Error(`there is no ${kind} in sight${this.animals().length ? `; you see ${[...new Set(this.animals().map((e) => e.name))].join(", ")}` : ""}`);
+    const weapon = WEAPONS.map((n) => b.inventory.items().find((i) => i.name === n)).find((i) => i);
+    if (weapon) await b.equip(weapon, "hand");
+    const before = this.held();
+    let last = prey.position.clone(), dead = false;
+    const died = (e: Entity) => { if (e === prey) dead = true; };
+    b.on("entityDead", died);
+    try {
+      while (!dead && prey.isValid && this.left() > 4000) {
+        last = prey.position.clone();
+        if (b.entity.position.distanceTo(prey.position) > 3) { await this.legs.walk(prey.position, 2, 2000); await sleep(50); continue; }
+        await b.lookAt(prey.position.offset(0, prey.height / 2, 0), true);
+        b.attack(prey);
+        await sleep(BLOW_MS);
+      }
+    } finally { b.off("entityDead", died); }
+    if (!dead) return { ok: false, message: `the ${kind} got away` };
+    await this.pickUp(last);
+    return { ok: true, message: `you killed a ${kind} and picked up ${this.gained(before) || "nothing"}` };
+  }
+
+  private async breed(kind: string): Promise<ActionResult> {
+    const b = this.bot, food = FEED[kind];
+    if (!food) throw new Error(`you do not know what ${kind} eats (you can breed ${Object.keys(FEED).join(", ")})`);
+    // A young one is half its parents' height: only grown animals can have young.
+    const grown = this.animals(kind).filter((e) => !(e.metadata as unknown[])[16]);
+    if (grown.length < 2) throw new Error(`it takes two grown ${kind} in sight, and there ${grown.length ? "is one" : "is none"}`);
+    const had = b.inventory.items().filter((i) => i.name === food).reduce((n, i) => n + i.count, 0);
+    if (had < 2) throw new Error(`${kind} eat ${food}, and it takes 2: you have ${had}`);
+    let fed = 0;
+    for (const e of grown) {
+      if (fed === 2 || this.left() < 3000) break;
+      if (!(await this.legs.walk(e.position, 2, 8000))) continue;
+      await b.equip(this.mc.itemsByName[food].id, "hand");
+      const before = this.held()[food] ?? 0;
+      await b.lookAt(e.position.offset(0, e.height / 2, 0), true);
+      await b.activateEntity(e);
+      await sleep(400);
+      if ((this.held()[food] ?? 0) < before) fed++;
+    }
+    return fed === 2 ? { ok: true, message: `you fed two ${kind}: they will have young` } : { ok: false, message: `you fed ${fed} ${kind}: the others would not eat now (they have young again after five minutes)` };
+  }
+
+  /** One blow at a person; who feels, sees or hears it is src/world/minecraft/hits.ts's. */
+  private async hit(name: string): Promise<ActionResult> {
+    const b = this.bot, other = b.players[name]?.entity;
+    if (!other || name === b.username) throw new Error(`${name} is not in sight`);
+    if (b.entity.position.distanceTo(other.position) > 3 && !(await this.legs.walk(other.position, 2, Math.min(this.left(), 5000)))) return { ok: false, message: `${name} kept out of your reach` };
+    await b.lookAt(other.position.offset(0, 1.2, 0), true);
+    b.attack(other);
+    await sleep(BLOW_MS);
+    return { ok: true, message: `you hit ${name}` };
+  }
+
+  private clear(p: Vec3): boolean { return this.bot.blockAt(p.offset(0, 1, 0))?.name === "air"; }
+
+  private async plant(what: string): Promise<ActionResult> {
+    const b = this.bot, seed = this.mc.itemsByName[what], crop = CROPS[what];
+    if (!seed || (!crop && !what.endsWith("_sapling"))) throw new Error(`${what} cannot be planted (you can plant ${Object.keys(CROPS).join(", ")} and saplings)`);
+    if (!b.inventory.items().some((i) => i.name === what)) throw new Error(`you have no ${what}`);
+    const soil = (n: string) => n === "grass_block" || n === "dirt";
+    let bed = crop ? this.legs.scan((n) => n === "farmland", 12, 3).find((p) => this.clear(p)) : this.legs.scan(soil, 6, 2).find((p) => this.clear(p) && p.distanceTo(b.entity.position) > 2);
+    if (!bed && crop) {
+      const hoe = b.inventory.items().find((i) => i.name.endsWith("_hoe"));
+      if (!hoe) throw new Error("there is no tilled soil here, and you need a hoe to till some");
+      const water = this.legs.scan((n) => n === "water", 12, 2);
+      const spots = this.legs.scan(soil, 12, 2).filter((p) => this.clear(p));
+      // Soil stays wet within four blocks of water at its height.
+      const wet = spots.find((p) => water.some((w) => w.y === p.y && Math.abs(w.x - p.x) <= 4 && Math.abs(w.z - p.z) <= 4));
+      const at = wet ?? spots[0];
+      if (!at) throw new Error("there is no soil to till near you");
+      if (!(await this.legs.walk(at.offset(0, 1, 0), 2, this.left()))) throw new Error("you could not get to the soil");
+      await b.equip(hoe, "hand");
+      await b.activateBlock(b.blockAt(at)!);
+      for (let i = 0; i < 20 && b.blockAt(at)?.name !== "farmland"; i++) await sleep(100);
+      if (b.blockAt(at)?.name !== "farmland") throw new Error("the soil would not till");
+      bed = at;
+    }
+    if (!bed) throw new Error("there is no soil for it near you");
+    if (!(await this.legs.walk(bed.offset(0, 1, 0), 2, this.left()))) throw new Error("you could not get to the soil");
+    await b.equip(seed.id, "hand");
+    await b.placeBlock(b.blockAt(bed)!, new Vec3(0, 1, 0));
+    await sleep(SETTLE_MS);
+    return { ok: true, message: `you planted ${what} at ${bed.x} ${bed.y + 1} ${bed.z}${crop ? "; it takes days to ripen" : ""}` };
+  }
+
+  private async reach(p: Vec3): Promise<void> {
+    if (this.bot.entity.position.offset(0, 1.6, 0).distanceTo(p.offset(0.5, 0.5, 0.5)) <= 4) return;
+    if (!(await this.legs.walk(p, 3, this.left()))) throw new Error(`you could not get within reach of ${p.x} ${p.y} ${p.z}`);
+  }
+
+  /** A bed lies two blocks long, away from whoever puts it down: a side with both free, and nobody standing there. */
+  async placeBed(what: string): Promise<ActionResult> {
+    const b = this.bot, feet = b.entity.position.offset(0, 0.2, 0).floored();
+    const people = Object.values(b.players).flatMap((p) => (p.entity ? [p.entity.position.offset(0, 0.2, 0).floored()] : []));
+    const free = (q: Vec3) => ["air", "cave_air", "short_grass"].includes(b.blockAt(q)?.name ?? "") && b.blockAt(q.offset(0, -1, 0))?.boundingBox === "block" && !people.some((p) => p.equals(q));
+    for (const [x, z] of SIDES) {
+      const foot = feet.offset(x, 0, z), head = feet.offset(2 * x, 0, 2 * z);
+      if (!free(foot) || !free(head)) continue;
+      await b.equip(this.mc.itemsByName[what].id, "hand");
+      try { await b.placeBlock(b.blockAt(foot.offset(0, -1, 0))!, new Vec3(0, 1, 0)); } catch { continue; }
+      await sleep(SETTLE_MS);
+      return { ok: true, message: `you placed ${what} at ${foot.x} ${foot.y} ${foot.z}` };
+    }
+    throw new Error("a bed needs two free blocks in a line next to you: there is no room for it here");
+  }
+
+  private groundWords(p: Vec3): string {
+    try { return `the ground there ends at y ${groundY(this.bot, p.x, p.z)}, so a first block goes at y ${groundY(this.bot, p.x, p.z) + 1}`; } catch { return "build from the ground or from a block already there"; }
+  }
+
+  private async build(what: string, p: Vec3): Promise<ActionResult> {
+    const b = this.bot, item = b.inventory.items().find((i) => i.name === what);
+    if (!item || !this.mc.blocksByName[what]) throw new Error(`you have no ${what}${item ? " that can be placed" : ""}`);
+    await this.reach(p);
+    const there = b.blockAt(p);
+    if (!there) throw new Error(`${p.x} ${p.y} ${p.z} is out of sight`);
+    if (there.name === what) return { ok: false, message: `there is already ${what} at ${p.x} ${p.y} ${p.z}` };
+    if (there.boundingBox === "block") throw new Error(`${there.name} is in the way at ${p.x} ${p.y} ${p.z}: dig it out first`);
+    if (there.name.endsWith("grass") || there.name.endsWith("fern")) await b.dig(there, true);
+    const side = AROUND.map(([x, y, z]) => new Vec3(x, y, z)).find((d) => b.blockAt(p.plus(d))?.boundingBox === "block");
+    if (!side) throw new Error(`there is nothing to put it against at ${p.x} ${p.y} ${p.z}: ${this.groundWords(p)}`);
+    // A body cannot be where the block goes.
+    const me = b.entity.position.floored();
+    if (me.x === p.x && me.z === p.z && (me.y === p.y || me.y + 1 === p.y)) {
+      const aside = AROUND.filter(([, y]) => y === 0).map(([x, , z]) => me.offset(x, 0, z))
+        .find((q) => b.blockAt(q)?.boundingBox === "empty" && b.blockAt(q.offset(0, 1, 0))?.boundingBox === "empty" && b.blockAt(q.offset(0, -1, 0))?.boundingBox === "block");
+      if (!aside || !(await this.legs.walk(aside, 0, 3000))) throw new Error("you are standing where the block would go");
+    }
+    await b.equip(item, "hand");
+    await b.placeBlock(b.blockAt(p.plus(side))!, side.scaled(-1));
+    await sleep(SETTLE_MS);
+    return { ok: true, message: `you put ${what} at ${p.x} ${p.y} ${p.z}` };
+  }
+
+  private async digAt(p: Vec3): Promise<ActionResult> {
+    const b = this.bot, before = this.held();
+    await this.reach(p);
+    const block = b.blockAt(p);
+    if (!block || block.boundingBox === "empty" && !block.diggable || block.name === "air") throw new Error(`there is nothing to dig at ${p.x} ${p.y} ${p.z}`);
+    if (!b.canDigBlock(block)) throw new Error(`you cannot dig ${block.name} from here`);
+    // Digging without the right tool is allowed, only it gives nothing: it is how one gets out of a hole.
+    await this.tool(block).catch(() => undefined);
+    await b.dig(block, true);
+    await this.pickUp(p);
+    return { ok: true, message: `you dug out ${block.name} at ${p.x} ${p.y} ${p.z} and got ${this.gained(before) || "nothing"}` };
+  }
+
+  /** Sleeps until morning; Minecraft skips the night once everyone sleeps. */
+  private async sleep(): Promise<ActionResult> {
+    const b = this.bot, beds = () => this.legs.scan((n) => n.endsWith("_bed"), 24, 6);
+    if (!beds().length) throw new Error(`there is no bed within 24 blocks${this.home && this.home.at.distanceTo(b.entity.position) > HOME_FAR ? `; ${this.wayHome()}` : ""} (a bed is crafted from 3 wool and 3 planks)`);
+    if (b.time.timeOfDay < 12541 && !b.isRaining) throw new Error("it is not night: nobody can sleep now");
+    // A bed is two blocks, and the client hears of its head a moment after its foot: just placed, it is half a bed.
+    for (let i = 0; i < 10 && !beds().some((p) => bedHead(b.blockAt(p)!)); i++) await sleep(100);
+    // The nearest nobody lies in; two may set out for the same one, so the next is tried when it turns out taken.
+    const free = beds().filter((p) => bedHead(b.blockAt(p)!) === "free");
+    let why = "every bed near you is taken";
+    for (const at of free.slice(0, 4)) {
+      if (this.left() < 5000 || b.isSleeping) break;
+      if (!(await this.legs.walk(at, 2, Math.min(this.left(), 20_000)))) { why = "you could not get to the bed"; continue; }
+      try { await b.sleep(b.blockAt(at)!); break; } catch (e) { why = (e as Error).message; }
+    }
+    if (!b.isSleeping) throw new Error(why);
+    while (b.isSleeping && this.left() > 1000) await sleep(250);
+    if (b.isSleeping) { await b.wake(); return { ok: false, message: "you lay in bed, but the night did not end" }; }
+    const morning = () => b.time.timeOfDay < 12000 || b.time.timeOfDay >= 23_450; // the sun wakes sleepers a little before the day turns
+    for (let i = 0; i < 15 && !morning(); i++) await sleep(200); // the hour is told once a second
+    if (!morning()) return { ok: false, message: "something woke you before morning" };
+    return { ok: true, message: "you slept until morning" };
+  }
+}

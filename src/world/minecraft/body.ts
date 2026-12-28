@@ -15,6 +15,8 @@ import type { ActionResult } from "../../sim/run.js";
 import { groundY } from "./grove.js";
 import { Pad } from "./pad.js";
 import type { Routes } from "./routes.js";
+import { LUCKY_DROPS, SIGHT_BLOCKS } from "../wild.js";
+import { LANDMARK_BLOCKS, Wild, bedHead } from "./wild.js";
 
 const { pathfinder, Movements, goals } = pathfinderPkg;
 type CraftRecipe = ReturnType<Bot["recipesFor"]>[number];
@@ -63,6 +65,8 @@ export interface ConnectOptions {
   username: string; host: string; port: number; version: string;
   /** Run start, so every timestamp is relative to it. */
   t0: number;
+  /** In the open world (docs/wild.md): the body can do what living there takes, and a death is final. */
+  wild?: boolean;
 }
 
 /** One agent's body in the Minecraft world: it perceives and acts, and knows nothing of minds. */
@@ -109,6 +113,16 @@ interface Diagonal {
   getMoveDiagonal(node: unknown, dir: { x: number; z: number }, neighbors: unknown[]): void;
 }
 
+/** Anywhere a body can stand that is within so many blocks of a spot on the map, whatever its height. */
+class Nearer extends goals.Goal {
+  constructor(private x: number, private z: number, private within: number) { super(); }
+  private off(n: { x: number; z: number }): number { return Math.hypot(n.x + 0.5 - this.x, n.z + 0.5 - this.z); }
+  override heuristic(n: { x: number; z: number }): number { return Math.max(0, this.off(n) - this.within); }
+  override isEnd(n: { x: number; z: number }): boolean { return this.off(n) <= this.within; }
+}
+/** In the open world a walk's last stretch, planned to the exact spot; what is longer goes in legs first. */
+const LEG_BLOCKS = 20;
+
 /** Block columns (x,z) an agent is felling right now, by its name. */
 const claims = new Map<string, string>();
 
@@ -140,12 +154,19 @@ export class MinecraftBody {
   pads: Pad[] = [];
   /** The building's walking routes (src/world/minecraft/routes.ts): a walk to a room's entry follows them. */
   routes?: Routes;
+  /** What a body in the open world can do, sees and feels besides (src/world/minecraft/wild.ts). */
+  private wild?: Wild;
   private mc: ReturnType<typeof minecraftData>;
-  private constructor(readonly bot: Bot, private t0: number) {
+  private constructor(readonly bot: Bot, private t0: number, wild = false) {
     this.mc = minecraftData(bot.version);
+    if (wild) this.wild = new Wild(bot, {
+      walk: (p, range, ms) => this.walk(new goals.GoalNear(p.x, p.y, p.z, range), Math.max(500, ms)),
+      nearer: (p, by, ms) => this.walk(new Nearer(p.x, p.z, Math.hypot(p.x - bot.entity.position.x, p.z - bot.entity.position.z) - by), Math.max(500, ms)),
+      scan: (match, radius, dy) => this.scan(match, radius, dy), standable: (p) => this.standable(p.x, p.y, p.z), endsAt: () => this.endsAt,
+    });
     const now = () => Date.now() - t0;
     bot.on("chat", (from, text) => {
-      if (from !== bot.username && this.canHear(from) && (this.hears?.(from, text) ?? true)) this.inbox.push({ from, text, t: now() });
+      if (from !== bot.username && this.canHear(from) && (this.hears?.(from, text) ?? true)) { this.inbox.push({ from, text, t: now() }); this.wild?.talked(); }
     });
     // Announcements from the world itself (seasons, the state of a commons).
     // Mineflayer reports one tellraw twice, so a line just heard is not heard again.
@@ -156,7 +177,7 @@ export class MinecraftBody {
       this.inbox.push(line);
     });
     bot.on("whisper", (from, text) => {
-      if (from !== bot.username && (this.hears?.(from, text, bot.username) ?? true)) this.inbox.push({ from, text, t: now(), private: true });
+      if (from !== bot.username && (this.hears?.(from, text, bot.username) ?? true)) { this.inbox.push({ from, text, t: now(), private: true }); this.wild?.talked(); }
     });
     // What others do within sight: who picked up what, and notable blocks broken or placed.
     bot.on("playerCollect", (collector, collected) => {
@@ -183,6 +204,23 @@ export class MinecraftBody {
   where(): { x: number; y: number; z: number } { const p = this.bot.entity.position; return { x: p.x, y: p.y, z: p.z }; }
   ground(): string { return this.bot.blockAt(this.bot.entity.position.offset(0, -0.5, 0))?.name ?? "unknown"; }
   food(): number { return this.bot.food; }
+  /** What it holds, by item. */
+  held(): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const it of this.bot.inventory.items()) out[it.name] = (out[it.name] ?? 0) + it.count;
+    return out;
+  }
+  /** Beds within a distance, each counted once. */
+  bedsNear(blocks: number): number {
+    return this.scan((n) => n.endsWith("_bed"), blocks, 8).filter((p) => bedHead(this.bot.blockAt(p)!)).length;
+  }
+  health(): number { return this.bot.health; }
+  /** Calls f once if the body dies, with the cause in the server's words ("Eva starved to death"). */
+  onDeath(f: (cause: string) => void): void {
+    let said = "";
+    this.bot.on("messagestr", (text) => { if (text.startsWith(`${this.name} `)) said = text; });
+    this.bot.once("death", () => { this.halt(); setTimeout(() => f(said || `${this.name} died`), 300); }); // the words come just after
+  }
   walkingTo(): { x: number; y: number; z: number } | undefined {
     const g = this.bot.pathfinder.goal as { x?: number; y?: number; z?: number } | null;
     return g && g.x !== undefined && g.y !== undefined && g.z !== undefined ? { x: g.x, y: g.y, z: g.z } : undefined;
@@ -221,7 +259,7 @@ export class MinecraftBody {
     return new Promise((resolve, reject) => {
       // Mineflayer prints every protocol error by default. Some 1.21.1 packets fail to parse in
       // part (PartialReadError) and are harmless, so those are dropped; every other error is printed.
-      const bot = mineflayer.createBot({ host: o.host, port: o.port, username: o.username, version: o.version, auth: "offline", logErrors: false });
+      const bot = mineflayer.createBot({ host: o.host, port: o.port, username: o.username, version: o.version, auth: "offline", logErrors: false, respawn: !o.wild });
       bot.on("error", (err) => { if (!isPartialRead(err)) console.error(err); });
       stateIdPerWindow(bot._client as unknown as PacketClient);
       // The packet parser prints partial reads itself, outside any event; its parser is rebuilt
@@ -244,11 +282,12 @@ export class MinecraftBody {
         bot.pathfinder.setMovements(walkingOnly(new Movements(bot)));
         // Wall-clock time, so the short tickTimeout below leaves a search far less computing in it: at 15 s,
         // Qwen's walks across the campus's floors stopped short (2026-12-19).
-        bot.pathfinder.thinkTimeout = 60_000;
+        // In the open world long walks go in legs (Wild.toward), and a leg that leads nowhere is given up soon.
+        bot.pathfinder.thinkTimeout = o.wild ? 8000 : 60_000;
         // Every body of a run shares one event loop: at the default 40 ms of path search per 50 ms tick, nine
         // walking at once starved one another's movement (a 28 s walk across the campus took over 60 s, 2026-12-19).
         bot.pathfinder.tickTimeout = PATH_MS_PER_TICK;
-        resolve(new MinecraftBody(bot, o.t0));
+        resolve(new MinecraftBody(bot, o.t0, o.wild));
       });
     });
   }
@@ -261,12 +300,15 @@ export class MinecraftBody {
     for (const it of b.inventory.items()) inventory[it.name] = (inventory[it.name] ?? 0) + it.count;
     const nearbyBlocks: Record<string, number> = {};
     for (const p of this.scan((n) => NOTABLE.test(n), 16, 8)) {
-      const n = b.blockAt(p)!.name;
+      if (this.wild && !this.wild.shows(p)) continue;
+      const block = b.blockAt(p)!, n = block.name;
+      if (this.wild && n.endsWith("_bed") && block.getProperties().part === "foot") continue; // a bed is two blocks and one bed
       nearbyBlocks[n] = (nearbyBlocks[n] ?? 0) + 1;
     }
     const nearbyPlayers = Object.values(b.players)
       .filter((p) => p.username !== b.username && p.entity && p.gamemode !== SPECTATOR) // a person watching is not there
       .map((p) => ({ name: p.username, distance: p.entity!.position.distanceTo(b.entity.position) }))
+      .filter((p) => !this.wild || p.distance <= SIGHT_BLOCKS)
       .sort((a, c) => a.distance - c.distance);
     const chat = this.inbox.splice(0);
     const seen = this.seen.splice(0), hits = this.hits.splice(0);
@@ -278,6 +320,7 @@ export class MinecraftBody {
       inventory, nearbyBlocks, nearbyPlayers, chat, seen, lastResult,
       ...(hits.length ? { hits } : {}),
       ...(this.worldStatus ? { world: this.worldStatus() } : {}),
+      ...(this.wild ? { feel: this.wild.feel(), world: this.wild.around(Object.keys(nearbyBlocks)) } : {}),
       look: { yaw: b.entity.yaw, pitch: b.entity.pitch },
     };
   }
@@ -302,7 +345,7 @@ export class MinecraftBody {
     this.walkMs = Math.max(1000, timeoutMs - 3000); // a bounded walk ends, and reports, before the action times out
     this.endsAt = Date.now() + this.walkMs;
     this.keepWalking = !!o.keepWalking;
-    const running = this.run(a).catch((e: Error): ActionResult => ({ ok: false, message: e.message }));
+    const running = (this.wild ? this.wild.outOfHole(a).then((out) => this.run(a).then((r) => (out ? { ...r, message: `you climbed out of the hole; ${r.message}` } : r))) : this.run(a)).catch((e: Error): ActionResult => ({ ok: false, message: e.message }));
     let timer: NodeJS.Timeout | undefined;
     const timedOut = new Promise<"timeout">((resolve) => { timer = setTimeout(() => resolve("timeout"), timeoutMs); });
     const first = await Promise.race([running, timedOut]);
@@ -326,13 +369,17 @@ export class MinecraftBody {
    * path, and a goal straight above or below gives empty ones until the search finds the way round (from
    * the hall, the library over it took 33 slices, so 62 of 68 walks into it ended where they began,
    * 2026-12-19). This waits for the search's verdict.
+   *
+   * A walk is ended with setGoal(null), never pathfinder.stop(): that only asks it to stop at the next step of its path,
+   * and with no path the request stays and drops the next goal, so after one walk ran out of time every later one stood
+   * still until its own time was up (founders, 2026-12-28).
    */
-  private walk(want: InstanceType<typeof goals.GoalNear>, ms: number): Promise<boolean> {
+  private walk(want: InstanceType<typeof goals.Goal>, ms: number): Promise<boolean> {
     const b = this.bot;
     // A walk to the same spot that is still going on (past its period, toward the bell's room) is joined, not
     // started again: a new goal throws away the path search, which across the campus's floors takes 20 s or more.
-    const cur = b.pathfinder.goal as InstanceType<typeof goals.GoalNear> | null;
-    const going = cur instanceof goals.GoalNear && cur.x === want.x && cur.y === want.y && cur.z === want.z && cur.rangeSq === want.rangeSq;
+    const cur = b.pathfinder.goal as InstanceType<typeof goals.Goal> | null;
+    const going = cur instanceof goals.GoalNear && want instanceof goals.GoalNear && cur.x === want.x && cur.y === want.y && cur.z === want.z && cur.rangeSq === want.rangeSq;
     const goal = going ? cur : want;
     return new Promise((resolve) => {
       let settled = false;
@@ -353,14 +400,14 @@ export class MinecraftBody {
         if (r.status !== "noPath" && r.status !== "timeout") return;
         this.walkEnd = r.status === "noPath" ? "no way on from there" : "the way took too long to find";
         done(there());
-        b.pathfinder.stop();
+        b.pathfinder.setGoal(null);
       };
       const stopped = () => done(there());
       const replaced = (g: unknown) => { if (g !== goal) done(there()); };
       const timer = setTimeout(() => {
         this.walkEnd = this.keepWalking ? "still walking there" : "out of time";
         done(there());
-        if (!this.keepWalking) b.pathfinder.stop();
+        if (!this.keepWalking) b.pathfinder.setGoal(null);
       }, ms);
       if (!going) b.pathfinder.setGoal(goal);
       b.on("goal_reached", reached_);
@@ -369,6 +416,17 @@ export class MinecraftBody {
       b.on("goal_updated", replaced);
     });
   }
+
+  /** In the open world, the legs of a long walk (Wild.toward); how far off it still is when they ended too far for the last
+   *  stretch, 0 when that can begin. */
+  private async legsTo(to: { x: number; z: number }): Promise<number> {
+    if (!this.wild) return 0;
+    const off = () => Math.round(Math.hypot(to.x - this.bot.entity.position.x, to.z - this.bot.entity.position.z));
+    if (off() > LEG_BLOCKS) await this.wild.toward(to, LEG_BLOCKS);
+    this.walkMs = Math.max(1000, this.endsAt - Date.now());
+    return off() > LEG_BLOCKS + 4 ? off() : 0;
+  }
+  private farWords(): string { return this.endsAt - Date.now() < 3000 ? "going on takes you nearer" : "the way is blocked, go round it"; }
 
   /**
    * Steps aside from whoever it stopped against: bodies pass through one another, and walks to one door ended with
@@ -422,7 +480,6 @@ export class MinecraftBody {
 
   private cancel(): void {
     const b = this.bot;
-    b.pathfinder.stop();
     b.pathfinder.setGoal(null);
     b.stopDigging();
     b.clearControlStates();
@@ -476,6 +533,21 @@ export class MinecraftBody {
   private async run(a: Action): Promise<ActionResult> {
     const b = this.bot;
     switch (a.action) {
+      case "explore":
+      case "hunt":
+      case "plant":
+      case "build":
+      case "dig":
+      case "sleep":
+      case "breed":
+      case "hit": {
+        const done = this.wild?.run(a);
+        if (!done) throw new Error(`you cannot ${a.action} here`);
+        return done;
+      }
+      case "combine":
+      case "raise_child":
+        throw new Error("the world answers these (src/sim/village-rules.ts), not the body");
       case "say":
         await this.face(addressee(a.text, this.others()));
         b.chat(a.text);
@@ -493,8 +565,11 @@ export class MinecraftBody {
         let y = a.y, note = "";
         try {
           const ground = groundY(b, Math.floor(x), Math.floor(z)) + 1;
-          if (!this.standable(x, y, z) && Math.abs(y - ground) > 2) { note = ` (the ground there is at y ${ground}, not ${a.y})`; y = ground; }
+          const beside = this.wild && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => this.standable(x + dx, y, z + dz)); // a wall's foot, not its top
+          if (!this.standable(x, y, z) && !beside && Math.abs(y - ground) > 2) { note = ` (the ground there is at y ${ground}, not ${a.y})`; y = ground; }
         } catch { /* not loaded yet: keep the y given */ }
+        const far = await this.legsTo({ x, z });
+        if (far) return { ok: false, message: `you have not reached ${x} ${y} ${z} yet, it is ${far} blocks from here: ${this.farWords()}` };
         await this.walk(this.goalNear(x, y, z, 1), this.walkMs);
         const left = b.entity.position.distanceTo(new Vec3(x, y, z));
         if (left > 2.5) return { ok: false, message: `you could not reach ${x} ${y} ${z}${note}; you stopped ${Math.round(left)} blocks away (${this.walkEnd})` };
@@ -502,6 +577,8 @@ export class MinecraftBody {
         return { ok: true, message: `you reached ${x} ${y} ${z}${note}` };
       }
       case "go_to_player": {
+        const far = await this.legsTo(this.player(a.player).position);
+        if (far) return { ok: false, message: `you have not reached ${a.player} yet, ${far} blocks from here: ${this.farWords()}` };
         const p = this.player(a.player).position;
         if (!(await this.walk(new goals.GoalNear(p.x, p.y, p.z, 2), this.walkMs)))
           return { ok: false, message: `you could not reach ${a.player}; you stopped ${Math.round(b.entity.position.distanceTo(this.player(a.player).position))} blocks away` };
@@ -511,7 +588,7 @@ export class MinecraftBody {
       }
       case "collect": {
         // An item names the blocks that drop it (cobblestone: stone); a block names itself (src/world/grounds.ts).
-        const kinds = [...new Set([...(this.mc.blocksByName[a.block] ? [a.block] : []), ...blocksFor(a.block)])];
+        const kinds = this.wild ? this.wild.kinds(a.block) : [...new Set([...(this.mc.blocksByName[a.block] ? [a.block] : []), ...blocksFor(a.block)])];
         if (!kinds.length) throw new Error(`there is no block called ${a.block}`);
         // As a person fells a tree: within reach of the ground first (top logs cost a long climb
         // through leaves), then the nearest column to the end, bottom up, before the next one.
@@ -528,16 +605,20 @@ export class MinecraftBody {
           const n = b.blockAt(p.offset(dx, dy, dz));
           return n?.boundingBox === "empty" || !!n?.name.endsWith("_leaves");
         });
-        const found = this.scan((n) => kinds.includes(n), 32, 12).filter(open);
+        // Only what one can get with what one holds: a walk to stone with bare hands is a walk for nothing.
+        if (this.wild && a.block === "water") throw new Error("water cannot be gathered by hand, only in a bucket, and nobody here needs to drink");
+        this.wild?.canGather(kinds);
+        const range = this.wild ? LANDMARK_BLOCKS : 32, found = this.scan((n) => kinds.includes(n), range, 12).filter((p) => open(p) && (this.wild?.ripe(p) ?? true));
+        if (this.wild && found.length && !found.some((p) => this.wild!.inReach(p))) throw new Error(`every ${a.block} in sight is too high up to reach: look for another tree`);
         // Nothing of a building is broken: walls, floors, furniture and roof stay (Álvaro, 2026-12-21).
-        const outside = found.filter((p) => !this.inBuilding?.(p));
+        const outside = found.filter((p) => !this.inBuilding?.(p) && (this.wild?.inReach(p) ?? true));
         if (found.length && !outside.length) throw new Error(`every ${a.block} within 32 blocks is part of a building, and nothing of a building is broken: gather in the grounds outside`);
         const targets = outside
           .sort((p, q) => Number(p.y > feet + 3) - Number(q.y > feet + 3) || taken(p) - taken(q) || flat(p) - flat(q) || p.x - q.x || p.z - q.z || p.y - q.y)
           .slice(0, a.count)
           .map((p) => b.blockAt(p)).filter((x): x is NonNullable<typeof x> => !!x);
-        if (!targets.length) throw new Error(nothingNear(a.block, 32));
-        const items = [...new Set(kinds.map(dropOf))], held = () => Object.fromEntries(items.map((i) => [i, this.count(i)]));
+        if (!targets.length) throw new Error(nothingNear(a.block, range));
+        const items = [...new Set(this.wild ? kinds.flatMap((k) => this.wild!.drops(k)) : kinds.map(dropOf))], held = () => Object.fromEntries(items.map((i) => [i, this.count(i)]));
         const mine = [...new Set(targets.map((t) => col(t.position)))].filter((k) => !claims.has(k));
         for (const k of mine) claims.set(k, b.username);
         try {
@@ -548,7 +629,9 @@ export class MinecraftBody {
           for (const target of targets) {
             const block = b.blockAt(target.position);
             if (!block || !kinds.includes(block.name)) continue; // "cobblestone" names stone: the kinds, not the word asked for
+            await this.legsTo(block.position);
             if (!b.canDigBlock(block)) await this.walk(new goals.GoalNear(block.position.x, block.position.y, block.position.z, 2), 15_000);
+            if (this.wild) await this.wild.tool(block);
             if (b.canDigBlock(block)) { await b.dig(block, true); dug.push(block.position); broke.push({ block: block.name, x: block.position.x, y: block.position.y, z: block.position.z }); }
           }
           // Only what this agent's own digging dropped: a neighbour's drops are theirs to pick up.
@@ -562,9 +645,11 @@ export class MinecraftBody {
           await until(() => gotAny() || mineDrops().length > 0);
           // To the drop's column at one's own height: a drop still in the air (a block's height up as it pops out)
           // made a goal no one standing could reach.
-          for (const d of mineDrops()) if (d.isValid) await this.walk(new goals.GoalNear(d.position.x, b.entity.position.y, d.position.z, 1), 3_000);
+          for (const d of mineDrops()) if (d.isValid) await this.walk(new goals.GoalNear(d.position.x, this.wild ? d.position.y : b.entity.position.y, d.position.z, 1), 3_000);
           await until(gotAny);
           const after = held(), got = items.map((i) => [i, after[i] - before[i]] as const).filter(([, n]) => n > 0);
+          if (!got.length && dug.length && this.wild) return { ok: false, message: `you broke ${dug.length} ${kinds.join(" or ")}, ${LUCKY_DROPS[a.block] ? `and none gave ${a.block} this time: it is a matter of luck` : "but what fell lies out of your reach"}`, gathered: broke };
+          if (!dug.length && this.wild) return { ok: false, message: `you could not get within reach of any ${a.block}: ${this.walkEnd}` };
           return { ok: got.length > 0, message: `you collected ${got.length ? got.map(([i, n]) => `${n} ${i}`).join(" and ") : `0 ${a.block}`}`, gathered: broke };
         } finally { for (const k of mine) claims.delete(k); }
       }
@@ -596,6 +681,7 @@ export class MinecraftBody {
       case "place": {
         const item = this.mc.itemsByName[a.block];
         if (!item || this.count(a.block) < 1) throw new Error(`you have no ${a.block}`);
+        if (this.wild && a.block.endsWith("_bed")) return this.wild.placeBed(a.block);
         const ref = this.placeSpot();
         if (!ref) throw new Error("there is no free spot next to you to place it");
         await b.equip(item.id, "hand");
@@ -662,17 +748,21 @@ export class MinecraftBody {
         if (!(await this.walk(new goals.GoalNear(chest.position.x, chest.position.y, chest.position.z, 2), this.walkMs))) throw new Error("you could not get within reach of the chest");
         const box = await b.openContainer(chest);
         await new Promise((r) => setTimeout(r, 400)); // the chest's contents arrive just after it opens
+        let moved = 0;
         try {
           if (a.action !== "look_in_chest") {
             const item = this.mc.itemsByName[a.item];
             if (!item) throw new Error(`there is no item called ${a.item}`);
-            if (a.action === "store") await box.deposit(item.id, null, a.count);
-            else await box.withdraw(item.id, null, a.count);
+            const there = a.action === "store" ? this.count(a.item) : box.containerItems().reduce((n, it) => n + (it.name === a.item ? it.count : 0), 0);
+            if (!there) throw new Error(a.action === "store" ? `you have no ${a.item} to store` : `there is no ${a.item} in the chest: it holds ${[...new Set(box.containerItems().map((it) => it.name))].join(", ") || "nothing"}`);
+            moved = Math.min(a.count, there);
+            if (a.action === "store") await box.deposit(item.id, null, moved);
+            else await box.withdraw(item.id, null, moved);
           }
           const inside: Record<string, number> = {};
           for (const it of box.containerItems()) inside[it.name] = (inside[it.name] ?? 0) + it.count;
           const contents = Object.entries(inside).map(([k, v]) => `${k} x${v}`).join(", ") || "nothing";
-          const did = a.action === "store" ? `you stored ${a.count} ${a.item}; ` : a.action === "take" ? `you took ${a.count} ${a.item}; ` : "";
+          const did = a.action === "store" ? `you stored ${moved} ${a.item}; ` : a.action === "take" ? `you took ${moved} ${a.item}; ` : "";
           return { ok: true, message: `${did}the chest holds ${contents}` };
         } finally { box.close(); }
       }
@@ -756,9 +846,9 @@ export class MinecraftBody {
    * waits for the next smelt, which takes it out.
    */
   private async smelt(item: string, n: number): Promise<ActionResult> {
-    const b = this.bot, r = RECIPES[item];
-    if (r?.at !== "furnace") throw new Error(`${item} is not made in a furnace (it makes ${Object.keys(RECIPES).filter((k) => RECIPES[k].at === "furnace").join(", ")})`);
-    const input = Object.keys(r.from)[0];
+    const b = this.bot, r = RECIPES[item], raw = this.wild?.rawFor(item);
+    if (r?.at !== "furnace" && !raw) throw new Error(`${item} is not made in a furnace (it makes ${Object.keys(RECIPES).filter((k) => RECIPES[k].at === "furnace").join(", ")})`);
+    const input = raw ?? Object.keys(r.from)[0];
     const at = this.scan((x) => x === "furnace", TABLE_BLOCKS, 2)[0];
     if (!at) throw new Error(`there is no furnace within ${TABLE_BLOCKS} blocks`);
     if (b.entity.position.distanceTo(at) > 3.5 && !(await this.walk(new goals.GoalNear(at.x, at.y, at.z, 2), this.walkMs)))
@@ -766,21 +856,26 @@ export class MinecraftBody {
     const f = await b.openFurnace(b.blockAt(at)!);
     try {
       await new Promise((res) => setTimeout(res, 300)); // the furnace's slots arrive just after it opens
-      const before = this.count(item);
+      // The furnace's window holds the inventory while it is open; the body's own copy follows once it closes.
+      const held = () => f.items().filter((i) => i.name === item).reduce((n, i) => n + i.count, 0);
+      const before = held();
       const takeOut = async () => { if (f.outputItem()) await f.takeOutput(); };
       await takeOut();
       const put = Math.min(this.count(input), n);
       if (put > 0) {
-        const fuel = Math.max(0, Math.ceil(put / FUEL.smelts) - (f.fuelItem()?.count ?? 0));
-        if (fuel > this.count(FUEL.item)) throw new Error(`smelting ${put} ${input} takes ${fuel} ${FUEL.item} as fuel, and you have ${this.count(FUEL.item)}`);
-        if (fuel > 0) await f.putFuel(this.mc.itemsByName[FUEL.item].id, null, fuel);
+        if (this.wild) await this.wild.stoke(f, put);
+        else {
+          const fuel = Math.max(0, Math.ceil(put / FUEL.smelts) - (f.fuelItem()?.count ?? 0));
+          if (fuel > this.count(FUEL.item)) throw new Error(`smelting ${put} ${input} takes ${fuel} ${FUEL.item} as fuel, and you have ${this.count(FUEL.item)}`);
+          if (fuel > 0) await f.putFuel(this.mc.itemsByName[FUEL.item].id, null, fuel);
+        }
         await f.putInput(this.mc.itemsByName[input].id, null, put);
-      } else if (!f.inputItem() && this.count(item) === before) throw new Error(`you have no ${input} to smelt, and the furnace holds none`);
+      } else if (!f.inputItem() && held() === before) throw new Error(`you have no ${input} to smelt, and the furnace holds none`);
       const until = Math.min(this.endsAt, Date.now() + ((f.inputItem()?.count ?? 0) * SMELT_SECONDS + 2) * 1000);
       while (Date.now() < until && (f.inputItem() || f.outputItem())) { await takeOut(); await new Promise((res) => setTimeout(res, 500)); }
       await takeOut();
-      for (let i = 0; i < 10 && this.count(item) === before && !f.inputItem(); i++) await new Promise((res) => setTimeout(res, 100));
-      const made = this.count(item) - before, left = f.inputItem()?.count ?? 0;
+      for (let i = 0; i < 10 && held() === before && !f.inputItem(); i++) await new Promise((res) => setTimeout(res, 100));
+      const made = held() - before, left = f.inputItem()?.count ?? 0;
       return { ok: true, message: `you smelted ${made} ${item}${left ? `; ${left} ${input} still in the furnace: smelt again later to take it out` : ""}` };
     } finally { f.close(); }
   }
@@ -811,7 +906,7 @@ export class MinecraftBody {
   /** A solid block next to the agent with air above it, to place a block on. */
   private placeSpot() {
     const b = this.bot;
-    const feet = b.entity.position.floored();
+    const feet = b.entity.position.offset(0, 0.2, 0).floored(); // on tilled soil the feet are a little under its top
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
       const below = b.blockAt(feet.offset(dx, -1, dz));
       const at = b.blockAt(feet.offset(dx, 0, dz));
