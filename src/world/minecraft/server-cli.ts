@@ -3,9 +3,9 @@ import { down, dropSnapshot, health, listSnapshots, rcon, reset, restore, snapsh
 
 loadEnv();
 const [cmd, name] = process.argv.slice(2);
-const USAGE = "usage: server-cli up | down | reset | status | snapshot <name> | restore <name> | drop <name> | snapshots";
+const USAGE = "usage: server-cli up [people] | down | reset | status | snapshot <name> | restore <name> | drop <name> | snapshots";
 try {
-  if (cmd === "up") { await up(); console.log("Minecraft server is up on localhost."); }
+  if (cmd === "up") { await up(name === "people" ? "people" : "agents"); console.log("Minecraft server is up on localhost."); }
   else if (cmd === "down") down();
   else if (cmd === "reset") { await reset(); console.log("Fresh world, same seed."); }
   else if (cmd === "status") console.log(`health: ${health()}${health() === "healthy" ? `\n${rcon("list")}` : ""}`);

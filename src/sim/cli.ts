@@ -8,7 +8,8 @@ import { OpenAiCompatibleBackend, REPLY_TOKENS } from "../llm/openai-compatible.
 import { coursePolicy } from "./course-policy.js";
 import { withRuleSeed } from "./course.js";
 import { courseLine } from "../analysis/course.js";
-import { arrive, liveOn, makeCopy, readVillage, saveVillage, villageLines } from "./village-run.js";
+import { arrive, liveOn, makeCopy, readVillage, saveVillage, villageDays, villageLines } from "./village-run.js";
+import { daysLines } from "./village-days.js";
 import { wildLines } from "../analysis/wild.js";
 import { batteryLine } from "../analysis/battery.js";
 import { withBatterySeed } from "../battery/battery.js";
@@ -55,7 +56,7 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
                     [--copy <new name> --from <day>] [--add <person.json>]...
                                         a village founded, or gone on with, for N more days, saved every --chapter days (3);
                                         --copy: a copy as it stood at a day's sunrise, to change (--add) and go on with;
-                                        without --days: who lives there (docs/wild.md)
+                                        without --days: who lives there, and what each day brought (docs/wild.md)
        pnpm sim run <scenario.json> [--backend openai|claude|scripted] [--seed N] [--reset]
                     [--setting minecraft|text] [--set path=value]... [--agent-model Name=model@baseUrl]...
                     [--adapter name] [--agent-adapter Name=name]... [--stand-in Name]
@@ -113,6 +114,11 @@ function backendFor(name: string, adapter?: string): LlmBackend {
   if (name === "scripted") return helloPolicy();
   if (name === "openai") return openAi(env("LLM_MODEL"), env("LLM_BASE_URL"), adapter);
   throw new Error(`unknown backend ${name}`);
+}
+
+/** A run with people in it is answered before the others at a model server they share. */
+function peopleFirst(scenario: { humans: readonly string[] }, backends: LlmBackend[]): void {
+  if (scenario.humans.length) for (const b of backends) if (b instanceof OpenAiCompatibleBackend) b.first = true;
 }
 
 /** Whether an OpenAI-compatible server answers its model list. */
@@ -265,11 +271,12 @@ async function main(): Promise<void> {
     }
     if (values.days) {
       const backend = backendFor(values.backend!, values.adapter);
+      peopleFirst(base, [backend]);
       if (backend instanceof OpenAiCompatibleBackend) await checkContext(backend.baseUrl, base.mind.promptChars, base.mind.think?.tokens);
       await liveOn({ base, id, days: wholeNumber("--days", values.days, 1), chapterDays: wholeNumber("--chapter", values.chapter!, 1), seed, world: values.world ?? "base", backend, label: values.backend! });
     }
     const v = readVillage(id);
-    console.log(v ? villageLines(v).join("\n") : `there is no village ${id} yet: --days <n> founds it`);
+    console.log(v ? [...villageLines(v), ...daysLines(villageDays(v))].join("\n") : `there is no village ${id} yet: --days <n> founds it`);
     return;
   }
   if (values.help || positionals[0] !== "run" || !positionals[1]) { console.log(USAGE); process.exit(values.help ? 0 : 2); }
@@ -295,6 +302,7 @@ async function main(): Promise<void> {
     if (agentBackends[n]) throw new Error(`${n} has both a model of its own and --stand-in`);
     agentBackends[n] = helloPolicy({ standIn: true });
   }
+  peopleFirst(scenario, [backend, ...Object.values(agentBackends)]);
   await checkServed([backend, ...Object.values(agentBackends)]);
   for (const b of [backend, ...Object.values(agentBackends)]) if (b instanceof OpenAiCompatibleBackend) await checkContext(b.baseUrl, scenario.mind.promptChars, scenario.mind.think?.tokens);
   console.log(`${scenario.id} (${values.setting}): ${scenario.agents.length} agents, ${backend.id}${Object.keys(agentBackends).length ? ` (${Object.entries(agentBackends).map(([n, b]) => `${n}: ${b.id}`).join(", ")})` : ""}, up to ${scenario.budget.seconds} s`);

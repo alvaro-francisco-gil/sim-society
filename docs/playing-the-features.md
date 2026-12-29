@@ -297,6 +297,18 @@ should be a few tens of ms, and through the tunnel it was about 145 ms from this
 California (2026-12-29). Much waiting to be sent, with a short way, is Geyser's transport (GeyserMC/Geyser#7089, open).
 Ticks over 50 ms are the server.
 
+**A game with people in it gets more of this machine than a run of agents alone.** Its server has a wider view and its
+memory from the start (`SHAPE` in `src/world/minecraft/server.ts`), its agents' thinking goes before other runs' at a model
+server they share, and it waits to start until it fits with 6 GB to spare (homelab's `heavy-job`, as every heavy job on this PC does). Every server's files are
+in memory while it is up (`SIM_LIVE`, `/dev/shm/sim-society` by default) and go to the disk when it is taken down, and when a run
+with people ends: with them on this PC's disk the server froze for 3 to 17 seconds at a time, five of the seven
+times since 26 December within a minute or so of the hourly clean-up of the disk's backups (snapper), and what one crafted meanwhile
+seemed lost (2026-12-29). A power cut loses
+what happened since. If a tick still takes over 2 s, Paper writes in the server's log what each thread was doing, and
+`gc.log` beside it has Java's own pauses. The run's last lines also say when the whole PC ran short of
+memory: another project's job did that ten minutes after the player had left that day, and the villagers dropped out after 30 s
+without a word; they now have two minutes (`PATIENCE_MS`).
+
 Several Switches: two joined the open world at once on 2026-12-29. One `.Gamertag` per person in `humans`, and on the campus a
 dorm each in `days.homes`; each person has their own Xbox account, sends one friend request to the world's account, and has
 Minecraft and Nintendo Switch Online on their own console. On the campus the run starts only when all of them have joined,

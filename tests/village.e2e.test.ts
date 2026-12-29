@@ -13,7 +13,8 @@ import { drawSecrets } from "../src/world/secrets.js";
 import { dropSnapshot, listSnapshots, rcon } from "../src/world/minecraft/server.js";
 import { baseSnapshot } from "./e2e-world.js";
 
-const ID = "e2e-village", COPY = "e2e-village-copy";
+// Each research server its own: the end of one run of this file on a second server swept away the world of the other (2026-12-29).
+const ID = `e2e-village-${process.env.SIM_SERVER ?? 1}`, COPY = `${ID}-copy`;
 const [secret] = drawSecrets(5, 1);
 
 /** What each does in the evening of the first day; then everyone sleeps, and wakes to the next chapter. */
@@ -81,11 +82,10 @@ describe("a village lived in chapters", () => {
     expect(log(0).find((e) => e.type === "hit")).toMatchObject({ agent: "EvBea", victim: "EvAna" });
   });
   it("goes on where it stopped: the same land, place and belongings, on day 2", () => {
-    const last = log(0).filter((e) => e.type === "observation" && e.agent === "EvAna").at(-1)!.observation as { position: { x: number; z: number }; inventory: Record<string, number> };
+    const last = log(0).filter((e) => e.type === "observation" && e.agent === "EvAna").at(-1)!.observation as { inventory: Record<string, number> };
     const now = first(1, "EvAna");
     expect(now.inventory).toEqual(last.inventory);
-    expect(Math.hypot(now.position.x - last.position.x, now.position.z - last.position.z)).toBeLessThan(4);
-    expect(now.nearbyBlocks.white_bed).toBeGreaterThan(0);
+    expect(now.world.join()).toMatch(/white_bed \([123] blocks/); // where it lay down: its last look at day 1 may be from before it walked to bed
     expect(now.world.join()).toContain("it is day 2");
   });
   it("is copied as it stood that sunrise", () => {

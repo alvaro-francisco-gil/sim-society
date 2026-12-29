@@ -49,6 +49,13 @@ describe("a body left to itself in the open world", () => {
     expect(await body.execute({ action: "go_to", x, y, z }, 60_000)).toMatchObject({ ok: true, message: expect.stringContaining("climbed out") });
   }, 70_000);
 
+  it("says why it cannot stand in a gap one block high that it dug", async () => {
+    run(`fill ${x + 9} ${y - 6} ${z + 9} ${x + 9} ${y - 5} ${z + 9} air`, "clear PerilAna", "give PerilAna stone_pickaxe", `tp PerilAna ${x + 9 + 0.5} ${y - 6} ${z + 9 + 0.5}`);
+    await wait(1500);
+    expect(await body.execute({ action: "dig", x: x + 8, y: y - 6, z: z + 9 }, 20_000)).toMatchObject({ ok: true });
+    expect(await body.execute({ action: "go_to", x: x + 8, y: y - 6, z: z + 9 }, 20_000)).toMatchObject({ ok: false, message: expect.stringContaining(`stone fills ${x + 8} ${y - 5} ${z + 9}`) });
+  }, 50_000);
+
   it("climbs out of a well whose only other way is under water", async () => {
     // A pond sunk in the ground, and beside it a well its water runs into through the rock.
     run(`fill ${x + 1} ${y - 4} ${z - 12} ${x + 11} ${y - 3} ${z - 8} water`, `fill ${x + 1} ${y - 2} ${z - 12} ${x + 11} ${y - 1} ${z - 8} air`, `fill ${x + 5} ${y - 4} ${z - 7} ${x + 5} ${y - 3} ${z - 5} water`, `fill ${x + 5} ${y - 2} ${z - 5} ${x + 5} ${y - 1} ${z - 5} air`);

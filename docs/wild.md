@@ -46,7 +46,8 @@ time at most, and rests once something is done that meets it. It is said as a fe
 born here takes some of each parent's.
 
 Two more are everyone's: talk wears on one who has said six things and done nothing since, and whoever has not been seen for a day
-is missed ("you have not seen Marc for 2 days"), alive or dead, except by those who saw the death.
+is missed ("you have not seen Marc for 2 days"), alive or dead, except by those who know of the death (below). What two people last said
+to each other about having a child stays with both of them, in their own words, until they have one.
 
 One remembers what one did with one's hands, today and the day before, the last twelve things ("you remember what you did
 yesterday: took 4 bread, out of the chest at 5 64 0"; `Villager.deeds`). A mind keeps only its last six turns and its notes: Pau
@@ -81,7 +82,8 @@ one: it is part of who that person is, as is whatever one finds out later. Notes
     pnpm sim village scenarios/founders.json --id first --copy with-teacher --from 4 --add scenarios/people/teacher.json --days 6
 
 `wild.villages` says who settles where; each village finds one shelter, with a bed each and a chest of bread, that belongs to
-nobody and can be taken down. Two entries make two villages, `x` and `z` blocks from the centre.
+nobody and can be taken down. Two entries make two villages, `x` and `z` blocks from the centre. The people of one are
+strangers to the other until they meet: nobody misses whom they have not met here.
 
 **A day is a year.** People are told their age and the day; a life past 55 may end at any sunrise, likelier each year. Two adults
 who are not family raise a child when both choose it on the same day, with 20 points of food between them and a bed to spare. It
@@ -98,9 +100,30 @@ speaker is told so (`src/sim/talk.ts`): on small models an agreement turned into
 New words, or someone near who has not heard it, and it is said. Whispers count the same. Who does it twice in a row is
 offered no talking, and no walking up to people, for a minute or until somebody says something new to them.
 
+**The dead become known.** Whoever was by, or comes within 12 blocks of where it happened, knows. A body nobody has found comes
+to light at the second sunrise: whoever lives nearest comes upon it, and it is theirs to tell. Who is told by one who knows,
+knows too, and stops missing them (log: `found`, `told_death`).
+
 **We do not meddle in a village; we copy it.** `--copy` makes one as it stood at a saved sunrise, and only a copy takes `--add`, a
 person from elsewhere: `{ "name", "age", "description", "temperament", "notes" }`. Each such change is kept in the village's file.
 An untouched copy beside it shows what would have happened anyway, and several of each what is chance.
+
+### How many days
+
+`pnpm sim village <scenario> --id <name>` without `--days` shows what each day brought that the village had not had before: things
+held for the first time, and the share of words never said there. Two days in a row with next to nothing, and it says since when
+(`src/sim/village-days.ts`). It counts novelty, not whether the days were good ones, and a village can be stuck and look settled.
+What the villages on Claude Haiku have shown so far, to be corrected as more are lived:
+
+| To learn | Days | Why |
+|---|---|---|
+| Whether a change to the world works | 1 or 2 | faults of ours have shown within the first day or two |
+| How a village settles | 5 to 7 | in `haiku-3`, the only one lived past day 5, most new things came by day 3 and next to none from day 7, until a death told and a child chosen on day 10 |
+| What a teacher, a rule or a newcomer changes | 3, from a copy at day 5 or later, at least three copies with it and three without | the one time a teacher was heeded, a pupil used it the same day, and the village tried it out the next; three is a guess until copies are compared |
+| What a childhood changes | 8 to 10 from the birth | a child walks at 5 |
+| What passes to the next generation | 20 or more from the birth | a child is grown at 16 |
+
+So a long run is worth its calls once somebody is born, not before.
 
 | File | |
 |---|---|
