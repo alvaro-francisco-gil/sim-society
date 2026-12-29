@@ -29,7 +29,7 @@ const base = Scenario.parse({
   agents: [{ name: "EvAna", age: 30, description: "" }, { name: "EvBea", age: 31, description: "" }],
   wild: { days: 1, villages: [{ name: "first", people: ["EvAna", "EvBea"] }], secrets: { count: 1, seed: 5 } },
   setup: ["time set 11600", "weather clear"], spread: { biome: "minecraft:plains", radius: 4 },
-  afterPlacement: ["white_bed", ...secret.needs].map((n) => `give EvAna ${n} 1`),
+  afterPlacement: [...["white_bed", ...secret.needs].map((n) => `give EvAna ${n} 1`), "effect give EvAna hunger 6 100 true"],
   actions: ["take", "raise_child", "combine", "hit", "sleep", "wait", "place"], hearing: { sayRadius: 16 },
   mind: { memorySteps: 2, stream: {} }, budget: { seconds: 300, stepsPerAgent: 200 }, actionTimeoutSeconds: 30,
 });
@@ -42,7 +42,7 @@ function clean(): void {
 describe("a village lived in chapters", () => {
   let village: Village, runs: MinecraftRunResult[];
   const log = (i: number) => readFileSync(join(runs[i].dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as RunEvent);
-  const first = (i: number, agent: string) => log(i).find((e) => e.type === "observation" && e.agent === agent)!.observation as { position: { x: number; y: number; z: number }; inventory: Record<string, number>; world: string[]; nearbyBlocks: Record<string, number> };
+  const first = (i: number, agent: string) => log(i).find((e) => e.type === "observation" && e.agent === agent)!.observation as { position: { x: number; y: number; z: number }; inventory: Record<string, number>; food: number; world: string[]; nearbyBlocks: Record<string, number> };
 
   beforeAll(async () => {
     loadEnv();
@@ -82,9 +82,11 @@ describe("a village lived in chapters", () => {
     expect(log(0).find((e) => e.type === "hit")).toMatchObject({ agent: "EvBea", victim: "EvAna" });
   });
   it("goes on where it stopped: the same land, place and belongings, on day 2", () => {
-    const last = log(0).filter((e) => e.type === "observation" && e.agent === "EvAna").at(-1)!.observation as { inventory: Record<string, number> };
+    const last = log(0).filter((e) => e.type === "observation" && e.agent === "EvAna").at(-1)!.observation as { inventory: Record<string, number>; food: number };
     const now = first(1, "EvAna");
     expect(now.inventory).toEqual(last.inventory);
+    expect(last.food).toBeLessThan(18);
+    expect(now.food).toBeLessThanOrEqual(last.food); // a night's sleep feeds nobody
     expect(now.world.join()).toMatch(/white_bed \([123] blocks/); // where it lay down: its last look at day 1 may be from before it walked to bed
     expect(now.world.join()).toContain("it is day 2");
   });

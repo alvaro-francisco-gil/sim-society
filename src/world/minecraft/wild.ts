@@ -400,6 +400,12 @@ export class Wild {
     return got;
   }
 
+  /** How far a crop has grown, in words. */
+  grown(p: Vec3): string {
+    const b = this.bot.blockAt(p), crop = Object.values(CROPS).find((c) => c.block === b?.name), share = crop ? Number(b!.getProperties().age) / crop.ripe : 1;
+    return share < 0.25 ? "hardly" : share < 0.6 ? "half" : "nearly";
+  }
+
   /** A crop still growing is left alone. */
   ripe(p: Vec3): boolean {
     const b = this.bot.blockAt(p), crop = Object.values(CROPS).find((c) => c.block === b?.name);

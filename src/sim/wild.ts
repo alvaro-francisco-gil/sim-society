@@ -53,8 +53,11 @@ const NATURE: Readonly<Record<string, string>> = {
   naturalRegeneration: "true", keepInventory: "false", playersSleepingPercentage: "100", showDeathMessages: "true",
 };
 
-/** Sets nature going; returns what puts the server back as it was. */
-export function setNature(rcon: (c: string) => string, log: RunLog, monsters = false): () => void {
+/**
+ * Sets nature going; returns what puts the server back as it was. A world that goes on is not made peaceful first, not for a
+ * moment: that fills every food bar, and in haiku-3 each sunrise fed those a night had left hungry, for twelve days (2026-12-29).
+ */
+export function setNature(rcon: (c: string) => string, log: RunLog, monsters = false, goesOn = false): () => void {
   const back: string[] = ["difficulty peaceful"];
   const run = (c: string) => log.event({ type: "setup", command: c, output: rcon(c) });
   for (const [rule, value] of Object.entries({ ...NATURE, doMobSpawning: String(monsters) })) {
@@ -63,7 +66,7 @@ export function setNature(rcon: (c: string) => string, log: RunLog, monsters = f
     run(`gamerule ${rule} ${value}`);
   }
   // The monsters of an easier hour: none is left by peaceful, and none spawns after it.
-  run("difficulty peaceful");
+  if (!goesOn) run("difficulty peaceful");
   run("difficulty hard");
   return () => { for (const c of back) rcon(c); };
 }

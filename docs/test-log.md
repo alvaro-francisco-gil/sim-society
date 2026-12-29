@@ -624,6 +624,13 @@ Asked beforehand: once Nuria's body comes to light, does its finder tell the oth
 Not everybody wanted it. Joan to Rosa, whispering: "I don't want a child chosen just to fill her bed"; Rosa: "I won't have a child named to fill Nuria's bed."
 **One change of ours undid a wait of three days**, in one run. It also brought something new again (two things never held before, 6 % new words after 2 %): the days since day 7 were quiet because the village was stuck, not because it was done.
 
+## 29 Dec, haiku-two-b's first day, haiku-3's eleventh and twelfth: a child nobody can find, and nights that fed everyone (Claude Haiku; runs 20261229-141704, 430 calls to act; -141731, 504; -143437, 401)
+**Two new villages** in a world where one misses only whom one has met: nobody looked for the others, all eight alive. The three mined iron, copper and coal and came home after dark; the five wrote down whose bed is whose and agreed one share of bread a meal.
+**Lluc was born** on haiku-3's eleventh day, and the village laid a bed for Lluc. The next night a bed was broken by it, Vera asked "Is Lluc safe?", and seven agreed to search in pairs at first light **for a child of one year who has no body yet and had never been anywhere**. Only the parents were told of it, and nobody where it was. It is now with a parent, and people are told with whom.
+**"We go north at first light" was said on both days and nobody went**: Ines counted the bread, 17 and later 20 loaves, and two loaves missing since the tenth day and four owed by Rosa held everyone by the chest. Little was new.
+**Why bread was a matter of bookkeeping and never of need: every sunrise fed them.** Between two days the server rests peaceful, which fills the food bar of whoever joins. Rosa ended a day at 5 and began the next at 10; most began every day at 20. With 12 points a day to spend, a village of seven ate two to eight times a day. Every village lived so far in chapters of a day had this, so nothing they did about food, sharing or farming says what they would do in need. A world that goes on is no longer made peaceful.
+**Ripe wheat was looked for 25 times in two days and "not within 48 blocks", beside the field**: it was unripe. That is now said, and how far it has grown.
+
 ## 29 Dec, a night between lesson and test: sleep beside its controls (Qwen3-4B; probes/sleep-4b.json, 2026-12-29T14-07-36-211Z.json)
 teach-skill@2 in the text twin, level 2, a 60 s talk lesson, a night, a 20 s test with `place_pattern`; no pre-test. 12 rules (seeds 0 to 11), 36 students a cell, chance 0.25. Difference from nothing at night, 95 % over rules.
 | Night | Post | Exact | Minus nothing | Rules up, down |

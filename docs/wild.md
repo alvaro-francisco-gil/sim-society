@@ -87,7 +87,8 @@ strangers to the other until they meet: nobody misses whom they have not met her
 
 **A day is a year.** People are told their age and the day; a life past 55 may end at any sunrise, likelier each year. Two adults
 who are not family raise a child when both choose it on the same day, with 20 points of food between them and a bed to spare. It
-is born at the next sunrise, too small to walk until it is five, and then lives as everyone does, smaller until sixteen: its
+is born at the next sunrise, too small to walk until it is five (one of its parents has it with them, and is told so, as is whoever
+has met that parent), and then lives as everyone does, smaller until sixteen: its
 parents' temperaments mixed, and no memories.
 
 **Chapters.** A chapter is one run, from a sunrise to a later one, at most `--chapter` days, and ends sooner when a child starts

@@ -317,6 +317,11 @@ describe("raising a child", () => {
     w.r.morning(2);
     expect(w.v.people.at(-1)).toMatchObject({ name: "Nil", born: 2 });
     expect(w.r.lines("Marc").join()).toContain("your child Nil, with Vera, is newborn");
+    const has = ["Vera", "Marc"].map((n) => w.r.lines(n).join().includes("you have it with you"));
+    expect(has.filter(Boolean)).toHaveLength(1);
+    expect(w.r.lines("Joan").join()).not.toContain("Nil");
+    w.r.feels("Joan", { nearbyPlayers: ["Vera", "Marc"].map((name) => ({ name, distance: 3 })) } as unknown as Observation);
+    expect(w.r.lines("Joan").join()).toMatch(/Nil, child of \w+ and \w+, is newborn and too small to walk: (Vera|Marc) has it with them/);
     expect(w.r.lines("Pau").join()).not.toContain("Nil");
   });
   it("does not happen by one's wish, over two days, or on too little", () => {
