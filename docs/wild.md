@@ -59,7 +59,8 @@ Offered only in an open-world scenario: `explore`, `hunt`, `breed`, `plant`, `bu
 tool held, leaves unripe crops alone, digs steps down for rock that lies only under the ground, and says which tool is missing; `smelt` also cooks, on coal, charcoal, logs or planks.
 A `hit` is felt, seen or heard by whoever is near and judged by nobody (`docs/institutions.md`, "Hits"); a chest opens to anyone.
 
-In deep water a body with nowhere to go treads water by itself, and paths keep off magma. `wait` ends when a monster comes in
+In deep water a body with nowhere to go treads water by itself, and one out of breath drops what it is at and swims to the
+nearest air; paths keep off magma. `wait` ends when a monster comes in
 sight; one struck by a monster while its mind is still thinking runs from it, and is told so. Whoever is by when someone dies
 sees it and remembers it. It runs while it has more than 12 food,
 and walks below that. Where a cave has no way on, a walk cuts steps up toward the sky.
@@ -130,6 +131,7 @@ stays up. Nobody can raise a child with them. Everyone is sent off when a chapte
   what people made is never broken for it, so someone walled in must `dig` out. With a pickaxe, `collect` also digs its way to
   ore in sight within 20 blocks, never beside water or lava, nor within 6 blocks of a bed, chest or workplace. Nothing is dug while swimming: it takes
   twenty-five times as long and what falls floats off.
+- `collect` reaches a tree's high logs from a pile of the earth or stones one holds, up to ten blocks, and takes the pile down.
 - Doors are walls to a walk, as in the campus: a house needs an opening.
 - No fishing, boats, shearing, armour or shields yet; against monsters there is only `hunt`, walking away and walls. Fought
   with bare hands a zombie wins: one breaks off when badly hurt.

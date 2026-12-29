@@ -86,6 +86,16 @@ const GOES: ReadonlySet<Action["action"]> = new Set(["go_to", "go_to_player", "e
 const AROUND = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const;
 /** Blocks a body swims in. What grows in water fills its block with it: Clara stood in tall seagrass and drowned (2026-12-29). */
 const WATER = /^(water|bubble_column|seagrass|tall_seagrass|kelp|kelp_plant)$/;
+/** With this little breath left (of 20, which last fifteen seconds) one makes for the air, whatever one was at. */
+const SHORT_OF_BREATH = 9;
+/** How much water is looked through for a way up to it. */
+const SWIM_CELLS = 800;
+/** What one piles up to stand on. */
+const PILE = /^(dirt|cobblestone|cobbled_deepslate|andesite|diorite|granite|tuff|netherrack|stone)$/;
+/** From one's eyes to the middle of a block one can still break. */
+const ARM = 4.6;
+/** The highest one piles up to. */
+const PILE_UP = 10;
 /** A monster this near is the one that struck. */
 const STRUCK_BLOCKS = 5;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -176,6 +186,7 @@ export class Wild {
    * eight founders drowned talking in the river (2026-12-28). A walk swims by itself (mineflayer-pathfinder).
    */
   private float(): void {
+    if (this.surface()) return;
     if (this.bot.pathfinder.isMoving()) { this.floating = false; return; }
     const deep = this.wet(1), dragged = this.inBubbles(0) || this.inBubbles(1);
     if (deep || this.floating) this.bot.setControlState("jump", deep);
@@ -189,6 +200,53 @@ export class Wild {
     this.floating = deep;
   }
   private dragged = false;
+
+  /**
+   * Out of breath, it drops what it is at and swims the shortest way to where it can breathe. Vera, digging for coal in a
+   * flooded hollow under rock, trod water against its roof until drowned (haiku-3-clara5, 2026-12-29). Whether it is at it.
+   */
+  private surface(): boolean {
+    const b = this.bot, me = b.entity.position;
+    if (!this.toAir) {
+      if (!this.wet(HEAD) || (b.oxygenLevel ?? 20) > SHORT_OF_BREATH || Date.now() < this.noAirUntil) return false;
+      this.toAir = this.wayToAir();
+      if (!this.toAir) { this.noAirUntil = Date.now() + 2000; return false; }
+      b.pathfinder.setGoal(null);
+      b.stopDigging();
+    }
+    if (!this.wet(HEAD)) { this.toAir = undefined; b.clearControlStates(); return false; }
+    while (this.toAir.length > 1 && this.toAir[0].offset(0.5, 0, 0.5).distanceTo(me) < 0.6) this.toAir.shift();
+    const to = this.toAir[0].offset(0.5, 0, 0.5), flat = Math.hypot(to.x - me.x, to.z - me.z);
+    if (b.pathfinder.goal) b.pathfinder.setGoal(null);
+    if (flat > 0.15) void b.look(Math.atan2(me.x - to.x, me.z - to.z), 0, true);
+    b.setControlState("forward", flat > 0.15);
+    b.setControlState("jump", to.y > me.y - 0.2);
+    if (Date.now() > this.noAirUntil) { this.noAirUntil = Date.now() + 2000; this.toAir = this.wayToAir(); }
+    return !!this.toAir;
+  }
+  private toAir?: Vec3[];
+  private noAirUntil = 0;
+
+  /** The cells to swim through to the nearest one with air at head height. */
+  private wayToAir(): Vec3[] | undefined {
+    const b = this.bot, start = b.entity.position.offset(0, 0.2, 0).floored(), from = new Map<string, Vec3 | undefined>([[`${start}`, undefined]]), todo = [start];
+    const free = (q: Vec3) => { const x = b.blockAt(q); return x?.boundingBox === "empty" && x.name !== "lava"; };
+    for (let i = 0; i < todo.length && todo.length < SWIM_CELLS; i++) {
+      const p = todo[i];
+      if (free(p.offset(0, 1, 0)) && !this.watery(p.offset(0, 1, 0))) {
+        const way: Vec3[] = [];
+        for (let q: Vec3 | undefined = p; q; q = from.get(`${q}`)) way.unshift(q);
+        return way;
+      }
+      for (const [x, y, z] of AROUND) {
+        const q = p.offset(x, y, z);
+        if (from.has(`${q}`) || !this.watery(q) || !free(q) || !free(q.offset(0, 1, 0))) continue;
+        from.set(`${q}`, p);
+        todo.push(q);
+      }
+    }
+    return undefined;
+  }
 
   /** The middle of the nearest spot beside falling bubbles where a body fits. */
   private outOfBubbles(): Vec3 | undefined {
@@ -291,9 +349,9 @@ export class Wild {
     const cells = this.reachable(REACH_CELLS).filter((c) => !this.deep(c)), walk = new Map(cells.map((c, i) => [`${c}`, i]));
     return found.slice(0, 200).flatMap((at) => {
       let best: number | undefined, feet = false;
-      for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) for (let y = -4; y <= 2; y++) {
+      for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) for (let y = -5; y <= 2; y++) {
         const c = at.offset(x, y, z), i = walk.get(`${c}`), falls = y <= 0 && Math.abs(x) <= 1 && Math.abs(z) <= 1;
-        if (i === undefined || c.offset(0.5, HEAD, 0.5).distanceTo(at.offset(0.5, 0.5, 0.5)) > 3.8 || (feet && !falls)) continue;
+        if (i === undefined || c.offset(0.5, HEAD, 0.5).distanceTo(at.offset(0.5, 0.5, 0.5)) > (x || z ? 3.8 : ARM) || (feet && !falls)) continue;
         if (best === undefined || i < best || (falls && !feet)) { best = i; feet = falls; }
       }
       return best === undefined ? [] : [{ at, from: cells[best], walk: best, atFeet: feet }];
@@ -328,7 +386,8 @@ export class Wild {
       const block = b.blockAt(at);
       if (!block || block.boundingBox !== "block") continue;
       if (!b.canDigBlock(block)) await this.legs.tunnel(at, 2, Math.min(this.left() - 10_000, 20_000));
-      if (!b.canDigBlock(block) || this.deep(b.entity.position)) continue;
+      if (this.deep(b.entity.position)) break;
+      if (!b.canDigBlock(block)) continue;
       await this.tool(block);
       await b.dig(block, true);
       got++;
@@ -367,7 +426,7 @@ export class Wild {
   }
 
   /** What a furnace makes of an item. */
-  cooked(raw: string): string | undefined { return raw === "raw_iron" ? "iron_ingot" : Object.keys(COOKING).find((k) => COOKING[k] === raw); }
+  cooked(raw: string): string | undefined { const what = raw.replace(/^(iron|copper|gold)_ore$/, "raw_$1"); return Object.keys(COOKING).find((k) => COOKING[k] === what); }
 
   /** What is put in a furnace for an item, when it is one of the open world's. */
   rawFor(item: string): string | undefined { return COOKING[item]; }
@@ -598,6 +657,80 @@ export class Wild {
     if (open(foot.offset(0, 1, 0))) await this.legs.walk(foot, 0, 3000);
   }
 
+  /**
+   * Fells what of a tree is too high to reach from the ground, from a pile of earth or stones raised under it and taken down
+   * again: three people stood half a day under oaks whose lower logs others had cut (haiku-3, day 4, 2026-12-29). How many
+   * logs it broke; undefined where it holds too little to pile up.
+   */
+  async fellHigh(logs: readonly Vec3[], n: number): Promise<number | undefined> {
+    const b = this.bot, held = () => b.inventory.items().filter((i) => PILE.test(i.name)), stock = held().reduce((s, i) => s + i.count, 0);
+    const walk = new Map(this.reachable(REACH_CELLS).filter((c) => !this.deep(c)).map((c, i) => [`${c}`, i]));
+    const spots = logs.flatMap((log) => {
+      const foot = log.offset(0, -1, 0);
+      while (log.y - foot.y <= PILE_UP + 5 && b.blockAt(foot)?.boundingBox === "empty" && b.blockAt(foot.offset(0, -1, 0))?.boundingBox === "empty") foot.y--;
+      const way = walk.get(`${foot}`), pile = Math.max(0, Math.ceil(log.y + 0.5 - HEAD - ARM - foot.y));
+      return way === undefined || pile > PILE_UP ? [] : [{ log, foot, way, pile }];
+    }).sort((p, q) => p.pile - q.pile || p.way - q.way);
+    if (!spots.length) return 0;
+    const at = spots.find((s) => s.pile <= stock);
+    if (!at) return undefined;
+    if (!(await this.legs.walk(at.foot, 0, Math.min(this.left() - 5000, 20_000)))) return 0;
+    await this.centre(at.foot);
+    let got = 0, up = 0;
+    const cut = async () => {
+      for (let y = 1; y <= 7 && got < n && this.left() > 8000; y++) {
+        const x = b.blockAt(at.foot.offset(0, up + y, 0));
+        if (!x || x.boundingBox === "empty") continue;
+        if (!/_(log|leaves)$/.test(x.name) || x.position.y + 0.5 - b.entity.position.y - HEAD > ARM) return;
+        await this.tool(x).catch(() => undefined);
+        await b.dig(x, true);
+        if (x.name.endsWith("_log")) got++;
+      }
+    };
+    await cut();
+    while (got < n && up < PILE_UP && held().length && this.left() > 10_000 && logs.some((l) => l.x === at.foot.x && l.z === at.foot.z && /_log$/.test(b.blockAt(l)?.name ?? ""))) {
+      if (!(await this.pileUp())) break;
+      up++;
+      await cut();
+    }
+    for (; up > 0 && this.left() > 1500; up--) { await b.dig(b.blockAt(at.foot.offset(0, up - 1, 0))!, true); await sleep(300); }
+    await this.pickUp(at.foot);
+    return got;
+  }
+
+  /** Stands in the middle of its cell, so that what it piles up lies under it. */
+  private async centre(cell: Vec3): Promise<void> {
+    const b = this.bot, to = cell.offset(0.5, 0, 0.5), off = () => Math.hypot(to.x - b.entity.position.x, to.z - b.entity.position.z);
+    for (let i = 0; i < 20 && off() > 0.2; i++) {
+      await b.lookAt(to.offset(0, HEAD, 0), true);
+      b.setControlState("sneak", true);
+      b.setControlState("forward", true);
+      await sleep(50);
+    }
+    b.clearControlStates();
+  }
+
+  /** One block higher, on a block of earth or stone put under its feet in a jump. */
+  private async pileUp(): Promise<boolean> {
+    const b = this.bot, from = b.entity.position.y, under = b.blockAt(b.entity.position.offset(0, -0.5, 0)), item = b.inventory.items().find((i) => PILE.test(i.name));
+    if (!under || !item || b.blockAt(b.entity.position.offset(0, 2.2, 0))?.boundingBox !== "empty") return false;
+    await b.equip(item, "hand");
+    await b.lookAt(under.position.offset(0.5, 1, 0.5), true);
+    b.setControlState("jump", true);
+    for (let i = 0; i < 20 && b.entity.position.y < from + 1.05; i++) await sleep(20);
+    b.setControlState("jump", false);
+    await b.placeBlock(under, new Vec3(0, 1, 0)).catch(() => undefined);
+    for (let i = 0; i < 20 && !b.entity.onGround; i++) await sleep(50);
+    return b.entity.position.y > from + 0.9;
+  }
+
+  /** Who stands where a block would go. */
+  standing(p: Vec3): string | undefined {
+    const within = (e: Entity) => Math.abs(e.position.x - p.x - 0.5) < 0.8 && Math.abs(e.position.z - p.z - 0.5) < 0.8 && e.position.y > p.y - 1.8 && e.position.y < p.y + 1;
+    const e = Object.values(this.bot.entities).find((x) => x.name !== "item" && x.name !== "experience_orb" && within(x));
+    return e && (e === this.bot.entity ? "you are" : `${e.username ?? `a ${e.name}`} is`);
+  }
+
   /** Picks up what lies near a spot, a few seconds at most, where one can get to it: twice round, as what falls is told of late
    *  and rolls on. */
   async pickUp(at: Vec3): Promise<void> {
@@ -609,13 +742,13 @@ export class Wild {
     for (let round = 0; round < 2; round++) {
       for (let i = 0; i < 6 && !lying().length; i++) await sleep(100);
       if (!lying().length) return;
-      const cells = this.reachable(NEARBY_CELLS).map((c) => c.offset(0.5, 0, 0.5));
+      const cells = this.reachable(NEARBY_CELLS).filter((c) => !this.watery(c.offset(0, 1, 0))).map((c) => c.offset(0.5, 0, 0.5));
       for (const e of lying()) {
         if (!e.isValid || this.left() < 1000 || comes(me(), e)) continue;
         const to = cells.filter((c) => comes(c, e)).sort((p, q) => p.distanceTo(e.position) - q.distanceTo(e.position))[0];
         if (to) await this.legs.walk(to.floored(), 0, 3000);
         // Into the pocket an ore left, or a gap too low to stand in: what fell there takes a little more digging.
-        else if (this.hasPick() && e.position.y < me().y + 1.5 && e.position.distanceTo(me()) < 5 && this.left() > 8000) await this.legs.tunnel(e.position.floored(), 0, 6000);
+        else if (this.hasPick() && !this.watery(e.position) && e.position.y < me().y + 1.5 && e.position.distanceTo(me()) < 5 && this.left() > 8000) await this.legs.tunnel(e.position.floored(), 0, 6000);
       }
       await sleep(400);
     }
@@ -754,6 +887,8 @@ export class Wild {
       if (!aside || !(await this.legs.walk(aside, 0, 3000))) throw new Error("you are standing where the block would go");
     }
     await b.equip(item, "hand");
+    const who = this.standing(p);
+    if (who) throw new Error(`${who} standing where the block would go`);
     await b.placeBlock(b.blockAt(p.plus(side))!, side.scaled(-1));
     await sleep(SETTLE_MS);
     return { ok: true, message: `you put ${what} at ${p.x} ${p.y} ${p.z}` };

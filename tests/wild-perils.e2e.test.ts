@@ -31,19 +31,36 @@ describe("a body left to itself in the open world", () => {
 
   it("keeps its head over water that plants grow in", async () => {
     run(`fill ${x + 5} ${y - 4} ${z} ${x + 7} ${y - 2} ${z + 2} water`, `fill ${x + 5} ${y - 1} ${z} ${x + 7} ${y - 1} ${z + 2} air`, `fill ${x + 5} ${y - 5} ${z} ${x + 7} ${y - 5} ${z + 2} dirt`);
-    run(`setblock ${x + 6} ${y - 4} ${z + 1} tall_seagrass[half=lower]`, `setblock ${x + 6} ${y - 3} ${z + 1} tall_seagrass[half=upper]`, `tp PerilAna ${x + 6}.5 ${y - 4} ${z + 1}.5`);
+    run(`setblock ${x + 6} ${y - 4} ${z + 1} tall_seagrass[half=lower]`, `setblock ${x + 6} ${y - 3} ${z + 1} tall_seagrass[half=upper]`, `tp PerilAna ${x + 6 + 0.5} ${y - 4} ${z + 1 + 0.5}`);
     await wait(4000);
     expect(me().y + 1.62).toBeGreaterThan(y - 1.2);
   });
 
   it("climbs out of a flooded pocket under the ground", async () => {
-    run(`fill ${x - 6} ${y - 6} ${z} ${x - 6} ${y - 4} ${z} air`, `fill ${x - 6} ${y - 6} ${z} ${x - 6} ${y - 5} ${z} water`, "give PerilAna stone_pickaxe", `tp PerilAna ${x - 6}.5 ${y - 6} ${z}.5`);
+    run(`fill ${x - 6} ${y - 6} ${z} ${x - 6} ${y - 4} ${z} air`, `fill ${x - 6} ${y - 6} ${z} ${x - 6} ${y - 5} ${z} water`, "give PerilAna stone_pickaxe", `tp PerilAna ${x - 6 + 0.5} ${y - 6} ${z + 0.5}`);
     await wait(2000);
     expect(await body.execute({ action: "go_to", x, y, z }, 60_000)).toMatchObject({ ok: true, message: expect.stringContaining("climbed out") });
   }, 70_000);
 
+  it("swims to where there is air when a flooded cave's roof keeps it under", async () => {
+    // Two high and full of water, five long, with a shaft of air at the far end.
+    run(`fill ${x - 10} ${y - 6} ${z + 6} ${x - 4} ${y - 5} ${z + 6} water`, `fill ${x - 4} ${y - 4} ${z + 6} ${x - 4} ${y - 3} ${z + 6} air`, `tp PerilAna ${x - 10 + 0.5} ${y - 6} ${z + 6 + 0.5}`);
+    await wait(25_000);
+    expect(body.health()).toBeGreaterThan(14);
+    expect(me().x).toBeGreaterThan(x - 5);
+    run("effect give PerilAna instant_health 1 5");
+  }, 40_000);
+
+  it("fells what is too high from a pile of earth, and takes the pile down", async () => {
+    run("clear PerilAna", "give PerilAna dirt 6", `fill ${x + 3} ${y + 7} ${z - 6} ${x + 3} ${y + 8} ${z - 6} acacia_log`, `tp PerilAna ${x + 0.5} ${y} ${z - 4 + 0.5}`);
+    await wait(1500);
+    expect(await body.execute({ action: "collect", block: "acacia_log", count: 2 }, 60_000)).toMatchObject({ ok: true, message: expect.stringContaining("piled up under the tree, cut 2 acacia_log") });
+    expect(body.held()).toMatchObject({ acacia_log: 2, dirt: 6 });
+    expect(me().y).toBeLessThan(y + 0.5);
+  }, 70_000);
+
   it("stops waiting when a monster comes, and runs once struck", async () => {
-    run("difficulty hard", `tp PerilAna ${x}.5 ${y} ${z}.5`);
+    run("difficulty hard", `tp PerilAna ${x + 0.5} ${y} ${z + 0.5}`);
     await wait(1500);
     run(`summon zombie ${x - 7} ${y} ${z} {IsBaby:0b}`);
     expect(await body.execute({ action: "wait", seconds: 20 }, 60_000)).toMatchObject({ ok: true, message: expect.stringContaining("until a zombie came") });
