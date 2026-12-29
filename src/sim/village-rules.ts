@@ -21,6 +21,8 @@ const MISSED = 24000;
 const FOUND_BLOCKS = 12;
 /** The dead lie unfound for at most this many sunrises. */
 const UNFOUND_DAYS = 2;
+/** What is left of the dead, to be carried, given or laid down: a block of the game. */
+const REMAINS = "skeleton_skull";
 /** Words that tell a death, beside the name of who died. */
 const TELLS_DEATH = /\b(dead|died|dies|death|drown\w*|killed|starved|body|bury|buried|grave)\b/i;
 /** How much one keeps of what was said about a child, in characters. */
@@ -128,7 +130,11 @@ export class VillageRules implements VillageSide {
       if (did.length) out.push(`you remember what you did ${when}: ${did.join("; ")}`);
     }
     const ago = (day: number) => (day === this.day ? "today" : day === this.day - 1 ? "yesterday" : `${this.day - day} days ago`);
-    for (const s of p.saw ?? []) out.push(s.from ? `${s.from} told you, ${ago(s.day)}: ${s.cause}` : s.found ? `you came upon the body, ${ago(s.day)}: ${s.cause}` : `you were there, ${ago(s.day)}, when it happened: ${s.cause}`);
+    if ((this.world.held(name)[REMAINS] ?? 0) > 0) {
+      const whose = this.village.people.filter((q) => q.died?.taken && !q.died.laid).map((q) => q.name);
+      if (whose.length) out.push(`the ${REMAINS} you hold is what remains of ${whose.join(" or ")}: it can be carried, and laid down (place) where you choose`);
+    }
+    for (const s of p.saw ?? []) out.push((s.from ? `${s.from} told you, ${ago(s.day)}: ${s.cause}` : s.found ? `you came upon the body, ${ago(s.day)}: ${s.cause}` : `you were there, ${ago(s.day)}, when it happened: ${s.cause}`) + (s.laid ? `; what remains of them was laid down at ${s.laid}` : ""));
     if (!this.parent(name)) {
       const { said, heard } = p.ofChild ?? {};
       if (said) out.push(`you remember what you said to ${said.who}, ${ago(said.day)}: "${said.text}"`);
@@ -152,10 +158,37 @@ export class VillageRules implements VillageSide {
   private comesUpon(p: Villager, me: { x: number; y: number; z: number }): void {
     for (const q of this.village.people) {
       const at = q.died?.at;
-      if (!at || Math.hypot(at.x - me.x, at.y - me.y, at.z - me.z) > FOUND_BLOCKS || this.knowsOf(p, q)) continue;
-      this.learns(p, q, { found: true });
-      this.event("found", { agent: p.name, dead: q.name });
+      if (!at || Math.hypot(at.x - me.x, at.y - me.y, at.z - me.z) > FOUND_BLOCKS) continue;
+      if (!this.knowsOf(p, q)) { this.learns(p, q, { found: true }); this.event("found", { agent: p.name, dead: q.name }); }
+      this.takesUp(p, q);
     }
+  }
+
+  /**
+   * Whoever first comes by the dead takes up what is left of them. Seven walked out to carry Nuria home and laid Nuria by
+   * the chest, all in words, for the land held nothing of the dead (haiku-3, day 10, 2026-12-29).
+   */
+  private takesUp(p: Villager, dead: Villager): void {
+    if (dead.died!.taken) return;
+    dead.died!.taken = true;
+    this.world.hand(p.name, { [REMAINS]: 1 }, {});
+    this.event("taken_up", { agent: p.name, dead: dead.name });
+  }
+
+  /** What remained of someone was laid down: whoever is there remembers where. With several unburied, the first to die. */
+  private laysDown(name: string, message: string): void {
+    const at = /^you (?:placed|put) skeleton_skull at (-?\d+ -?\d+ -?\d+)/.exec(message)?.[1];
+    const dead = at ? this.village.people.filter((q) => q.died?.taken && !q.died.laid).sort((a, b) => a.died!.day - b.died!.day)[0] : undefined;
+    if (!dead) return;
+    dead.died!.laid = at;
+    const there = [name, ...this.world.show(name, `${name} laid down what remains of ${dead.name}, at ${at}`)];
+    for (const n of there) {
+      const p = this.person(n);
+      if (!p) continue;
+      if (!this.knowsOf(p, dead)) this.learns(p, dead, n === name ? {} : { from: name });
+      p.saw!.find((s) => s.cause === dead.died!.cause)!.laid = at;
+    }
+    this.event("laid_down", { agent: name, dead: dead.name, at, there });
   }
 
   private knowsOf(p: Villager, dead: Villager): boolean { return !!p.saw?.some((s) => s.cause === dead.died?.cause); }
@@ -176,6 +209,7 @@ export class VillageRules implements VillageSide {
     const [finder] = walking(this.village, day).map((p) => ({ p, d: far(p) })).sort((a, b) => a.d - b.d);
     if (!finder) return;
     this.learns(finder.p, dead, { found: true });
+    this.takesUp(finder.p, dead);
     this.event("found", { agent: finder.p.name, dead: dead.name, unfound: day - dead.died!.day });
   }
 
@@ -244,6 +278,7 @@ export class VillageRules implements VillageSide {
     if (a.action === "say" || a.action === "whisper") { const to = a.action === "whisper" ? [a.player] : r.heard ?? []; this.told(name, a.text, to); this.tellsDeath(name, a.text, to); }
     if (a.action === "say" || a.action === "whisper") this.said.set(name, (this.said.get(name) ?? 0) + 1);
     else if (DOING.has(a.action)) this.said.delete(name);
+    if ((a.action === "place" || a.action === "build") && a.block === REMAINS) this.laysDown(name, r.message);
     const p = this.person(name);
     // Four longed for a child from morning to night, two days running, and none said a word of it (haiku-3 and haiku-two, 2026-12-29).
     const heard = a.action === "whisper" ? [a.player] : a.action === "say" ? r.heard ?? [] : [];

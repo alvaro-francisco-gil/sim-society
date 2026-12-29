@@ -227,6 +227,18 @@ describe("wants", () => {
     expect(events.filter((e) => e.village === "found")).toMatchObject([{ agent: "Vera", dead: "Marc" }]);
     expect(v.people.find((p) => p.name === "Vera")!.seen?.Marc).toBeUndefined();
   });
+  it("what remains of the dead is taken up once, and those who see it laid down remember where", () => {
+    const { r, bags, witnesses, events } = rules(), at = (x: number) => ({ nearbyPlayers: [], position: { x, y: 62, z: 0 } }) as unknown as Observation;
+    r.died("Marc", 1, "Marc drowned");
+    r.feels("Vera", at(35)); r.feels("Joan", at(35));
+    expect([bags.Vera?.skeleton_skull, bags.Joan?.skeleton_skull]).toEqual([1, undefined]);
+    expect(r.lines("Vera").join("; ")).toContain("is what remains of Marc");
+    witnesses.push("Joan", "Teo");
+    r.did("Vera", { action: "place", block: "skeleton_skull" }, { ok: true, message: "you placed skeleton_skull at 4 65 2" });
+    for (const n of ["Vera", "Joan", "Teo"]) expect(r.lines(n).join("; ")).toContain("was laid down at 4 65 2");
+    expect(r.lines("Pau").join("; ")).not.toContain("Marc");
+    expect(events.filter((e) => e.village === "taken_up" || e.village === "laid_down")).toMatchObject([{ agent: "Vera", dead: "Marc" }, { there: ["Vera", "Joan", "Teo"] }]);
+  });
   it("nobody misses whom they never met here", () => {
     const { r, clock } = rules(), near = { nearbyPlayers: [{ name: "Marc", distance: 3 }] } as unknown as Observation;
     r.feels("Vera", near);

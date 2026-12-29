@@ -7,8 +7,7 @@ the code or library that may be useful to standardize".
 **Next:** `haiku-3`, eight founders on Claude Haiku, has lived ten days (29 Dec, `docs/test-log.md`): bread and beds settled by talk,
 a farm, iron and copper, rules, a stone wall; one drowned by our fault, was found and mourned, and the first child, Lluc, is born
 on day 11 and walks on day 16. So next come (1) those six days, then (2) copies from a settled sunrise, three with a teacher and
-three without, three days each, once Álvaro has seen the cost (`docs/wild.md`, "How many days"). Thirty days wait for his yes. The
-dead leave nothing in the land: a body to carry and bury is wanted.
+three without, three days each, once Álvaro has seen the cost (`docs/wild.md`, "How many days"). Thirty days wait for his yes.
 
 ## The idea
 

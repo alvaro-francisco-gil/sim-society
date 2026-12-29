@@ -102,7 +102,9 @@ offered no talking, and no walking up to people, for a minute or until somebody 
 
 **The dead become known.** Whoever was by, or comes within 12 blocks of where it happened, knows. A body nobody has found comes
 to light at the second sunrise: whoever lives nearest comes upon it, and it is theirs to tell. Who is told by one who knows,
-knows too, and stops missing them (log: `found`, `told_death`).
+knows too, and stops missing them (log: `found`, `told_death`). Whoever first comes by the dead takes up what is left of them, a
+`skeleton_skull`, told as what it is: it can be carried, given and laid down, and those who see it laid down remember where
+(`taken_up`, `laid_down`). What it means to them, and whether they do anything with it, is theirs.
 
 **We do not meddle in a village; we copy it.** `--copy` makes one as it stood at a saved sunrise, and only a copy takes `--add`, a
 person from elsewhere: `{ "name", "age", "description", "temperament", "notes" }`. Each such change is kept in the village's file.

@@ -27,7 +27,7 @@ export interface Villager {
   /** The world's tick when it last saw each of the others. */
   seen?: Record<string, number>;
   /** The deaths it knows of: it was there, came upon the body, or was told by one who knew. */
-  saw?: { day: number; cause: string; found?: boolean; from?: string }[];
+  saw?: { day: number; cause: string; found?: boolean; from?: string; laid?: string }[];
   /** The last it said of having a child to somebody, and the last somebody said of it to them. */
   ofChild?: Partial<Record<"said" | "heard", { day: number; who: string; text: string }>>;
   /** What it did with its hands, today and the day before, as it remembers it. */
@@ -35,7 +35,8 @@ export interface Villager {
   /** What it knows for good: as it arrived, and what it has found out by putting things together. */
   notes?: string[];
   /** And where, for whoever comes by. */
-  died?: { day: number; cause: string; at?: { x: number; y: number; z: number } };
+  /** `taken`: what remains of it has been taken up; `laid`: and laid down, where. */
+  died?: { day: number; cause: string; at?: { x: number; y: number; z: number }; taken?: true; laid?: string };
   /** The day it came from elsewhere (a founder of day 1 has none): an intervention. */
   arrived?: number;
 }
