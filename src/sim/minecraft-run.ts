@@ -75,7 +75,8 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   // People in the open world change the land for good: they start from a saved world, never from what the last run left.
   if (scenario.wild && !o.snapshot && !o.freshWorld) throw new Error("the open world starts from a saved world: --world base (or --reset)");
   if (o.freshWorld) await reset();
-  if (scenario.humans.length && !o.snapshot && health() === "healthy") await up("people");
+  // The server a person's game deserves, unless someone is on it already: a restart would throw them out.
+  if (scenario.humans.length && !o.snapshot && health() === "healthy" && /\b0 of a max\b/.test(rcon("list"))) await up("people");
   if (health() !== "healthy") throw new Error("the Minecraft server is not running: pnpm mc:up");
 
   const t0 = Date.now();
