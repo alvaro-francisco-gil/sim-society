@@ -3,13 +3,16 @@
 What an agent needs before doing research here: what we believe, why, what the field knows, what to try next.
 Agents keep it current as part of every experiment and every paper read.
 
-## The question
+## The questions
 
-**How can a setting foster learning?** (Álvaro, 2026-12-03: "how to enhance education. that could mean how to
-incentivate a setup in which learning is fostered".) Two lines, in order: agents teaching agents a skill that the
-world itself grades (`teach-skill`, after EducationQ), then a simulated residential academy whose structures and
-practices are varied and whose learning and social signatures are measured (`academy`). Running through both: what
-an embodied world (Minecraft) shows that text-only agents do not.
+**How can a setting foster learning?** is the ultimate concern; **how does a society of agents move** (social energy, how
+an action or a piece of knowledge spreads) is a question in its own right and the ground the first stands on. Both, the
+lines of work and the stage (tools that experiments plug in, before experiments) are in [goals.md](goals.md).
+
+In order: an open world where people live on their own, and a school, a teacher or a rule tested as a change to it
+(`village`), with the academy's structures and practices as those changes (`academy`) and agents teaching agents a skill
+the world grades as its measure (`teach-skill`, after EducationQ). Running through all: what an embodied world
+(Minecraft) shows that text-only agents do not.
 
 ## Project rules
 
@@ -22,12 +25,13 @@ an embodied world (Minecraft) shows that text-only agents do not.
   Álvaro says so. (Álvaro, 2026-12-04, approving the data rules: "i love everything u propose".)
 - **Theory vocabulary is a confound.** Models have read the sociology; a result that depends on prompts carrying a
   theory's words needs a run with prompts free of them before it counts.
-- **The research is decided: D-academy** (Álvaro, 2026-12-09, "go"; see directions.md). Recorded experiments wait for a stronger open
+- **The research is decided: D-village, with D-academy's conditions tested inside it** (Álvaro, 2026-12-28 and 2026-12-09, "go"; see directions.md). Recorded experiments wait for a stronger open
   model, on the lab server, once access comes (Álvaro, 2026-12-09: "for 2 we need to wait"). Until
   then tests on the GPU are allowed, records are not (2026-12-05: "now only testing"). What runs alone is in `AGENTS.md`.
 
 ## Reading order
 
+0. [goals.md](goals.md).
 1. [findings.md](findings.md), all of it.
 2. [directions.md](directions.md) and the Phase, then [research-map.md](research-map.md) and
    [assumptions.md](assumptions.md).
@@ -42,6 +46,7 @@ closed direction may have tried.
 
 | Path | Holds | Changes when |
 |---|---|---|
+| goals.md | The questions, the stage, the lines, the dial | Álvaro says so |
 | findings.md | Claims with status, confidence, scope, evidence | An experiment confirms, refutes or scopes a claim |
 | directions.md | Ranked directions, the Phase | A direction opens, moves or closes |
 | assumptions.md | Untested assumptions | A result rests on a new one |

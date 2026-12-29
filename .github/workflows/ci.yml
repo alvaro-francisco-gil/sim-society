@@ -27,3 +27,5 @@ jobs:
       - name: research map
         if: hashFiles('docs/knowledge/research-map.md') != ''
         run: pnpm research:map --check
+      - name: toolbox
+        run: pnpm research:toolbox
