@@ -227,6 +227,25 @@ describe("wants", () => {
     expect(events.filter((e) => e.village === "found")).toMatchObject([{ agent: "Vera", dead: "Marc" }]);
     expect(v.people.find((p) => p.name === "Vera")!.seen?.Marc).toBeUndefined();
   });
+  it("a body nobody has found comes to light two sunrises later, and one who knows can tell the rest", () => {
+    const { r, v, clock, events } = rules(), rest = v.people.map((p) => p.name).filter((n) => n !== "Marc");
+    const near = { nearbyPlayers: rest.map((name) => ({ name, distance: 3 })) } as unknown as Observation, knows = (n: string) => r.lines(n).join("; ").includes("Marc drowned");
+    for (const n of rest) r.feels(n, near);
+    r.died("Marc", 1, "Marc drowned");
+    r.morning(2);
+    expect(rest.filter(knows)).toEqual([]);
+    r.morning(3); r.morning(4);
+    const [finder, ...others] = [...rest].sort((a, b) => Number(knows(b)) - Number(knows(a)));
+    expect(rest.filter(knows)).toEqual([finder]);
+    r.did(finder, { action: "say", text: "Marc is somewhere north." }, { ok: true, message: "", heard: others });
+    expect(rest.filter(knows)).toEqual([finder]);
+    r.did(finder, { action: "say", text: "I found Marc. Marc is dead, drowned." }, { ok: true, message: "", heard: others.slice(1) });
+    expect(r.lines(others[1]).join("; ")).toContain(`${finder} told you, today: Marc drowned`);
+    clock.now = 80000;
+    expect(r.feels(others[1], near).join("; ")).not.toContain("Marc");
+    expect(r.feels(others[0], near).join("; ")).toContain("you have not seen Marc");
+    expect(events.filter((e) => e.village === "found" || e.village === "told_death")).toHaveLength(2);
+  });
   it("what two said to each other of a child is remembered by both, until they have one", () => {
     const { r, bags, raise } = rules();
     r.did("Vera", { action: "whisper", player: "Marc", text: "I want a child with you." }, { ok: true, message: "" });

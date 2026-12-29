@@ -19,6 +19,10 @@ const BESIDE = 3;
 const MISSED = 24000;
 /** From how near one comes upon the dead, in blocks. */
 const FOUND_BLOCKS = 12;
+/** The dead lie unfound for at most this many sunrises. */
+const UNFOUND_DAYS = 2;
+/** Words that tell a death, beside the name of who died. */
+const TELLS_DEATH = /\b(dead|died|dies|death|drown\w*|killed|starved|body|bury|buried|grave)\b/i;
 /** How much one keeps of what was said about a child, in characters. */
 const KEPT = 280;
 /** What raising a child takes: food put by, in points of the food bar, taken from both. */
@@ -98,6 +102,7 @@ export class VillageRules implements VillageSide {
       this.event("birth", { child: c.name, parents: c.parents, traits: c.traits });
     }
     for (const p of walking(this.village, day)) this.world.size(p.name, scaleAt(ageOn(p, day)));
+    for (const q of this.village.people) if (q.died && day - q.died.day >= UNFOUND_DAYS && !living(this.village).some((p) => this.knowsOf(p, q))) this.comesToLight(q, day);
     for (const p of dyingToday(this.village, day)) { this.endsToday.add(p.name); this.world.end(p.name); }
   }
 
@@ -109,8 +114,7 @@ export class VillageRules implements VillageSide {
     for (const n of this.world.show(name, cause)) {
       const q = this.person(n);
       if (!q) continue;
-      delete q.seen?.[name];
-      (q.saw ??= []).push({ day, cause });
+      if (p?.died) this.learns(q, p, {});
     }
     return cause;
   }
@@ -124,7 +128,7 @@ export class VillageRules implements VillageSide {
       if (did.length) out.push(`you remember what you did ${when}: ${did.join("; ")}`);
     }
     const ago = (day: number) => (day === this.day ? "today" : day === this.day - 1 ? "yesterday" : `${this.day - day} days ago`);
-    for (const s of p.saw ?? []) out.push(s.found ? `you came upon the body, ${ago(s.day)}: ${s.cause}` : `you were there, ${ago(s.day)}, when it happened: ${s.cause}`);
+    for (const s of p.saw ?? []) out.push(s.from ? `${s.from} told you, ${ago(s.day)}: ${s.cause}` : s.found ? `you came upon the body, ${ago(s.day)}: ${s.cause}` : `you were there, ${ago(s.day)}, when it happened: ${s.cause}`);
     if (!this.parent(name)) {
       const { said, heard } = p.ofChild ?? {};
       if (said) out.push(`you remember what you said to ${said.who}, ${ago(said.day)}: "${said.text}"`);
@@ -148,10 +152,42 @@ export class VillageRules implements VillageSide {
   private comesUpon(p: Villager, me: { x: number; y: number; z: number }): void {
     for (const q of this.village.people) {
       const at = q.died?.at;
-      if (!at || Math.hypot(at.x - me.x, at.y - me.y, at.z - me.z) > FOUND_BLOCKS || p.saw?.some((s) => s.cause === q.died!.cause)) continue;
-      delete p.seen?.[q.name];
-      (p.saw ??= []).push({ day: this.day, cause: q.died!.cause, found: true });
+      if (!at || Math.hypot(at.x - me.x, at.y - me.y, at.z - me.z) > FOUND_BLOCKS || this.knowsOf(p, q)) continue;
+      this.learns(p, q, { found: true });
       this.event("found", { agent: p.name, dead: q.name });
+    }
+  }
+
+  private knowsOf(p: Villager, dead: Villager): boolean { return !!p.saw?.some((s) => s.cause === dead.died?.cause); }
+
+  /** One knows of a death from now on, and no longer misses who died. */
+  private learns(p: Villager, dead: Villager, how: { found?: boolean; from?: string }): void {
+    delete p.seen?.[dead.name];
+    (p.saw ??= []).push({ day: this.day, cause: dead.died!.cause, ...how });
+  }
+
+  /**
+   * A body nobody has found comes to light: whoever lives nearest comes upon it, and it is theirs to tell. Without it a
+   * village waits for its dead: seven put all else off for three days, a child among it, "until Nuria is found" (haiku-3),
+   * and seven kept a dead man's bread for him (haiku-monsters, 2026-12-29).
+   */
+  private comesToLight(dead: Villager, day: number): void {
+    const at = dead.died!.at, far = (p: Villager) => { const w = this.world.where(p.name); return at && w ? Math.hypot(at.x - w.x, at.y - w.y, at.z - w.z) : Infinity; };
+    const [finder] = walking(this.village, day).map((p) => ({ p, d: far(p) })).sort((a, b) => a.d - b.d);
+    if (!finder) return;
+    this.learns(finder.p, dead, { found: true });
+    this.event("found", { agent: finder.p.name, dead: dead.name, unfound: day - dead.died!.day });
+  }
+
+  /** Who knows of a death and says so to others: they know it too. */
+  private tellsDeath(name: string, text: string, heard: readonly string[]): void {
+    const p = this.person(name);
+    if (!p?.saw || !heard.length || !TELLS_DEATH.test(text)) return;
+    for (const dead of this.village.people) {
+      if (!dead.died || !this.knowsOf(p, dead) || !new RegExp(`\\b${dead.name}\\b`, "i").test(text)) continue;
+      const news = heard.flatMap((n) => { const q = this.person(n); return q && !this.knowsOf(q, dead) ? [q] : []; });
+      for (const q of news) this.learns(q, dead, { from: name });
+      if (news.length) this.event("told_death", { agent: name, dead: dead.name, heard: news.map((q) => q.name) });
     }
   }
 
@@ -205,7 +241,7 @@ export class VillageRules implements VillageSide {
   did(name: string, a: Action, r: ActionResult): void {
     const seen = sight(name, a, r.message), done = deed(a, r.message);
     if (seen) this.world.show(name, seen);
-    if (a.action === "say" || a.action === "whisper") this.told(name, a.text, a.action === "whisper" ? [a.player] : r.heard ?? []);
+    if (a.action === "say" || a.action === "whisper") { const to = a.action === "whisper" ? [a.player] : r.heard ?? []; this.told(name, a.text, to); this.tellsDeath(name, a.text, to); }
     if (a.action === "say" || a.action === "whisper") this.said.set(name, (this.said.get(name) ?? 0) + 1);
     else if (DOING.has(a.action)) this.said.delete(name);
     const p = this.person(name);

@@ -13,6 +13,7 @@ import { listSnapshots, snapshot } from "../world/minecraft/server.js";
 import type { LifeFile } from "./lives.js";
 import { type MinecraftRunResult, runInMinecraft } from "./minecraft-run.js";
 import { Scenario } from "./scenario.js";
+import { type DaysLived, daysLived } from "./village-days.js";
 import type { WantName } from "./wants.js";
 import { type Villager, type Village, ageOn, copyVillage, foundVillage, living, nextToWalk, today, villageProblems, walking } from "./village.js";
 
@@ -132,6 +133,15 @@ async function live(o: VillageRunOptions): Promise<{ village: Village; runs: Min
   }
   if (!living(v).length) say(`nobody is left in ${v.id}`);
   return { village: v, runs };
+}
+
+/** What each chapter of a village brought, from the logs of its runs; those whose log is gone are left out. */
+export function villageDays(v: Village, home = simHome()): DaysLived[] {
+  const chapters = v.chapters.flatMap((c) => {
+    const log = join(home, "runs", c.runId, "events.jsonl");
+    return existsSync(log) ? [{ from: c.from, to: c.to, events: readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l) as unknown) }] : [];
+  });
+  return daysLived(chapters, v.people.map((p) => p.name));
 }
 
 /** The last day a run saw through to its end, or undefined when its time or its people ran out first. */
