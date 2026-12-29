@@ -4,10 +4,11 @@
 **Status:** ongoing. He asked for "a real minecraft setup in which the agents are left fully on their own", then "as close as
 human life", and approved the picks below with "go, dont overwrite what has been done in the repo so far. and reuse some of
 the code or library that may be useful to standardize".
-**Next:** `haiku-3`, eight founders on Claude Haiku, has lived ten days (29 Dec, `docs/test-log.md`): bread and beds settled by talk,
-a farm, iron and copper, rules, a stone wall; one drowned by our fault, was found and mourned, and the first child, Lluc, is born
-on day 11 and walks on day 16. So next come (1) those six days, then (2) copies from a settled sunrise, three with a teacher and
-three without, three days each, once Álvaro has seen the cost (`docs/wild.md`, "How many days"). Thirty days wait for his yes.
+**Next:** until 29 Dec every sunrise refilled the food bars, so what villages did about food, and how many days a run needs, is
+being learnt again with real hunger (`docs/test-log.md`, "the first days with real hunger"): (1) `haiku-4b`, founders, to about
+day 7; `haiku-two-b`, two villages, from its third day; `haiku-3`, thirteen days old, to day 16, when Lluc, its first child, walks.
+(2) Then the days in `docs/wild.md` ("How many days") again. (3) Then copies from a settled sunrise, three with a teacher and three
+without, three days each, once Álvaro has seen the cost. Thirty days wait for his yes.
 
 ## The idea
 

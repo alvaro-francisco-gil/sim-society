@@ -107,7 +107,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     await openGateway(scenario, switchPeople, log);
     wearSkins(scenario, log);
     // Before anyone is back in it: the server rests peaceful, which feeds whoever joins.
-    if (scenario.wild && staged) { calm = setNature(rcon, log, scenario.wild.monsters, true); calmStop = onStop(calm); }
+    if (scenario.wild && staged) { calm = setNature(rcon, log, { ...scenario.wild, goesOn: true }); calmStop = onStop(calm); }
     for (const a of scenario.agents) {
       bodies.push(await MinecraftBody.connect({ username: a.name, host: "127.0.0.1", port: here().port, version, t0, wild: !!scenario.wild }));
       bodies.at(-1)!.hearing = scenario.hearing;
@@ -148,7 +148,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     }
     if (staged) log.event({ type: "setup", command: `staged snapshot ${o.snapshot}: agents rejoin where it left them` });
     // A run stopped short in the open world leaves the server on hard: everyone else's is peaceful.
-    if (scenario.wild && !staged) { calm = setNature(rcon, log, scenario.wild.monsters); calmStop = onStop(calm); }
+    if (scenario.wild && !staged) { calm = setNature(rcon, log, scenario.wild); calmStop = onStop(calm); }
     else if (!scenario.wild && !/peaceful/i.test(rcon("difficulty"))) rcon("difficulty peaceful");
     const center = staged ? staged.center : await place(scenario, log);
     const door = scenario.wild && center ? await settle(scenario, center, bodies, !staged, o.village, log) : undefined;
