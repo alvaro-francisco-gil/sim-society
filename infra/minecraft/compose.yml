@@ -28,6 +28,8 @@ services:
       # What it may grow to, and what it starts with (more for people: src/world/minecraft/server.ts).
       MAX_MEMORY: ${MINECRAFT_MEMORY:-3G}
       INIT_MEMORY: ${SIM_MC_FIRST_MEMORY:?run through pnpm mc:up}
+      # Seconds without a word before someone is dropped (PATIENCE_MS in src/world/minecraft/body.ts).
+      JVM_DD_OPTS: "paper.playerconnection.keepalive=120"
       # Its pauses, in /data/gc.log: with Paper's thread dumps, what a freeze was.
       JVM_XX_OPTS: "-XX:+PerfDisableSharedMem -Xlog:gc,safepoint:file=/data/gc.log:time:filecount=2,filesize=5m"
       # The kit's resource pack (the schedule panel), served by the plugin and fetched by the client on this machine.

@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -26,6 +26,14 @@ describe("which research server", () => {
 
   it("refuses a server that is no number", () => {
     for (const n of ["0", "10", "two"]) { vi.stubEnv("SIM_SERVER", n); expect(() => here()).toThrow(/SIM_SERVER/); }
+  });
+});
+
+describe("how long the server and a body wait for each other", () => {
+  it("is the same on both sides", () => {
+    const read = (f: string) => readFileSync(resolve(import.meta.dirname, "..", f), "utf8");
+    const server = /playerconnection\.keepalive=(\d+)/.exec(read("infra/minecraft/compose.yml"))![1];
+    expect(Number(/PATIENCE_MS = ([\d_]+)/.exec(read("src/world/minecraft/body.ts"))![1].replace(/_/g, ""))).toBe(Number(server) * 1000);
   });
 });
 

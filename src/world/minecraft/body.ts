@@ -154,6 +154,10 @@ const NEAR_BLOCKS = 24;
 /** Block columns (x,z) an agent is felling right now, by its name. */
 const claims = new Map<string, string>();
 
+/** How long a body and the server wait for a word from each other: as long as infra/minecraft/compose.yml says. This PC short of
+ *  memory for 30 s, the usual wait, ended a run people could still have been in (2026-12-29). */
+const PATIENCE_MS = 120_000;
+
 export class MinecraftBody {
   private inbox: ChatLine[] = [];
   private seen: string[] = [];
@@ -303,7 +307,7 @@ export class MinecraftBody {
     return new Promise((resolve, reject) => {
       // Mineflayer prints every protocol error by default. Some 1.21.1 packets fail to parse in
       // part (PartialReadError) and are harmless, so those are dropped; every other error is printed.
-      const bot = mineflayer.createBot({ host: o.host, port: o.port, username: o.username, version: o.version, auth: "offline", logErrors: false, respawn: !o.wild });
+      const bot = mineflayer.createBot({ host: o.host, port: o.port, username: o.username, version: o.version, auth: "offline", logErrors: false, respawn: !o.wild, checkTimeoutInterval: PATIENCE_MS });
       bot.on("error", (err) => { if (!isPartialRead(err)) console.error(err); });
       stateIdPerWindow(bot._client as unknown as PacketClient);
       // The packet parser prints partial reads itself, outside any event; its parser is rebuilt

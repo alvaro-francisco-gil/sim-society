@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { RunLog } from "../src/sim/log.js";
-import { parseTicks, smoothnessWords, watchSmoothness } from "../src/sim/smoothness.js";
+import { memoryWait, parseTicks, smoothnessWords, watchSmoothness } from "../src/sim/smoothness.js";
 
 const TICKS = "Server tick times (avg/min/max) from last 5s, 10s, 1m:\n◴ §a1.2/§a0.5/§a4.0, 2.5/0.4/61.3, 3.0/0.1/70.9";
 const at = (ms: number, queuedBytes = 0) => ({ player: ".Ana", ms, queuedBytes, resent: 0, timeouts: 0 });
@@ -21,6 +21,13 @@ describe("how smooth the game is for a Switch", () => {
     ]);
     expect(smoothnessWords([])).toEqual([]);
     expect(smoothnessWords([{ connections: [], tickMs: { average: 45, worst: 8891.6 } }, { connections: [], tickMs: { average: 1, worst: 3 } }])[0]).toMatch(/froze once, for up to 8\.9 s/);
+  });
+
+  it("says when this PC ran short of memory", () => {
+    expect(memoryWait(() => "some avg10=93.10 avg60=38.72 avg300=9.00 total=1\nfull avg10=31.78 avg60=1 avg300=1 total=1\n")).toBe(93.1);
+    expect(memoryWait(() => { throw new Error("no such file"); })).toBeUndefined();
+    expect(smoothnessWords([{ connections: [], shortOfMemory: 93.1 }])).toEqual([expect.stringMatching(/ran short of memory: up to 93%/)]);
+    expect(smoothnessWords([{ connections: [], shortOfMemory: 2 }])).toEqual([]);
   });
 
   it("logs each look, and one that fails does not end the game", async () => {
