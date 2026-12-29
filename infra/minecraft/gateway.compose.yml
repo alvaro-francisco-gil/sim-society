@@ -25,6 +25,8 @@ services:
         https://download.geysermc.org/v2/projects/floodgate/versions/latest/builds/latest/downloads/velocity
       HANGAR_PROJECTS: ViaVersion
     network_mode: host
+    # The run asks Geyser on this console how the Switches' connections are doing (`connections`, gateway.ts).
+    command: ["sh", "-c", "rm -f /tmp/console && mkfifo /tmp/console && exec /usr/bin/run-bungeecord.sh <> /tmp/console"]
     volumes:
       - ${SIM_GATEWAY_DATA:?run through a run with Bedrock people}:/server
       # The world's Xbox account, signed in once and shared with the play world (never both up at once).

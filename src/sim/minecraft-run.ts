@@ -39,8 +39,9 @@ import { type Village, WALKS_AT, ageOn, foundVillage } from "./village.js";
 import { drawSecrets, secretWords } from "../world/secrets.js";
 import { shelter } from "../world/shelter.js";
 import { onStop } from "./on-stop.js";
+import { watchSmoothness } from "./smoothness.js";
 import { skinCommands, skinProfiles } from "../world/minecraft/skins.js";
-import { allowListCommands, gatewayDown, gatewayUp, isBedrock, parseAllowList, xboxSignIn } from "../world/minecraft/gateway.js";
+import { allowListCommands, connections, gatewayDown, gatewayUp, isBedrock, parseAllowList, xboxSignIn } from "../world/minecraft/gateway.js";
 
 export interface MinecraftRunOptions {
   scenario: Scenario;
@@ -194,6 +195,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       door: () => door ?? bodies.find((b) => !control.removed.has(b.name))?.where() ?? bodies[0].where(),
       rcon, log, every: (ms, f) => { const timer = setInterval(f, ms); return () => clearInterval(timer); },
     }) : () => {};
+    const smooth = scenario.humans.some(isBedrock) ? watchSmoothness({ connections, rcon, log, every: (ms, f) => { const timer = setInterval(f, ms); return () => clearInterval(timer); } }) : undefined;
     const appetite = scenario.wild?.appetite, hungers = appetite ? setInterval(() => {
       for (const n of [...bodies.map((b) => b.name).filter((n) => !control.removed.has(n)), ...humans?.online() ?? []]) rcon(`effect give ${n} hunger ${appetiteSeconds(appetite)} 0 true`);
     }, 60_000) : undefined;
@@ -236,6 +238,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     })]);
     stopDays();
     stopWelcome();
+    for (const line of smooth?.() ?? []) console.log(line);
     clearInterval(hungers);
     seasons?.end();
     beacons?.end();

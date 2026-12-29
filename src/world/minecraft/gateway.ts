@@ -4,10 +4,12 @@
  * server's allow-list holds only that run's agents and people, so nobody else reaches the agents.
  * Guide: docs/playing-the-features.md, "From a Nintendo Switch".
  */
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
+import { createSocket } from "node:dgram";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import { promisify } from "node:util";
 import { env, simHome } from "../../env.js";
 import { chatLines, packFiles, zip } from "./bedrock-pack.js";
 
@@ -66,15 +68,49 @@ export function allowListCommands(current: string[], names: string[]): string[] 
   ];
 }
 
+/** This PC's address on the home network, or none without a network. Connecting a UDP socket picks the way out and sends nothing. */
+export function homeAddress(): Promise<string | undefined> {
+  return new Promise((done) => {
+    const s = createSocket("udp4");
+    s.once("error", () => { s.close(); done(undefined); });
+    s.connect(53, "192.0.2.1", () => { const { address } = s.address(); s.close(); done(address); });
+  });
+}
+
 /**
- * Geyser's `advertise-addresses` line from `SIM_GATEWAY_ADVERTISE` (comma-separated `host:port`): the
- * addresses the Switch sends its game traffic to. Away from home that is the playit.gg Bedrock tunnel's UDP
- * address; empty, Geyser offers this PC's own and its STUN-found public address, which the router drops.
+ * Geyser's `advertise-addresses` line from `SIM_GATEWAY_ADVERTISE` (comma-separated `host:port`), the addresses the
+ * Switch may send its game traffic to: away from home, the playit.gg Bedrock tunnel's UDP address. This PC's `home`
+ * address goes first, so that a Switch at home comes straight here and is not offered Docker's and the VPN's addresses.
+ * Empty, Geyser offers all this PC's own and its STUN-found public address, which the router drops.
  */
-export function advertiseLine(value: string): string {
-  const addrs = value.split(",").map((s) => s.trim()).filter(Boolean);
-  for (const a of addrs) if (!/^[\w.\-]+(:\d+)?$|^\[[0-9a-f:]+\](:\d+)?$/i.test(a)) throw new Error(`SIM_GATEWAY_ADVERTISE: not an address: ${a}`);
+export function advertiseLine(value: string, home?: string): string {
+  const away = value.split(",").map((s) => s.trim()).filter(Boolean);
+  for (const a of away) if (!/^[\w.\-]+(:\d+)?$|^\[[0-9a-f:]+\](:\d+)?$/i.test(a)) throw new Error(`SIM_GATEWAY_ADVERTISE: not an address: ${a}`);
+  const addrs = away.length && home ? [...new Set([home, ...away])] : away;
   return `    advertise-addresses: [${addrs.map((a) => `'${a}'`).join(", ")}]`;
+}
+
+/** How a Switch's connection is doing, as Geyser counts it: there and back in ms, what waits to be sent, and what was sent again. */
+export interface Connection { player: string; ms: number; queuedBytes: number; resent: number; timeouts: number }
+
+/** Geyser's answers to `geyser nethernet stats` in the gateway's log; the last one for each player. */
+export function parseConnections(log: string): Connection[] {
+  const UNIT: Record<string, number> = { B: 1, KiB: 1024, MiB: 1024 * 1024 };
+  const last = new Map<string, Connection>();
+  for (const m of log.matchAll(/(?:^|[\s\]:])([^\]\n:]+): round trip (\d+) ms, queued ([\d.]+) (B|KiB|MiB), retransmitted (\d+), timeouts (\d+)/g)) {
+    const player = BEDROCK_PREFIX + m[1].trim().replace(/ /g, "_");
+    last.set(player, { player, ms: Number(m[2]), queuedBytes: Math.round(Number(m[3]) * UNIT[m[4]]), resent: Number(m[5]), timeouts: Number(m[6]) });
+  }
+  return [...last.values()];
+}
+
+/** Asks Geyser, on the gateway's console, how each Switch's connection is doing. Waits without holding up the run. */
+export async function connections(): Promise<Connection[]> {
+  const run = promisify(execFile), since = new Date().toISOString();
+  await run("docker", ["exec", GATEWAY, "sh", "-c", "echo 'geyser nethernet stats' > /tmp/console"], { timeout: 10_000 });
+  await new Promise((r) => setTimeout(r, 1000));
+  const { stdout, stderr } = await run("docker", ["logs", "--since", since, GATEWAY], { timeout: 10_000 });
+  return parseConnections(stdout + stderr);
 }
 
 /** The names in `whitelist list`: "There are 2 whitelisted player(s): Ana, .Pow" or "There are no whitelisted players". */
@@ -161,7 +197,7 @@ export async function gatewayUp(timeoutMs = 180_000): Promise<void> {
   if (container(PLAY) === "running") throw new Error("the play world is up and holds the Switch's port and Xbox account: pnpm play:down first");
   const { data, play, pack } = dirs();
   writeFileSync(join(pack, "sim-society-kit.mcpack"), zip(packFiles(chatLines(env("SIM_BEDROCK_CHAT_LINES", "")))));
-  prepare(data, play, pack, velocityToml({ port: Number(env("SIM_GATEWAY_PORT", "25567")), backend: Number(env("MINECRAFT_PORT", "25565")) }), advertiseLine(env("SIM_GATEWAY_ADVERTISE", "")));
+  prepare(data, play, pack, velocityToml({ port: Number(env("SIM_GATEWAY_PORT", "25567")), backend: Number(env("MINECRAFT_PORT", "25565")) }), advertiseLine(env("SIM_GATEWAY_ADVERTISE", ""), await homeAddress()));
   const t0 = Date.now(), since = new Date(t0 - 2000).toISOString();
   const tunnel = wantsTunnel({ advertise: env("SIM_GATEWAY_ADVERTISE", ""), key: env("PLAYIT_SECRET_KEY", ""), playTunnel: container(PLAY_TUNNEL) });
   compose(tunnel ? ["tunnel"] : [], "up", "-d");
