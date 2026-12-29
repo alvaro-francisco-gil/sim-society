@@ -13,7 +13,8 @@ import { drawSecrets } from "../src/world/secrets.js";
 import { dropSnapshot, listSnapshots, rcon } from "../src/world/minecraft/server.js";
 import { baseSnapshot } from "./e2e-world.js";
 
-const ID = "e2e-village", COPY = "e2e-village-copy";
+// Each research server its own: the end of one run of this file on a second server swept away the world of the other (2026-12-29).
+const ID = `e2e-village-${process.env.SIM_SERVER ?? 1}`, COPY = `${ID}-copy`;
 const [secret] = drawSecrets(5, 1);
 
 /** What each does in the evening of the first day; then everyone sleeps, and wakes to the next chapter. */
