@@ -54,6 +54,12 @@ lasted until morning. Code: `src/agent/sleep.ts`; tests: `tests/sleep.test.ts`. 
   many memories got stronger and fainter). The replay page shows them.
 - A rerun with the same seed draws the same moments.
 
+### What the first test showed
+
+On Qwen3-4B a night of sleep before the test did slightly better than an empty night, and no better than replay without
+scenes (`docs/test-log.md`, "a night between lesson and test"). Set `teach.preTest: false` with teach-skill: the stream
+brings pre-test guesses back, and they win over the lesson.
+
 ### What the reading says against it
 
 Expect little from scenes until shown. The nearest test, on an assistant with text memory, found no gain from distorted

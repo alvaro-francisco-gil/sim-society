@@ -10,7 +10,8 @@ stronger model is in place (AGENTS.md, "Hard stops").
 ## Order
 
 1. **Sleep** (`mind.sleep`): built; its demonstration is in `docs/test-log.md`.
-2. **Surprise**: expectation against result. It also gives sleep a better sign of what to bring back.
+2. **Surprise**: expectation against result. It also gives sleep a better sign of what to bring back. A test for it and for
+   forgetting: told students with a pre-test, who lay their own old guess instead of the rule (told 0.27, `docs/test-log.md`).
 3. **Forgetting**: moments fade with disuse by day too, not only at night.
 4. **Mind-wandering**: the same recombining in idle moments.
 5. **Emotion**: mood marks what is stored.
@@ -21,6 +22,7 @@ stronger model is in place (AGENTS.md, "Hard stops").
 
 ## Still to try with sleep
 
+- Scenes from a stronger model: Qwen3-4B's mostly restate the day.
 - Many nights: zhang-2026 predicts a rise and then a decline. A village's chapters give them.
 - A changed task after the night, beside the same one: hoel-2021 predicts scenes help only there.
 - A need term in salience (mattar-2018): a moment unlikely to recur is not worth bringing back.

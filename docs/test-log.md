@@ -623,3 +623,19 @@ Asked beforehand: do they meet? **No.** All eight alive, saved as day 4. The fiv
 Asked beforehand: once Nuria's body comes to light, does its finder tell the others, and do Vera and Marc keep their word? **Yes, and yes.** Vera came upon it at sunrise and said so in the first turn; all six knew within 25 s of the day. They went out together to bring Nuria home, which happened in words alone: the land holds no body to carry or bury, and nobody noticed. By the chest they settled what they had put off for days: bread in the chest, out for whoever is hungry, Ines keeping the tally; a bed each, by name. Then Vera, before everyone: "will you raise a child with me?" Marc: "Yes. I choose to raise a child with you, today, as we agreed." Both chose `raise_child` within 30 s of each other: Lluc, born at the next sunrise, the first child in any village lived by a model.
 Not everybody wanted it. Joan to Rosa, whispering: "I don't want a child chosen just to fill her bed"; Rosa: "I won't have a child named to fill Nuria's bed."
 **One change of ours undid a wait of three days**, in one run. It also brought something new again (two things never held before, 6 % new words after 2 %): the days since day 7 were quiet because the village was stuck, not because it was done.
+
+## 29 Dec, a night between lesson and test: sleep beside its controls (Qwen3-4B; probes/sleep-4b.json, 2026-12-29T14-07-36-211Z.json)
+teach-skill@2 in the text twin, level 2, a 60 s talk lesson, a night, a 20 s test with `place_pattern`; no pre-test. 12 rules (seeds 0 to 11), 36 students a cell, chance 0.25. Difference from nothing at night, 95 % over rules.
+| Night | Post | Exact | Minus nothing | Rules up, down |
+|---|---|---|---|---|
+| nothing | 0.74 | 0.58 | | |
+| notebook rewritten 3 times (3 calls) | 0.78 | 0.61 | +0.04 [-0.03, 0.10] | 5, 2 |
+| replay alone (1 call) | 0.82 | 0.69 | +0.08 [0.01, 0.15] | 6, 1 |
+| sleep, with scenes (3 calls) | 0.82 | 0.72 | +0.08 [0.01, 0.17] | 5, 0 |
+| told the rule (ceiling) | 0.96 | 0.89 | | |
+
+**Sleep works as a tool, and its scenes added nothing here**: sleep minus replay alone +0.01 [-0.06, 0.06]. Neither is separated from rewriting the notebook: sleep minus it +0.05 [-0.05, 0.14]. The two gains over nothing barely clear zero, among several comparisons.
+Same seed is not always the same lesson: word for word the lesson of the empty night in 10 of 12 rules for replay alone, in 4 of 12 for sleep, so part of sleep's difference may be the lesson's. On those 10 replay alone gives +0.09, on those 4 sleep +0.06.
+Read by eye, three students' nights: the 4B's scenes mostly restate the rule or the coming test and recombine little, so this says little of dreaming itself. The 8B's were more varied. The task is also the same after the night as before, where hoel-2021 expects least of scenes.
+**The first pass measured something else** (2026-12-29T12-41-22-412Z.json, same grid with a pre-test): told 0.27, nothing 0.26, replay 0.34, sleep 0.36, rewritten 0.45. 34 of 36 told students began the post-test with the pattern they had guessed in the pre-test. Told alone, 6 rules (2026-12-29T13-43-27-230Z.json): 0.26 as run, 0.31 with `mind.history=changes`, 0.90 without the memory stream; without the pre-test and with the stream 1.00 (2026-12-29T14-02-58-284Z.json). **With a memory stream, this model repeats what it remembers doing over what it is told**: leave the pre-test out (`teach.preTest=false`) wherever the stream is on, and always run `told`.
+Two grids on Qwen3-8B were stopped or lost their server, with no control finished: nothing to read. Sleep has not run in Minecraft with a server.
