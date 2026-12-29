@@ -307,7 +307,8 @@ seemed lost (2026-12-29). A power cut loses
 what happened since. If a tick still takes over 2 s, Paper writes in the server's log what each thread was doing, and
 `gc.log` beside it has Java's own pauses. The run's last lines also say when the whole PC ran short of
 memory: another project's job did that ten minutes after the player had left that day, and the villagers dropped out after 30 s
-without a word; they now have two minutes (`PATIENCE_MS`).
+without a word; they now have two minutes (`PATIENCE_MS`). A game with people does not open with less than 6 GB of RAM free, and names what is using it
+(`SIM_PEOPLE_RAM_MB`, `roomToPlay` in `src/sim/playing.ts`).
 
 Several Switches: two joined the open world at once on 2026-12-29. One `.Gamertag` per person in `humans`, and on the campus a
 dorm each in `days.homes`; each person has their own Xbox account, sends one friend request to the world's account, and has

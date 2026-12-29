@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { holdPlaying, playing } from "../src/sim/playing.js";
+import { holdPlaying, playing, roomToPlay } from "../src/sim/playing.js";
 import { holdVillage } from "../src/sim/village-run.js";
 import { here } from "../src/world/minecraft/which.js";
 
@@ -26,6 +26,15 @@ describe("which research server", () => {
 
   it("refuses a server that is no number", () => {
     for (const n of ["0", "10", "two"]) { vi.stubEnv("SIM_SERVER", n); expect(() => here()).toThrow(/SIM_SERVER/); }
+  });
+});
+
+describe("a game for people", () => {
+  it("does not open without the memory for it, and says what is using it", () => {
+    expect(() => roomToPlay(() => "MemTotal: 32000000 kB\nMemAvailable:    3072000 kB\n")).toThrow(/3000 MB free of the 6000.*Using the most: .+ GB/);
+    roomToPlay(() => "MemAvailable:    9216000 kB\n");
+    vi.stubEnv("SIM_PEOPLE_RAM_MB", "2000");
+    roomToPlay(() => "MemAvailable:    3072000 kB\n");
   });
 });
 
