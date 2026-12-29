@@ -628,5 +628,21 @@ Not everybody wanted it. Joan to Rosa, whispering: "I don't want a child chosen 
 **Two new villages** in a world where one misses only whom one has met: nobody looked for the others, all eight alive. The three mined iron, copper and coal and came home after dark; the five wrote down whose bed is whose and agreed one share of bread a meal.
 **Lluc was born** on haiku-3's eleventh day, and the village laid a bed for Lluc. The next night a bed was broken by it, Vera asked "Is Lluc safe?", and seven agreed to search in pairs at first light **for a child of one year who has no body yet and had never been anywhere**. Only the parents were told of it, and nobody where it was. It is now with a parent, and people are told with whom.
 **"We go north at first light" was said on both days and nobody went**: Ines counted the bread, 17 and later 20 loaves, and two loaves missing since the tenth day and four owed by Rosa held everyone by the chest. Little was new.
-**Why bread was a matter of bookkeeping and never of need: every sunrise fed them.** Between two days the server rests peaceful, which fills the food bar of whoever joins. Teo ended a day at 5 and began the next at 10; most began every day at 20. With 12 points a day to spend, a village of seven ate two to eight times a day. Every village lived so far in chapters of a day had this, so nothing they did about food, sharing or farming says what they would do in need. A world that goes on is no longer made peaceful.
+**Why bread was a matter of bookkeeping and never of need: every sunrise fed them.** Between two days the server rests peaceful, which fills the food bar of whoever joins. Rosa ended a day at 5 and began the next at 10; most began every day at 20. With 12 points a day to spend, a village of seven ate two to eight times a day. Every village lived so far in chapters of a day had this, so nothing they did about food, sharing or farming says what they would do in need. A world that goes on is no longer made peaceful.
 **Ripe wheat was looked for 25 times in two days and "not within 48 blocks", beside the field**: it was unripe. That is now said, and how far it has grown.
+
+## 29 Dec, a night between lesson and test: sleep beside its controls (Qwen3-4B; probes/sleep-4b.json, 2026-12-29T14-07-36-211Z.json)
+teach-skill@2 in the text twin, level 2, a 60 s talk lesson, a night, a 20 s test with `place_pattern`; no pre-test. 12 rules (seeds 0 to 11), 36 students a cell, chance 0.25. Difference from nothing at night, 95 % over rules.
+| Night | Post | Exact | Minus nothing | Rules up, down |
+|---|---|---|---|---|
+| nothing | 0.74 | 0.58 | | |
+| notebook rewritten 3 times (3 calls) | 0.78 | 0.61 | +0.04 [-0.03, 0.10] | 5, 2 |
+| replay alone (1 call) | 0.82 | 0.69 | +0.08 [0.01, 0.15] | 6, 1 |
+| sleep, with scenes (3 calls) | 0.82 | 0.72 | +0.08 [0.01, 0.17] | 5, 0 |
+| told the rule (ceiling) | 0.96 | 0.89 | | |
+
+**Sleep works as a tool, and its scenes added nothing here**: sleep minus replay alone +0.01 [-0.06, 0.06]. Neither is separated from rewriting the notebook: sleep minus it +0.05 [-0.05, 0.14]. The two gains over nothing barely clear zero, among several comparisons.
+Same seed is not always the same lesson: word for word the lesson of the empty night in 10 of 12 rules for replay alone, in 4 of 12 for sleep, so part of sleep's difference may be the lesson's. On those 10 replay alone gives +0.09, on those 4 sleep +0.06.
+Read by eye, three students' nights: the 4B's scenes mostly restate the rule or the coming test and recombine little, so this says little of dreaming itself. The 8B's were more varied. The task is also the same after the night as before, where hoel-2021 expects least of scenes.
+**The first pass measured something else** (2026-12-29T12-41-22-412Z.json, same grid with a pre-test): told 0.27, nothing 0.26, replay 0.34, sleep 0.36, rewritten 0.45. 34 of 36 told students began the post-test with the pattern they had guessed in the pre-test. Told alone, 6 rules (2026-12-29T13-43-27-230Z.json): 0.26 as run, 0.31 with `mind.history=changes`, 0.90 without the memory stream; without the pre-test and with the stream 1.00 (2026-12-29T14-02-58-284Z.json). **With a memory stream, this model repeats what it remembers doing over what it is told**: leave the pre-test out (`teach.preTest=false`) wherever the stream is on, and always run `told`.
+Two grids on Qwen3-8B were stopped or lost their server, with no control finished: nothing to read. Sleep has not run in Minecraft with a server.

@@ -404,5 +404,5 @@ function teachPhases(scenario: Scenario, world: TextWorld, bodies: TextBody[], l
       }
     },
   };
-  return [test("pre"), lesson, test("post")];
+  return [...(t.preTest ? [test("pre")] : []), lesson, test("post")];
 }

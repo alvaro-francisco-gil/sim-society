@@ -146,6 +146,18 @@ export class LlmMind {
     return out;
   }
 
+  /** Asks a night's questions one after the other (src/agent/sleep.ts), and gives what each cost and what the night did.
+   *  A question with no usable reply leaves nothing, and the night goes on. */
+  async sleep<T>(night: Generator<OutOfTurn, T>): Promise<{ asked: (OffTurn & { kind: string; stored?: string[] })[]; night: T }> {
+    const asked: (OffTurn & { kind: string; stored?: string[] })[] = [];
+    for (;;) {
+      const n = night.next();
+      if (n.done) return { asked, night: n.value };
+      const { value, ...rest } = await this.offTurn(n.value.question, n.value.schema);
+      asked.push({ kind: n.value.kind, ...rest, ...(value === undefined ? {} : { stored: [...n.value.take(value)] }) });
+    }
+  }
+
   systemPrompt(): string {
     return [
       `You are ${this.c.persona.name}, a person living in a Minecraft world with other people.`,

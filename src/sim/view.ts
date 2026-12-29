@@ -138,7 +138,7 @@ function mindsReader(manifest: { lives?: { agents?: Record<string, { life: strin
   const put = (m: MindView, k: SkillView) => { const i = m.skills.findIndex((x) => x.name === k.name); if (i >= 0) m.skills[i] = k; else m.skills.push(k); };
   const read = (e: RunEvent): void => {
     if (!e.agent) return;
-    const say = (text: string, ok = true) => lines.push({ t: e.t, agent: e.agent, kind: e.type, text, ok });
+    const say = (text: string, ok = true): void => { lines.push({ t: e.t, agent: e.agent, kind: e.type, text, ok }); };
     if (e.type === "life") {
       const m = of(e.agent), life = String(e.life);
       m.life ??= { life, age: Number(e.age ?? 0), startSha: (e.startSha as string | null) ?? null };
@@ -153,6 +153,8 @@ function mindsReader(manifest: { lives?: { agents?: Record<string, { life: strin
       }
     } else if (e.type === "memory") {
       const m = of(e.agent), stored = (e.stored as string[] | undefined) ?? [];
+      if (e.kind === "scene") return say(e.error ? `slept, no usable scene (${e.error})` : `imagined in its sleep: ${stored.join(" ")}`, !e.error);
+      if (e.kind === "night") return say(`night ${e.night}: ${count((e.replayed as string[]).length, "moment")} came back, ${e.strengthened} memories stronger, ${e.faded} fainter: ${(e.replayed as string[]).join(" | ")}`);
       m.reflections++;
       if (e.error) m.failedReflections++;
       for (const text of stored) m.insights.push({ t: e.t, text: text.replace(/^I realised: /, "") });

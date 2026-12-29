@@ -47,7 +47,7 @@ describe("the passing bell", () => {
 
   it("rings for every period but the day's last, and not at all without passing", () => {
     const r = inst();
-    const days = { count: 2, dayMinutes: 3, reflection: false, reflectionChars: 800, wipeNotebooks: false, keepMemory: false, homes: {}, presentation: false };
+    const days = { count: 2, dayMinutes: 3, reflection: false, reflectionChars: 800, reflectionPasses: 1, wipeNotebooks: false, keepMemory: false, homes: {}, presentation: false };
     const phases = timetablePhases(r, ["A"], 1000, undefined, days)!;
     expect(phases.map((p) => `${p.name}${p.bell ? "*" : ""}`)).toEqual(["class-1*", "lunch-1*", "free-1", "night-1", "class-2*", "lunch-2*", "free-2"]);
     const quiet = new InstitutionRules(Institution.parse({ timetable: [{ name: "a", seconds: 30 }, { name: "b", seconds: 30 }] }), [], () => {});

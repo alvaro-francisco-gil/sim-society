@@ -8,7 +8,7 @@ run beside a floor (the same run without it) and, where there is one, a ceiling,
 `docs/test-log.md`.
 
 `pnpm research:toolbox` (in CI) fails when a scenario setting has no row here, when a row's page or test is missing, or
-when its line is not one of `docs/knowledge/goals.md`. `-` in Line is plumbing every line uses; `-` in Setting is a tool
+when its line is not one of `docs/knowledge/goals.md`. The mind's settings count too, written `mind.<name>`. `-` in Line is plumbing every line uses; `-` in Setting is a tool
 that reads runs or makes minds, switched on by its own command.
 
 | Tool | Line | Setting | Page | Test |
@@ -32,6 +32,11 @@ that reads runs or makes minds, switched on by its own command.
 | Attention, rhythm and how a population develops | measures | - | docs/plans/ongoing/engine.md | tests/analysis.test.ts |
 | Counterfactual branches of a run | measures | - | docs/branches.md | tests/branch.test.ts |
 | Every run of a series on one page | measures | - | docs/watching.md | tests/runs.test.ts |
+| A memory stream: memories stored, weighed and recalled | minds | `mind.stream` | docs/memory.md | tests/memory-stream.test.ts |
+| Sleep: the day replayed, recombined and kept as insights | minds | `mind.sleep` | docs/minds.md | tests/sleep.test.ts |
+| A skill library: what worked, saved and reused | minds | `mind.skills` | docs/memory.md | tests/skills.test.ts |
+| Memories of people | minds | `mind.people` | docs/memory.md | tests/people-memory.test.ts |
+| Thinking before each reply | minds | `mind.think` | docs/memory.md | tests/thinking.test.ts |
 | The model check and its grid of test runs | minds | - | docs/model-check.md | tests/probe-grid.test.ts |
 | Generations: learning in the weights | minds | - | docs/generations.md | tests/generations.test.ts |
 | Claude as a mind, on spare use only | minds | - | docs/model-check.md | tests/claude-account.test.ts |

@@ -787,7 +787,7 @@ async function teachPhases(scenario: Scenario, center: { x: number; z: number } 
       await sleep(2500);
     },
   };
-  return [test("pre"), lesson, test("post")];
+  return [...(t.preTest ? [test("pre")] : []), lesson, test("post")];
 }
 
 /** The spread of a skill (src/sim/diffusion.ts): everyone where they were placed, then everyone tested alone at a pad. */

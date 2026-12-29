@@ -21,6 +21,7 @@ import { Lives, livesProblems } from "./lives.js";
 import { WANT_NAMES } from "./wants.js";
 import { Wild, wildProblems } from "./wild.js";
 import { StreamConfig } from "../agent/memory-stream.js";
+import { SleepConfig } from "../agent/sleep.js";
 import { PeopleConfig } from "../agent/people-memory.js";
 import { SkillsConfig } from "../agent/skills.js";
 import { Grounds, groundsProblems } from "../world/grounds.js";
@@ -160,6 +161,8 @@ export const Scenario = z.object({
     promptChars: z.number().int().min(1).nullable().default(PROMPT_CHARS),
     /** A memory stream with retrieval and reflection (src/agent/memory-stream.ts, docs/memory.md). */
     stream: StreamConfig.optional(),
+    /** What a mind does with its day while it sleeps, on its memory stream (src/agent/sleep.ts, docs/minds.md). */
+    sleep: SleepConfig.optional(),
     /** A skill library: procedures that worked, saved and reused (src/agent/skills.ts, docs/memory.md). */
     skills: SkillsConfig.optional(),
     /** What each agent keeps of each other person: hits felt and seen (src/agent/people-memory.ts, docs/memory.md). */
@@ -262,6 +265,8 @@ export const Scenario = z.object({
   if ([s.teach, s.commons, s.diffusion, s.chain, s.course, s.battery].filter(Boolean).length > 1) ctx.addIssue({ code: "custom", path: ["teach"], message: "a scenario has one of a grove, a teach-skill task, a diffusion, a chain, a course or a test of the battery, not several" });
   for (const message of wildProblems(s)) ctx.addIssue({ code: "custom", path: ["wild"], message });
   for (const n of s.mind.think?.agents ?? []) if (!names.includes(n)) ctx.addIssue({ code: "custom", path: ["mind", "think"], message: `${n} is not one of the scenario's agents` });
+  if (s.mind.sleep && !s.mind.stream) ctx.addIssue({ code: "custom", path: ["mind", "sleep"], message: "sleep works on the memory stream: it needs mind.stream" });
+  if (s.mind.sleep && !s.days && !s.wild) ctx.addIssue({ code: "custom", path: ["mind", "sleep"], message: "nobody sleeps here: it needs days, or the open world" });
   if (s.lives) for (const message of livesProblems(s.lives, names, s.humans)) ctx.addIssue({ code: "custom", path: ["lives"], message });
   if (s.institution) for (const message of institutionProblems(s.institution, { agents: names, humans: s.humans, zones: s.zones.map((z) => z.name), phased: !!(s.teach || s.diffusion || s.chain || s.course), days: !!s.days, budgetSeconds: s.budget.seconds, rooms: () => scenarioRoomNames(s.buildings) })) ctx.addIssue({ code: "custom", path: ["institution"], message });
   if (s.project) for (const message of projectProblems(s.project, { periods: s.institution?.timetable.map((p) => p.name) ?? [], rooms: () => scenarioRoomNames(s.buildings) })) ctx.addIssue({ code: "custom", path: ["project"], message });
