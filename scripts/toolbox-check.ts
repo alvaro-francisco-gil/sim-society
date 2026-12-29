@@ -39,11 +39,15 @@ export function checkToolbox(root: string, settings: Settings): string[] {
   return problems;
 }
 
-/** The scenario's top-level settings, read off its schema. */
+/** The scenario's settings, read off its schema: its own, and the mind's as `mind.<name>`. */
 export async function scenarioSettings(): Promise<Settings> {
   const { Scenario } = await import("../src/sim/scenario.js");
-  const shape = (Scenario as unknown as { in: { shape: Record<string, { def: { type: string } }> } }).in.shape;
-  return { all: Object.keys(shape), optional: Object.keys(shape).filter((k) => shape[k].def.type === "optional") };
+  type Def = { def: { type: string; innerType?: Def }; shape?: Record<string, Def> };
+  const shape = (Scenario as unknown as { in: { shape: Record<string, Def> } }).in.shape;
+  const mind = shape.mind.def.innerType?.shape;
+  if (!mind) throw new Error("the mind's settings cannot be read off the scenario's schema");
+  const every = { ...shape, ...Object.fromEntries(Object.entries(mind).map(([k, v]) => [`mind.${k}`, v])) };
+  return { all: Object.keys(every), optional: Object.keys(every).filter((k) => every[k].def.type === "optional") };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

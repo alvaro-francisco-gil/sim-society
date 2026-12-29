@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { Action, ActionName, SKILL_ACTIONS, withActions, withRooms } from "../agent/actions.js";
 import { LlmMind, MindPart } from "../agent/mind.js";
 import { MemoryStream, StreamState } from "../agent/memory-stream.js";
+import { sleep as sleepNight } from "../agent/sleep.js";
 import { Done, SkillLibrary, SkillsState } from "../agent/skills.js";
 import { Notebook } from "../agent/notebook.js";
 import { PeopleMemory, PeopleState, whenWords } from "../agent/people-memory.js";
@@ -12,6 +13,7 @@ import { contentWords } from "./words.js";
 import { CallCapReached } from "../llm/call-cap.js";
 import { Clock, realClock } from "./clock.js";
 import { night as nightPhase, withDays } from "./days.js";
+import { rng } from "./teach.js";
 import { tourPhases } from "./presentation.js";
 import { Bank, economyActions } from "./economy.js";
 import { RunLog } from "./log.js";
@@ -440,7 +442,8 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const skills = s.mind.skills ? new SkillLibrary(s.mind.skills, kept.skills as SkillsState | undefined) : undefined;
     const known = s.mind.people ? new PeopleMemory(body.name, s.mind.people, kept.people as PeopleState | undefined) : undefined;
     if (known) known.when = () => whenWords(phase?.name);
-    const parts: MindPart[] = [...(s.mind.stream ? [new MemoryStream(s.mind.stream, kept.stream as StreamState | undefined)] : []), ...(skills ? [skills] : []), ...(known ? [known] : [])];
+    const stream = s.mind.stream && new MemoryStream(s.mind.stream, kept.stream as StreamState | undefined);
+    const parts: MindPart[] = [...(stream ? [stream] : []), ...(skills ? [skills] : []), ...(known ? [known] : [])];
     const mind = new LlmMind(o.wrapBackend ? o.wrapBackend(body.name, own) : own, {
       persona, world: s.world, memorySteps: s.mind.memorySteps, history: s.mind.history, notes: s.mind.notes, examples: s.mind.examples, heardChars: s.mind.heardChars, seenChars: s.mind.seenChars, promptChars: s.mind.promptChars, temperature: s.mind.temperature,
       thinkTokens: s.mind.think && (s.mind.think.agents?.includes(body.name) ?? true) ? s.mind.think.tokens : undefined, seed: o.seed * 1000 + idx * 100, actions: offer(s.actions), notebook, parts,
@@ -450,7 +453,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const due = probes.filter((p) => !p.agents || p.agents.includes(body.name))
       .flatMap((p) => probeTimes(p, s.budget.seconds * 1000).map((t) => ({ t, probe: p })))
       .sort((x, y) => x.t - y.t);
-    return { body, mind, notebook, sum, due, skills, done: [] as Done[], notes: { repeats: 0, awayUntil: 0 } as NoteState, last: undefined as ActionResult | undefined, wastedInRow: 0, examSteps: 0 };
+    return { body, mind, notebook, stream, sum, due, skills, done: [] as Done[], notes: { repeats: 0, awayUntil: 0 } as NoteState, last: undefined as ActionResult | undefined, wastedInRow: 0, examSteps: 0 };
   });
   type Agent = (typeof agents)[number];
   // What each life brings into the run, so its replay shows skills and memories kept from earlier runs.
@@ -610,6 +613,14 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
       await clock.think([r.latencyMs]);
     }
   };
+  /** An agent's night on its memory stream (src/agent/sleep.ts). Its draws come from the run's seed and the night, so a rerun sleeps alike. */
+  const sleepOn = async (a: Agent): Promise<void> => {
+    if (!s.mind.sleep || !a.stream) return;
+    const { asked, night: slept } = await a.mind.sleep(sleepNight(a.stream, s.mind.sleep, rng(o.seed * 1000 + agents.indexOf(a) * 100 + a.stream.nights + 1)));
+    for (const { replies, ...rest } of asked)
+      log.event({ type: "memory", agent: a.body.name, step: a.sum.steps, part: "sleep", ...rest, ...(rest.error ? { replies } : {}) });
+    if (slept) log.event({ type: "memory", agent: a.body.name, step: a.sum.steps, part: "sleep", kind: "night", ...slept });
+  };
   /** Night: the world says so, each agent may rewrite its notebook, and notebooks are wiped for a control. */
   const night = async (n: { day: number; of: number }): Promise<void> => {
     announce(`Night falls: day ${n.day} of ${n.of} is over.${homes.length ? " Everyone goes home to sleep." : ""}`, "schedule");
@@ -619,7 +630,8 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
       log.event({ type: "world", grounds: "refill", night: n.day, placed: Object.values(r.blocks).reduce((a, b) => a + b, 0), blocks: r.blocks, onPlayer: r.onPlayer });
     }
     await Promise.all(agents.map(async (a) => {
-      if (s.days?.reflection && a.notebook) {
+      await sleepOn(a);
+      for (let pass = 0; s.days?.reflection && a.notebook && pass < s.days.reflectionPasses; pass++) {
         const r = await a.mind.reflect(n.day, n.of, s.days.reflectionChars);
         const { replies, ...rest } = r;
         log.event({ type: "reflection", agent: a.body.name, day: n.day, ...rest, ...(r.error ? { replies } : {}) });
@@ -742,6 +754,12 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
               : action.action === "use_skill" ? await useSkill(a, action.name, until)
                 : o.village?.act(body.name, action, obs) ?? await act(body, action, until);
         if (a.last.ok) o.village?.did?.(body.name, action, a.last);
+        // A model that fails to answer costs the night's thinking, not a village's day.
+        if (a.last.ok && action.action === "sleep") try { await sleepOn(a); } catch (e) {
+          if (e instanceof CallCapReached) throw e;
+          sum.llmErrors++;
+          log.event({ type: "error", agent: body.name, step: sum.steps, where: "llm", message: (e as Error).message });
+        }
         // What the world hands over reaches the body a moment later: Clara, asked for the torches just made, saw none.
         if (a.last.ok && action.action === "combine") await new Promise((r) => setTimeout(r, 500));
         a.wastedInRow = a.last.wasted ? a.wastedInRow + 1 : 0;
