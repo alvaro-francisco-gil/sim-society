@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import mineflayer, { type Bot } from "mineflayer";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { here } from "../src/world/minecraft/which.js";
 import { loadEnv, simHome } from "../src/env.js";
 import { ScriptedBackend } from "../src/llm/scripted.js";
 import type { RunEvent } from "../src/sim/log.js";
@@ -57,7 +58,7 @@ describe.skipIf(!present)("eating as Minecraft eats", () => {
 
   beforeAll(async () => {
     await restore(await baseSnapshot());
-    tester = mineflayer.createBot({ username: "Tester", host: "127.0.0.1", port: 25565, version: "1.21.1", auth: "offline" });
+    tester = mineflayer.createBot({ username: "Tester", host: "127.0.0.1", port: here().port, version: "1.21.1", auth: "offline" });
     await new Promise<void>((r) => tester.once("spawn", () => r()));
 
     void (async () => {

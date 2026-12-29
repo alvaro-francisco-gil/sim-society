@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import mineflayer, { type Bot } from "mineflayer";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { here } from "../src/world/minecraft/which.js";
 import { loadEnv } from "../src/env.js";
 import { ScriptedBackend } from "../src/llm/scripted.js";
 import type { RunEvent } from "../src/sim/log.js";
@@ -32,7 +33,7 @@ describe("a spectator during a run", () => {
   beforeAll(async () => {
     loadEnv();
     await restore(await baseSnapshot());
-    watcher = mineflayer.createBot({ username: "Watcher", host: "127.0.0.1", port: 25565, version: "1.21.1", auth: "offline" });
+    watcher = mineflayer.createBot({ username: "Watcher", host: "127.0.0.1", port: here().port, version: "1.21.1", auth: "offline" });
     await new Promise<void>((r) => watcher.once("spawn", () => r()));
     rcon("gamemode spectator Watcher");
     rcon("tp Watcher 500 120 500");
