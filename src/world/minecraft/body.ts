@@ -644,7 +644,7 @@ export class MinecraftBody {
           const n = await this.wild.digDown(kinds, a.count);
           return n ? { ok: true, message: `you dug steps down into the ground and got ${n} of what ${a.block} gives` } : { ok: false, message: `the ${a.block} near you lies under the ground, and you found nowhere to dig down to it` };
         }
-        if (near && !near.length) return { ok: false, message: `you see ${a.block} ${Math.round(targets[0].position.distanceTo(me))} blocks ${directionTo(me, targets[0].position)}, but there is no way to it on foot: only by digging` };
+        if (near && !near.length) return a.block.endsWith("_log") ? { ok: false, message: `every ${a.block} in sight is too high up to reach: look for another tree` } : { ok: false, message: `you see ${a.block} ${Math.round(targets[0].position.distanceTo(me))} blocks ${directionTo(me, targets[0].position)}, but there is no way to it on foot: only by digging` };
         if (!targets.length) throw new Error(nothingNear(a.block, range));
         const items = [...new Set(this.wild ? kinds.flatMap((k) => this.wild!.drops(k)) : kinds.map(dropOf))], held = () => Object.fromEntries(items.map((i) => [i, this.count(i)]));
         const mine = [...new Set(targets.map((t) => col(t.position)))].filter((k) => !claims.has(k));
@@ -662,7 +662,7 @@ export class MinecraftBody {
             else await this.legsTo(block.position);
             if (!b.canDigBlock(block)) await this.walk(new goals.GoalNear(block.position.x, block.position.y, block.position.z, 2), 15_000);
             if (this.wild) await this.wild.tool(block);
-            if (b.canDigBlock(block)) { await b.dig(block, true); dug.push(block.position); broke.push({ block: block.name, x: block.position.x, y: block.position.y, z: block.position.z }); if (this.wild) await this.wild.pickUp(block.position); }
+            if (b.canDigBlock(block)) { await b.dig(block, true); dug.push(block.position); broke.push({ block: block.name, x: block.position.x, y: block.position.y, z: block.position.z }); if (this.wild) { if (block.name.endsWith("_log")) await this.wild.standUnder(block.position); await this.wild.pickUp(block.position); } }
           }
           // Only what this agent's own digging dropped: a neighbour's drops are theirs to pick up.
           const mineDrops = () => Object.values(b.entities)
