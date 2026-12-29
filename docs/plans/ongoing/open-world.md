@@ -4,10 +4,9 @@
 **Status:** ongoing. He asked for "a real minecraft setup in which the agents are left fully on their own", then "as close as
 human life", and approved the picks below with "go, dont overwrite what has been done in the repo so far. and reuse some of
 the code or library that may be useful to standardize".
-**Next:** a village of Claude Haiku has lived four days, and two copies of it one day with a teacher and without (29 Dec,
-`docs/test-log.md`): bread shared by tally, a stone pickaxe, the first iron, a search for the two missing. The teacher had
-lost what they knew, mended since. Now a new founding whose people see what others do; then the teacher again, two
-villages, monsters, thirty days.
+**Next:** `haiku-3`, a second founding on Claude Haiku, has lived three days (29 Dec, `docs/test-log.md`): beds and bread settled by
+talk, a farm begun, iron, a first rule. A teacher in a copy has taught nobody in two days, first for want of a reason, then with
+one. Now the teacher once more, told that few people know what they know, and the first day with monsters; then two villages, thirty days.
 
 ## The idea
 

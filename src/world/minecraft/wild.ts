@@ -18,6 +18,8 @@ type Entity = Bot["entities"][string];
 export interface Legs {
   /** Walks to within range of a spot, for at most ms; whether it got there. */
   walk(p: { x: number; y: number; z: number }, range: number, ms: number): Promise<boolean>;
+  /** The same, cutting a way through natural ground where there is none. */
+  tunnel(p: { x: number; y: number; z: number }, range: number, ms: number): Promise<boolean>;
   /** Walks until it is that many blocks nearer to a spot, by whatever ground leads there; whether it is. */
   nearer(p: { x: number; z: number }, by: number, ms: number): Promise<boolean>;
   scan(match: (name: string) => boolean, radius: number, dy: number): Vec3[];
@@ -60,10 +62,12 @@ const CAVE_CELLS = 600;
 const REACH_CELLS = 2500;
 /** And to what has fallen near. */
 const NEARBY_CELLS = 250;
+/** How far one digs for ore in sight. */
+const TUNNEL_BLOCKS = 20;
 /** How long one keeps out of a cave climbed out of. */
 const SHUN_MS = 300_000;
 /** What one climbs out through: natural ground. Whatever anyone made stays whole. */
-const GROUND = /^(grass_block|dirt|coarse_dirt|podzol|mud|sand|red_sand|gravel|clay|stone|andesite|diorite|granite|calcite|sandstone|tuff|deepslate|dripstone_block|snow|snow_block|farmland)$|_(leaves|ore)$/;
+export const GROUND = /^(grass_block|dirt|coarse_dirt|podzol|mud|sand|red_sand|gravel|clay|stone|andesite|diorite|granite|calcite|sandstone|tuff|deepslate|dripstone_block|snow|snow_block|farmland)$|_(leaves|ore)$/;
 /** This much ground over one's head, and one is underground rather than under a ledge. */
 const UNDERGROUND = 4;
 /** Running takes a food point every ten seconds and walking next to none: with no more than this left, one walks. */
@@ -270,6 +274,27 @@ export class Wild {
     return count() - before;
   }
 
+  /**
+   * Digs a way to ore that shows but that no walk leads to, takes it and picks it up, nearest first, until it has n; how many
+   * blocks it broke. Five people stood for a day beside coal and copper told "only by digging" (haiku-3, day 3, 2026-12-29).
+   */
+  async digTo(found: readonly Vec3[], n: number): Promise<number> {
+    const b = this.bot, far = (p: Vec3) => p.distanceTo(b.entity.position);
+    let got = 0;
+    for (const at of [...found].filter((p) => far(p) <= TUNNEL_BLOCKS).sort((p, q) => far(p) - far(q))) {
+      if (got >= n || this.left() < 13_000) break;
+      const block = b.blockAt(at);
+      if (!block || block.boundingBox !== "block") continue;
+      if (!b.canDigBlock(block)) await this.legs.tunnel(at, 2, Math.min(this.left() - 10_000, 20_000));
+      if (!b.canDigBlock(block)) continue;
+      await this.tool(block);
+      await b.dig(block, true);
+      got++;
+      await this.pickUp(at);
+    }
+    return got;
+  }
+
   /** A crop still growing is left alone. */
   ripe(p: Vec3): boolean {
     const b = this.bot.blockAt(p), crop = Object.values(CROPS).find((c) => c.block === b?.name);
@@ -289,6 +314,9 @@ export class Wild {
     const tools = kinds.map((k) => this.mc.blocksByName[k]?.harvestTools);
     if (kinds.length && tools.every((t) => t && !held.some((h) => t[h]))) throw new Error(this.needs(kinds[0]));
   }
+
+  /** Whether one can cut through rock at a walk's pace: with bare hands a single block takes eight seconds. */
+  hasPick(): boolean { try { this.canGather(["stone"]); return true; } catch { return false; } }
 
   private needs(block: string): string {
     const all = Object.keys(this.mc.blocksByName[block].harvestTools ?? {}).map((id) => this.mc.items[Number(id)]?.name ?? "");
@@ -531,6 +559,8 @@ export class Wild {
         if (!e.isValid || this.left() < 1000 || comes(me(), e)) continue;
         const to = cells.filter((c) => comes(c, e)).sort((p, q) => p.distanceTo(e.position) - q.distanceTo(e.position))[0];
         if (to) await this.legs.walk(to.floored(), 0, 3000);
+        // Into the pocket an ore left, or a gap too low to stand in: what fell there takes a little more digging.
+        else if (this.hasPick() && e.position.y < me().y + 1.5 && e.position.distanceTo(me()) < 5 && this.left() > 8000) await this.legs.tunnel(e.position.floored(), 0, 6000);
       }
       await sleep(400);
     }

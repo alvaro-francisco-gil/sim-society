@@ -125,7 +125,8 @@ stays up. Nobody can raise a child with them. Everyone is sent off when a chapte
 ## Limits
 
 - A walk goes only where feet can go. In a hole, any action that goes somewhere first cuts steps up through natural ground;
-  what people made is never broken for it, so someone walled in must `dig` out.
+  what people made is never broken for it, so someone walled in must `dig` out. With a pickaxe, `collect` also digs its way to
+  ore in sight within 20 blocks, never beside water or lava, nor within 6 blocks of a bed, chest or workplace.
 - Doors are walls to a walk, as in the campus: a house needs an opening.
 - No fishing, boats, shearing, armour or shields yet; against monsters there is only `hunt`, walking away and walls.
 - One person's prompt still says it lives "with other people" (`src/agent/mind.ts`), as every recorded run's does.
