@@ -16,6 +16,9 @@ services:
   gateway:
     image: itzg/mc-proxy:java25
     container_name: sim-society-gateway
+    # The research server it leads to (src/world/minecraft/which.ts).
+    labels:
+      sim.server: "${SIM_SERVER:-1}"
     environment:
       TYPE: VELOCITY
       MEMORY: 512M

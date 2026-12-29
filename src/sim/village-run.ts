@@ -5,7 +5,7 @@
  * SIM_HOME/lives/<id>/ what each person remembers, and the snapshots `<id>-day-<n>` the land, all three at each sunrise.
  */
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { simHome } from "../env.js";
 import type { LlmBackend } from "../llm/backend.js";
@@ -87,6 +87,26 @@ export interface VillageRunOptions {
 
 /** Lives `days` more days of a village, founding it when it does not exist; saves after each chapter. */
 export async function liveOn(o: VillageRunOptions): Promise<{ village: Village; runs: MinecraftRunResult[] }> {
+  const release = holdVillage(o.id);
+  try { return await live(o); } finally { release(); }
+}
+
+/** Two research servers may live two villages at once, never one village twice: the file names the process that lives it. */
+export function holdVillage(id: string): () => void {
+  const path = join(villagesDir(), `${id}.lock`);
+  mkdirSync(villagesDir(), { recursive: true });
+  for (let tried = false; ; tried = true) {
+    try { writeFileSync(path, String(process.pid), { flag: "wx" }); break; } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+      const pid = readFileSync(path, "utf8").trim();
+      if (tried || !pid || existsSync(`/proc/${pid}`)) throw new Error(`the village ${id} is being lived by process ${pid || "?"} already (${path})`);
+      rmSync(path, { force: true }); // left by a run that was killed
+    }
+  }
+  return () => rmSync(path, { force: true });
+}
+
+async function live(o: VillageRunOptions): Promise<{ village: Village; runs: MinecraftRunResult[] }> {
   const say = o.say ?? console.log, runs: MinecraftRunResult[] = [];
   let v = readVillage(o.id) ?? foundVillage(o.base, o.seed, o.id);
   if (v.scenario !== o.base.id) throw new Error(`the village ${o.id} was founded from ${v.scenario}, not ${o.base.id}`);

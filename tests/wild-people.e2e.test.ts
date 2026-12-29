@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import mineflayer, { type Bot } from "mineflayer";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { here } from "../src/world/minecraft/which.js";
 import { env, loadEnv } from "../src/env.js";
 import { ScriptedBackend } from "../src/llm/scripted.js";
 import type { RunEvent } from "../src/sim/log.js";
@@ -24,7 +25,7 @@ describe("people playing in the open world", () => {
   let log: RunEvent[], bed = "", back: { x: number; z: number } | undefined;
   const bots: Bot[] = [], prompts: string[] = [];
   const join_ = async (username: string): Promise<Bot> => {
-    const bot = mineflayer.createBot({ username, host: "127.0.0.1", port: Number(env("MINECRAFT_PORT", "25565")), version: env("MINECRAFT_VERSION", "1.21.1"), auth: "offline" });
+    const bot = mineflayer.createBot({ username, host: "127.0.0.1", port: here().port, version: env("MINECRAFT_VERSION", "1.21.1"), auth: "offline" });
     bot.on("error", () => {});
     bots.push(bot);
     await new Promise<void>((ok) => bot.once("spawn", () => ok()));

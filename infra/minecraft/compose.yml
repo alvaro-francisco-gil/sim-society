@@ -5,7 +5,7 @@
 services:
   minecraft:
     image: itzg/minecraft-server:java21
-    container_name: sim-society-mc
+    container_name: ${SIM_MC_CONTAINER:-sim-society-mc}
     environment:
       EULA: ${MINECRAFT_EULA:?read https://www.minecraft.net/eula and set MINECRAFT_EULA=TRUE in .env if you accept it}
       TYPE: PAPER
@@ -25,7 +25,7 @@ services:
       ALLOW_NETHER: "FALSE"
       ENABLE_RCON: "TRUE"
       # No RCON_PASSWORD: the image generates one; rcon-cli and the engine (src/world/minecraft/rcon.ts) read it from the container.
-      MEMORY: 3G
+      MEMORY: ${MINECRAFT_MEMORY:-3G}
       # The kit's resource pack (the schedule panel), served by the plugin and fetched by the client on this machine.
       SIMKIT_PACK_PORT: "25580"
       SIMKIT_PACK_URL: http://localhost:${SIM_KIT_PACK_PORT:-25580}/simkit-pack.zip

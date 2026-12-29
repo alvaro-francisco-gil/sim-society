@@ -59,7 +59,7 @@ A generation's data set and adapter live in `generations/<name>/`.
 
 ## Sharing the machine
 
-Several agents share this PC's GPU, Minecraft server and RAM. Two `flock` locks in `SIM_HOME` say who has what;
+Several agents share this PC's GPU, Minecraft server and RAM. `flock` locks in `SIM_HOME` say who has what;
 every agent takes them, and `pnpm gpu:status` shows who holds or waits for each, what is on the GPU, which
 models vLLM serves and the RAM free.
 
@@ -68,8 +68,12 @@ models vLLM serves and the RAM free.
   while it serves, even detached, so call it bare; under a flock of yours it serves under yours, and a second
   model family beside the first is `SIM_GPU_LOCK_HELD=1 ... pnpm model:serve` (`infra/models/serve-vllm.sh`,
   Álvaro 2026-12-09). Runs that only call a server already up do not take it.
-- **`server.lock`**: the Minecraft research server (runs, staging, resets, snapshots, `pnpm test:e2e`), one
-  user at a time: `flock ~/.cache/sim-society/server.lock <command>`. `pnpm probe` takes it for Minecraft cells.
+- **`server.lock`, `server-2.lock`...**: the Minecraft research servers (runs, staging, resets, snapshots, `pnpm test:e2e`), one
+  user at a time each. `pnpm mc:with <command>` runs a command on a free one, holding its lock: the first, or a second
+  beside it when 4.5 GB of RAM are free (`SIM_SERVERS`, `SIM_SERVER_RAM_MB`), taken down afterwards. `SIM_SERVER=<n>` names one
+  (`src/world/minecraft/which.ts`: each has its own container, world, ports and lock; snapshots, runs and villages are shared, and a
+  village is lived by one run at a time). `pnpm probe` takes the lock for Minecraft cells itself: do not wrap it. There is one gateway, so
+  one run at a time has Switch players.
 - RAM is often short (other projects can leave under 6 GB free): each text-twin run is a Node process of about
   150 MB, and `pnpm probe` runs fewer at once when RAM is low.
 
@@ -156,6 +160,7 @@ The world and the model, when you want a live run:
     pnpm sim run scenarios/hello-world.json --backend openai
     pnpm sim run scenarios/hello-world.json --backend claude     # Claude, on the subscription; needs CLAUDE_CALLS=<n>
     pnpm sim run scenarios/hello-world.json --backend scripted   # no model at all
+    pnpm mc:with pnpm sim run scenarios/hello-world.json --backend scripted   # on whichever research server is free
     pnpm mc:reset                 # fresh world, same seed
     pnpm mc:snapshot base         # save the world as it is (no players)
     pnpm sim stage scenarios/hello-world.json hello-world --world base   # place agents once, save

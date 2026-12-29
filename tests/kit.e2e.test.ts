@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import mineflayer, { type Bot } from "mineflayer";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { here } from "../src/world/minecraft/which.js";
 import { loadEnv, simHome } from "../src/env.js";
 import { ScriptedBackend } from "../src/llm/scripted.js";
 import type { RunEvent } from "../src/sim/log.js";
@@ -93,7 +94,7 @@ describe.skipIf(!present)("the student kit on the campus", () => {
 
   beforeAll(async () => {
     await restore(await baseSnapshot());
-    tester = mineflayer.createBot({ username: "Tester", host: "127.0.0.1", port: 25565, version: "1.21.1", auth: "offline" });
+    tester = mineflayer.createBot({ username: "Tester", host: "127.0.0.1", port: here().port, version: "1.21.1", auth: "offline" });
     await new Promise<void>((r) => tester.once("spawn", () => r()));
     tester.on("title", (t) => { titles.push(text(t)); });
     // The sidebar's lines, as the server sends them (Mineflayer's scoreboard drops their display names).
@@ -107,7 +108,7 @@ describe.skipIf(!present)("the student kit on the campus", () => {
       if (meta.name === "action_bar") chat.push(text(data.text));
       if (meta.name === "teams") teams.push(JSON.stringify(data));
     });
-    onlooker = mineflayer.createBot({ username: "Onlooker", host: "127.0.0.1", port: 25565, version: "1.21.1", auth: "offline" });
+    onlooker = mineflayer.createBot({ username: "Onlooker", host: "127.0.0.1", port: here().port, version: "1.21.1", auth: "offline" });
     await new Promise<void>((r) => onlooker.once("spawn", () => r()));
     onlooker.on("messagestr", (m) => { onlookerChat.push(m); });
 

@@ -15,6 +15,7 @@
     "mc:restore": "node scripts/deps-fresh.mjs && tsx src/world/minecraft/server-cli.ts restore",
     "mc:drop": "node scripts/deps-fresh.mjs && tsx src/world/minecraft/server-cli.ts drop",
     "mc:snapshots": "node scripts/deps-fresh.mjs && tsx src/world/minecraft/server-cli.ts snapshots",
+    "mc:with": "sh scripts/with-server.sh",
     "play:up": "node scripts/deps-fresh.mjs && tsx src/world/minecraft/play-cli.ts up",
     "play:down": "node scripts/deps-fresh.mjs && tsx src/world/minecraft/play-cli.ts down",
     "play:status": "node scripts/deps-fresh.mjs && tsx src/world/minecraft/play-cli.ts status",

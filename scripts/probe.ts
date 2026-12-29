@@ -53,6 +53,7 @@ import type { ExamAnalysis } from "../src/analysis/exam.js";
 import { type CampusScore, campusScore } from "../src/sim/arrivals.js";
 import { wholeNumber } from "../src/sim/args.js";
 import { env, loadEnv, simHome } from "../src/env.js";
+import { here } from "../src/world/minecraft/which.js";
 import { courseTables } from "./course-table.js";
 import { batteryTable } from "./battery-table.js";
 import type { BatteryAnalysis } from "../src/analysis/battery.js";
@@ -301,7 +302,7 @@ async function main(): Promise<void> {
   if (strays.length) throw new Error(`record names seeds the grid does not run: ${strays.join(", ")}`);
   if (g.record?.length && !(g.settings ?? ["text"]).includes("minecraft")) throw new Error("record needs Minecraft runs: a text run has no bodies");
   loadEnv();
-  const home = simHome(), lock = join(home, "server.lock");
+  const home = simHome(), lock = here().lock;
   mkdirSync(home, { recursive: true });
   const all = cells(g), seeds = g.seeds ?? [0];
   const jobs = all.flatMap((cell) => seeds.map((seed) => ({ cell, seed })));

@@ -3,14 +3,14 @@ import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { env, simHome } from "../../env.js";
 import { closeRcon, rconCommand } from "./rcon.js";
+import { here } from "./which.js";
 
-export const CONTAINER = "sim-society-mc";
 const COMPOSE = resolve(import.meta.dirname, "../../../infra/minecraft/compose.yml");
 /** Per-player state the server keeps inside the world: position, inventory, stats. */
 const PLAYER_STATE = ["playerdata", "stats", "advancements"];
 
 function dataDir(): string {
-  const data = join(simHome(), "minecraft");
+  const { data } = here();
   mkdirSync(data, { recursive: true });
   return data;
 }
@@ -63,9 +63,11 @@ export function buildKit(): string {
 }
 
 function compose(...args: string[]): void {
-  const r = spawnSync("docker", ["compose", "--progress", "quiet", "-f", COMPOSE, ...args], {
+  const w = here();
+  const r = spawnSync("docker", ["compose", "--progress", "quiet", ...(w.project ? ["-p", w.project] : []), "-f", COMPOSE, ...args], {
     stdio: ["ignore", "ignore", "inherit"],
-    env: { ...process.env, SIM_MINECRAFT_DATA: dataDir(), SIM_KIT_JAR: KIT_JAR, SIM_SKINS: skinsDir() },
+    env: { ...process.env, SIM_MINECRAFT_DATA: dataDir(), SIM_KIT_JAR: KIT_JAR, SIM_SKINS: skinsDir(),
+      SIM_MC_CONTAINER: w.container, MINECRAFT_PORT: String(w.port), MINECRAFT_RCON_PORT: String(w.rconPort), SIM_KIT_PACK_PORT: String(w.packPort) },
   });
   if (r.status !== 0) throw new Error(`docker compose ${args.join(" ")} failed`);
 }
@@ -80,7 +82,7 @@ function unthrottle(): void {
 }
 
 export function health(): string {
-  const r = spawnSync("docker", ["inspect", "--format", "{{.State.Health.Status}}", CONTAINER], { encoding: "utf8" });
+  const r = spawnSync("docker", ["inspect", "--format", "{{.State.Health.Status}}", here().container], { encoding: "utf8" });
   return r.status === 0 ? r.stdout.trim() : "absent";
 }
 
@@ -92,13 +94,13 @@ export async function up(timeoutMs = 300_000): Promise<void> {
   compose("up", "-d");
   const t0 = Date.now();
   while (health() !== "healthy") {
-    if (Date.now() - t0 > timeoutMs) throw new Error(`server not healthy after ${timeoutMs / 1000} s (docker logs ${CONTAINER})`);
+    if (Date.now() - t0 > timeoutMs) throw new Error(`server not healthy after ${timeoutMs / 1000} s (docker logs ${here().container})`);
     await new Promise((r) => setTimeout(r, 2000));
   }
 }
 
 export function down(): void {
-  closeRcon(CONTAINER);
+  closeRcon(here().container);
   if (health() !== "absent") compose("down");
 }
 
@@ -111,7 +113,8 @@ export async function reset(): Promise<void> {
 
 /** Runs a server command (time, gamerule, spreadplayers...) and returns its output. */
 export function rcon(command: string): string {
-  return rconCommand(CONTAINER, Number(env("MINECRAFT_RCON_PORT", "25575")), command);
+  const { container, rconPort } = here();
+  return rconCommand(container, rconPort, command);
 }
 
 /** What a staged snapshot was staged for: the scenario, and the centre its agents were placed around. */

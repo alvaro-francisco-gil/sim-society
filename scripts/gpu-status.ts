@@ -70,10 +70,16 @@ function tree(pid: number, kids: Map<number, number[]>, depth = 1, max = 12): st
   return lines;
 }
 
+/** A lock for each research server there has been (src/world/minecraft/which.ts). */
+function serverLocks(home: string): [string, string][] {
+  const more = existsSync(home) ? readdirSync(home).filter((f) => /^server-\d\.lock$/.test(f)).sort() : [];
+  return [["server.lock", "the Minecraft research server"], ...more.map((f): [string, string] => [f, `research server ${f.replace(/\D/g, "")}`])];
+}
+
 function locks(home: string, kids: Map<number, number[]>): string[] {
   const entries = parseLocks(readFileSync("/proc/locks", "utf8"));
   const out: string[] = [];
-  for (const [name, what] of [["gpu.lock", "anything that loads a model on the GPU"], ["server.lock", "the Minecraft research server"]]) {
+  for (const [name, what] of [["gpu.lock", "anything that loads a model on the GPU"], ...serverLocks(home)]) {
     const path = join(home, name);
     if (!existsSync(path)) { out.push(`${name} (${what}): free (no file yet)`); continue; }
     const ino = statSync(path).ino;

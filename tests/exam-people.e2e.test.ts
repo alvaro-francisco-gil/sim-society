@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import mineflayer, { type Bot } from "mineflayer";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { here } from "../src/world/minecraft/which.js";
 import { Vec3 } from "vec3";
 import type { ExamAnalysis } from "../src/analysis/exam.js";
 import { loadEnv } from "../src/env.js";
@@ -35,7 +36,7 @@ const scenario = Scenario.parse({
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const join1 = async (username = "Guest") => {
-  const bot = mineflayer.createBot({ username, host: "127.0.0.1", port: 25565, version: "1.21.1", auth: "offline" });
+  const bot = mineflayer.createBot({ username, host: "127.0.0.1", port: here().port, version: "1.21.1", auth: "offline" });
   await new Promise<void>((r) => bot.once("spawn", () => r()));
   return bot;
 };

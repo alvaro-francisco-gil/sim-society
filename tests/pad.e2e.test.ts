@@ -1,5 +1,6 @@
 // pnpm test:e2e: needs Docker and the accepted EULA; restores snapshot base and starts the server.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { here } from "../src/world/minecraft/which.js";
 import { loadEnv } from "../src/env.js";
 import { MinecraftBody } from "../src/world/minecraft/body.js";
 import { groundY } from "../src/world/minecraft/grove.js";
@@ -14,7 +15,7 @@ describe("a pad", () => {
   beforeAll(async () => {
     loadEnv();
     await restore(await baseSnapshot());
-    body = await MinecraftBody.connect({ username: "PadAna", host: "127.0.0.1", port: 25565, version: "1.21.1", t0: Date.now() });
+    body = await MinecraftBody.connect({ username: "PadAna", host: "127.0.0.1", port: here().port, version: "1.21.1", t0: Date.now() });
     for (const c of ["clear @a", "kill @e[type=item]", "time set day", "spreadplayers 0 0 2 4 false @a"]) rcon(c);
     await new Promise((r) => setTimeout(r, 3000)); // chunks arrive
     const me = body.bot.entity.position.floored();
