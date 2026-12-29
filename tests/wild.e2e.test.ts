@@ -27,6 +27,7 @@ const LIFE: ((p: At) => unknown)[] = [
   () => ({ action: "explore", direction: "west", blocks: 24 }),
   () => ({ action: "explore", direction: "east", blocks: 16 }), // to level ground, for the bed
   () => ({ action: "place", block: "white_bed" }),
+  () => ({ action: "place", block: "skeleton_skull" }), // what remains of WildBruno
   () => ({ action: "sleep" }),
 ];
 
@@ -87,13 +88,17 @@ describe("living in the open world", () => {
   });
   it("climbs out of a closed cave", () => { ok(12, "came out under the open sky"); });
   it("sleeps through the night, though someone died, and the run ends with its days", () => {
-    ok(15, "you slept until morning");
+    ok(16, "you slept until morning");
     expect(events.some((e) => e.type === "world" && e.wild === "over")).toBe(true);
   });
   it("lets the dead go for good, with the cause", () => {
     expect(events.filter((e) => e.type === "world" && e.wild === "death")).toEqual([expect.objectContaining({ agent: "WildBruno", cause: expect.stringContaining("withered away") })]);
     const died = events.findIndex((e) => e.wild === "death");
     expect(events.slice(died).some((e) => e.type === "observation" && e.agent === "WildBruno")).toBe(false);
+  });
+  it("leaves what remains of the dead to whoever was near, who lays it down", () => {
+    ok(15, "you placed skeleton_skull");
+    expect(events.filter((e) => e.village === "taken_up" || e.village === "laid_down")).toMatchObject([{ agent: "WildAna", dead: "WildBruno" }, { agent: "WildAna", dead: "WildBruno" }]);
   });
   it("tells the body what it feels and sees", () => {
     const o = events.find((e) => e.type === "observation" && e.agent === "WildAna")!.observation as { feel: string; world: string[] };
