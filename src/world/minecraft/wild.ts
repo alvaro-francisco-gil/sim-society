@@ -54,6 +54,8 @@ const FAINT = 7;
 const BLOW_MS = 650;
 /** The server's word on what is left in the hand comes a moment after a block is placed. */
 const SETTLE_MS = 200;
+/** After so many starts toward an animal that led nowhere, there is no way to it. */
+const NO_WAY = 5;
 /** One explore walk is made in hops this long, each planned over ground already loaded. */
 const HOP = 16;
 /** What one leg may take: looking for its way (thinkTimeout, body.ts) and walking it. */
@@ -530,7 +532,8 @@ export class Wild {
       const cut = up > 0 ? [p.offset(0, 2, 0), p.offset(x, 2, z), p.offset(x, 1, z)] : [p.offset(x, 1, z), p.offset(x, 0, z), p.offset(x, -1, z)], todo = cut.filter(solid);
       if (!solid(p.offset(x, up > 0 ? 0 : -2, z)) || todo.some((q) => !GROUND.test(b.blockAt(q)!.name) || wet(q))) return [];
       return [{ to: p.offset(x, up, z), cut, digs: todo.length }];
-    }).sort((m, n) => m.digs - n.digs);
+    // Of steps up that cost the same, the one with the least hill over it: Ines climbed 17 blocks inside a slope that rose with them.
+    }).map((s) => ({ ...s, over: up > 0 ? this.depth(s.to) : 0 })).sort((m, n) => m.digs - n.digs || m.over - n.over);
   }
 
   /** How much ground lies between one's head and the open sky; 0 in the open, under a tree, a roof or a ledge. */
@@ -768,14 +771,22 @@ export class Wild {
     const weapon = WEAPONS.map((n) => b.inventory.items().find((i) => i.name === n)).find((i) => i);
     if (weapon) await b.equip(weapon, "hand");
     const before = this.held();
-    let last = prey.position.clone(), dead = false;
+    let last = prey.position.clone(), dead = false, stuck = 0;
     const died = (e: Entity) => { if (e === prey) dead = true; };
     b.on("entityDead", died);
     try {
       while (!dead && prey.isValid && this.left() > 4000) {
         if (prey.kind === "Hostile mobs" && b.health <= FAINT) return { ok: false, message: `the ${kind} hurt you badly, and you broke off the fight` };
         last = prey.position.clone();
-        if (b.entity.position.distanceTo(prey.position) > 3) { await this.legs.walk(prey.position, 2, 2000); await sleep(50); continue; }
+        if (b.entity.position.distanceTo(prey.position) > 3) {
+          const from = b.entity.position.clone();
+          await this.legs.walk(prey.position, 2, 2000);
+          await sleep(50);
+          // Ines, shut in under a hill, ran at a chicken outside it for six minutes (haiku-3, day 8, 2026-12-29).
+          stuck = b.entity.position.distanceTo(from) < 0.5 ? stuck + 1 : 0;
+          if (stuck >= NO_WAY) return { ok: false, message: `you found no way to the ${kind} from here${this.depth() ? ": there is ground all round and above you" : ""}` };
+          continue;
+        }
         await b.lookAt(prey.position.offset(0, prey.height / 2, 0), true);
         b.attack(prey);
         await sleep(BLOW_MS);

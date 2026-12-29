@@ -115,7 +115,7 @@ function rules(v = found(), beds = 9) {
   const clock = { now: 0 }, shown: [string, string][] = [], witnesses: string[] = [];
   const bags: Record<string, Record<string, number>> = {}, events: RunEvent[] = [], ended: string[] = [];
   const r = new VillageRules(v, {
-    held: (n) => bags[n] ?? {}, bedsNear: () => beds, peopleNear: () => 8, end: (n) => { ended.push(n); }, size: () => {}, asleep: () => false, show: (n, what) => { shown.push([n, what]); return witnesses; }, now: () => clock.now,
+    held: (n) => bags[n] ?? {}, bedsNear: () => beds, peopleNear: () => 8, end: (n) => { ended.push(n); }, size: () => {}, asleep: () => false, where: () => ({ x: 40, y: 60, z: 0 }), show: (n, what) => { shown.push([n, what]); return witnesses; }, now: () => clock.now,
     hand: (n, give, take) => { const b = (bags[n] ??= {}); for (const [i, k] of Object.entries(take)) b[i] -= k; for (const [i, k] of Object.entries(give)) b[i] = (b[i] ?? 0) + k; },
   }, { event: (e: RunEvent) => events.push(e) } as unknown as RunLog, drawSecrets(11, 4));
   r.morning(1);
@@ -216,6 +216,26 @@ describe("wants", () => {
     expect(r.feels("Joan", near(...rest)).join("; ")).not.toContain("Marc");
     v.people.push({ name: "Clara", born: -30, description: "", traits: [], arrived: 3 });
     expect(r.feels("Clara", near("Vera"))).toEqual([]);
+  });
+  it("the dead are found by whoever comes by", () => {
+    const { r, v, events } = rules(), at = (x: number) => ({ nearbyPlayers: [], position: { x, y: 62, z: 0 } }) as unknown as Observation;
+    r.died("Marc", 1, "Marc drowned");
+    r.feels("Vera", at(0));
+    expect(r.lines("Vera").join("; ")).not.toContain("Marc drowned");
+    r.feels("Vera", at(35)); r.feels("Vera", at(35));
+    expect(r.lines("Vera").filter((l) => l === "you came upon the body, today: Marc drowned")).toHaveLength(1);
+    expect(events.filter((e) => e.village === "found")).toMatchObject([{ agent: "Vera", dead: "Marc" }]);
+    expect(v.people.find((p) => p.name === "Vera")!.seen?.Marc).toBeUndefined();
+  });
+  it("what two said to each other of a child is remembered by both, until they have one", () => {
+    const { r, bags, raise } = rules();
+    r.did("Vera", { action: "whisper", player: "Marc", text: "I want a child with you." }, { ok: true, message: "" });
+    r.did("Marc", { action: "whisper", player: "Vera", text: "Yes, a child, and a bed first." }, { ok: true, message: "" });
+    r.morning(2);
+    expect(r.lines("Vera")).toEqual(expect.arrayContaining(['you remember what you said to Marc, yesterday: "I want a child with you."', 'you remember what Marc said to you, yesterday: "Yes, a child, and a bed first."']));
+    expect(r.lines("Joan").join()).not.toContain("remember what");
+    bags.Vera = { bread: 9 }; raise("Vera", "Marc"); raise("Marc", "Vera");
+    expect(r.lines("Marc").join()).not.toContain("you remember what");
   });
   it("say nothing of what would meet them", () => {
     for (const w of Object.values(WANTS)) for (const words of w.words) for (const a of (w as { by?: readonly string[] }).by ?? []) expect(words).not.toMatch(new RegExp(`\\b${a}\\b`));

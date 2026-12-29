@@ -394,6 +394,8 @@ export class MinecraftBody {
     this.endsAt = Date.now() + this.walkMs;
     this.keepWalking = !!o.keepWalking;
     this.acting = a.action !== "wait";
+    const cramped = this.wild && a.action === "go_to" ? this.noRoom(a) : undefined;
+    if (cramped) { this.acting = false; return { ok: false, message: cramped }; }
     const running = (this.wild ? this.wild.outOfHole(a).then((out) => this.run(a).then((r) => this.wild!.outOfCave(a, r)).then((r) => (out ? { ...r, message: `you climbed out of the hole; ${r.message}` } : r))) : this.run(a)).catch((e: Error): ActionResult => ({ ok: false, message: e.message }));
     let timer: NodeJS.Timeout | undefined;
     const timedOut = new Promise<"timeout">((resolve) => { timer = setTimeout(() => resolve("timeout"), timeoutMs); });
@@ -413,6 +415,26 @@ export class MinecraftBody {
     const at = (dy: number) => this.bot.blockAt(new Vec3(Math.floor(x), Math.floor(y) + dy, Math.floor(z)));
     const feet = at(0);
     return at(-1)?.boundingBox === "block" && (feet?.boundingBox === "empty" || !!feet?.name.endsWith("carpet")) && at(1)?.boundingBox === "empty";
+  }
+
+  /** One can stand right beside (x, y, z), at its height: a wall is walked to at its foot, not its top. */
+  private footOf(x: number, y: number, z: number): boolean {
+    return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => this.standable(x + dx, y, z + dz));
+  }
+
+  /**
+   * Why one cannot stand at a spot close by underground: the gap one just dug is meant, not the hill above it. Said before
+   * any step, or before climbing out of the hole one stands in: Ines dug at a cave's wall for ten minutes and each step
+   * into the gap became a walk to the hilltop (haiku-3, day 7, 2026-12-29).
+   */
+  private noRoom({ x, y, z }: { x: number; y: number; z: number }): string | undefined {
+    const b = this.bot, eyes = b.entity.position.offset(0, 1.62, 0);
+    if (b.blockAt(eyes)?.name === "water" || b.entity.position.distanceTo(new Vec3(x + 0.5, y, z + 0.5)) >= 5) return undefined;
+    const [feet, head] = [0, 1].map((up) => b.blockAt(new Vec3(Math.floor(x), Math.floor(y) + up, Math.floor(z))));
+    const full = [feet, head].find((q) => q?.boundingBox === "block" && !q.name.endsWith("carpet"));
+    if (!full || (full === feet && this.footOf(x, y, z))) return undefined;
+    try { if (y >= groundY(b, Math.floor(x), Math.floor(z)) - 1) return undefined; } catch { return undefined; } // not loaded yet
+    return `there is no room to stand at ${x} ${y} ${z}: ${full.name} fills ${full.position.x} ${full.position.y} ${full.position.z}, and a body is two blocks high`;
   }
 
   /**
@@ -631,7 +653,7 @@ export class MinecraftBody {
         let y = a.y, note = "";
         try {
           const ground = groundY(b, Math.floor(x), Math.floor(z)) + 1;
-          const beside = this.wild && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => this.standable(x + dx, y, z + dz)); // a wall's foot, not its top
+          const beside = this.wild && this.footOf(x, y, z);
           if (!this.standable(x, y, z) && !beside && Math.abs(y - ground) > 2) { note = ` (the ground there is at y ${ground}, not ${a.y})`; y = ground; }
         } catch { /* not loaded yet: keep the y given */ }
         const far = await this.legsTo({ x, z });
