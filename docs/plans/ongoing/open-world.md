@@ -4,11 +4,12 @@
 **Status:** ongoing. He asked for "a real minecraft setup in which the agents are left fully on their own", then "as close as
 human life", and approved the picks below with "go, dont overwrite what has been done in the repo so far. and reuse some of
 the code or library that may be useful to standardize".
-**Next:** `haiku-3`, a second founding on Claude Haiku, has lived five days (29 Dec, `docs/test-log.md`): beds and bread
-settled by talk, a farm, iron and copper, a first rule, a stone wall round the shelter; all eight alive. In a copy a teacher taught,
-a pupil used it and told others. `haiku-two`, two villages, has lived its first day; both began a wall. The first two days with no
-fault of ours in them were those of 29 Dec's last runs; a few more are wanted before the thirty, which wait for Álvaro's yes (some
-12,000 calls). Nobody has yet spoken of a child, though four long for one: without births thirty days say little.
+**Next:** `haiku-3`, eight founders on Claude Haiku, has lived nine days (29 Dec, `docs/test-log.md`): bread and beds settled by talk,
+a farm, iron and copper, a first rule, a stone wall; one drowned by our fault. Two have agreed to have a child and put it off
+"until Nuria is found", which nobody could until now: the dead come to light since (`docs/wild.md`). How many days a question
+takes is in `docs/wild.md`, "How many days": little is new after about day 6, so next come (1) a first birth, then (2) copies
+from a settled sunrise, three with a teacher and three without, three days each. Thirty days wait for a birth and for Álvaro's
+yes (some 12,000 calls).
 
 ## The idea
 

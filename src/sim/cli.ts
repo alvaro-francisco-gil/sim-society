@@ -8,7 +8,8 @@ import { OpenAiCompatibleBackend, REPLY_TOKENS } from "../llm/openai-compatible.
 import { coursePolicy } from "./course-policy.js";
 import { withRuleSeed } from "./course.js";
 import { courseLine } from "../analysis/course.js";
-import { arrive, liveOn, makeCopy, readVillage, saveVillage, villageLines } from "./village-run.js";
+import { arrive, liveOn, makeCopy, readVillage, saveVillage, villageDays, villageLines } from "./village-run.js";
+import { daysLines } from "./village-days.js";
 import { wildLines } from "../analysis/wild.js";
 import { batteryLine } from "../analysis/battery.js";
 import { withBatterySeed } from "../battery/battery.js";
@@ -55,7 +56,7 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
                     [--copy <new name> --from <day>] [--add <person.json>]...
                                         a village founded, or gone on with, for N more days, saved every --chapter days (3);
                                         --copy: a copy as it stood at a day's sunrise, to change (--add) and go on with;
-                                        without --days: who lives there (docs/wild.md)
+                                        without --days: who lives there, and what each day brought (docs/wild.md)
        pnpm sim run <scenario.json> [--backend openai|claude|scripted] [--seed N] [--reset]
                     [--setting minecraft|text] [--set path=value]... [--agent-model Name=model@baseUrl]...
                     [--adapter name] [--agent-adapter Name=name]... [--stand-in Name]
@@ -275,7 +276,7 @@ async function main(): Promise<void> {
       await liveOn({ base, id, days: wholeNumber("--days", values.days, 1), chapterDays: wholeNumber("--chapter", values.chapter!, 1), seed, world: values.world ?? "base", backend, label: values.backend! });
     }
     const v = readVillage(id);
-    console.log(v ? villageLines(v).join("\n") : `there is no village ${id} yet: --days <n> founds it`);
+    console.log(v ? [...villageLines(v), ...daysLines(villageDays(v))].join("\n") : `there is no village ${id} yet: --days <n> founds it`);
     return;
   }
   if (values.help || positionals[0] !== "run" || !positionals[1]) { console.log(USAGE); process.exit(values.help ? 0 : 2); }
