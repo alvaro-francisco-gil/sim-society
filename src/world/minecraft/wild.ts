@@ -86,8 +86,9 @@ const GOES: ReadonlySet<Action["action"]> = new Set(["go_to", "go_to_player", "e
 const AROUND = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const;
 /** Blocks a body swims in. What grows in water fills its block with it: Clara stood in tall seagrass and drowned (2026-12-29). */
 const WATER = /^(water|bubble_column|seagrass|tall_seagrass|kelp|kelp_plant)$/;
-/** With this little breath left (of 20, which last fifteen seconds) one makes for the air, whatever one was at. */
-const SHORT_OF_BREATH = 9;
+/** With no more breath than this (of 20, which last fifteen seconds) beyond what the way to the air takes, one makes for it,
+ *  whatever one was at; with nothing to do, at once. */
+const BREATH_TO_SPARE = 6;
 /** How much water is looked through for a way up to it. */
 const SWIM_CELLS = 800;
 /** What one piles up to stand on. */
@@ -208,9 +209,10 @@ export class Wild {
   private surface(): boolean {
     const b = this.bot, me = b.entity.position;
     if (!this.toAir) {
-      if (!this.wet(HEAD) || (b.oxygenLevel ?? 20) > SHORT_OF_BREATH || Date.now() < this.noAirUntil) return false;
-      this.toAir = this.wayToAir();
-      if (!this.toAir) { this.noAirUntil = Date.now() + 2000; return false; }
+      if (!this.wet(HEAD) || Date.now() < this.noAirUntil) return false;
+      const way = this.wayToAir(), idle = !this.legs.busy() && !b.pathfinder.isMoving();
+      if (!way || (!(idle && way.length > 2) && (b.oxygenLevel ?? 20) > way.length + BREATH_TO_SPARE)) { this.noAirUntil = Date.now() + 1000; return false; }
+      this.toAir = way;
       b.pathfinder.setGoal(null);
       b.stopDigging();
     }
@@ -443,7 +445,7 @@ export class Wild {
 
   /** Where one can get on foot from here, up to so many cells, nearest first: steps of one up, and drops of three. */
   private reachable(most = HOLE_CELLS): Vec3[] {
-    const seen = new Set<string>(), start = this.bot.entity.position.offset(0, 0.2, 0).floored(), todo = [start];
+    const seen = new Set<string>(), start = this.bot.entity.position.offset(0, 0.2, 0).floored(), todo = [start], diving = this.watery(start.offset(0, 1, 0));
     seen.add(`${start}`);
     for (let i = 0; i < todo.length && todo.length < most; i++) {
       const p = todo[i];
@@ -451,7 +453,8 @@ export class Wild {
       for (const [x, z] of SIDES) for (const y of roof ? [0, -1, -2, -3] : [1, 0, -1, -2, -3]) {
         const q = p.offset(x, y, z);
         if (y < 0 && this.bot.blockAt(p.offset(x, 1, z))?.boundingBox !== "empty") break;
-        if (!this.legs.standable(q) && !this.watery(q)) continue;
+        // Along the top of the water, not under it: Ines was sent from wall to wall of a drowned cave.
+        if (!this.legs.standable(q) && !this.watery(q) || !diving && this.watery(q.offset(0, 1, 0))) continue;
         if (!seen.has(`${q}`) && !this.shuns(q)) { seen.add(`${q}`); todo.push(q); }
         break;
       }
@@ -526,8 +529,8 @@ export class Wild {
   }
 
   /** How much ground lies between one's head and the open sky; 0 in the open, under a tree, a roof or a ledge. */
-  private depth(): number {
-    const b = this.bot, feet = b.entity.position.offset(0, 0.2, 0).floored();
+  private depth(feet = this.bot.entity.position.offset(0, 0.2, 0).floored()): number {
+    const b = this.bot;
     let first: string | undefined, top = 0;
     for (let up = 2; up <= 120; up++) {
       const at = b.blockAt(feet.offset(0, up, 0));
@@ -573,7 +576,7 @@ export class Wild {
       await this.legs.walk(wall, 0, Math.min(this.left() - 1000, 10_000));
     }
     this.climbing = this.depth() > 0 && this.bot.entity.position.y - from >= 1;
-    if (!this.depth()) this.escaped = { cave: new Set(cave.map(String)), until: Date.now() + SHUN_MS };
+    if (!this.depth()) this.escaped = { cave: new Set(cave.filter((p) => this.depth(p)).map(String)), until: Date.now() + SHUN_MS };
     return Math.round(this.bot.entity.position.y - from);
   }
 

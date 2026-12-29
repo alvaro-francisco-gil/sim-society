@@ -113,6 +113,14 @@ function wildMoves(bot: Bot): Moves {
   // Magma burns whoever stands on it, and drags swimmers down onto it: one of eight founders died so (2026-12-29).
   moves.fences.add(bot.registry.blocksByName.magma_block.id); // a block, and no floor
   moves.blocksToAvoid.add(bot.registry.blocksByName.bubble_column.id);
+  // Whoever swims at the top of deep water climbs out onto a bank one block up. The pathfinder measures the step from the
+  // bottom of the water and holds it to be too high: Ines sat a day and a night in a pool under the village (2026-12-29).
+  const m = moves as unknown as Climb, jumpUp = m.getMoveJumpUp.bind(m), look = m.getBlock.bind(m);
+  m.getMoveJumpUp = (node, dir, neighbors) => {
+    if (!look(node, 0, 0, 0).liquid || look(node, 0, 1, 0).liquid) return jumpUp(node, dir, neighbors);
+    m.getBlock = (n, dx, dy, dz) => { const b = look(n, dx, dy, dz); return dx === 0 && dy === -1 && dz === 0 ? { ...b, height: node.y } : b; };
+    try { jumpUp(node, dir, neighbors); } finally { m.getBlock = look; }
+  };
   return moves;
 }
 
@@ -120,6 +128,12 @@ function wildMoves(bot: Bot): Moves {
 interface Diagonal {
   getBlock(node: unknown, dx: number, dy: number, dz: number): { physical: boolean; safe: boolean };
   getMoveDiagonal(node: unknown, dir: { x: number; z: number }, neighbors: unknown[]): void;
+}
+
+/** And those a step up is made of. */
+interface Climb {
+  getBlock(node: { y: number }, dx: number, dy: number, dz: number): { liquid: boolean; height: number };
+  getMoveJumpUp(node: { y: number }, dir: { x: number; z: number }, neighbors: unknown[]): void;
 }
 
 /** Anywhere a body can stand that is within so many blocks of a spot on the map, whatever its height. */
@@ -417,7 +431,7 @@ export class MinecraftBody {
     const going = cur instanceof goals.GoalNear && want instanceof goals.GoalNear && cur.x === want.x && cur.y === want.y && cur.z === want.z && cur.rangeSq === want.rangeSq;
     const goal = going ? cur : want;
     return new Promise((resolve) => {
-      let settled = false;
+      let settled = false, bobs = 0;
       this.walkEnd = "stopped";
       const there = () => goal.isEnd(b.entity.position.floored() as never); // the pathfinder asks it of a position too
       const done = (reached: boolean) => {
@@ -433,6 +447,8 @@ export class MinecraftBody {
       const reached_ = () => done(true);
       const update = (r: { status: string }) => {
         if (r.status !== "noPath" && r.status !== "timeout") return;
+        // Treading water one bobs: under its top for a moment there is no way out, and a moment later there is.
+        if (this.wild && r.status === "noPath" && (b.entity as { isInWater?: boolean }).isInWater && bobs++ < 5) { setTimeout(() => { if (!settled) b.pathfinder.setGoal(goal); }, 170); return; }
         this.walkEnd = r.status === "noPath" ? "no way on from there" : "the way took too long to find";
         done(there());
         b.pathfinder.setGoal(null);

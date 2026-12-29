@@ -5,9 +5,10 @@
 human life", and approved the picks below with "go, dont overwrite what has been done in the repo so far. and reuse some of
 the code or library that may be useful to standardize".
 **Next:** `haiku-3`, a second founding on Claude Haiku, has lived four days (29 Dec, `docs/test-log.md`): beds and bread
-settled by talk, a farm begun, iron, a first rule, the first stones of a wall. In a copy of its fourth day the teacher taught: Clara
-told Pau an invented fact, Pau tried it, it worked, and Pau told four more. Now that copy's fifth day (does it spread, does anyone
-use it), the third day with monsters, and the first with two villages. Thirty days wait for Álvaro's yes (some 12,000 calls).
+settled by talk, a farm begun, iron, a first rule, the first stones of a wall. In a copy the teacher taught, a pupil used it and told
+others, and the village tested it in public the day after. What kept killing people was one fault, bodies that could not leave deep
+water, mended on 29 Dec. Now the fifth day of `haiku-3`, to see a day with no fault of ours in it, and two villages again, whose
+first day met the cap of calls. Thirty days wait for Álvaro's yes (some 12,000 calls).
 
 ## The idea
 

@@ -742,6 +742,8 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
               : action.action === "use_skill" ? await useSkill(a, action.name, until)
                 : o.village?.act(body.name, action, obs) ?? await act(body, action, until);
         if (a.last.ok) o.village?.did?.(body.name, action, a.last);
+        // What the world hands over reaches the body a moment later: Clara, asked for the torches just made, saw none.
+        if (a.last.ok && action.action === "combine") await new Promise((r) => setTimeout(r, 500));
         a.wastedInRow = a.last.wasted ? a.wastedInRow + 1 : 0;
         if (s.mind.wastedTurns === "told") a.last = tellWasted(a.last, a.wastedInRow);
         if (note) {
