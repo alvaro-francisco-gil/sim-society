@@ -5,8 +5,10 @@
 human life", and approved the picks below with "go, dont overwrite what has been done in the repo so far. and reuse some of
 the code or library that may be useful to standardize".
 **Next:** `haiku-3`, a second founding on Claude Haiku, has lived three days (29 Dec, `docs/test-log.md`): beds and bread settled by
-talk, a farm begun, iron, a first rule. A teacher in a copy has taught nobody in two days, first for want of a reason, then with
-one. Now the teacher once more, told that few people know what they know, and the first day with monsters; then two villages, thirty days.
+talk, a farm begun, iron, a first rule. A teacher in a copy taught nobody in two days; told that few people know what they know, Clara offered to in the first
+two minutes of a third, and drowned by our fault. The first day with monsters cost one of eight. Both faults are mended: now the
+fourth day as it is and with Clara again, and the second with monsters; then two villages. Thirty days wait for Álvaro's yes (some
+12,000 calls).
 
 ## The idea
 

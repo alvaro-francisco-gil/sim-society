@@ -80,7 +80,7 @@ const DOCS: [ActionName, string][] = [
   ["save_skill", '{"action":"save_skill","name":"lay-the-row","description":"...","steps":3}   save your last 3 actions as a skill to run again later; kept only if they all worked and changed the world (on a tested pad: only if the test shows them right)'],
   ["use_skill", '{"action":"use_skill","name":"lay-the-row"}          run a skill you saved: its actions in order, stopping at the first that fails'],
   ["explore", '{"action":"explore","direction":"north","blocks":48}   walk that way over open land to see what is there (8 to 96 blocks; north, north-east, east, ...)'],
-  ["hunt", '{"action":"hunt","animal":"sheep"}                  chase the nearest animal of a kind, kill it and pick up what it drops'],
+  ["hunt", '{"action":"hunt","animal":"sheep"}                  chase the nearest animal or monster of a kind, kill it and pick up what it drops'],
   ["plant", '{"action":"plant","item":"wheat_seeds"}             plant seeds, carrots or potatoes (you need a hoe to till the soil; they grow best by water) or a sapling; ripe crops are gathered with collect'],
   ["build", '{"action":"build","block":"oak_planks","x":0,"y":64,"z":0}   put a block from your inventory at a position, against a block already there'],
   ["dig", '{"action":"dig","x":0,"y":64,"z":0}                 dig out the block at a position and pick up what it drops'],

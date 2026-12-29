@@ -17,8 +17,6 @@ import { ADULT_AT, LAST_CHILD_AT, OLD_AT, type Village, type Villager, WALKS_AT,
 const BESIDE = 3;
 /** Not seen for this long, in ticks, someone is missed: a day. */
 const MISSED = 24000;
-/** Seen this long before the death, one was there. */
-const WITNESS = 400;
 /** What raising a child takes: food put by, in points of the food bar, taken from both. */
 export const CHILD_FOOD = 20;
 /** How far from them a bed, or someone who needs one, counts. */
@@ -59,8 +57,8 @@ export interface VillageWorld {
   /** Makes a body the size of its age (1: full grown). */
   size(name: string, scale: number): void;
   asleep(name: string): boolean;
-  /** Tells whoever has one in sight what they saw of it. */
-  show(name: string, what: string): void;
+  /** Tells whoever has one in sight what they saw of it; who that was. */
+  show(name: string, what: string): string[];
   /** Ticks since the world's first sunrise. */
   now(): number;
 }
@@ -102,8 +100,13 @@ export class VillageRules implements VillageSide {
   died(name: string, day: number, said: string): string {
     const p = this.person(name), cause = this.endsToday.has(name) && p ? `${name} died of old age at ${ageOn(p, day)}` : said;
     if (p) p.died = { day, cause };
-    // Whoever saw it knows, and does not go on missing them.
-    for (const q of living(this.village)) if (this.world.now() - (q.seen?.[name] ?? -Infinity) < WITNESS) delete q.seen![name];
+    // Whoever saw it knows, and does not go on missing them. Marc stood beside Clara, who drowned, and talked on to them (haiku-3-clara4).
+    for (const n of this.world.show(name, cause)) {
+      const q = this.person(n);
+      if (!q) continue;
+      delete q.seen?.[name];
+      (q.saw ??= []).push({ day, cause });
+    }
     return cause;
   }
 
@@ -115,6 +118,7 @@ export class VillageRules implements VillageSide {
       const did = (p.deeds ?? []).filter((d) => d.day === day).map((d) => d.what);
       if (did.length) out.push(`you remember what you did ${when}: ${did.join("; ")}`);
     }
+    for (const s of p.saw ?? []) out.push(`you were there, ${s.day === this.day ? "today" : s.day === this.day - 1 ? "yesterday" : `${this.day - s.day} days ago`}, when it happened: ${s.cause}`);
     for (const c of living(this.village)) if (c.parents?.includes(name) && ageOn(c, this.day) < WALKS_AT) {
       const other = c.parents.find((n) => n !== name)!;
       out.push(`your child ${c.name}, with ${other}, is ${ageOn(c, this.day) || "newborn"} and still too small to walk`);

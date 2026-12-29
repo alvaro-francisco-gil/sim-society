@@ -318,7 +318,11 @@ function villageRules(village: Village, scenario: Scenario, bodies: MinecraftBod
     end: (n) => { rcon(`kill ${n}`); },
     size: (n, k) => { rcon(`attribute ${n} minecraft:generic.scale base set ${k}`); },
     asleep: (n) => body(n)?.bot.isSleeping ?? false,
-    show: (n, what) => { const doer = body(n); if (doer) for (const b of bodies) if (b !== doer && b.bot.health > 0 && !b.bot.isSleeping && b.hasInSight(doer.where())) b.sees(what); },
+    show: (n, what) => {
+      const doer = body(n), saw = doer ? bodies.filter((b) => b !== doer && b.bot.health > 0 && !b.bot.isSleeping && b.hasInSight(doer.where())) : [];
+      for (const b of saw) b.sees(what);
+      return saw.map((b) => b.name);
+    },
     now: () => Math.max(...bodies.map((b) => b.bot.time.time)),
   }, log, secrets, scenario.hearing?.sayRadius, scenario.hearing?.whisperRadius);
 }

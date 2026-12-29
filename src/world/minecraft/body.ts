@@ -146,6 +146,8 @@ export class MinecraftBody {
   private walkMs = 20_000;
   /** When the action now running must have answered by (ms since the epoch). */
   private endsAt = 0;
+  /** Whether an action other than waiting is under way. */
+  private acting = false;
   /** Why the last walk ended short of its goal, in the words an agent is told. */
   private walkEnd = "stopped";
   /** A walk out of time goes on (toward the next period's room once the bell rang): it reports, and the body keeps walking. */
@@ -175,6 +177,7 @@ export class MinecraftBody {
     if (wild) this.wild = new Wild(bot, {
       walk: (p, range, ms) => this.walk(new goals.GoalNear(p.x, p.y, p.z, range), Math.max(500, ms)),
       nearer: (p, by, ms) => this.walk(new Nearer(p.x, p.z, Math.hypot(p.x - bot.entity.position.x, p.z - bot.entity.position.z) - by), Math.max(500, ms)),
+      sees: (p) => this.hasInSight(p), busy: () => this.acting,
       scan: (match, radius, dy) => this.scan(match, radius, dy), standable: (p) => this.standable(p.x, p.y, p.z), tunnel: (p, range, ms) => this.tunnel(new goals.GoalNear(p.x, p.y, p.z, range), ms), endsAt: () => this.endsAt,
     });
     const now = () => Date.now() - t0;
@@ -373,14 +376,18 @@ export class MinecraftBody {
     this.walkMs = Math.max(1000, timeoutMs - 3000); // a bounded walk ends, and reports, before the action times out
     this.endsAt = Date.now() + this.walkMs;
     this.keepWalking = !!o.keepWalking;
+    this.acting = a.action !== "wait";
     const running = (this.wild ? this.wild.outOfHole(a).then((out) => this.run(a).then((r) => this.wild!.outOfCave(a, r)).then((r) => (out ? { ...r, message: `you climbed out of the hole; ${r.message}` } : r))) : this.run(a)).catch((e: Error): ActionResult => ({ ok: false, message: e.message }));
     let timer: NodeJS.Timeout | undefined;
     const timedOut = new Promise<"timeout">((resolve) => { timer = setTimeout(() => resolve("timeout"), timeoutMs); });
     const first = await Promise.race([running, timedOut]);
     clearTimeout(timer);
+    if (first === "timeout") {
+      this.cancel();
+      await Promise.race([running, new Promise((r) => setTimeout(r, 5000))]);
+    }
+    this.acting = false;
     if (first !== "timeout") return first;
-    this.cancel();
-    await Promise.race([running, new Promise((r) => setTimeout(r, 5000))]);
     return { ok: false, message: `${a.action} took too long (over ${Math.round(timeoutMs / 1000)} s) and was stopped` };
   }
 
@@ -450,6 +457,7 @@ export class MinecraftBody {
     const homes = this.scan((n) => /_bed$|^(chest|furnace|crafting_table)$/.test(n), 24, 12), moves = wildMoves(this.bot);
     moves.canDig = true;
     for (const b of this.mc.blocksArray) if (!GROUND.test(b.name) || b.name === "farmland") moves.blocksCantBreak.add(b.id);
+    moves.exclusionAreasStep.push((b) => (b.name === "water" ? 100 : 0));
     moves.exclusionAreasBreak.push((b) => (homes.some((h) => h.distanceTo(b.position) < 6) ? 100 : 0));
     this.bot.pathfinder.setMovements(moves);
     try { return await this.walk(goal, ms); } finally { this.bot.pathfinder.setMovements(this.moves!); }
@@ -592,6 +600,7 @@ export class MinecraftBody {
         if (!this.hearing) return { ok: true, message: `you said "${a.text}"` };
         { const heard = this.hearers(); return { ok: true, message: heardMessage(a.text, heard), heard }; }
       case "wait":
+        if (this.wild) return this.wild.wait(a.seconds);
         await new Promise((r) => setTimeout(r, a.seconds * 1000));
         return { ok: true, message: `you waited ${a.seconds} s` };
       case "go_to": {
@@ -707,7 +716,7 @@ export class MinecraftBody {
           // Where the open faces ran out one goes on into the rock.
           if (this.wild?.underfoot(kinds) && dug.length < a.count) await this.wild.digDown(kinds, a.count - dug.length);
           const after = held(), got = items.map((i) => [i, after[i] - before[i]] as const).filter(([, n]) => n > 0);
-          if (!got.length && dug.length && this.wild) return { ok: false, message: `you broke ${dug.length} ${kinds.join(" or ")}, ${LUCKY_DROPS[a.block] ? `and none gave ${a.block} this time: it is a matter of luck` : "but what fell lies out of your reach"}`, gathered: broke };
+          if (!got.length && dug.length && this.wild) return { ok: false, message: `you broke ${dug.length} ${kinds.join(" or ")}, ${LUCKY_DROPS[a.block] ? `and none gave ${a.block} this time: it is a matter of luck` : Object.values(LUCKY_DROPS).some((from) => from.includes(a.block)) ? "and nothing fell from it this time: it is a matter of luck" : "but what fell lies out of your reach"}`, gathered: broke };
           if (!dug.length && digs) return await digThere();
           if (!dug.length && this.wild) return { ok: false, message: `you could not get within reach of any ${a.block}: ${this.walkEnd}` };
           return { ok: got.length > 0, message: `you collected ${got.length ? got.map(([i, n]) => `${n} ${i}`).join(" and ") : `0 ${a.block}`}`, gathered: broke };

@@ -25,6 +25,10 @@ export interface Legs {
   scan(match: (name: string) => boolean, radius: number, dy: number): Vec3[];
   /** Whether a body can stand with its feet there. */
   standable(p: Vec3): boolean;
+  /** Whether it can see what stands there, from as near as people tell what another's hands do. */
+  sees(p: Vec3): boolean;
+  /** Whether the body is about something: an action other than waiting. */
+  busy(): boolean;
   /** When the action now running must have answered (ms since the epoch). */
   endsAt(): number;
 }
@@ -44,6 +48,8 @@ export const LANDMARK_BLOCKS = 40;
 export const ROCK = /^(stone|cobblestone|gravel|clay)$/;
 const LANDMARKS = [/_log$/, /^water$/, /^(lava|sugar_cane|sweet_berry_bush|pumpkin|melon|wheat|carrots|potatoes|beetroots|chest|furnace|crafting_table)$|_bed$/];
 const WEAPONS = ["netherite_sword", "diamond_sword", "iron_sword", "stone_axe", "stone_sword", "wooden_sword", "iron_axe", "wooden_axe"];
+/** With no more health than this left, one breaks off a fight. */
+const FAINT = 7;
 /** A full blow needs a moment after the last one: a sword's 0.6 s. */
 const BLOW_MS = 650;
 /** The server's word on what is left in the hand comes a moment after a block is placed. */
@@ -78,6 +84,10 @@ const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
 /** Actions that take one somewhere: they begin with getting out of the hole one is in. */
 const GOES: ReadonlySet<Action["action"]> = new Set(["go_to", "go_to_player", "explore", "hunt", "plant", "collect", "give", "sleep"]);
 const AROUND = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const;
+/** Blocks a body swims in. What grows in water fills its block with it: Clara stood in tall seagrass and drowned (2026-12-29). */
+const WATER = /^(water|bubble_column|seagrass|tall_seagrass|kelp|kelp_plant)$/;
+/** A monster this near is the one that struck. */
+const STRUCK_BLOCKS = 5;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Whether a block is the head of a bed, and nobody lies in it. */
@@ -114,9 +124,38 @@ export class Wild {
     const why = at(-0.5) === "magma_block" ? "the ground under your feet is burning hot"
       : at(0) === "lava" || at(1) === "lava" ? "you were in lava"
       : this.wet(HEAD) ? "you could not breathe"
-      : b.food <= 0 ? undefined : "by a blow or a fall";
+      : b.food <= 0 ? undefined : this.recoil() ?? "by a blow or a fall";
     if (why) this.harm.set(why, (this.harm.get(why) ?? 0) + by);
   }
+  /**
+   * Struck by a monster with nothing in hand to do, it runs, as anyone would without deciding to: Marc kept the watch, and
+   * died in the five seconds a mind takes to answer (haiku-monsters, 2026-12-29). What struck it, in words.
+   */
+  private recoil(): string | undefined {
+    const b = this.bot, me = b.entity.position, foe = this.creatures(["Hostile mobs"]).find((e) => e.position.distanceTo(me) <= STRUCK_BLOCKS);
+    if (!foe) return undefined;
+    if (this.legs.busy() || b.isSleeping) return `by a ${foe.name}`;
+    if (!this.running) {
+      const d = Math.max(0.1, Math.hypot(me.x - foe.position.x, me.z - foe.position.z)), away = { x: me.x + ((me.x - foe.position.x) / d) * 16, z: me.z + ((me.z - foe.position.z) / d) * 16 };
+      this.running = true;
+      void this.legs.nearer(away, 12, 5000).finally(() => { this.running = false; });
+    }
+    return `by a ${foe.name}, and you ran from it before you could think`;
+  }
+  private running = false;
+
+  /** Waits, until something struck it or a monster came in sight. */
+  async wait(seconds: number): Promise<ActionResult> {
+    const from = Date.now(), health = this.bot.health, near = () => this.creatures(["Hostile mobs"]).filter((e) => this.legs.sees(e.position)), known = new Set(near().map((e) => e.id));
+    while (Date.now() - from < seconds * 1000) {
+      await sleep(Math.min(250, seconds * 1000 - (Date.now() - from)));
+      const waited = `you waited ${Math.round((Date.now() - from) / 1000)} s`, came = near().find((e) => !known.has(e.id));
+      if (came) return { ok: true, message: `${waited}, until a ${came.name} came: it is ${Math.round(came.position.distanceTo(this.bot.entity.position))} blocks ${directionTo(this.bot.entity.position, came.position)}` };
+      if (this.bot.health <= health - HURT) return { ok: true, message: `${waited}, until you were hurt` };
+    }
+    return { ok: true, message: `you waited ${seconds} s` };
+  }
+
   private hurtBy(): string | undefined {
     const all = [...this.harm].filter(([, n]) => n >= HURT).map(([why]) => why);
     this.harm.clear();
@@ -124,7 +163,10 @@ export class Wild {
   }
 
   /** Whether a spot this far above its feet is in water. */
-  private wet(up: number): boolean { return this.bot.blockAt(this.bot.entity.position.offset(0, up, 0))?.name === "water" || this.inBubbles(up); }
+  private wet(up: number): boolean { return this.watery(this.bot.entity.position.offset(0, up, 0)); }
+  private watery(p: Vec3): boolean { return WATER.test(this.bot.blockAt(p)?.name ?? ""); }
+  /** Whether one swims there rather than stands: digging from the water takes twenty-five times as long, and what falls floats off. */
+  private deep(p: Vec3): boolean { return this.watery(p) && (this.watery(p.offset(0, 1, 0)) || this.bot.blockAt(p.offset(0, -1, 0))?.boundingBox !== "block"); }
   /** Over magma water falls in bubbles, and drags down whoever is in it. */
   private inBubbles(up: number): boolean { return this.bot.blockAt(this.bot.entity.position.offset(0, up, 0))?.name === "bubble_column"; }
 
@@ -246,7 +288,7 @@ export class Wild {
    * 12 of 17 tries for stone and coal came to nothing (haiku-2, day 3, 2026-12-29).
    */
   gettable(found: readonly Vec3[]): { at: Vec3; from: Vec3; atFeet: boolean }[] {
-    const cells = this.reachable(REACH_CELLS), walk = new Map(cells.map((c, i) => [`${c}`, i]));
+    const cells = this.reachable(REACH_CELLS).filter((c) => !this.deep(c)), walk = new Map(cells.map((c, i) => [`${c}`, i]));
     return found.slice(0, 200).flatMap((at) => {
       let best: number | undefined, feet = false;
       for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) for (let y = -4; y <= 2; y++) {
@@ -286,7 +328,7 @@ export class Wild {
       const block = b.blockAt(at);
       if (!block || block.boundingBox !== "block") continue;
       if (!b.canDigBlock(block)) await this.legs.tunnel(at, 2, Math.min(this.left() - 10_000, 20_000));
-      if (!b.canDigBlock(block)) continue;
+      if (!b.canDigBlock(block) || this.deep(b.entity.position)) continue;
       await this.tool(block);
       await b.dig(block, true);
       got++;
@@ -350,7 +392,7 @@ export class Wild {
       for (const [x, z] of SIDES) for (const y of roof ? [0, -1, -2, -3] : [1, 0, -1, -2, -3]) {
         const q = p.offset(x, y, z);
         if (y < 0 && this.bot.blockAt(p.offset(x, 1, z))?.boundingBox !== "empty") break;
-        if (!this.legs.standable(q) && this.bot.blockAt(q)?.name !== "water") continue;
+        if (!this.legs.standable(q) && !this.watery(q)) continue;
         if (!seen.has(`${q}`) && !this.shuns(q)) { seen.add(`${q}`); todo.push(q); }
         break;
       }
@@ -396,14 +438,27 @@ export class Wild {
       await b.dig(block, true);
       await sleep(150);
     }
-    return this.legs.walk(way.to, 0, 4000);
+    if (await this.legs.walk(way.to, 0, 4000)) return true;
+    return this.watery(b.entity.position) && this.scramble(way.to);
+  }
+
+  /** Out of the water onto a ledge, which the pathfinder holds to be too high from deep water. */
+  private async scramble(to: Vec3): Promise<boolean> {
+    const b = this.bot, on = () => b.entity.onGround && b.entity.position.offset(0, 0.2, 0).floored().equals(to);
+    await b.lookAt(to.offset(0.5, HEAD, 0.5), true);
+    b.setControlState("forward", true);
+    b.setControlState("jump", true);
+    for (let i = 0; i < 30 && !on(); i++) await sleep(50);
+    b.clearControlStates();
+    return on();
   }
 
   /** The steps up (1) or down (-1) that can be cut from a cell, the least digging first. */
   private stepsFrom(p: Vec3, up: 1 | -1): { to: Vec3; cut: Vec3[]; digs: number }[] {
     const b = this.bot;
     const solid = (q: Vec3) => b.blockAt(q)?.boundingBox === "block";
-    const wet = (q: Vec3) => AROUND.some(([x, y, z]) => /^(water|lava)$/.test(b.blockAt(q.offset(x, y, z))?.name ?? ""));
+    // Water let into a dry hole drowns whoever is in it; one already standing in it loses nothing.
+    const wet = (q: Vec3) => AROUND.some(([x, y, z]) => { const n = q.offset(x, y, z); return b.blockAt(n)?.name === "lava" || (this.watery(n) && !this.watery(p)); });
     return SIDES.flatMap(([x, z]) => {
       const cut = up > 0 ? [p.offset(0, 2, 0), p.offset(x, 2, z), p.offset(x, 1, z)] : [p.offset(x, 1, z), p.offset(x, 0, z), p.offset(x, -1, z)], todo = cut.filter(solid);
       if (!solid(p.offset(x, up > 0 ? 0 : -2, z)) || todo.some((q) => !GROUND.test(b.blockAt(q)!.name) || wet(q))) return [];
@@ -577,6 +632,7 @@ export class Wild {
     b.on("entityDead", died);
     try {
       while (!dead && prey.isValid && this.left() > 4000) {
+        if (prey.kind === "Hostile mobs" && b.health <= FAINT) return { ok: false, message: `the ${kind} hurt you badly, and you broke off the fight` };
         last = prey.position.clone();
         if (b.entity.position.distanceTo(prey.position) > 3) { await this.legs.walk(prey.position, 2, 2000); await sleep(50); continue; }
         await b.lookAt(prey.position.offset(0, prey.height / 2, 0), true);
