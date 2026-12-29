@@ -46,7 +46,8 @@ time at most, and rests once something is done that meets it. It is said as a fe
 born here takes some of each parent's.
 
 Two more are everyone's: talk wears on one who has said six things and done nothing since, and whoever has not been seen for a day
-is missed ("you have not seen Marc for 2 days"), alive or dead, except by those who saw the death.
+is missed ("you have not seen Marc for 2 days"), alive or dead, except by those who saw the death or have since come within 12 blocks of where it happened: the dead lie there. What two people last said
+to each other about having a child stays with both of them, in their own words, until they have one.
 
 One remembers what one did with one's hands, today and the day before, the last twelve things ("you remember what you did
 yesterday: took 4 bread, out of the chest at 5 64 0"; `Villager.deeds`). A mind keeps only its last six turns and its notes: Pau
