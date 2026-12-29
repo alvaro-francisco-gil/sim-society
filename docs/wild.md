@@ -82,7 +82,8 @@ one: it is part of who that person is, as is whatever one finds out later. Notes
     pnpm sim village scenarios/founders.json --id first --copy with-teacher --from 4 --add scenarios/people/teacher.json --days 6
 
 `wild.villages` says who settles where; each village finds one shelter, with a bed each and a chest of bread, that belongs to
-nobody and can be taken down. Two entries make two villages, `x` and `z` blocks from the centre.
+nobody and can be taken down. Two entries make two villages, `x` and `z` blocks from the centre. The people of one are
+strangers to the other until they meet: nobody misses whom they have not met here.
 
 **A day is a year.** People are told their age and the day; a life past 55 may end at any sunrise, likelier each year. Two adults
 who are not family raise a child when both choose it on the same day, with 20 points of food between them and a bed to spare. It

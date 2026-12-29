@@ -194,9 +194,9 @@ export class VillageRules implements VillageSide {
   /** Who lived here and has not been seen for a day or more, as one would notice; that someone died is known to who was there. */
   private missed(p: Villager, o: Observation): string[] {
     const now = this.world.now();
-    // Founders came together; one from elsewhere misses nobody it never met. In a village saved before this was kept, the
-    // dead were last about on the day they died.
-    p.seen ??= p.arrived || p.parents ? {} : Object.fromEntries(this.village.people.filter((q) => q.name !== p.name && ageOn(q, this.day) >= WALKS_AT).map((q) => [q.name, q.died ? (q.died.day - 1) * MISSED : now]));
+    // Only whom one has met here: those who settled elsewhere are strangers, not lost. Told "you have not seen Rosa for 2 days",
+    // two villages that had never met spent three days searching for each other (haiku-two, 2026-12-29).
+    p.seen ??= {};
     for (const q of o.nearbyPlayers) p.seen[q.name] = now;
     if (o.position) this.comesUpon(p, o.position);
     const gone = new Map<number, string[]>();

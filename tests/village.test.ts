@@ -227,10 +227,18 @@ describe("wants", () => {
     expect(events.filter((e) => e.village === "found")).toMatchObject([{ agent: "Vera", dead: "Marc" }]);
     expect(v.people.find((p) => p.name === "Vera")!.seen?.Marc).toBeUndefined();
   });
+  it("nobody misses whom they never met here", () => {
+    const { r, clock } = rules(), near = { nearbyPlayers: [{ name: "Marc", distance: 3 }] } as unknown as Observation;
+    r.feels("Vera", near);
+    clock.now = 60000;
+    const felt = r.feels("Vera", { nearbyPlayers: [] } as unknown as Observation).join("; ");
+    expect(felt).toContain("you have not seen Marc");
+    expect(felt).not.toContain("Rosa");
+  });
   it("a body nobody has found comes to light two sunrises later, and one who knows can tell the rest", () => {
     const { r, v, clock, events } = rules(), rest = v.people.map((p) => p.name).filter((n) => n !== "Marc");
     const near = { nearbyPlayers: rest.map((name) => ({ name, distance: 3 })) } as unknown as Observation, knows = (n: string) => r.lines(n).join("; ").includes("Marc drowned");
-    for (const n of rest) r.feels(n, near);
+    for (const n of rest) r.feels(n, { nearbyPlayers: ["Marc", ...rest].map((name) => ({ name, distance: 3 })) } as unknown as Observation);
     r.died("Marc", 1, "Marc drowned");
     r.morning(2);
     expect(rest.filter(knows)).toEqual([]);
