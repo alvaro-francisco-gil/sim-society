@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
 import { env, loadEnv, simHome } from "../env.js";
 import { LlmBackend } from "../llm/backend.js";
+import { acceptedAccount, chooseAccount } from "../llm/claude-account.js";
 import { ClaudeCliBackend } from "../llm/claude-cli.js";
 import { CappedBackend } from "../llm/call-cap.js";
 import { OpenAiCompatibleBackend, REPLY_TOKENS } from "../llm/openai-compatible.js";
@@ -62,7 +63,8 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
   --backend openai    the self-hosted model server at LLM_BASE_URL (default)
   --backend claude    Claude through the logged-in Claude Code subscription (it ignores seed and temperature);
                       CLAUDE_MODEL (haiku), and a cap it does not run without: CLAUDE_CALLS=<n>, over every run
-                      naming the same CLAUDE_CALLS_FILE; a run that meets the cap ends in an error
+                      naming the same CLAUDE_CALLS_FILE; a run that meets the cap ends in an error. It starts only on an
+                      account of CLAUDE_ACCOUNTS (ghostaff) far behind its week's pace (docs/model-check.md)
   --backend scripted  a fixed policy, no model: a control, and a check of the world alone
                       (a course has its own: one learner knows the rule, one guesses, docs/course.md)
   --world <snapshot>  restore a saved world first (pnpm mc:snapshot <name>): identical starts
@@ -88,11 +90,12 @@ function openAi(model: string, baseUrl: string, adapter?: string): LlmBackend {
   });
 }
 
-/** Claude on the subscription, never without a cap: CLAUDE_CALLS calls in all, over every run that counts in the
- *  same CLAUDE_CALLS_FILE (docs/model-check.md). */
+/** Claude on a subscription, never without a cap: CLAUDE_CALLS calls in all, over every run that counts in the
+ *  same CLAUDE_CALLS_FILE (docs/model-check.md); and only on one far behind its week's pace, unless Álvaro accepted the run. */
 function claude(model: string): LlmBackend {
   const max = wholeNumber("CLAUDE_CALLS (the most calls to Claude this test may make)", env("CLAUDE_CALLS"), 1);
-  return new CappedBackend(new ClaudeCliBackend(model), max, env("CLAUDE_CALLS_FILE", join(simHome(), "claude-calls", `${process.pid}-${Date.now()}.log`)));
+  const accepted = env("CLAUDE_ACCEPTED", ""), account = accepted ? acceptedAccount(accepted) : chooseAccount(env("CLAUDE_ACCOUNTS", "ghostaff").split(","), model);
+  return new CappedBackend(new ClaudeCliBackend(model, account), max, env("CLAUDE_CALLS_FILE", join(simHome(), "claude-calls", `${process.pid}-${Date.now()}.log`)));
 }
 
 /** One agent's own model: "Name=model@baseUrl", or "Name=claude:model" on the subscription. */

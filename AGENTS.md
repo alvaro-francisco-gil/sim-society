@@ -85,9 +85,10 @@ models vLLM serves and the RAM free.
   experiments if you want, that is not a restriction anymore"). It bills his subscription, ignores seed and
   temperature, and is not an open model, so every such run is capped in calls, every number from it names the model,
   and a claim that rests on Claude alone says so. Recorded experiments still wait, as above.
-  **He accepts every Claude run before it starts, and picks the account it bills** (Álvaro, 2026-12-29: "i want to be the
-  one accepting claude experiments"). Ask with the number of calls, the model and the account; a yes covers that run or
-  batch alone, and an earlier "keep going" is not one.
+  **A run on Haiku needs no yes while its subscription is far behind the week's pace** (Álvaro, 2026-12-29: "with haiku if
+  the expense is low im fine with it, if you can check that im really far behind"); the code checks and picks the account
+  (`docs/model-check.md`, "With Claude"). A dearer model, an account not on its list, or a run it refuses is his to
+  accept: ask with the calls, the model and the account, and only his yes to that run sets `CLAUDE_ACCEPTED`.
 - **The research server stays on localhost.** Agents join in offline mode, so anyone who
   reaches the port can join as anyone. People from elsewhere reach it only through the gateway
   (`infra/minecraft/gateway.compose.yml`), which checks every account and is up only during a run
@@ -115,7 +116,7 @@ agent-research skills (`running-experiments`, `keeping-research-knowledge`, `dig
 | Runs on its own | Stops for Álvaro (batched) |
 |---|---|
 | Tests on this machine's GPU (open model or scripted): plumbing, engine tests, probes; no records or findings | Any recorded experiment, until a stronger model is in place (2026-12-09) |
-| | Any run on Claude, tests included: the calls, the model and the account (2026-12-29) |
+| Capped tests on Claude Haiku that the spare-use check lets start, each number naming the model (2026-12-29); no records or findings | Any other run on Claude: the calls, the model and the account |
 | Code for approved plans, merged by the PR rule | Servers other than this machine; any spend; any login |
 | Records, ledger, knowledge, papers, plans | Changing a judge or a task version; opening a held-out read beyond the budget |
 | | Opening, dropping or re-ranking a direction; changing the Phase |
