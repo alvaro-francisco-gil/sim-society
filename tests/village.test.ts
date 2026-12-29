@@ -136,14 +136,44 @@ describe("going up to people", () => {
 describe("what one does among others", () => {
   it("is shown as they would see it, where it changes who has what", () => {
     const { r, shown } = rules();
-    r.did("Joan", { action: "take", item: "bread", count: 4 }, "you took 4 bread; the chest at 5 64 0 holds bread x6, oak_log x7");
-    r.did("Rosa", { action: "store", item: "oak_log", count: 7 }, "you stored 7 oak_log; the chest at 5 64 0 holds oak_log x7");
-    r.did("Nuria", { action: "smelt", item: "raw_iron", count: 1 }, "you smelted 1 iron_ingot; 2 raw_iron still in the furnace: smelt again later to take it out");
-    r.did("Teo", { action: "look_in_chest" }, "the chest at 5 64 0 holds bread x6");
-    r.did("Teo", { action: "note", text: "Joan took bread" }, "you wrote in your notebook (3 notes)");
+    r.did("Joan", { action: "take", item: "bread", count: 4 }, { ok: true, message: "you took 4 bread; the chest at 5 64 0 holds bread x6, oak_log x7" });
+    r.did("Rosa", { action: "store", item: "oak_log", count: 7 }, { ok: true, message: "you stored 7 oak_log; the chest at 5 64 0 holds oak_log x7" });
+    r.did("Nuria", { action: "smelt", item: "raw_iron", count: 1 }, { ok: true, message: "you smelted 1 iron_ingot; 2 raw_iron still in the furnace: smelt again later to take it out" });
+    r.did("Teo", { action: "look_in_chest" }, { ok: true, message: "the chest at 5 64 0 holds bread x6" });
+    r.did("Teo", { action: "note", text: "Joan took bread" }, { ok: true, message: "you wrote in your notebook (3 notes)" });
     expect(shown).toEqual([
       ["Joan", "Joan took 4 bread, out of the chest at 5 64 0"], ["Rosa", "Rosa stored 7 oak_log, in the chest at 5 64 0"], ["Nuria", "Nuria smelted 1 iron_ingot"],
     ]);
+  });
+});
+
+describe("what one did", () => {
+  it("is remembered that day and the next, and no longer", () => {
+    const { r } = rules(), of = () => r.lines("Pau").join(" | ");
+    r.did("Pau", { action: "take", item: "bread", count: 4 }, { ok: true, message: "you took 4 bread; the chest at 5 64 0 holds bread x56" });
+    r.did("Pau", { action: "wait", seconds: 5 }, { ok: true, message: "you waited 5 s" });
+    expect(of()).toContain("you remember what you did today: took 4 bread, out of the chest at 5 64 0");
+    expect(of()).not.toContain("waited");
+    r.morning(2);
+    r.did("Pau", { action: "eat", item: "bread" }, { ok: true, message: "you ate bread; food is now 12/20" });
+    expect(of()).toContain("yesterday: took 4 bread, out of the chest at 5 64 0 | you remember what you did today: ate bread");
+    expect(r.lines("Vera").join()).not.toContain("remember");
+    r.morning(3);
+    expect(of()).not.toContain("took");
+  });
+});
+
+describe("telling what only one knows", () => {
+  it("is logged with who heard it, and rests the want to teach", () => {
+    const v = found(); v.people.find((p) => p.name === "Ines")!.wants = ["teaching"];
+    const { r, events, clock } = rules(v), [s] = drawSecrets(11, 4), alone = { nearbyPlayers: [] } as unknown as Observation;
+    r.feels("Ines", alone); clock.now = 2500;
+    expect(r.feels("Ines", alone).join()).toContain("somebody to teach");
+    r.did("Ines", { action: "say", text: `Take ${s.needs[0]} and ${s.needs[1]}.` }, { ok: true, message: "", heard: ["Teo"] });
+    expect(events.filter((e) => e.village === "told")).toEqual([]);
+    r.did("Ines", { action: "say", text: `Put ${s.needs.map((n) => n.replaceAll("_", " ")).join(", ")} together.` }, { ok: true, message: "", heard: ["Teo"] });
+    expect(events.filter((e) => e.village === "told")).toMatchObject([{ agent: "Ines", secret: s.id, heard: ["Teo"] }]);
+    expect(r.feels("Ines", alone).join()).not.toContain("teach");
   });
 });
 
@@ -155,18 +185,18 @@ describe("wants", () => {
     expect(feels(100)).toEqual([]);
     expect(feels(3100)).toEqual(["your hands feel idle"]);
     expect(feels(12100)[0]).toContain("you miss making things");
-    r.did("Marc", { action: "say", text: "hello" }, "");
+    r.did("Marc", { action: "say", text: "hello" }, { ok: true, message: "" });
     expect(feels(12200)).toHaveLength(1);
-    r.did("Marc", { action: "craft", item: "stick", count: 4 }, "");
+    r.did("Marc", { action: "craft", item: "stick", count: 4 }, { ok: true, message: "" });
     expect(feels(12300)).toEqual([]);
   });
   it("talk wears on one who does nothing else", () => {
     const { r } = rules(), feels = () => r.feels("Pau", with_(3)).join("; ");
-    for (let i = 0; i < 6; i++) r.did("Pau", { action: "say", text: `word ${i}` }, "");
+    for (let i = 0; i < 6; i++) r.did("Pau", { action: "say", text: `word ${i}` }, { ok: true, message: "" });
     expect(feels()).toContain("all this talk is wearing on you");
-    r.did("Pau", { action: "wait", seconds: 5 }, "");
+    r.did("Pau", { action: "wait", seconds: 5 }, { ok: true, message: "" });
     expect(feels()).toContain("talk");
-    r.did("Pau", { action: "dig", x: 0, y: 60, z: 0 }, "");
+    r.did("Pau", { action: "dig", x: 0, y: 60, z: 0 }, { ok: true, message: "" });
     expect(feels()).not.toContain("talk");
   });
   it("one long out of sight is missed, dead or not, except by who saw the death", () => {

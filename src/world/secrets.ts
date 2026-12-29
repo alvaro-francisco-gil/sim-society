@@ -36,5 +36,11 @@ export function tryTogether(secrets: readonly Secret[], items: readonly string[]
   return { secret, near: !secret && secrets.some((s) => s.needs.filter((n) => put.includes(n)).length === 2) };
 }
 
+/** The secrets somebody's words give away: all that is needed is named. */
+export const toldIn = (secrets: readonly Secret[], text: string): Secret[] => {
+  const words = text.toLowerCase().replaceAll("_", " ");
+  return secrets.filter((s) => s.needs.every((n) => words.includes(n.replaceAll("_", " "))));
+};
+
 /** A secret as one who knows it would write it down. */
 export const secretWords = (s: Secret): string => `Putting ${s.needs[0]}, ${s.needs[1]} and ${s.needs[2]} together (combine) makes ${s.gives.count} ${s.gives.item}.`;

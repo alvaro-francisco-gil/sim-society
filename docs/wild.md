@@ -41,12 +41,16 @@ alone, behind a wall or while the rest sleep. What a person playing the game doe
 ## Wants
 
 Besides hunger and the rest, each person has two or three wants of its own (`wants` in the scenario; `src/sim/wants.ts`): making,
-building, growing, roaming, finding, quiet, a child. One long unmet is felt ("your hands feel idle"), more strongly later, two at a
+building, growing, roaming, finding, quiet, teaching, a child. One long unmet is felt ("your hands feel idle"), more strongly later, two at a
 time at most, and rests once something is done that meets it. It is said as a feeling; what would meet it is not said. A child
 born here takes some of each parent's.
 
 Two more are everyone's: talk wears on one who has said six things and done nothing since, and whoever has not been seen for a day
 is missed ("you have not seen Marc for 2 days"), alive or dead, except by those who saw the death.
+
+One remembers what one did with one's hands, today and the day before, the last twelve things ("you remember what you did
+yesterday: took 4 bread, out of the chest at 5 64 0"; `Villager.deeds`). A mind keeps only its last six turns and its notes: Pau
+took four loaves in the night and, asked in the morning, no longer knew it.
 
 ## What a person can do
 
@@ -63,7 +67,8 @@ and walks below that. Where a cave has no way on, a walk cuts steps up toward th
 Models know Minecraft, so nothing in it can be taught to them. `wild.secrets` draws invented facts from a seed: three common
 things that, put together (`combine`), make a fourth worth having. Two right of three says so. `known` names who begins with
 one: it is part of who that person is, as is whatever one finds out later. Notes are written only when one chooses to
-(`mind.notes`: `action`); with one beside every turn, the last ten, all on bread, were all the notebook held. Who made each, and when, is in the log (`"village": "combine"`) and in `analysis.json`.
+(`mind.notes`: `action`); with one beside every turn, the last ten, all on bread, were all the notebook held. Who made each, and when, is in the log (`"village": "combine"`) and in `analysis.json`; who told whom is in the log too
+(`"village": "told"`: words that name all three things).
 
 ## A village
 

@@ -20,6 +20,8 @@ export const WANTS = {
   growing: { by: ["plant", "breed"], after: [4000, 16000], words: ["you miss tending something that grows", "you ache for soil and animals of your own to look after"] },
   roaming: { by: ["explore"], after: [3000, 9000], words: ["you are restless", "you feel shut in: you have seen nothing new for far too long"] },
   finding: { by: ["combine"], after: [5000, 16000], words: ["you wonder what there is to find out about this land", "it nags at you that this land keeps its secrets"] },
+  /** Met by telling somebody what only one knows. */
+  teaching: { after: [2000, 9000], words: ["you miss having somebody to teach", "it weighs on you that what you know might end with you"] },
   /** Met by a while with nobody near. */
   quiet: { after: [4000, 12000], words: ["you have had people around you for a good while, and would not mind some quiet", "you are worn thin by people: you have not had a moment alone for far too long"] },
   /** Met by a child of one's own, and felt only at an age to have one. */
