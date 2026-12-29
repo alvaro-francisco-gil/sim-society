@@ -11,6 +11,7 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { env, simHome } from "../../env.js";
+import { here } from "./which.js";
 import { chatLines, packFiles, zip } from "./bedrock-pack.js";
 
 const COMPOSE = resolve(import.meta.dirname, "../../../infra/minecraft/gateway.compose.yml");
@@ -122,6 +123,14 @@ export function parseAllowList(out: string): string[] {
 const container = (name: string) => spawnSync("docker", ["inspect", "--format", "{{.State.Status}}", name], { encoding: "utf8" }).stdout?.trim() ?? "";
 export const gatewayRunning = () => container(GATEWAY) === "running";
 
+/** The research server the gateway leads to, by the label it was started with: there is one gateway, as there is one Xbox
+ *  account, and a run on another server leaves it alone. Undefined when there is none. */
+function gatewayOf(): number | undefined {
+  if (container(GATEWAY) === "") return undefined;
+  const label = spawnSync("docker", ["inspect", "--format", '{{index .Config.Labels "sim.server"}}', GATEWAY], { encoding: "utf8" }).stdout?.trim();
+  return Number(label) || 1;
+}
+
 /** The play world's broadcaster folder, under its data. */
 const XBOX = "minecraft/plugins/Geyser-Spigot/extensions/mcxboxbroadcast";
 
@@ -174,7 +183,7 @@ function compose(profiles: string[], ...args: string[]): void {
   const { data, xbox } = dirs();
   const r = spawnSync("docker", ["compose", "--progress", "quiet", "-f", COMPOSE, ...profiles.flatMap((p) => ["--profile", p]), ...args], {
     stdio: ["ignore", "ignore", "inherit"],
-    env: { ...process.env, SIM_GATEWAY_DATA: data, SIM_GATEWAY_XBOX: xbox },
+    env: { ...process.env, SIM_GATEWAY_DATA: data, SIM_GATEWAY_XBOX: xbox, SIM_SERVER: String(here().slot) },
   });
   if (r.status !== 0) throw new Error(`docker compose -f gateway.compose.yml ${args.join(" ")} failed`);
 }
@@ -195,9 +204,11 @@ export function xboxSignIn(): string | undefined {
 /** Starts the gateway and waits until Geyser listens. The play world holds the same Bedrock port and Xbox account. */
 export async function gatewayUp(timeoutMs = 180_000): Promise<void> {
   if (container(PLAY) === "running") throw new Error("the play world is up and holds the Switch's port and Xbox account: pnpm play:down first");
+  const other = gatewayOf();
+  if (other !== undefined && other !== here().slot) throw new Error(`the gateway is open for a run on research server ${other}: one run at a time can have Switch players`);
   const { data, play, pack } = dirs();
   writeFileSync(join(pack, "sim-society-kit.mcpack"), zip(packFiles(chatLines(env("SIM_BEDROCK_CHAT_LINES", "")))));
-  prepare(data, play, pack, velocityToml({ port: Number(env("SIM_GATEWAY_PORT", "25567")), backend: Number(env("MINECRAFT_PORT", "25565")) }), advertiseLine(env("SIM_GATEWAY_ADVERTISE", ""), await homeAddress()));
+  prepare(data, play, pack, velocityToml({ port: Number(env("SIM_GATEWAY_PORT", "25567")), backend: here().port }), advertiseLine(env("SIM_GATEWAY_ADVERTISE", ""), await homeAddress()));
   const t0 = Date.now(), since = new Date(t0 - 2000).toISOString();
   const tunnel = wantsTunnel({ advertise: env("SIM_GATEWAY_ADVERTISE", ""), key: env("PLAYIT_SECRET_KEY", ""), playTunnel: container(PLAY_TUNNEL) });
   compose(tunnel ? ["tunnel"] : [], "up", "-d");
@@ -208,6 +219,9 @@ export async function gatewayUp(timeoutMs = 180_000): Promise<void> {
   }
 }
 
+/** Closes this server's gateway, and leaves one that leads to another server. */
 export function gatewayDown(): void {
+  const of = gatewayOf();
+  if (of !== undefined && of !== here().slot) return;
   if (container(GATEWAY) !== "" || container(TUNNEL) !== "") compose(["tunnel"], "down");
 }

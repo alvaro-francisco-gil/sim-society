@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import mineflayer, { type Bot } from "mineflayer";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { here } from "../src/world/minecraft/which.js";
 import { loadEnv } from "../src/env.js";
 import { judgeRun } from "../src/judge/metrics.js";
 import { ScriptedBackend } from "../src/llm/scripted.js";
@@ -34,7 +35,7 @@ describe("a person in a run", () => {
   beforeAll(async () => {
     loadEnv();
     await restore(await baseSnapshot());
-    guest = mineflayer.createBot({ username: "Guest", host: "127.0.0.1", port: 25565, version: "1.21.1", auth: "offline" });
+    guest = mineflayer.createBot({ username: "Guest", host: "127.0.0.1", port: here().port, version: "1.21.1", auth: "offline" });
     await new Promise<void>((r) => guest.once("spawn", () => r()));
     rcon("tp Guest 500 120 500"); // far away: placement must bring the person to the agents
     await new Promise((r) => setTimeout(r, 1500)); // that move arrives before waiting for the next

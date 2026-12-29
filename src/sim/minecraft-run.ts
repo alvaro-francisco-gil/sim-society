@@ -39,6 +39,7 @@ import { type Village, WALKS_AT, ageOn, foundVillage } from "./village.js";
 import { drawSecrets, secretWords } from "../world/secrets.js";
 import { shelter } from "../world/shelter.js";
 import { onStop } from "./on-stop.js";
+import { here } from "../world/minecraft/which.js";
 import { watchSmoothness } from "./smoothness.js";
 import { skinCommands, skinProfiles } from "../world/minecraft/skins.js";
 import { allowListCommands, connections, gatewayDown, gatewayUp, isBedrock, parseAllowList, xboxSignIn } from "../world/minecraft/gateway.js";
@@ -102,7 +103,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     await openGateway(scenario, switchPeople, log);
     wearSkins(scenario, log);
     for (const a of scenario.agents) {
-      bodies.push(await MinecraftBody.connect({ username: a.name, host: "127.0.0.1", port: Number(env("MINECRAFT_PORT", "25565")), version, t0, wild: !!scenario.wild }));
+      bodies.push(await MinecraftBody.connect({ username: a.name, host: "127.0.0.1", port: here().port, version, t0, wild: !!scenario.wild }));
       bodies.at(-1)!.hearing = scenario.hearing;
       bodies.at(-1)!.bot.once("end", (reason) => {
         if (leaving || lost || control.removed.has(a.name)) return;
@@ -127,7 +128,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     if (scenario.project || scenario.wild) for (const b of bodies) b.handOver = (to, item, n) => { rcon(`clear ${b.name} ${item} ${n}`); rcon(`give ${to} ${item} ${n}`); };
     humans = people ? new HumanRecorder({ humans: scenario.humans, bots: bodies.map((b) => b.bot), log, t0, rcon, sayRadius: scenario.hearing?.sayRadius, rules: people, onSaid: (from, text, heard) => village?.heard(from, text, heard) }) : undefined;
     if (humans) {
-      const port = env("MINECRAFT_PORT", "25565");
+      const { port } = here();
       const missing = await humans.waitForAll(scenario.humanJoinSeconds, (m) => {
         const java = m.filter((n) => !isBedrock(n)), bedrock = m.filter(isBedrock);
         if (java.length) console.log(`waiting for ${java.join(", ")} to join localhost:${port} (Minecraft ${version}, multiplayer, direct connection)`);
@@ -333,7 +334,7 @@ function villageRules(village: Village, scenario: Scenario, bodies: MinecraftBod
 /** The recorder stands over the middle of the scene; one that breaks off later is told, and the run goes on. */
 function startRecording(center: { x: number; z: number }, eye: Bot, log: RunLog, t0: number): Promise<Taping> {
   return startTape({
-    dir: log.dir, port: Number(env("MINECRAFT_PORT", "25565")), t0, rcon, at: { x: center.x, y: groundY(eye, Math.floor(center.x), Math.floor(center.z)) + 12, z: center.z },
+    dir: log.dir, port: here().port, t0, rcon, at: { x: center.x, y: groundY(eye, Math.floor(center.x), Math.floor(center.z)) + 12, z: center.z },
     lost: (why) => { console.error(`the recording broke off: ${why}`); log.event({ type: "error", where: "recording", message: why }); },
   });
 }
@@ -882,7 +883,7 @@ export async function stage(scenario: Scenario, name: string, from?: string): Pr
   let center: { x: number; z: number } | undefined;
   try {
     for (const a of scenario.agents) {
-      bodies.push(await MinecraftBody.connect({ username: a.name, host: "127.0.0.1", port: Number(env("MINECRAFT_PORT", "25565")), version, t0 }));
+      bodies.push(await MinecraftBody.connect({ username: a.name, host: "127.0.0.1", port: here().port, version, t0 }));
       await new Promise((r) => setTimeout(r, 500));
     }
     center = await place(scenario, log);

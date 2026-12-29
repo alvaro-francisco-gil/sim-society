@@ -1,5 +1,6 @@
 // pnpm test:e2e tests/wild-perils.e2e.test.ts: needs Docker and the accepted EULA; restores snapshot base and starts the server.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { here } from "../src/world/minecraft/which.js";
 import { loadEnv } from "../src/env.js";
 import { MinecraftBody } from "../src/world/minecraft/body.js";
 import { groundY } from "../src/world/minecraft/grove.js";
@@ -17,7 +18,7 @@ describe("a body left to itself in the open world", () => {
   beforeAll(async () => {
     loadEnv();
     await restore(await baseSnapshot());
-    body = await MinecraftBody.connect({ username: "PerilAna", host: "127.0.0.1", port: 25565, version: "1.21.1", t0: Date.now(), wild: true });
+    body = await MinecraftBody.connect({ username: "PerilAna", host: "127.0.0.1", port: here().port, version: "1.21.1", t0: Date.now(), wild: true });
     run("gamemode survival PerilAna", "clear PerilAna", "gamerule doDaylightCycle false", "gamerule doMobSpawning false", "time set 15000", "spreadplayers 0 0 2 8 false PerilAna");
     await wait(3000);
     ({ x, z } = me().floored());

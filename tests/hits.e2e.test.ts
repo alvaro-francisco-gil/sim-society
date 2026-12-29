@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import mineflayer, { type Bot } from "mineflayer";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { here } from "../src/world/minecraft/which.js";
 import { loadEnv } from "../src/env.js";
 import { ScriptedBackend } from "../src/llm/scripted.js";
 import type { RunEvent } from "../src/sim/log.js";
@@ -32,7 +33,7 @@ describe("a hit by a person", () => {
   beforeAll(async () => {
     loadEnv();
     await restore(await baseSnapshot());
-    guest = mineflayer.createBot({ username: "Guest", host: "127.0.0.1", port: 25565, version: "1.21.1", auth: "offline" });
+    guest = mineflayer.createBot({ username: "Guest", host: "127.0.0.1", port: here().port, version: "1.21.1", auth: "offline" });
     await new Promise<void>((r) => guest.once("spawn", () => r()));
     guest.once("forcedMove", () => { setTimeout(() => {
       // Everyone where the test wants them, then one hit. A body keeps facing where its client says (a tp's facing is
