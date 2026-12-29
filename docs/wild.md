@@ -46,7 +46,7 @@ born here takes some of each parent's.
 
 Offered only in an open-world scenario: `explore`, `hunt`, `breed`, `plant`, `build`, `dig`, `sleep`, `hit`, `combine`,
 `raise_child` (`src/agent/actions.ts`). The campus's own actions reach further here: `collect` takes any block, with the best
-tool held, leaves unripe crops alone and says which tool is missing; `smelt` also cooks, on coal, charcoal, logs or planks.
+tool held, leaves unripe crops alone, digs steps down for rock that lies only under the ground, and says which tool is missing; `smelt` also cooks, on coal, charcoal, logs or planks.
 A `hit` is felt, seen or heard by whoever is near and judged by nobody (`docs/institutions.md`, "Hits"); a chest opens to anyone.
 
 In deep water a body with nowhere to go treads water by itself, and paths keep off magma. It runs while it has more than 12 food,

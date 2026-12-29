@@ -56,6 +56,10 @@ const ROUND = [0, 1.1, -1.1];
 const HOLE_CELLS = 40;
 /** How much of a cave is looked over for a wall to climb. */
 const CAVE_CELLS = 600;
+/** How much ground is looked over for a way to what one gathers. */
+const REACH_CELLS = 2500;
+/** And to what has fallen near. */
+const NEARBY_CELLS = 250;
 /** How long one keeps out of a cave climbed out of. */
 const SHUN_MS = 300_000;
 /** What one climbs out through: natural ground. Whatever anyone made stays whole. */
@@ -232,6 +236,40 @@ export class Wild {
     return !/_log$/.test(this.bot.blockAt(p)?.name ?? "");
   }
 
+  /**
+   * Which of these blocks one can walk up to and break, and from where: first those whose drop falls at one's feet, then by
+   * the walk. The nearest as the crow flies lay in a cave below, and what was broken at arm's length fell where nobody fits:
+   * 12 of 17 tries for stone and coal came to nothing (haiku-2, day 3, 2026-12-29).
+   */
+  gettable(found: readonly Vec3[]): { at: Vec3; from: Vec3; atFeet: boolean }[] {
+    const cells = this.reachable(REACH_CELLS), walk = new Map(cells.map((c, i) => [`${c}`, i]));
+    return found.slice(0, 200).flatMap((at) => {
+      let best: number | undefined, feet = false;
+      for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) for (let y = -4; y <= 2; y++) {
+        const c = at.offset(x, y, z), i = walk.get(`${c}`), falls = y <= 0 && Math.abs(x) <= 1 && Math.abs(z) <= 1;
+        if (i === undefined || c.offset(0.5, HEAD, 0.5).distanceTo(at.offset(0.5, 0.5, 0.5)) > 3.8 || (feet && !falls)) continue;
+        if (best === undefined || i < best || (falls && !feet)) { best = i; feet = falls; }
+      }
+      return best === undefined ? [] : [{ at, from: cells[best], walk: best, atFeet: feet }];
+    }).sort((p, q) => Number(q.atFeet) - Number(p.atFeet) || p.walk - q.walk);
+  }
+
+  /** Whether it is the kind of thing one digs down for where one stands: rock and soil, not ore, which one has to find. */
+  underfoot(kinds: readonly string[]): boolean { return kinds.some((k) => GROUND.test(k) && !/_(ore|leaves)$/.test(k)); }
+
+  /**
+   * Digs steps down, away from beds and chests, until it holds n more of what these blocks give or its time is up; how many
+   * it got. The way back up is the steps.
+   */
+  async digDown(kinds: readonly string[], n: number): Promise<number> {
+    const b = this.bot, drops = kinds.flatMap((k) => this.drops(k)), count = () => Object.entries(this.held()).reduce((s, [i, c]) => s + (drops.includes(i) ? c : 0), 0);
+    const before = count(), homes = this.legs.scan((x) => /_bed$|^(chest|furnace|crafting_table)$/.test(x), 24, 6);
+    const start = this.reachable(REACH_CELLS).find((p) => homes.every((h) => h.distanceTo(p) >= 7) && this.stepsFrom(p, -1).length);
+    if (!start || !(await this.legs.walk(start, 0, Math.min(this.left() - 5000, 15_000)))) return 0;
+    while (count() - before < n && this.left() > 5000 && (await this.stepOnto(this.stepsFrom(b.entity.position.offset(0, 0.2, 0).floored(), -1)[0]))) await sleep(300);
+    return count() - before;
+  }
+
   /** A crop still growing is left alone. */
   ripe(p: Vec3): boolean {
     const b = this.bot.blockAt(p), crop = Object.values(CROPS).find((c) => c.block === b?.name);
@@ -257,6 +295,9 @@ export class Wild {
     const ladder = ["wooden", "stone", "iron", "diamond"].flatMap((m) => all.filter((n) => n.startsWith(`${m}_`)));
     return `${block} gives nothing without the right tool: you need a ${ladder[0] ?? "better tool"}${ladder.length > 1 ? " or better" : ""}`;
   }
+
+  /** What a furnace makes of an item. */
+  cooked(raw: string): string | undefined { return raw === "raw_iron" ? "iron_ingot" : Object.keys(COOKING).find((k) => COOKING[k] === raw); }
 
   /** What is put in a furnace for an item, when it is one of the open world's. */
   rawFor(item: string): string | undefined { return COOKING[item]; }
@@ -313,7 +354,12 @@ export class Wild {
 
   /** Cuts one step up on the side that takes the least digging, and stands on it. */
   private async stepUp(): Promise<boolean> {
-    const b = this.bot, way = this.stepsFrom(b.entity.position.offset(0, 0.2, 0).floored())[0];
+    return this.stepOnto(this.stepsFrom(this.bot.entity.position.offset(0, 0.2, 0).floored(), 1)[0]);
+  }
+
+  /** Cuts a step free and stands on it. */
+  private async stepOnto(way: { to: Vec3; cut: Vec3[] } | undefined): Promise<boolean> {
+    const b = this.bot;
     if (!way) return false;
     // Sand and gravel fall into what was cut: each is looked at again until it stays clear.
     for (const q of way.cut) for (let i = 0; i < 6 && b.blockAt(q)?.boundingBox === "block" && this.left() > 1500; i++) {
@@ -325,15 +371,15 @@ export class Wild {
     return this.legs.walk(way.to, 0, 4000);
   }
 
-  /** The steps up that can be cut from a cell, the least digging first. */
-  private stepsFrom(p: Vec3): { to: Vec3; cut: Vec3[]; digs: number }[] {
+  /** The steps up (1) or down (-1) that can be cut from a cell, the least digging first. */
+  private stepsFrom(p: Vec3, up: 1 | -1): { to: Vec3; cut: Vec3[]; digs: number }[] {
     const b = this.bot;
     const solid = (q: Vec3) => b.blockAt(q)?.boundingBox === "block";
     const wet = (q: Vec3) => AROUND.some(([x, y, z]) => /^(water|lava)$/.test(b.blockAt(q.offset(x, y, z))?.name ?? ""));
     return SIDES.flatMap(([x, z]) => {
-      const cut = [p.offset(0, 2, 0), p.offset(x, 2, z), p.offset(x, 1, z)], todo = cut.filter(solid);
-      if (!solid(p.offset(x, 0, z)) || todo.some((q) => !GROUND.test(b.blockAt(q)!.name) || wet(q))) return [];
-      return [{ to: p.offset(x, 1, z), cut, digs: todo.length }];
+      const cut = up > 0 ? [p.offset(0, 2, 0), p.offset(x, 2, z), p.offset(x, 1, z)] : [p.offset(x, 1, z), p.offset(x, 0, z), p.offset(x, -1, z)], todo = cut.filter(solid);
+      if (!solid(p.offset(x, up > 0 ? 0 : -2, z)) || todo.some((q) => !GROUND.test(b.blockAt(q)!.name) || wet(q))) return [];
+      return [{ to: p.offset(x, up, z), cut, digs: todo.length }];
     }).sort((m, n) => m.digs - n.digs);
   }
 
@@ -379,7 +425,7 @@ export class Wild {
     while (this.left() > 5000 && this.depth()) {
       if (await this.stepUp()) continue;
       // In the middle of a cave there is no wall to cut, and under a pond no step: another place, the highest first.
-      const wall = this.reachable(CAVE_CELLS).filter((p) => !tried.has(`${p}`) && this.stepsFrom(p).length).sort((p, q) => q.y - p.y)[0];
+      const wall = this.reachable(CAVE_CELLS).filter((p) => !tried.has(`${p}`) && this.stepsFrom(p, 1).length).sort((p, q) => q.y - p.y)[0];
       if (!wall) break;
       tried.add(`${wall}`);
       await this.legs.walk(wall, 0, Math.min(this.left() - 1000, 10_000));
@@ -454,16 +500,24 @@ export class Wild {
     return Object.keys(now).filter((i) => now[i] > (before[i] ?? 0)).map((i) => `${now[i] - (before[i] ?? 0)} ${i}`).join(" and ");
   }
 
-  /** Walks onto what lies near a spot, for a few seconds at most: twice round, as what falls is told of late and rolls on. */
-  private async pickUp(at: Vec3): Promise<void> {
+  /** Picks up what lies near a spot, a few seconds at most, where one can get to it: twice round, as what falls is told of late
+   *  and rolls on. */
+  async pickUp(at: Vec3): Promise<void> {
+    const me = () => this.bot.entity.position;
     const lying = () => Object.values(this.bot.entities).filter((x) => x.name === "item" && x.isValid && x.position.distanceTo(at) < 5);
+    // An item comes to whoever stands within a block of it, from half a block under the feet to over the head.
+    const comes = (feet: Vec3, e: Entity) => Math.abs(e.position.x - feet.x) < 1.2 && Math.abs(e.position.z - feet.z) < 1.2 && e.position.y > feet.y - 0.6 && e.position.y < feet.y + 2;
     await sleep(600); // the drops land, and can be picked up half a second later
     for (let round = 0; round < 2; round++) {
       for (let i = 0; i < 6 && !lying().length; i++) await sleep(100);
-      for (const e of lying()) if (e.isValid && this.left() > 1000) await this.legs.walk(e.position, 1, 3000);
-      await sleep(400);
       if (!lying().length) return;
-      for (const e of lying()) if (e.isValid && this.left() > 1000) await this.legs.walk(e.position, 0, 2000);
+      const cells = this.reachable(NEARBY_CELLS).map((c) => c.offset(0.5, 0, 0.5));
+      for (const e of lying()) {
+        if (!e.isValid || this.left() < 1000 || comes(me(), e)) continue;
+        const to = cells.filter((c) => comes(c, e)).sort((p, q) => p.distanceTo(e.position) - q.distanceTo(e.position))[0];
+        if (to) await this.legs.walk(to.floored(), 0, 3000);
+      }
+      await sleep(400);
     }
   }
 

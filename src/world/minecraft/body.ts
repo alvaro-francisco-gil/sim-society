@@ -15,7 +15,7 @@ import type { ActionResult } from "../../sim/run.js";
 import { groundY } from "./grove.js";
 import { Pad } from "./pad.js";
 import type { Routes } from "./routes.js";
-import { LUCKY_DROPS, SIGHT_BLOCKS } from "../wild.js";
+import { LUCKY_DROPS, SIGHT_BLOCKS, directionTo } from "../wild.js";
 import { LANDMARK_BLOCKS, ROCK, Wild, bedHead } from "./wild.js";
 
 const { pathfinder, Movements, goals } = pathfinderPkg;
@@ -122,6 +122,8 @@ class Nearer extends goals.Goal {
 }
 /** In the open world a walk's last stretch, planned to the exact spot; what is longer goes in legs first. */
 const LEG_BLOCKS = 20;
+/** What is gathered from nearer than this is chosen by the walk to it. */
+const NEAR_BLOCKS = 24;
 
 /** Block columns (x,z) an agent is felling right now, by its name. */
 const claims = new Map<string, string>();
@@ -625,7 +627,13 @@ export class MinecraftBody {
           .sort((p, q) => Number(p.y > feet + 3) - Number(q.y > feet + 3) || taken(p) - taken(q) || flat(p) - flat(q) || p.x - q.x || p.z - q.z || p.y - q.y)
           .slice(0, a.count)
           .map((p) => b.blockAt(p)).filter((x): x is NonNullable<typeof x> => !!x);
-        if (!targets.length && this.wild && !kinds.some((k) => k.endsWith("_ore")) && this.scan((n) => kinds.includes(n), 8, 12).length) throw new Error(`no ${a.block} lies open near you, only under the ground: it takes digging`);
+        const near = this.wild && targets.length && targets.some((t) => flat(t.position) < NEAR_BLOCKS) ? this.wild.gettable(outside).filter((n) => n.atFeet || !this.wild!.underfoot(kinds)) : undefined;
+        if (near?.length) targets.splice(0, targets.length, ...near.slice(0, a.count).map((n) => b.blockAt(n.at)!));
+        if (this.wild?.underfoot(kinds) && (near ? !near.length : !targets.length) && this.scan((n) => kinds.includes(n), 8, 12).length) {
+          const n = await this.wild.digDown(kinds, a.count);
+          return n ? { ok: true, message: `you dug steps down into the ground and got ${n} of what ${a.block} gives` } : { ok: false, message: `the ${a.block} near you lies under the ground, and you found nowhere to dig down to it` };
+        }
+        if (near && !near.length) return { ok: false, message: `you see ${a.block} ${Math.round(targets[0].position.distanceTo(me))} blocks ${directionTo(me, targets[0].position)}, but there is no way to it on foot: only by digging` };
         if (!targets.length) throw new Error(nothingNear(a.block, range));
         const items = [...new Set(this.wild ? kinds.flatMap((k) => this.wild!.drops(k)) : kinds.map(dropOf))], held = () => Object.fromEntries(items.map((i) => [i, this.count(i)]));
         const mine = [...new Set(targets.map((t) => col(t.position)))].filter((k) => !claims.has(k));
@@ -638,10 +646,12 @@ export class MinecraftBody {
           for (const target of targets) {
             const block = b.blockAt(target.position);
             if (!block || !kinds.includes(block.name)) continue; // "cobblestone" names stone: the kinds, not the word asked for
-            await this.legsTo(block.position);
+            const from = near?.find((n) => n.at.equals(block.position))?.from;
+            if (from) { if (!b.canDigBlock(block)) await this.walk(new goals.GoalNear(from.x, from.y, from.z, 0), 15_000); }
+            else await this.legsTo(block.position);
             if (!b.canDigBlock(block)) await this.walk(new goals.GoalNear(block.position.x, block.position.y, block.position.z, 2), 15_000);
             if (this.wild) await this.wild.tool(block);
-            if (b.canDigBlock(block)) { await b.dig(block, true); dug.push(block.position); broke.push({ block: block.name, x: block.position.x, y: block.position.y, z: block.position.z }); }
+            if (b.canDigBlock(block)) { await b.dig(block, true); dug.push(block.position); broke.push({ block: block.name, x: block.position.x, y: block.position.y, z: block.position.z }); if (this.wild) await this.wild.pickUp(block.position); }
           }
           // Only what this agent's own digging dropped: a neighbour's drops are theirs to pick up.
           const mineDrops = () => Object.values(b.entities)
@@ -656,6 +666,8 @@ export class MinecraftBody {
           // made a goal no one standing could reach.
           for (const d of mineDrops()) if (d.isValid) await this.walk(new goals.GoalNear(d.position.x, this.wild ? d.position.y : b.entity.position.y, d.position.z, 1), 3_000);
           await until(gotAny);
+          // Where the open faces ran out one goes on into the rock.
+          if (this.wild?.underfoot(kinds) && dug.length < a.count) await this.wild.digDown(kinds, a.count - dug.length);
           const after = held(), got = items.map((i) => [i, after[i] - before[i]] as const).filter(([, n]) => n > 0);
           if (!got.length && dug.length && this.wild) return { ok: false, message: `you broke ${dug.length} ${kinds.join(" or ")}, ${LUCKY_DROPS[a.block] ? `and none gave ${a.block} this time: it is a matter of luck` : "but what fell lies out of your reach"}`, gathered: broke };
           if (!dug.length && this.wild) return { ok: false, message: `you could not get within reach of any ${a.block}: ${this.walkEnd}` };
@@ -862,7 +874,9 @@ export class MinecraftBody {
    * input with fuel enough, and waits by it until they are done or the action's time runs out; what is still in it
    * waits for the next smelt, which takes it out.
    */
-  private async smelt(item: string, n: number): Promise<ActionResult> {
+  private async smelt(asked: string, n: number): Promise<ActionResult> {
+    // One who says what goes in means what comes out: "smelt raw_iron".
+    const item = this.wild?.cooked(asked) ?? asked;
     const b = this.bot, r = RECIPES[item], raw = this.wild?.rawFor(item);
     if (r?.at !== "furnace" && !raw) throw new Error(`${item} is not made in a furnace (it makes ${Object.keys(RECIPES).filter((k) => RECIPES[k].at === "furnace").join(", ")})`);
     const input = raw ?? Object.keys(r.from)[0];

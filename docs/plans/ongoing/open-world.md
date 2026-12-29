@@ -4,9 +4,9 @@
 **Status:** ongoing. He asked for "a real minecraft setup in which the agents are left fully on their own", then "as close as
 human life", and approved the picks below with "go, dont overwrite what has been done in the repo so far. and reuse some of
 the code or library that may be useful to standardize".
-**Next:** people have the wants of point 3 and grow hungry at rest (29 Dec, `docs/test-log.md`): a day with Claude Haiku shares
-bread, keeps a tally, makes a tool and sleeps. A second day cost two lives to faults
-of the body, mended since, and stone had never been shown to anyone. Next, the third day with it, read turn by turn; then thirty.
+**Next:** a village of Claude Haiku has lived three days (29 Dec, `docs/test-log.md`): bread shared by tally, a stone pickaxe, the
+first iron; two of eight dead by faults of the body, mended since. Now the same village with a teacher and without, read turn
+by turn; then two villages, monsters, thirty days.
 
 ## The idea
 
