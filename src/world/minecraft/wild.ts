@@ -37,6 +37,9 @@ const HOME_FAR = 24;
 const REACH_UP = 5;
 export const LANDMARK_BLOCKS = 40;
 /** Looked for apart, so a forest does not hide the pond behind it. */
+/** Rock and ground one looks for, told among the near blocks: with only ores named, eight people looked for stone for two
+ *  days among the coal and iron it holds (2026-12-29). */
+export const ROCK = /^(stone|cobblestone|gravel|clay)$/;
 const LANDMARKS = [/_log$/, /^water$/, /^(lava|sugar_cane|sweet_berry_bush|pumpkin|melon|wheat|carrots|potatoes|beetroots|chest|furnace|crafting_table)$|_bed$/];
 const WEAPONS = ["netherite_sword", "diamond_sword", "iron_sword", "stone_axe", "stone_sword", "wooden_sword", "iron_axe", "wooden_axe"];
 /** A full blow needs a moment after the last one: a sword's 0.6 s. */
@@ -51,8 +54,18 @@ const LEG_MS = 14_000;
 const ROUND = [0, 1.1, -1.1];
 /** Fewer cells than this to walk to, and one is in a hole. */
 const HOLE_CELLS = 40;
+/** How much of a cave is looked over for a wall to climb. */
+const CAVE_CELLS = 600;
+/** How long one keeps out of a cave climbed out of. */
+const SHUN_MS = 300_000;
 /** What one climbs out through: natural ground. Whatever anyone made stays whole. */
-const GROUND = /^(grass_block|dirt|coarse_dirt|podzol|mud|sand|red_sand|gravel|clay|stone|andesite|diorite|granite|sandstone|tuff|deepslate|snow|snow_block|farmland)$|_(leaves|ore)$/;
+const GROUND = /^(grass_block|dirt|coarse_dirt|podzol|mud|sand|red_sand|gravel|clay|stone|andesite|diorite|granite|calcite|sandstone|tuff|deepslate|dripstone_block|snow|snow_block|farmland)$|_(leaves|ore)$/;
+/** This much ground over one's head, and one is underground rather than under a ledge. */
+const UNDERGROUND = 4;
+/** Running takes a food point every ten seconds and walking next to none: with no more than this left, one walks. */
+const SPARING = 12;
+/** Hurt less than this is not told: hunger and healing nibble all the time. */
+const HURT = 2;
 const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
 /** Actions that take one somewhere: they begin with getting out of the hole one is in. */
 const GOES: ReadonlySet<Action["action"]> = new Set(["go_to", "go_to_player", "explore", "hunt", "plant", "collect", "give", "sleep"]);
@@ -78,10 +91,34 @@ export class Wild {
     this.mc = minecraftData(bot.version);
     bot.on("wake", () => { this.woke = bot.time.age; this.home = { at: bot.entity.position.clone(), slept: true }; });
     bot.on("physicsTick", () => this.float());
+    let health = bot.health ?? 20;
+    bot.on("health", () => {
+      if (bot.health < health) this.harmed(health - bot.health);
+      health = bot.health;
+      if (bot.pathfinder.movements) bot.pathfinder.movements.allowSprinting = bot.food > SPARING;
+    });
+  }
+
+  /** What hurt it since it last looked, and how much. */
+  private harm = new Map<string, number>();
+  private harmed(by: number): void {
+    const b = this.bot, p = b.entity.position, at = (up: number) => b.blockAt(p.offset(0, up, 0))?.name;
+    const why = at(-0.5) === "magma_block" ? "the ground under your feet is burning hot"
+      : at(0) === "lava" || at(1) === "lava" ? "you were in lava"
+      : this.wet(HEAD) ? "you could not breathe"
+      : b.food <= 0 ? undefined : "by a blow or a fall";
+    if (why) this.harm.set(why, (this.harm.get(why) ?? 0) + by);
+  }
+  private hurtBy(): string | undefined {
+    const all = [...this.harm].filter(([, n]) => n >= HURT).map(([why]) => why);
+    this.harm.clear();
+    return all.join(", ") || undefined;
   }
 
   /** Whether a spot this far above its feet is in water. */
-  private wet(up: number): boolean { return this.bot.blockAt(this.bot.entity.position.offset(0, up, 0))?.name === "water"; }
+  private wet(up: number): boolean { return this.bot.blockAt(this.bot.entity.position.offset(0, up, 0))?.name === "water" || this.inBubbles(up); }
+  /** Over magma water falls in bubbles, and drags down whoever is in it. */
+  private inBubbles(up: number): boolean { return this.bot.blockAt(this.bot.entity.position.offset(0, up, 0))?.name === "bubble_column"; }
 
   private floating = false;
   /**
@@ -90,9 +127,27 @@ export class Wild {
    */
   private float(): void {
     if (this.bot.pathfinder.isMoving()) { this.floating = false; return; }
-    const deep = this.wet(1);
+    const deep = this.wet(1), dragged = this.inBubbles(0) || this.inBubbles(1);
     if (deep || this.floating) this.bot.setControlState("jump", deep);
+    // No stroke is strong enough to rise in falling bubbles: one gets out of them sideways.
+    if (dragged) {
+      const me = this.bot.entity.position, out = this.outOfBubbles();
+      if (out) void this.bot.look(Math.atan2(me.x - out.x, me.z - out.z), 0, true);
+    }
+    if (dragged || this.dragged) this.bot.setControlState("forward", dragged);
+    this.dragged = dragged;
     this.floating = deep;
+  }
+  private dragged = false;
+
+  /** The middle of the nearest spot beside falling bubbles where a body fits. */
+  private outOfBubbles(): Vec3 | undefined {
+    const me = this.bot.entity.position.offset(0, 0.2, 0).floored(), out: Vec3[] = [];
+    for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) {
+      const p = me.offset(x, 0, z), fits = (q: Vec3) => { const b = this.bot.blockAt(q); return b?.boundingBox === "empty" && b.name !== "bubble_column" && b.name !== "lava"; };
+      if (fits(p) && fits(p.offset(0, 1, 0))) out.push(p.offset(0.5, 0, 0.5));
+    }
+    return out.sort((p, q) => p.distanceTo(this.bot.entity.position) - q.distanceTo(this.bot.entity.position))[0];
   }
 
   // ---- What it perceives ----
@@ -104,7 +159,8 @@ export class Wild {
     this.woke ??= this.bot.time.age;
     this.spoken ??= this.bot.time.age;
     const others = Object.keys(this.bot.players).length > 1;
-    return feelings({ breathless: this.wet(HEAD), ...(others ? { silent: this.bot.time.age - this.spoken } : {}), food: this.bot.food, health: this.bot.health, awake: this.bot.time.age - this.woke });
+    const hurtBy = this.hurtBy();
+    return feelings({ breathless: this.wet(HEAD), ...(hurtBy ? { hurtBy } : {}), ...(others ? { silent: this.bot.time.age - this.spoken } : {}), food: this.bot.food, health: this.bot.health, awake: this.bot.time.age - this.woke });
   }
 
   /** The World lines: the hour, the land, the animals and landmarks in sight, and which blocks near are too hard for what one holds. */
@@ -120,10 +176,10 @@ export class Wild {
     }
     const hard = near.filter((n) => { try { this.canGather([n]); return false; } catch { return true; } });
     this.home ??= { at: me.clone(), slept: false };
-    const biome = b.blockAt(me)?.biome?.id, land = biome === undefined ? undefined : this.mc.biomes[biome]?.name;
+    const under = this.depth(), biome = b.blockAt(me)?.biome?.id, land = biome === undefined ? undefined : this.mc.biomes[biome]?.name;
     return [
       `it is ${hourWords(b.time.timeOfDay)}${b.isRaining ? ", and it rains" : ""}`,
-      ...(land ? [`you are in ${land.replaceAll("_", " ")} land`] : []),
+      ...(under ? [`you are underground: the open sky is ${under} blocks above you`] : land ? [`you are in ${land.replaceAll("_", " ")} land`] : []),
       ...(monsters.length ? [`danger: ${sightsLine(monsters)}`] : []),
       ...(this.home.at.distanceTo(me) > HOME_FAR ? [this.wayHome()] : []),
       `animals in sight: ${sightsLine(animals) || "none"}`,
@@ -215,22 +271,22 @@ export class Wild {
 
   // ---- Holes ----
 
-  /** How far one can get on foot from here, in cells, counted up to HOLE_CELLS: steps of one up, and drops of three. */
-  private reachable(): number {
+  /** Where one can get on foot from here, up to so many cells, nearest first: steps of one up, and drops of three. */
+  private reachable(most = HOLE_CELLS): Vec3[] {
     const seen = new Set<string>(), start = this.bot.entity.position.offset(0, 0.2, 0).floored(), todo = [start];
     seen.add(`${start}`);
-    while (todo.length && seen.size < HOLE_CELLS) {
-      const p = todo.pop()!;
+    for (let i = 0; i < todo.length && todo.length < most; i++) {
+      const p = todo[i];
       const roof = this.bot.blockAt(p.offset(0, 2, 0))?.boundingBox !== "empty";
       for (const [x, z] of SIDES) for (const y of roof ? [0, -1, -2, -3] : [1, 0, -1, -2, -3]) {
         const q = p.offset(x, y, z);
         if (y < 0 && this.bot.blockAt(p.offset(x, 1, z))?.boundingBox !== "empty") break;
         if (!this.legs.standable(q) && this.bot.blockAt(q)?.name !== "water") continue;
-        if (!seen.has(`${q}`)) { seen.add(`${q}`); todo.push(q); }
+        if (!seen.has(`${q}`) && !this.shuns(q)) { seen.add(`${q}`); todo.push(q); }
         break;
       }
     }
-    return seen.size;
+    return todo;
   }
 
   /**
@@ -239,39 +295,98 @@ export class Wild {
    * (2026-12-28). Whether it climbed; where there is no ground to cut, it stays for the action to say so.
    */
   async outOfHole(a: Action): Promise<boolean> {
-    if (!GOES.has(a.action) || this.bot.isSleeping || this.reachable() >= HOLE_CELLS) return false;
+    if (!GOES.has(a.action) || this.bot.isSleeping) return false;
+    if (this.climbing && this.depth()) { await this.climb(); return !this.depth(); }
+    if (this.reachable().length >= HOLE_CELLS) return false;
     // Under water one swims up first, as anyone would.
     if (this.wet(HEAD)) {
       for (let i = 0; i < 80 && this.wet(HEAD); i++) await sleep(100);
-      if (this.reachable() >= HOLE_CELLS) return false;
+      if (this.reachable().length >= HOLE_CELLS) return false;
     }
     let climbed = false;
-    while (this.left() > 5000 && this.reachable() < HOLE_CELLS) {
+    while (this.left() > 5000 && this.reachable().length < HOLE_CELLS) {
       if (!(await this.stepUp())) break;
       climbed = true;
     }
-    return climbed && this.reachable() >= HOLE_CELLS;
+    return climbed && this.reachable().length >= HOLE_CELLS;
   }
 
   /** Cuts one step up on the side that takes the least digging, and stands on it. */
   private async stepUp(): Promise<boolean> {
-    const b = this.bot, p = b.entity.position.offset(0, 0.2, 0).floored();
-    const solid = (q: Vec3) => b.blockAt(q)?.boundingBox === "block";
-    const wet = (q: Vec3) => AROUND.some(([x, y, z]) => /^(water|lava)$/.test(b.blockAt(q.offset(x, y, z))?.name ?? ""));
-    const ways = SIDES.flatMap(([x, z]) => {
-      const cut = [p.offset(0, 2, 0), p.offset(x, 2, z), p.offset(x, 1, z)], todo = cut.filter(solid);
-      if (!solid(p.offset(x, 0, z)) || todo.some((q) => !GROUND.test(b.blockAt(q)!.name) || wet(q))) return [];
-      return [{ to: p.offset(x, 1, z), cut, digs: todo.length }];
-    }).sort((m, n) => m.digs - n.digs);
-    if (!ways[0]) return false;
+    const b = this.bot, way = this.stepsFrom(b.entity.position.offset(0, 0.2, 0).floored())[0];
+    if (!way) return false;
     // Sand and gravel fall into what was cut: each is looked at again until it stays clear.
-    for (const q of ways[0].cut) for (let i = 0; i < 6 && solid(q) && this.left() > 1500; i++) {
+    for (const q of way.cut) for (let i = 0; i < 6 && b.blockAt(q)?.boundingBox === "block" && this.left() > 1500; i++) {
       const block = b.blockAt(q)!;
       await this.tool(block).catch(() => undefined);
       await b.dig(block, true);
       await sleep(150);
     }
-    return this.legs.walk(ways[0].to, 0, 4000);
+    return this.legs.walk(way.to, 0, 4000);
+  }
+
+  /** The steps up that can be cut from a cell, the least digging first. */
+  private stepsFrom(p: Vec3): { to: Vec3; cut: Vec3[]; digs: number }[] {
+    const b = this.bot;
+    const solid = (q: Vec3) => b.blockAt(q)?.boundingBox === "block";
+    const wet = (q: Vec3) => AROUND.some(([x, y, z]) => /^(water|lava)$/.test(b.blockAt(q.offset(x, y, z))?.name ?? ""));
+    return SIDES.flatMap(([x, z]) => {
+      const cut = [p.offset(0, 2, 0), p.offset(x, 2, z), p.offset(x, 1, z)], todo = cut.filter(solid);
+      if (!solid(p.offset(x, 0, z)) || todo.some((q) => !GROUND.test(b.blockAt(q)!.name) || wet(q))) return [];
+      return [{ to: p.offset(x, 1, z), cut, digs: todo.length }];
+    }).sort((m, n) => m.digs - n.digs);
+  }
+
+  /** How much ground lies between one's head and the open sky; 0 in the open, under a tree, a roof or a ledge. */
+  private depth(): number {
+    const b = this.bot, feet = b.entity.position.offset(0, 0.2, 0).floored();
+    let first: string | undefined, top = 0;
+    for (let up = 2; up <= 120; up++) {
+      const at = b.blockAt(feet.offset(0, up, 0));
+      if (at?.boundingBox !== "block" || /_(leaves|log)$/.test(at.name)) continue;
+      first ??= at.name;
+      top = up;
+    }
+    return first && GROUND.test(first) && top >= UNDERGROUND ? top : 0;
+  }
+
+  /** The cave it last climbed out of. */
+  private escaped?: { cave: ReadonlySet<string>; until: number };
+  /** Whether a walk keeps out of a cell: of a cave just climbed out of, which lay nearer to home than the way round it, and
+   *  took back whoever had got out. */
+  shuns(p: Vec3): boolean { return !!this.escaped && Date.now() < this.escaped.until && this.escaped.cave.has(`${p}`); }
+
+  /**
+   * After a walk underground that found no way on: cuts steps up toward the open sky for the time left, as anyone shut in a
+   * cave would try. A cave is no hole one stands in (outOfHole): Pau walked about in one under the plain until starving
+   * (2026-12-29). What it came to, in words; undefined where it did not apply.
+   */
+  async outOfCave(a: Action, r: ActionResult): Promise<ActionResult> {
+    const blocked = !r.ok || r.message.includes("the way was blocked");
+    if (!["go_to", "go_to_player", "explore"].includes(a.action) || !blocked || !this.depth()) return r;
+    const up = await this.climb(), under = this.depth();
+    if (up < 1) return { ...r, message: `${r.message}; there is ground all round and above you` };
+    return { ok: true, message: `${r.message}; you cut steps up through the ground, ${up} blocks${under ? `: the open sky is ${under} blocks above you` : ", and came out under the open sky"}` };
+  }
+
+  /** On the way up out of a cave, and not out yet: the next walk goes on up first, not back down. */
+  private climbing = false;
+
+  /** Cuts steps up from the highest walls of a cave it can walk to, until the open sky or the end of its time; how far up it got. */
+  private async climb(): Promise<number> {
+    this.escaped = undefined;
+    const from = this.bot.entity.position.y, cave = this.reachable(CAVE_CELLS), tried = new Set<string>();
+    while (this.left() > 5000 && this.depth()) {
+      if (await this.stepUp()) continue;
+      // In the middle of a cave there is no wall to cut, and under a pond no step: another place, the highest first.
+      const wall = this.reachable(CAVE_CELLS).filter((p) => !tried.has(`${p}`) && this.stepsFrom(p).length).sort((p, q) => q.y - p.y)[0];
+      if (!wall) break;
+      tried.add(`${wall}`);
+      await this.legs.walk(wall, 0, Math.min(this.left() - 1000, 10_000));
+    }
+    this.climbing = this.depth() > 0 && this.bot.entity.position.y - from >= 1;
+    if (!this.depth()) this.escaped = { cave: new Set(cave.map(String)), until: Date.now() + SHUN_MS };
+    return Math.round(this.bot.entity.position.y - from);
   }
 
   // ---- Its own actions ----

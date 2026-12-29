@@ -84,6 +84,7 @@ describe("the land in words", () => {
   it("says what a body feels, never what to do", () => {
     expect(feelings({ food: 20, health: 20, awake: 0 })).toBe("you feel well");
     expect(feelings({ food: 20, health: 20, awake: 0, breathless: true })).toBe("your head is under water and you cannot breathe");
+    expect(feelings({ food: 20, health: 12, awake: 0, hurtBy: "by a blow or a fall" })).toBe("you have just been hurt: by a blow or a fall; you are hurt");
     expect(feelings({ food: 0, health: 5, awake: 40000 })).toBe("you are starving, and it is killing you; you are badly hurt; you are worn out: you have not slept for more than a day");
     const o = { t: 0, position: { x: 0, y: 0, z: 0 }, health: 20, food: 6, timeOfDay: 0, inventory: {}, nearbyBlocks: {}, nearbyPlayers: [], chat: [] };
     expect(renderObservation({ ...o, feel: "you are sleepy" })).toContain("You feel: you are sleepy");

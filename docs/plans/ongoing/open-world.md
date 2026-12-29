@@ -5,7 +5,8 @@
 human life", and approved the picks below with "go, dont overwrite what has been done in the repo so far. and reuse some of
 the code or library that may be useful to standardize".
 **Next:** people have the wants of point 3 and grow hungry at rest (29 Dec, `docs/test-log.md`): a day with Claude Haiku shares
-bread, keeps a tally, makes a tool and sleeps. Three days in a row, read turn by turn; then thirty.
+bread, keeps a tally, makes a tool and sleeps. A second day cost two lives to faults
+of the body, mended since, and stone had never been shown to anyone. Next, the third day with it, read turn by turn; then thirty.
 
 ## The idea
 

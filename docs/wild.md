@@ -29,9 +29,9 @@ server: Minecraft would wait for them to lie down before it skips a night.
 
 Besides what every body perceives (`src/agent/observation.ts`):
 
-- `You feel:` hunger, wounds, want of air, tiredness and loneliness in words, never what to do about them;
-- `World:` the hour, the kind of land, the way home from far off, what is too hard to break with what one holds, the animals in sight, and the nearest of each landmark (water, trees, crops, a bed, a
-  furnace) with how far and which way. Ore is seen only where a face of it is open.
+- `You feel:` hunger, wounds and what has just caused them, want of air, tiredness and loneliness in words, never what to do about them;
+- `World:` the hour, the kind of land or how deep underground one is, the way home from far off, what is too hard to break with what one holds, the animals in sight, and the nearest of each landmark (water, trees, crops, a bed, a
+  furnace) with how far and which way. Ore is seen only where a face of it is open, and so are stone, gravel and clay.
 
 People near are named with how far they are, and whether they lie asleep.
 
@@ -49,7 +49,8 @@ Offered only in an open-world scenario: `explore`, `hunt`, `breed`, `plant`, `bu
 tool held, leaves unripe crops alone and says which tool is missing; `smelt` also cooks, on coal, charcoal, logs or planks.
 A `hit` is felt, seen or heard by whoever is near and judged by nobody (`docs/institutions.md`, "Hits"); a chest opens to anyone.
 
-In deep water a body with nowhere to go treads water by itself.
+In deep water a body with nowhere to go treads water by itself, and paths keep off magma. It runs while it has more than 12 food,
+and walks below that. Where a cave has no way on, a walk cuts steps up toward the sky.
 
 ## What nobody knows
 
