@@ -7,7 +7,7 @@ import { ScriptedBackend } from "../src/llm/scripted.js";
 import { VirtualClock } from "../src/sim/clock.js";
 import type { RunEvent } from "../src/sim/log.js";
 import { Scenario } from "../src/sim/scenario.js";
-import { skillFor } from "../src/sim/teach.js";
+import { skillFor, teachMeans } from "../src/sim/teach.js";
 import { runInText } from "../src/sim/text-run.js";
 import { WOOL } from "../src/world/minecraft/pad.js";
 import { TEXT_TIMING } from "../src/world/text/timing.js";
@@ -194,11 +194,11 @@ describe("a body in the text world", () => {
 });
 
 const STUDENTS = ["FloorAna", "FloorBruno", "FloorCarla", "FloorDario"];
-function teachScenario(condition: "told" | "no-teacher", seed: number) {
+function teachScenario(condition: "told" | "no-teacher", seed: number, more: object = {}) {
   return Scenario.parse({
     id: `text-teach2-${condition}`, description: "The teach-skill@2 noise floor in text.", world: "A village of patterns.",
     agents: STUDENTS.map((name) => ({ name, description: "" })),
-    teach: { version: 2, level: 3, seed, slots: 9, practiceSlots: 6, kinds: 4, condition, students: STUDENTS, testSeconds: 45, teachSeconds: 5 },
+    teach: { version: 2, level: 3, seed, slots: 9, practiceSlots: 6, kinds: 4, condition, students: STUDENTS, testSeconds: 45, teachSeconds: 5, ...more },
     budget: { seconds: 130, stepsPerAgent: 300 }, actionTimeoutSeconds: 15,
   });
 }
@@ -218,13 +218,20 @@ function student(pattern: string[], seed: number) {
     return JSON.stringify({ action: "place_at", block, slot: i + 1 });
   });
 }
-async function teachRun(condition: "told" | "no-teacher", seed: number, dir = runsDir()) {
-  const scenario = teachScenario(condition, seed);
+async function teachRun(condition: "told" | "no-teacher", seed: number, dir = runsDir(), more: object = {}) {
+  const scenario = teachScenario(condition, seed, more);
   const r = await runInText({ scenario, scenarioSha256: "test", backend: student(skillFor(scenario.teach!).pattern, seed), label: "test", seed: 0, runsDir: dir });
   return { r, teaching: (JSON.parse(readFileSync(join(r.dir, "judge.json"), "utf8")) as { teaching: TeachingJudgement }).teaching };
 }
 
 describe("teach-skill@2 in the text twin", () => {
+  it("leaves the pre-test out when asked, and still reads the post-tests", async () => {
+    const { r, teaching } = await teachRun("told", 1, runsDir(), { preTest: false });
+    const events = readFileSync(join(r.dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as RunEvent);
+    expect(events.filter((e) => e.type === "phase").map((e) => e.name)).toEqual(["lesson", "post-test"]);
+    expect(teachMeans(teaching)).toEqual({ n: STUDENTS.length, post: 1, exactPost: 1, shiftedPost: 1 });
+  }, 20_000);
+
   it("grades a told student perfect and a guesser near chance, as in Minecraft", async () => {
     const told = await teachRun("told", 0), guess = await teachRun("no-teacher", 0);
     expect(told.teaching.mean.post).toBe(1);

@@ -13,6 +13,7 @@ import { writeView } from "./view.js";
 import { DevelopmentTrend, development, trendOf } from "../analysis/development.js";
 import { CHART_CSS, CHART_JS } from "./charts.js";
 import type { RunEvent } from "./log.js";
+import { teachMeans } from "./teach.js";
 
 export interface RunRow {
   id: string;
@@ -33,7 +34,7 @@ export interface RunRow {
   inequality?: number;
   commonsFinal?: number;
   collapsed?: boolean;
-  teaching?: { condition: string; pre: number; post: number; gain: number; exactPost: number; chance: number; n: number; shiftedPost?: number; shiftedChance?: number };
+  teaching?: { condition: string; pre?: number; post?: number; gain?: number; exactPost?: number; chance: number; n: number; shiftedPost?: number; shiftedChance?: number };
   /** The economy's end (economy.json): money held in all, its inequality, paid between agents. */
   money?: { currency: string; total: number; gini: number; earned: number; paid: number; bought: number };
   probes: number;
@@ -107,7 +108,10 @@ export function runRow(dir: string, id = dir.split("/").filter(Boolean).at(-1)!)
       row.inequality = judge.inequality;
       if (judge.grove?.final !== undefined) { row.commonsFinal = judge.grove.final; row.collapsed = judge.grove.collapsed; }
       const t = judge.teaching;
-      if (t?.mean) row.teaching = { condition: t.condition, pre: t.mean.pre, post: t.mean.post, gain: t.mean.gain, exactPost: t.mean.exactPost, chance: t.chance, n: t.mean.n, ...(t.mean.shiftedPost !== undefined ? { shiftedPost: t.mean.shiftedPost, shiftedChance: t.shiftedChance } : {}) };
+      if (t?.mean) {
+        const m = teachMeans(t);
+        row.teaching = { condition: t.condition, pre: m.pre, post: m.post, gain: m.gain, exactPost: m.exactPost, chance: t.chance, n: m.n, ...(m.shiftedPost !== undefined ? { shiftedPost: m.shiftedPost, shiftedChance: t.shiftedChance } : {}) };
+      }
     }
     const econ = readJson(join(dir, "economy.json"));
     if (econ) row.money = { currency: econ.currency, total: econ.total, gini: econ.gini, earned: econ.earned ?? 0, paid: econ.paid ?? 0, bought: econ.bought ?? 0 };

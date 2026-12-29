@@ -51,6 +51,7 @@ import { parseArgs } from "node:util";
 import type { CourseAnalysis } from "../src/analysis/course.js";
 import type { ExamAnalysis } from "../src/analysis/exam.js";
 import { type CampusScore, campusScore } from "../src/sim/arrivals.js";
+import { teachMeans } from "../src/sim/teach.js";
 import { wholeNumber } from "../src/sim/args.js";
 import { env, loadEnv, simHome } from "../src/env.js";
 import { here } from "../src/world/minecraft/which.js";
@@ -125,7 +126,7 @@ export function runNumbers(dir: string): RunNumbers {
     modelErrors = (sum.agents ?? []).reduce((a, x) => a + (x.llmErrors ?? 0), 0);
     silent = (sum.agents ?? []).some((x) => (x.llmErrors ?? 0) > SILENT * (x.steps ?? 0));
   }
-  const t = judge.teaching?.mean, exam = examNumbers(dir), campus = campusScore(dir);
+  const t = judge.teaching && teachMeans(judge.teaching), exam = examNumbers(dir), campus = campusScore(dir);
   const probes: Record<string, number[]> = {};
   const csv = join(dir, "probes.csv");
   if (existsSync(csv)) {

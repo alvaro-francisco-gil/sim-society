@@ -34,7 +34,8 @@
     "teach.level=2",
     "teach.placePattern=true",
     "teach.testSeconds=20",
-    "teach.teachSeconds=60"
+    "teach.teachSeconds=60",
+    "teach.preTest=false"
   ],
   "variants": {
     "sleep": {
