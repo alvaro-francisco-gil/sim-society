@@ -13,6 +13,9 @@ export function parseTicks(out: string): Smoothness["tickMs"] {
   return spans.length < 2 ? undefined : { average: Number(spans[1][1]), worst: Number(spans[1][3]) };
 }
 
+/** A tick this long is felt: what one does in the game waits for it. */
+const FREEZE_MS = 500;
+
 const middle = (ns: number[]): number => [...ns].sort((a, b) => a - b)[Math.floor(ns.length / 2)];
 
 /** A line for each person, and one for the server, in plain words. */
@@ -20,8 +23,11 @@ export function smoothnessWords(seen: readonly Smoothness[]): string[] {
   const by = new Map<string, Connection[]>();
   for (const c of seen.flatMap((s) => s.connections)) by.set(c.player, [...by.get(c.player) ?? [], c]);
   const ticks = seen.flatMap((s) => s.tickMs ?? []);
+  // Each look covers the ten seconds since the last one.
+  const froze = ticks.map((t) => t.worst).filter((ms) => ms >= FREEZE_MS);
   return [
     ...[...by].map(([p, cs]) => `${p}: ${middle(cs.map((c) => c.ms))} ms there and back as a rule, ${Math.max(...cs.map((c) => c.ms))} at worst; up to ${Math.round(Math.max(...cs.map((c) => c.queuedBytes)) / 1024)} KiB waiting to be sent; ${cs.at(-1)!.timeouts} timeouts`),
+    ...(froze.length ? [`the server froze ${froze.length === 1 ? "once" : `${froze.length} times`}, for up to ${(Math.max(...froze) / 1000).toFixed(1)} s: what it was doing is in its log (over 2 s) and gc.log`] : []),
     ...(ticks.length ? [`the server: ${middle(ticks.map((t) => t.average))} ms a tick as a rule, ${Math.max(...ticks.map((t) => t.worst))} at worst (it keeps up below 50)`] : []),
   ];
 }

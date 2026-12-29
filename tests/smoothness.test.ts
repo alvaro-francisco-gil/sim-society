@@ -20,6 +20,7 @@ describe("how smooth the game is for a Switch", () => {
       "the server: 3 ms a tick as a rule, 60 at worst (it keeps up below 50)",
     ]);
     expect(smoothnessWords([])).toEqual([]);
+    expect(smoothnessWords([{ connections: [], tickMs: { average: 45, worst: 8891.6 } }, { connections: [], tickMs: { average: 1, worst: 3 } }])[0]).toMatch(/froze once, for up to 8\.9 s/);
   });
 
   it("logs each look, and one that fails does not end the game", async () => {

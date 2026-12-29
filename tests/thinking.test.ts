@@ -30,6 +30,15 @@ describe("thinking before a reply (mind.think)", () => {
     expect(sent()).toMatchObject({ max_tokens: REPLY_TOKENS + 1000, chat_template_kwargs: { enable_thinking: true } });
   });
 
+  it("asks to go before the others at the server only for a run with people in it", async () => {
+    const b = new OpenAiCompatibleBackend({ baseUrl: "http://x/v1", model: "m" }), sent = answering({ content: "{}" });
+    await b.complete({ system: "s", messages: [] });
+    expect(sent()).not.toHaveProperty("priority");
+    b.first = true;
+    await b.complete({ system: "s", messages: [] });
+    expect(sent().priority).toBeLessThan(0);
+  });
+
   it("logs the thought with the call and never remembers it", async () => {
     const asked: CompletionRequest[] = [];
     const llm: LlmBackend = { id: "t", complete: async (r) => { asked.push(r); return { text: '{"action":"wait","seconds":1}', thinking: "secret", latencyMs: 1 }; } };

@@ -71,9 +71,10 @@ models vLLM serves and the RAM free.
   Álvaro 2026-12-09). Runs that only call a server already up do not take it.
 - **`server.lock`, `server-2.lock`...**: the Minecraft research servers (runs, staging, resets, snapshots, `pnpm test:e2e`), one
   user at a time each. `pnpm mc:with <command>` runs a command on a free one, holding its lock: the first, or a second
-  beside it when 4.5 GB of RAM are free (`SIM_SERVERS`, `SIM_SERVER_RAM_MB`), taken down afterwards. `SIM_SERVER=<n>` names one
+  beside it when 4.5 GB of RAM are free, 6.5 while people play (`SIM_SERVERS`, `SIM_SERVER_RAM_MB`), taken down afterwards. `SIM_SERVER=<n>` names one
   (`src/world/minecraft/which.ts`: each has its own container, world, ports and lock; snapshots, runs and villages are shared, and a
-  village is lived by one run at a time). `pnpm probe` takes the lock for Minecraft cells itself: do not wrap it. There is one gateway, so
+  village is lived by one run at a time). A server's files are in `/dev/shm` while it is up and return to `SIM_HOME` with `pnpm mc:down`: what must
+  last is a snapshot. `pnpm probe` takes the lock for Minecraft cells itself: do not wrap it. There is one gateway, so
   one run at a time has Switch players.
 - RAM is often short (other projects can leave under 6 GB free): each text-twin run is a Node process of about
   150 MB, and `pnpm probe` runs fewer at once when RAM is low.

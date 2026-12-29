@@ -19,13 +19,17 @@ services:
       SPAWN_PROTECTION: "0"
       # A Switch player crosses Geyser with lag; the anti-fly check kicked one mid-teleport ("floating too long", 2026-12-24).
       ALLOW_FLIGHT: "TRUE"
-      VIEW_DISTANCE: "6"
+      VIEW_DISTANCE: ${SIM_MC_VIEW:?run through pnpm mc:up}
       SIMULATION_DISTANCE: "6"
       MAX_PLAYERS: "64"
       ALLOW_NETHER: "FALSE"
       ENABLE_RCON: "TRUE"
       # No RCON_PASSWORD: the image generates one; rcon-cli and the engine (src/world/minecraft/rcon.ts) read it from the container.
-      MEMORY: ${MINECRAFT_MEMORY:-3G}
+      # What it may grow to, and what it starts with (more for people: src/world/minecraft/server.ts).
+      MAX_MEMORY: ${MINECRAFT_MEMORY:-3G}
+      INIT_MEMORY: ${SIM_MC_FIRST_MEMORY:?run through pnpm mc:up}
+      # Its pauses, in /data/gc.log: with Paper's thread dumps, what a freeze was.
+      JVM_XX_OPTS: "-XX:+PerfDisableSharedMem -Xlog:gc,safepoint:file=/data/gc.log:time:filecount=2,filesize=5m"
       # The kit's resource pack (the schedule panel), served by the plugin and fetched by the client on this machine.
       SIMKIT_PACK_PORT: "25580"
       SIMKIT_PACK_URL: http://localhost:${SIM_KIT_PACK_PORT:-25580}/simkit-pack.zip
@@ -33,7 +37,9 @@ services:
       - "127.0.0.1:${MINECRAFT_PORT:-25565}:25565"
       - "127.0.0.1:${MINECRAFT_RCON_PORT:-25575}:25575"
       - "127.0.0.1:${SIM_KIT_PACK_PORT:-25580}:25580"
+    tmpfs: ["/tmp:exec,mode=1777"]
     volumes:
+      # In memory (/dev/shm) while it runs: see load() in src/world/minecraft/server.ts.
       - ${SIM_MINECRAFT_DATA:?run through pnpm mc:up}:/data
       # The student kit, built by `pnpm mc:up`; the image copies /plugins into /data/plugins at each start.
       - ${SIM_KIT_JAR:?run through pnpm mc:up}:/plugins/sim-kit.jar:ro
