@@ -44,11 +44,13 @@ MODEL="${LLM_MODEL:-Qwen/Qwen3-4B-AWQ}"
 if [ -n "${VLLM_LORA:-}" ]; then
   set -- --enable-lora --max-lora-rank "${VLLM_MAX_LORA_RANK:-16}" --max-loras "${VLLM_MAX_LORAS:-2}" --lora-modules $VLLM_LORA "$@"
 fi
-exec vllm serve "$MODEL" \
+# On the shared PC, wait until it fits in RAM with room to spare (homelab's heavy-job); elsewhere, serve at once.
+set -- --generation-config vllm "$@"
+command -v heavy-job >/dev/null 2>&1 && WAIT_FOR_RAM="heavy-job --name vllm --mem ${VLLM_RAM_GB:-5} --max ${VLLM_RAM_MAX_GB:-10} --"
+exec ${WAIT_FOR_RAM:-} vllm serve "$MODEL" \
   --host 127.0.0.1 --port "${VLLM_PORT:-8000}" \
   --gpu-memory-utilization "${VLLM_GPU_UTIL:-0.77}" \
   --max-model-len "${VLLM_MAX_LEN:-6144}" \
   --max-num-seqs "${VLLM_MAX_SEQS:-16}" \
   --seed 0 \
-  --generation-config vllm \
   "$@"

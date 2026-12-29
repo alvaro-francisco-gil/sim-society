@@ -14,7 +14,7 @@ function sandbox() {
   writeFileSync(join(bin, "vllm"), "#!/bin/sh\necho \"served $2\"\nsleep \"${FAKE_SERVE_SECONDS:-0}\"\n");
   chmodSync(join(bin, "vllm"), 0o755);
   mkdirSync(home);
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, SIM_HOME: home, SIM_GPU_LOCK_HELD: "" };
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, SIM_HOME: home, SIM_GPU_LOCK_HELD: "", HEAVY_JOB: "1" }; // HEAVY_JOB: the RAM was already waited for
   const lock = join(home, "gpu.lock");
   /** Another job holding the lock, in a process group of its own so it can be ended whole. */
   const hold = async () => {
@@ -73,5 +73,15 @@ describe("serve-vllm.sh and gpu.lock", () => {
     const r = await run("sh", [SCRIPT], { ...s.env, SIM_GPU_LOCK_HELD: "1", LLM_MODEL: "AMead10/Llama-3.2-3B-Instruct-AWQ" });
     expect(r.done).toBe(true);
     expect(r.out).toContain("served AMead10/Llama-3.2-3B-Instruct-AWQ");
+  });
+
+  it("goes through heavy-job where it is installed", async () => {
+    const s = sandbox();
+    const fake = join(s.env.PATH.split(":")[0], "heavy-job");
+    writeFileSync(fake, "#!/bin/sh\necho \"asked $*\" | cut -d- -f1-7\nwhile [ \"$1\" != -- ]; do shift; done\nshift\nexec \"$@\"\n");
+    chmodSync(fake, 0o755);
+    const r = await run("sh", [SCRIPT], s.env);
+    expect(r.out).toContain("asked --name vllm --mem 5");
+    expect(r.out).toContain("served Qwen/Qwen3-4B-AWQ");
   });
 });
