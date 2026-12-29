@@ -32,7 +32,7 @@ Every tool belongs to one. The ids are read by `pnpm research:roll` and the tool
 | `village` | A society that lives on its own: land, needs, days, lives, births and deaths | both |
 | `interventions` | What can be placed in a society: a teacher, a school, a rule, pay, a building | learning first |
 | `measures` | What is read from a run's log: learning, talk, contact, mood, spread | both |
-| `minds` | Minds good enough to learn and to teach: model checks, memory, generations | learning first |
+| `minds` | Minds good enough to learn and to teach: model checks, memory, generations, and mechanisms after the brain (../minds.md) | learning first |
 | `tasks` | Things the world can grade: rules to find, teach, hand on, agree on | learning first |
 
 ## The dial

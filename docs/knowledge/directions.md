@@ -22,6 +22,7 @@ and tools that experiments will plug in (goals.md, "This stage").
 | 2 | D-place | proposed (Álvaro, 2026-12-09); buildings are built; recorded runs wait for a stronger model (Álvaro, 2026-12-23) | 6 experiments, local GPU, text twin first | no place condition moves a social measure beyond seed spread in 2 experiments (see entry) |
 | 3 | D-teach-skill | the academy's measure; blocked until a stronger model (told ceiling at chance at 4B) | 12 experiments, local GPU | the scripted controls cannot separate (see entry) |
 | 4 | D-embodiment | one check inside D-academy (2026-12-09); the text twin is built | 6 experiments | Minecraft and text rank conditions alike in 3 experiments |
+| 5 | D-minds | proposed (Álvaro, 2026-12-29, "go"); sleep is built; recorded runs wait for a stronger model | to set with Álvaro | to set with Álvaro |
 
 D-place is ranked second by Álvaro's stated interest (2026-12-09) and because its social measures do not wait on
 the teach-skill ceiling; its learning experiments do. Álvaro may re-rank.
@@ -70,6 +71,18 @@ Done and dropped directions keep their row here; their entries move verbatim to
 - **Expected gain:** what a kind of teaching does beyond the lesson: who learns, who is left out, what lasts when it ends.
 - **Kill criterion:** to set with Álvaro, before the first record.
 - **Gates:** the plan's steps 1 to 3; a stronger model for records.
+- **Progress:** (none yet)
+
+### D-minds: does a mind with a mechanism taken from the brain learn more from the same lesson?
+- **Status:** proposed; tools being built (`docs/minds.md`, `docs/plans/ongoing/minds-after-the-brain.md`)
+- **Approved:** Álvaro, 2026-12-29, "go"
+- **Budget:** to set with Álvaro
+- **Why:** who learns from a setting depends on the mind in it. The reading on dreaming is divided, and nobody has tested it on
+  agents graded by what they can then do in a world.
+- **Map:** none until the first record names a task.
+- **Expected gain:** which mechanisms change what is learned, and agents that live many days without their memory going bad.
+- **Kill criterion:** to set with Álvaro, before the first record.
+- **Gates:** a stronger model for records; each mechanism beside its control of equal calls.
 - **Progress:** (none yet)
 
 ### D-embodiment: what does the Minecraft world show that text-only agents do not?
