@@ -233,6 +233,17 @@ describe("wants", () => {
     expect(v.people.at(-1)!.wants).toContain("child");
     expect(r.feels("Nil", with_(2)).join()).not.toContain("child of your own");
   });
+  it("a longing nobody was told of is felt as such, until it is spoken of", () => {
+    const { r, v, clock } = rules();
+    v.people.find((p) => p.name === "Teo")!.wants = ["child"];
+    const teo = (at: number) => { clock.now = at; return r.feels("Teo", with_(2)).join("; "); };
+    teo(0);
+    expect(teo(7000)).toContain("a child of your own, and have told nobody");
+    r.did("Teo", { action: "say", text: "I would like a child one day." }, { ok: true, message: "", heard: [] });
+    expect(teo(7100)).toContain("told nobody");
+    r.did("Teo", { action: "whisper", player: "Nuria", text: "I would like a child one day." }, { ok: true, message: "" });
+    expect(teo(7200)).toMatch(/a child of your own$/);
+  });
 });
 
 describe("raising a child", () => {

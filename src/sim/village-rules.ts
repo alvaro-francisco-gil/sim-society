@@ -170,7 +170,7 @@ export class VillageRules implements VillageSide {
     if (living(this.village).some((c) => c.parents?.includes(name)) || this.village.expecting.some((e) => e.parents.includes(name))) met.child = now;
     return [...beyond, ...p.wants.filter((w) => w !== "child" || (age >= ADULT_AT && age <= LAST_CHILD_AT))
       .map((w) => ({ unmet: now - (met[w] ??= now), w })).sort((a, b) => b.unmet - a.unmet)
-      .flatMap(({ w, unmet }) => felt(w, unmet) ?? []).slice(0, 2)];
+      .flatMap(({ w, unmet }) => { const f = felt(w, unmet); return !f ? [] : w === "child" && !p.confided ? `${f}, and have told nobody` : f; }).slice(0, 2)];
   }
 
   asleep(name: string): boolean { return this.world.asleep(name); }
@@ -183,6 +183,8 @@ export class VillageRules implements VillageSide {
     if (a.action === "say" || a.action === "whisper") this.said.set(name, (this.said.get(name) ?? 0) + 1);
     else if (DOING.has(a.action)) this.said.delete(name);
     const p = this.person(name);
+    // Four longed for a child from morning to night, two days running, and none said a word of it (haiku-3 and haiku-two, 2026-12-29).
+    if (p && (a.action === "whisper" || a.action === "say" && r.heard?.length) && /\b(child|baby)\b/i.test(a.text)) p.confided = true;
     if (p && done) p.deeds = [...(p.deeds ?? []).filter((d) => d.day >= this.day - 1), { day: this.day, what: done }].slice(-REMEMBERED);
     for (const w of metBy(p?.wants ?? [], a.action)) (p!.met ??= {})[w] = this.world.now();
   }

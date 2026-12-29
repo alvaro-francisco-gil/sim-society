@@ -22,6 +22,8 @@ export interface Villager {
   /** What it wants besides staying alive (src/sim/wants.ts), and the world's tick when each was last met. */
   wants?: WantName[];
   met?: Partial<Record<WantName, number>>;
+  /** It has told somebody that it would like a child, or spoken of one. */
+  confided?: boolean;
   /** The world's tick when it last saw each of the others. */
   seen?: Record<string, number>;
   /** The deaths it was there for. */

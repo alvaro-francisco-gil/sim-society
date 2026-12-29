@@ -4,11 +4,11 @@
 **Status:** ongoing. He asked for "a real minecraft setup in which the agents are left fully on their own", then "as close as
 human life", and approved the picks below with "go, dont overwrite what has been done in the repo so far. and reuse some of
 the code or library that may be useful to standardize".
-**Next:** `haiku-3`, a second founding on Claude Haiku, has lived four days (29 Dec, `docs/test-log.md`): beds and bread
-settled by talk, a farm begun, iron, a first rule, the first stones of a wall. In a copy the teacher taught, a pupil used it and told
-others, and the village tested it in public the day after. What kept killing people was one fault, bodies that could not leave deep
-water, mended on 29 Dec. Now the fifth day of `haiku-3`, to see a day with no fault of ours in it, and two villages again, whose
-first day met the cap of calls. Thirty days wait for Álvaro's yes (some 12,000 calls).
+**Next:** `haiku-3`, a second founding on Claude Haiku, has lived five days (29 Dec, `docs/test-log.md`): beds and bread
+settled by talk, a farm, iron and copper, a first rule, a stone wall round the shelter; all eight alive. In a copy a teacher taught,
+a pupil used it and told others. `haiku-two`, two villages, has lived its first day; both began a wall. The first two days with no
+fault of ours in them were those of 29 Dec's last runs; a few more are wanted before the thirty, which wait for Álvaro's yes (some
+12,000 calls). Nobody has yet spoken of a child, though four long for one: without births thirty days say little.
 
 ## The idea
 
