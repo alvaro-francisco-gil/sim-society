@@ -62,7 +62,7 @@ export function makeCopy(from: Village, id: string, day: number, home = simHome(
  * What a person is told of itself: who it is and what it has long known, never what it does. What it knows is not a note in
  * its notebook: ten notes on the bread pushed out what Clara had come with within minutes of arriving (2026-12-29).
  */
-const persona = (p: Villager) => ({ name: p.name, description: [p.description, ...(p.notes ?? []).map((n) => `You have long known this: ${n}`)].join(" "), ...(p.traits.length ? { temperament: p.traits.join("; ") } : {}) });
+const persona = (p: Villager) => ({ name: p.name, description: [p.description, ...(p.notes ?? []).map((n) => `You have long known this, and few people do: ${n}`)].join(" "), ...(p.traits.length ? { temperament: p.traits.join("; ") } : {}) });
 
 /** The scenario of a village's next chapter: whoever lives and walks, for as many days as pass before a child joins them. */
 export function chapterScenario(base: Scenario, v: Village, days: number): Scenario {

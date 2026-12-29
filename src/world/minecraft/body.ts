@@ -16,7 +16,7 @@ import { groundY } from "./grove.js";
 import { Pad } from "./pad.js";
 import type { Routes } from "./routes.js";
 import { LUCKY_DROPS, SIGHT_BLOCKS, directionTo } from "../wild.js";
-import { LANDMARK_BLOCKS, ROCK, Wild, bedHead } from "./wild.js";
+import { GROUND, LANDMARK_BLOCKS, ROCK, Wild, bedHead } from "./wild.js";
 
 const { pathfinder, Movements, goals } = pathfinderPkg;
 type CraftRecipe = ReturnType<Bot["recipesFor"]>[number];
@@ -107,6 +107,15 @@ export function walkingOnly(moves: Moves): Moves {
   return moves;
 }
 
+/** Walking in the open world. */
+function wildMoves(bot: Bot): Moves {
+  const moves = walkingOnly(new Movements(bot));
+  // Magma burns whoever stands on it, and drags swimmers down onto it: one of eight founders died so (2026-12-29).
+  moves.fences.add(bot.registry.blocksByName.magma_block.id); // a block, and no floor
+  moves.blocksToAvoid.add(bot.registry.blocksByName.bubble_column.id);
+  return moves;
+}
+
 /** The parts of mineflayer-pathfinder's Movements a diagonal step is made of (lib/movements.js). */
 interface Diagonal {
   getBlock(node: unknown, dx: number, dy: number, dz: number): { physical: boolean; safe: boolean };
@@ -131,6 +140,8 @@ const claims = new Map<string, string>();
 export class MinecraftBody {
   private inbox: ChatLine[] = [];
   private seen: string[] = [];
+  /** How it walks. */
+  private moves?: Moves;
   private hits: HitNoticed[] = [];
   private walkMs = 20_000;
   /** When the action now running must have answered by (ms since the epoch). */
@@ -164,7 +175,7 @@ export class MinecraftBody {
     if (wild) this.wild = new Wild(bot, {
       walk: (p, range, ms) => this.walk(new goals.GoalNear(p.x, p.y, p.z, range), Math.max(500, ms)),
       nearer: (p, by, ms) => this.walk(new Nearer(p.x, p.z, Math.hypot(p.x - bot.entity.position.x, p.z - bot.entity.position.z) - by), Math.max(500, ms)),
-      scan: (match, radius, dy) => this.scan(match, radius, dy), standable: (p) => this.standable(p.x, p.y, p.z), endsAt: () => this.endsAt,
+      scan: (match, radius, dy) => this.scan(match, radius, dy), standable: (p) => this.standable(p.x, p.y, p.z), tunnel: (p, range, ms) => this.tunnel(new goals.GoalNear(p.x, p.y, p.z, range), ms), endsAt: () => this.endsAt,
     });
     const now = () => Date.now() - t0;
     bot.on("chat", (from, text) => {
@@ -292,12 +303,7 @@ export class MinecraftBody {
         clearTimeout(timer);
         bot.off("error", joinError);
         bot.loadPlugin(pathfinder);
-        const moves = walkingOnly(new Movements(bot));
-        if (o.wild) {
-          // Magma burns whoever stands on it, and drags swimmers down onto it: one of eight founders died so (2026-12-29).
-          moves.fences.add(bot.registry.blocksByName.magma_block.id); // a block, and no floor
-          moves.blocksToAvoid.add(bot.registry.blocksByName.bubble_column.id);
-        }
+        const moves = o.wild ? wildMoves(bot) : walkingOnly(new Movements(bot));
         // Wall-clock time, so the short tickTimeout below leaves a search far less computing in it: at 15 s,
         // Qwen's walks across the campus's floors stopped short (2026-12-19).
         // In the open world long walks go in legs (Wild.toward), and a leg that leads nowhere is given up soon.
@@ -307,6 +313,7 @@ export class MinecraftBody {
         bot.pathfinder.tickTimeout = PATH_MS_PER_TICK;
         const body = new MinecraftBody(bot, o.t0, o.wild);
         if (o.wild) moves.exclusionAreasStep.push((b) => (body.wild!.shuns(b.position) ? 200 : 0));
+        body.moves = moves;
         bot.pathfinder.setMovements(moves);
         resolve(body);
       });
@@ -436,6 +443,16 @@ export class MinecraftBody {
       b.on("path_stop", stopped);
       b.on("goal_updated", replaced);
     });
+  }
+
+  /** A walk that may dig, through natural ground alone and never beside water or lava, or near a bed, a chest or a workplace. */
+  private async tunnel(goal: InstanceType<typeof goals.Goal>, ms: number): Promise<boolean> {
+    const homes = this.scan((n) => /_bed$|^(chest|furnace|crafting_table)$/.test(n), 24, 12), moves = wildMoves(this.bot);
+    moves.canDig = true;
+    for (const b of this.mc.blocksArray) if (!GROUND.test(b.name) || b.name === "farmland") moves.blocksCantBreak.add(b.id);
+    moves.exclusionAreasBreak.push((b) => (homes.some((h) => h.distanceTo(b.position) < 6) ? 100 : 0));
+    this.bot.pathfinder.setMovements(moves);
+    try { return await this.walk(goal, ms); } finally { this.bot.pathfinder.setMovements(this.moves!); }
   }
 
   /** In the open world, the legs of a long walk (Wild.toward); how far off it still is when they ended too far for the last
@@ -644,6 +661,15 @@ export class MinecraftBody {
           const n = await this.wild.digDown(kinds, a.count);
           return n ? { ok: true, message: `you dug steps down into the ground and got ${n} of what ${a.block} gives` } : { ok: false, message: `the ${a.block} near you lies under the ground, and you found nowhere to dig down to it` };
         }
+        // Ore that shows and that no walk leads to: one with a pick digs to it.
+        const digThere = async (): Promise<ActionResult> => {
+          const gives = kinds.flatMap((k) => this.wild!.drops(k)), before = Object.fromEntries(gives.map((i) => [i, this.count(i)]));
+          const n = await this.wild!.digTo(outside, a.count), got = Object.keys(before).flatMap((i) => this.count(i) > before[i] ? [`${this.count(i) - before[i]} ${i}`] : []);
+          if (n) return { ok: got.length > 0, message: got.length ? `you collected ${got.join(" and ")}, digging your way to it` : `you dug your way to ${n} ${a.block}, but what fell lies out of your reach` };
+          return { ok: false, message: `you see ${a.block} ${Math.round(outside[0].distanceTo(me))} blocks ${directionTo(me, outside[0])}, and found no way to dig to it from here` };
+        };
+        const digs = this.wild?.hasPick() && !a.block.endsWith("_log");
+        if (near && !near.length && digs) return await digThere();
         if (near && !near.length) return a.block.endsWith("_log") ? { ok: false, message: `every ${a.block} in sight is too high up to reach: look for another tree` } : { ok: false, message: `you see ${a.block} ${Math.round(targets[0].position.distanceTo(me))} blocks ${directionTo(me, targets[0].position)}, but there is no way to it on foot: only by digging` };
         if (!targets.length) throw new Error(nothingNear(a.block, range));
         const items = [...new Set(this.wild ? kinds.flatMap((k) => this.wild!.drops(k)) : kinds.map(dropOf))], held = () => Object.fromEntries(items.map((i) => [i, this.count(i)]));
@@ -661,6 +687,7 @@ export class MinecraftBody {
             if (from) { if (!b.canDigBlock(block)) await this.walk(new goals.GoalNear(from.x, from.y, from.z, 0), 15_000); }
             else await this.legsTo(block.position);
             if (!b.canDigBlock(block)) await this.walk(new goals.GoalNear(block.position.x, block.position.y, block.position.z, 2), 15_000);
+            if (digs && !dug.length && !b.canDigBlock(block)) break; // no walk leads there: the turn's time is for digging
             if (this.wild) await this.wild.tool(block);
             if (b.canDigBlock(block)) { await b.dig(block, true); dug.push(block.position); broke.push({ block: block.name, x: block.position.x, y: block.position.y, z: block.position.z }); if (this.wild) { if (block.name.endsWith("_log")) await this.wild.standUnder(block.position); await this.wild.pickUp(block.position); } }
           }
@@ -681,6 +708,7 @@ export class MinecraftBody {
           if (this.wild?.underfoot(kinds) && dug.length < a.count) await this.wild.digDown(kinds, a.count - dug.length);
           const after = held(), got = items.map((i) => [i, after[i] - before[i]] as const).filter(([, n]) => n > 0);
           if (!got.length && dug.length && this.wild) return { ok: false, message: `you broke ${dug.length} ${kinds.join(" or ")}, ${LUCKY_DROPS[a.block] ? `and none gave ${a.block} this time: it is a matter of luck` : "but what fell lies out of your reach"}`, gathered: broke };
+          if (!dug.length && digs) return await digThere();
           if (!dug.length && this.wild) return { ok: false, message: `you could not get within reach of any ${a.block}: ${this.walkEnd}` };
           return { ok: got.length > 0, message: `you collected ${got.length ? got.map(([i, n]) => `${n} ${i}`).join(" and ") : `0 ${a.block}`}`, gathered: broke };
         } finally { for (const k of mine) claims.delete(k); }

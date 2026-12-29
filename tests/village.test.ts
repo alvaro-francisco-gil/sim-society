@@ -286,7 +286,7 @@ describe("chapters", () => {
     expect(a.agents).toHaveLength(8);
     expect(a.wild).toMatchObject({ days: 3, villages: [{ name: "first" }] });
     expect(a.agents[0].description).not.toContain("31");
-    expect(a.agents.filter((x) => x.description.includes("You have long known this: Putting")).map((x) => x.name)).toEqual(["Ines"]);
+    expect(a.agents.filter((x) => x.description.includes("You have long known this, and few people do: Putting")).map((x) => x.name)).toEqual(["Ines"]);
     lived(v, 3);
     v.people.push(child(v, ["Vera", "Marc"], "Nil", 2));
     const b = chapterScenario(founders, v, 6);
