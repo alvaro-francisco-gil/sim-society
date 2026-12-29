@@ -6,15 +6,19 @@
 import type { Action, ActionName } from "../agent/actions.js";
 import type { Observation } from "../agent/observation.js";
 import { FOOD_POINTS } from "../world/food.js";
-import { type Secret, tryTogether } from "../world/secrets.js";
+import { type Secret, secretWords, tryTogether } from "../world/secrets.js";
 import type { RunLog } from "./log.js";
 import type { ActionResult, VillageSide } from "./run.js";
 import { Talk } from "./talk.js";
-import { QUIET_TICKS, felt, metBy } from "./wants.js";
-import { ADULT_AT, LAST_CHILD_AT, OLD_AT, type Village, WALKS_AT, ageOn, cannotRaise, child, dyingToday, living, walking } from "./village.js";
+import { DOING, QUIET_TICKS, felt, metBy, talkedOut } from "./wants.js";
+import { ADULT_AT, LAST_CHILD_AT, OLD_AT, type Village, type Villager, WALKS_AT, ageOn, cannotRaise, child, dyingToday, living, walking } from "./village.js";
 
 /** Within this many blocks one is beside a person already. */
 const BESIDE = 3;
+/** Not seen for this long, in ticks, someone is missed: a day. */
+const MISSED = 24000;
+/** Seen this long before the death, one was there. */
+const WITNESS = 400;
 /** What raising a child takes: food put by, in points of the food bar, taken from both. */
 export const CHILD_FOOD = 20;
 /** How far from them a bed, or someone who needs one, counts. */
@@ -48,6 +52,8 @@ export class VillageRules implements VillageSide {
   private talk = new Talk();
   /** Since when each has had nobody near. */
   private alone = new Map<string, number>();
+  /** How many things each has said since it last did any. */
+  private said = new Map<string, number>();
 
   constructor(readonly village: Village, private world: VillageWorld, private log: RunLog, private secrets: readonly Secret[] = [], private sayRadius = Infinity, private whisperRadius = Infinity) {}
 
@@ -72,6 +78,8 @@ export class VillageRules implements VillageSide {
   died(name: string, day: number, said: string): string {
     const p = this.person(name), cause = this.endsToday.has(name) && p ? `${name} died of old age at ${ageOn(p, day)}` : said;
     if (p) p.died = { day, cause };
+    // Whoever saw it knows, and does not go on missing them.
+    for (const q of living(this.village)) if (this.world.now() - (q.seen?.[name] ?? -Infinity) < WITNESS) delete q.seen![name];
     return cause;
   }
 
@@ -88,6 +96,18 @@ export class VillageRules implements VillageSide {
     const gone = this.village.people.filter((q) => q.died?.day === this.day && q.name !== name && q.parents?.concat(p.parents ?? []).includes(name));
     for (const q of gone) out.push(`your child ${q.name} has died`);
     return out;
+  }
+
+  /** Who lived here and has not been seen for a day or more, as one would notice; that someone died is known to who was there. */
+  private missed(p: Villager, o: Observation): string[] {
+    const now = this.world.now();
+    // Founders came together; one from elsewhere misses nobody it never met. In a village saved before this was kept, the
+    // dead were last about on the day they died.
+    p.seen ??= p.arrived || p.parents ? {} : Object.fromEntries(this.village.people.filter((q) => q.name !== p.name && ageOn(q, this.day) >= WALKS_AT).map((q) => [q.name, q.died ? (q.died.day - 1) * MISSED : now]));
+    for (const q of o.nearbyPlayers) p.seen[q.name] = now;
+    const gone = new Map<number, string[]>();
+    for (const [n, t] of Object.entries(p.seen)) if (now - t >= MISSED) { const days = Math.floor((now - t) / MISSED); gone.set(days, [...(gone.get(days) ?? []), n]); }
+    return [...gone].map(([days, names]) => `you have not seen ${names.join(" or ")} for ${days === 1 ? "a day" : `${days} days`}`);
   }
 
   act(name: string, a: Action, o: Observation): ActionResult | undefined {
@@ -108,21 +128,25 @@ export class VillageRules implements VillageSide {
   /** What it wants and has long gone without, as it feels it; the strongest two, for nobody feels everything at once. */
   feels(name: string, o: Observation): string[] {
     const p = this.person(name), now = this.world.now();
-    if (!p?.wants) return [];
+    if (!p) return [];
+    const worn = talkedOut(this.said.get(name) ?? 0), beyond = [...this.missed(p, o), ...(worn ? [worn] : [])];
+    if (!p.wants) return beyond;
     const met = (p.met ??= {}), age = ageOn(p, this.day);
     if (o.nearbyPlayers.some((q) => q.distance <= this.sayRadius)) this.alone.delete(name);
     else if (!this.alone.has(name)) this.alone.set(name, now);
     else if (now - this.alone.get(name)! >= QUIET_TICKS) met.quiet = now;
     if (living(this.village).some((c) => c.parents?.includes(name)) || this.village.expecting.some((e) => e.parents.includes(name))) met.child = now;
-    return p.wants.filter((w) => w !== "child" || (age >= ADULT_AT && age <= LAST_CHILD_AT))
+    return [...beyond, ...p.wants.filter((w) => w !== "child" || (age >= ADULT_AT && age <= LAST_CHILD_AT))
       .map((w) => ({ unmet: now - (met[w] ??= now), w })).sort((a, b) => b.unmet - a.unmet)
-      .flatMap(({ w, unmet }) => felt(w, unmet) ?? []).slice(0, 2);
+      .flatMap(({ w, unmet }) => felt(w, unmet) ?? []).slice(0, 2)];
   }
 
   asleep(name: string): boolean { return this.world.asleep(name); }
 
   /** An action of its went well: the wants it meets are quiet for a while. */
   did(name: string, a: Action): void {
+    if (a.action === "say" || a.action === "whisper") this.said.set(name, (this.said.get(name) ?? 0) + 1);
+    else if (DOING.has(a.action)) this.said.delete(name);
     const p = this.person(name);
     for (const w of metBy(p?.wants ?? [], a.action)) (p!.met ??= {})[w] = this.world.now();
   }
@@ -136,6 +160,8 @@ export class VillageRules implements VillageSide {
     this.event("combine", { agent: name, items: put, ...(secret ? { secret: secret.id } : {}), near });
     if (!secret) return { ok: false, message: near ? `for a moment something seems to come of ${put.join(", ")}, then nothing does: some of it belongs together` : `nothing comes of putting ${put.join(", ")} together` };
     this.world.hand(name, { [secret.gives.item]: secret.gives.count }, Object.fromEntries(put.map((i) => [i, 1])));
+    const p = this.person(name), learned = secretWords(secret);
+    if (p && !p.notes?.includes(learned)) p.notes = [...(p.notes ?? []), learned];
     return { ok: true, message: `put together, ${put.join(", ")} became ${secret.gives.count} ${secret.gives.item}` };
   }
 

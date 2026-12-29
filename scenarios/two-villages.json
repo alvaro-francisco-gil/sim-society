@@ -1,7 +1,7 @@
 {
   "id": "two-villages",
   "description": "The open world, step 5 (docs/plans/ongoing/open-world.md), a test, not an experiment: the founders' eight people settle in two places a walk apart, and neither village is told where the other is.",
-  "world": "You have just settled on this land with a few others, some of them your family. There is one shelter, with beds and two chests of bread, and it is everyone's or no one's: nothing here has been decided yet. Others are said to have settled somewhere on this land too, nobody here knows where. Nobody asks anything of you: how you live, and with whom, is up to you. The world is Minecraft's: nights pass, you get hungry though never thirsty, and whoever dies does not come back. People hear you only if they are near. A furnace cooks raw food and burns coal, charcoal, logs or planks. There are things about this land that nobody has found out.",
+  "world": "You have just settled on this land with a few others, some of them your family. There is one shelter, with beds and a chest of bread, and it is everyone's or no one's: nothing here has been decided yet. Others are said to have settled somewhere on this land too, nobody here knows where. Nobody asks anything of you: how you live, and with whom, is up to you. The world is Minecraft's: nights pass, you get hungry though never thirsty, and whoever dies does not come back. People hear you only if they are near. A furnace cooks raw food and burns coal, charcoal, logs or planks. There are things about this land that nobody has found out.",
   "agents": [
     { "name": "Vera", "age": 31, "temperament": "curious; stubborn; warm with children", "wants": ["finding", "child"], "description": "You grew up in a village by a river. Marc is your husband. Your brother Pau came with you." },
     { "name": "Marc", "age": 33, "temperament": "patient; quiet; careful with his things", "wants": ["making"], "description": "You learned to work wood from your father. Vera is your wife." },
@@ -25,6 +25,6 @@
   "spread": { "biome": "minecraft:plains", "radius": 6 },
   "hearing": { "sayRadius": 16, "wallsBlock": false, "whisperRadius": 4 },
   "actions": ["say", "whisper", "go_to_player", "go_to", "explore", "collect", "hunt", "breed", "craft", "smelt", "eat", "give", "store", "take", "look_in_chest", "plant", "place", "build", "dig", "combine", "sleep", "raise_child", "hit", "wait", "note"],
-  "mind": { "memorySteps": 6, "temperature": 0.7, "history": "changes", "notes": "beside", "examples": "blank", "wastedTurns": "told", "stream": {}, "people": {} },
+  "mind": { "memorySteps": 6, "temperature": 0.7, "history": "changes", "notes": "action", "examples": "blank", "wastedTurns": "told", "stream": {}, "people": {} },
   "budget": { "seconds": 3700, "stepsPerAgent": 5000 }
 }

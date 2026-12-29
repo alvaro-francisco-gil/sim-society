@@ -28,6 +28,11 @@ export const WANTS = {
 export type WantName = keyof typeof WANTS;
 export const WANT_NAMES = Object.keys(WANTS) as [WantName, ...WantName[]];
 
+/** What takes one's mind off talk: something done with the hands or the feet. */
+export const DOING: ReadonlySet<ActionName> = new Set(["collect", "hunt", "breed", "craft", "smelt", "plant", "place", "build", "dig", "combine", "explore", "sleep"]);
+/** How it feels to have said so many things since one last did any, as anyone would feel it. */
+export const talkedOut = (said: number): string | undefined => said >= 14 ? "you are sick of talk that goes round and round" : said >= 6 ? "all this talk is wearing on you" : undefined;
+
 /** How long alone meets the want for quiet, in ticks. */
 export const QUIET_TICKS = 1200;
 

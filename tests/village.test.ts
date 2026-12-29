@@ -146,6 +146,30 @@ describe("wants", () => {
     r.did("Marc", { action: "craft", item: "stick", count: 4 });
     expect(feels(12300)).toEqual([]);
   });
+  it("talk wears on one who does nothing else", () => {
+    const { r } = rules(), feels = () => r.feels("Pau", with_(3)).join("; ");
+    for (let i = 0; i < 6; i++) r.did("Pau", { action: "say", text: `word ${i}` });
+    expect(feels()).toContain("all this talk is wearing on you");
+    r.did("Pau", { action: "wait", seconds: 5 });
+    expect(feels()).toContain("talk");
+    r.did("Pau", { action: "dig", x: 0, y: 60, z: 0 });
+    expect(feels()).not.toContain("talk");
+  });
+  it("one long out of sight is missed, dead or not, except by who saw the death", () => {
+    const { r, v, clock } = rules(), near = (...names: string[]) => ({ nearbyPlayers: names.map((name) => ({ name, distance: 3 })) }) as Observation;
+    const others = v.people.map((p) => p.name);
+    clock.now = 100;
+    r.feels("Vera", near(...others)); r.feels("Joan", near(...others));
+    clock.now = 10000; r.feels("Joan", near(...others));
+    r.died("Marc", 1, "Marc drowned");
+    clock.now = 25000;
+    const rest = others.filter((n) => n !== "Marc");
+    expect(r.feels("Vera", near(...rest)).join("; ")).toContain("you have not seen Marc for a day");
+    clock.now = 50000;
+    expect(r.feels("Joan", near(...rest)).join("; ")).not.toContain("Marc");
+    v.people.push({ name: "Clara", born: -30, description: "", traits: [], arrived: 3 });
+    expect(r.feels("Clara", near("Vera"))).toEqual([]);
+  });
   it("say nothing of what would meet them", () => {
     for (const w of Object.values(WANTS)) for (const words of w.words) for (const a of (w as { by?: readonly string[] }).by ?? []) expect(words).not.toMatch(new RegExp(`\\b${a}\\b`));
   });
@@ -196,6 +220,7 @@ describe("the world's answers", () => {
     w.bags.Teo = Object.fromEntries(s.needs.map((n) => [n, 1]));
     expect(w.r.act("Teo", { action: "combine", items: s.needs }, {} as Observation)).toMatchObject({ ok: true });
     expect(w.bags.Teo[s.gives.item]).toBe(s.gives.count);
+    expect(w.v.people.find((p) => p.name === "Teo")!.notes).toEqual([secretWords(s)]);
     expect(w.r.act("Teo", { action: "combine", items: s.needs }, {} as Observation)!.message).toContain("you have no");
     expect(w.events.filter((e) => e.village === "combine" && e.secret === s.id)).toHaveLength(1);
   });
@@ -217,6 +242,7 @@ describe("chapters", () => {
     expect(a.agents).toHaveLength(8);
     expect(a.wild).toMatchObject({ days: 3, villages: [{ name: "first" }] });
     expect(a.agents[0].description).not.toContain("31");
+    expect(a.agents.filter((x) => x.description.includes("You have long known this: Putting")).map((x) => x.name)).toEqual(["Ines"]);
     lived(v, 3);
     v.people.push(child(v, ["Vera", "Marc"], "Nil", 2));
     const b = chapterScenario(founders, v, 6);
