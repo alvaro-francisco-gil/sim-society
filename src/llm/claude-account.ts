@@ -110,5 +110,11 @@ export function chooseAccount(names: readonly string[], model: string): Account 
   return a;
 }
 
+/** Whether a research session may go on spending each of these accounts: undefined when it may, else why not. */
+export function spareOf(names: readonly string[]): { name: string; no?: string }[] {
+  const nowS = Date.now() / 1000;
+  return names.map((name) => ({ name, no: noSpare(readLimits(account(name)), nowS) }));
+}
+
 /** The account a run was accepted for, whatever its use. */
 export const acceptedAccount = (name: string): Account => account(name);

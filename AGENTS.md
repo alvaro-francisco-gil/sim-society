@@ -12,8 +12,8 @@ an agent can do in the world afterwards.
    orchestrator). Installed, never copied. The research layer was bootstrapped with its
    `bootstrapping-a-research-repo` skill on 2026-12-04, in an interview with Álvaro.
 2. **Engine** (this repo, `src/`): worlds, bodies, minds, model backends, the runner, logs.
-3. **Research** (this repo, `docs/experiments/`, `docs/knowledge/`): the question is how a setting fosters
-   learning; start at `docs/knowledge/README.md`.
+3. **Research** (this repo, `docs/experiments/`, `docs/knowledge/`): how a setting fosters learning, and how a
+   society of agents moves (`docs/knowledge/goals.md`); start at `docs/knowledge/README.md`.
 
 Why the layers and what was decided: `docs/decisions/`. Where the engine is going:
 `docs/plans/ongoing/engine.md`.
@@ -46,7 +46,8 @@ Each decision opens with a `**Summary:**` / `**Binds:**` / `**Recheck:**` block;
 | `infra/models/serve-vllm.sh` | The model server; `VLLM_LORA` serves generations' adapters beside the base model |
 | `video/` | Experiments told as short narrated videos: a story (`video/stories/`) whose numbers, quotes and pads are looked up in the logs, then spoken, reviewed and rendered (`pnpm video`, `docs/videos.md`); a package of its own |
 | `src/filming/` | Footage of the game: a run with `record` on is taped as it happens (`tape.ts`), then played to a real client on a hidden screen and filmed by still cameras (`pnpm film`, `docs/videos.md`, "Footage"; what we learn: `docs/filming-lessons.md`, by the `filming-runs` skill) |
-| `docs/knowledge/` | What the research believes and why: findings, directions, assumptions, the research map, the bibliography (`papers/`, `sota/`) |
+| `docs/knowledge/` | What the research is for (`goals.md`: the two questions, the lines, the dial) and what it believes and why: findings, directions, assumptions, the research map, the bibliography (`papers/`, `sota/`) |
+| `docs/toolbox.md` | Every tool an experiment can plug in, by line, with its setting, page and test (`pnpm research:toolbox`, in CI) |
 | `docs/experiments/` | One record per experiment and the ledger |
 | `tests/` | Unit tests (`pnpm test`); `*.e2e.test.ts` run real agents in Minecraft from snapshot `base`, one file at a time (`pnpm test:e2e`, needs Docker) |
 
@@ -116,11 +117,16 @@ agent-research skills (`running-experiments`, `keeping-research-knowledge`, `dig
 | Runs on its own | Stops for Álvaro (batched) |
 |---|---|
 | Tests on this machine's GPU (open model or scripted): plumbing, engine tests, probes; no records or findings | Any recorded experiment, until a stronger model is in place (2026-12-09) |
+| A research session (`/research`): one tool within the toolbox's definition, built and merged with no plan of its own (2026-12-29) | Changing `docs/knowledge/goals.md` or its dial |
 | Capped tests on Claude Haiku that the spare-use check lets start, each number naming the model (2026-12-29); no records or findings | Any other run on Claude: the calls, the model and the account |
 | Code for approved plans, merged by the PR rule | Servers other than this machine; any spend; any login |
 | Records, ledger, knowledge, papers, plans | Changing a judge or a task version; opening a held-out read beyond the budget |
 | | Opening, dropping or re-ranking a direction; changing the Phase |
 | | Anything public that names the research's partners |
+
+**Research sessions.** `/research` (the `research` skill) is a session that chooses its own work: it reads `docs/knowledge/goals.md`, draws
+its mode with `pnpm research:roll`, builds one tool as `docs/toolbox.md` defines it and shows it working. Asked to keep going, it
+stops when `pnpm research:pace` says the subscription has no use to spare (Álvaro, 2026-12-29: "i like everything").
 
 Approved by Álvaro 2026-12-04 ("i love everything u propose"); narrowed 2026-12-05 to tests only: "yes, feel free to make experiments in this gpu but now only testing, not real experiments cause we havent still decided what we want to do".
 
@@ -168,6 +174,9 @@ The world and the model, when you want a live run:
     pnpm probe probes/course-ways.json  # ways of organising learning compared (docs/course.md)
     pnpm battery                  # the battery's tests, by step; `pnpm battery run team --seeds 6` plays some (docs/battery.md)
     pnpm gpu:status               # who holds gpu.lock and server.lock, the GPU, vLLM, free RAM
+    pnpm research:roll            # a research session's mode, drawn by the dial in docs/knowledge/goals.md
+    pnpm research:pace            # may a session that keeps going go on? (the subscription's spare use)
+    pnpm research:toolbox         # does every scenario setting have its row in docs/toolbox.md?
     (cd video && pnpm install --ignore-workspace)   # once per machine: the videos' renderer
     (cd train && uv sync)         # once per machine: the LoRA trainer's Python (torch, CUDA wheels)
     pnpm gen data g1.json         # a generation's training set from its runs (docs/generations.md)
