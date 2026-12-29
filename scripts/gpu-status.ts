@@ -9,7 +9,6 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { playing } from "../src/sim/playing.js";
 
 export interface LockEntry { pid: number; inode: number; waiting: boolean }
 
@@ -147,8 +146,6 @@ async function main(): Promise<void> {
   const home = (process.env.SIM_HOME ?? "~/.cache/sim-society").replace(/^~(?=\/|$)/, homedir());
   const kids = children();
   const section = (title: string, lines: string[]) => console.log(`${title}\n${lines.map((l) => `  ${l}`).join("\n")}\n`);
-  const people = playing(home);
-  if (people.length) section("People are playing: their game comes first", people.map((p) => `${p}  ${cmd(p)}`));
   section(`Locks (${home})`, locks(home, kids));
   section("GPU", gpu());
   section("vLLM", await vllm());

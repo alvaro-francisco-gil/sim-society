@@ -40,7 +40,6 @@ import { drawSecrets, secretWords } from "../world/secrets.js";
 import { shelter } from "../world/shelter.js";
 import { onStop } from "./on-stop.js";
 import { here } from "../world/minecraft/which.js";
-import { holdPlaying, roomToPlay } from "./playing.js";
 import { watchSmoothness } from "./smoothness.js";
 import { skinCommands, skinProfiles } from "../world/minecraft/skins.js";
 import { allowListCommands, connections, gatewayDown, gatewayUp, isBedrock, parseAllowList, xboxSignIn } from "../world/minecraft/gateway.js";
@@ -66,7 +65,6 @@ export interface MinecraftRunResult { runId: string; dir: string; summaries: Age
 export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftRunResult> {
   const { scenario } = o;
   if (o.snapshot && o.freshWorld) throw new Error("choose a snapshot or a fresh world, not both");
-  if (scenario.humans.length) roomToPlay();
   const staged = o.snapshot ? stagedFor(o.snapshot) : undefined;
   if (staged && staged.scenario !== scenario.id) throw new Error(`snapshot ${o.snapshot} was staged for ${staged.scenario}, not ${scenario.id}`);
   const snapshotHash = o.snapshot ? await restore(o.snapshot, scenario.humans.length ? "people" : "agents") : undefined;
@@ -101,7 +99,6 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   const switchPeople = scenario.humans.filter(isBedrock);
   if (scenario.record && switchPeople.length) throw new Error("a run with a Switch player is not recorded: its allow-list holds the run's own names alone");
   const dressed = new Set<string>();
-  const donePlaying = scenario.humans.length ? holdPlaying() : () => {};
   // A signal skips the finally: the gateway and the allow-list would stay up (twice by 2026-12-24).
   // The world is in memory: what people did in it goes on the disk as the run ends, not only when the server is taken down.
   const keepWorld = () => { try { keep(); } catch (e) { console.error(`the world was not put on the disk: ${(e as Error).message}`); } };
@@ -277,7 +274,6 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     buildings?.remove();
     stopHandled();
     if (switchPeople.length) closeGateway(log);
-    donePlaying();
     if (scenario.humans.length) keepWorld();
   }
 }

@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, statSync, statfsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { env, simHome } from "../../env.js";
+import { waitForRam } from "./ram.js";
 import { closeRcon, rconCommand } from "./rcon.js";
 import { here } from "./which.js";
 
@@ -9,12 +10,12 @@ const COMPOSE = resolve(import.meta.dirname, "../../../infra/minecraft/compose.y
 /** Per-player state the server keeps inside the world: position, inventory, stats. */
 const PLAYER_STATE = ["playerdata", "stats", "advancements"];
 
-/** Who a server is for. People get a wider view and all their memory from the start; agents alone get what they turn out to
+/** Who a server is for, and the RAM it is expected to take. People get a wider view and all their memory from the start; agents alone get what they turn out to
  *  need, so that more servers fit beside each other. What the agents see and can do is the same. */
 export type For = "people" | "agents";
-const SHAPE: Record<For, { SIM_MC_FIRST_MEMORY: string; SIM_MC_VIEW: string }> = {
-  people: { SIM_MC_FIRST_MEMORY: "3G", SIM_MC_VIEW: "8" },
-  agents: { SIM_MC_FIRST_MEMORY: "768M", SIM_MC_VIEW: "6" },
+const SHAPE: Record<For, { gb: number; env: { SIM_MC_FIRST_MEMORY: string; SIM_MC_VIEW: string } }> = {
+  people: { gb: 4.5, env: { SIM_MC_FIRST_MEMORY: "3G", SIM_MC_VIEW: "8" } }, // with the Switch's gateway, 1 GB
+  agents: { gb: 2, env: { SIM_MC_FIRST_MEMORY: "768M", SIM_MC_VIEW: "6" } }, // 1.2 to 1.6 GB seen, up to the campus (2026-12-29)
 };
 
 const made = (dir: string): string => { mkdirSync(dir, { recursive: true }); return dir; };
@@ -95,7 +96,7 @@ function compose(args: string[], who: For = "agents"): void {
   const w = here();
   const r = spawnSync("docker", ["compose", "--progress", "quiet", ...(w.project ? ["-p", w.project] : []), "-f", COMPOSE, ...args], {
     stdio: ["ignore", "ignore", "inherit"],
-    env: { ...process.env, ...SHAPE[who], SIM_MINECRAFT_DATA: made(w.live), SIM_KIT_JAR: KIT_JAR, SIM_SKINS: skinsDir(),
+    env: { ...process.env, ...SHAPE[who].env, SIM_MINECRAFT_DATA: made(w.live), SIM_KIT_JAR: KIT_JAR, SIM_SKINS: skinsDir(),
       SIM_MC_CONTAINER: w.container, MINECRAFT_PORT: String(w.port), MINECRAFT_RCON_PORT: String(w.rconPort), SIM_KIT_PACK_PORT: String(w.packPort) },
   });
   if (r.status !== 0) throw new Error(`docker compose ${args.join(" ")} failed`);
@@ -122,6 +123,7 @@ export async function up(who: For = "agents", timeoutMs = 300_000): Promise<void
   if (env("MINECRAFT_EULA", "").toUpperCase() !== "TRUE")
     throw new Error("MINECRAFT_EULA is not TRUE in .env: read https://www.minecraft.net/eula and set it if you accept it");
   buildKit();
+  if (health() !== "healthy") waitForRam(SHAPE[who].gb);
   load();
   settle();
   compose(["up", "-d"], who);
