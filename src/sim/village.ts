@@ -24,6 +24,8 @@ export interface Villager {
   met?: Partial<Record<WantName, number>>;
   /** The world's tick when it last saw each of the others. */
   seen?: Record<string, number>;
+  /** The deaths it was there for. */
+  saw?: { day: number; cause: string }[];
   /** What it did with its hands, today and the day before, as it remembers it. */
   deeds?: { day: number; what: string }[];
   /** What it knows for good: as it arrived, and what it has found out by putting things together. */

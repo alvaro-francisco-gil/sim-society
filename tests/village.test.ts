@@ -112,14 +112,14 @@ describe("a village's people", () => {
 
 /** The rules over a world of plain inventories. */
 function rules(v = found(), beds = 9) {
-  const clock = { now: 0 }, shown: [string, string][] = [];
+  const clock = { now: 0 }, shown: [string, string][] = [], witnesses: string[] = [];
   const bags: Record<string, Record<string, number>> = {}, events: RunEvent[] = [], ended: string[] = [];
   const r = new VillageRules(v, {
-    held: (n) => bags[n] ?? {}, bedsNear: () => beds, peopleNear: () => 8, end: (n) => { ended.push(n); }, size: () => {}, asleep: () => false, show: (n, what) => { shown.push([n, what]); }, now: () => clock.now,
+    held: (n) => bags[n] ?? {}, bedsNear: () => beds, peopleNear: () => 8, end: (n) => { ended.push(n); }, size: () => {}, asleep: () => false, show: (n, what) => { shown.push([n, what]); return witnesses; }, now: () => clock.now,
     hand: (n, give, take) => { const b = (bags[n] ??= {}); for (const [i, k] of Object.entries(take)) b[i] -= k; for (const [i, k] of Object.entries(give)) b[i] = (b[i] ?? 0) + k; },
   }, { event: (e: RunEvent) => events.push(e) } as unknown as RunLog, drawSecrets(11, 4));
   r.morning(1);
-  return { v, r, clock, shown, bags, events, ended, raise: (a: string, b: string, name?: string) => r.act(a, { action: "raise_child", player: b, name }, {} as Observation)! };
+  return { v, r, clock, shown, witnesses, bags, events, ended, raise: (a: string, b: string, name?: string) => r.act(a, { action: "raise_child", player: b, name }, {} as Observation)! };
 }
 
 describe("going up to people", () => {
@@ -200,12 +200,15 @@ describe("wants", () => {
     expect(feels()).not.toContain("talk");
   });
   it("one long out of sight is missed, dead or not, except by who saw the death", () => {
-    const { r, v, clock } = rules(), near = (...names: string[]) => ({ nearbyPlayers: names.map((name) => ({ name, distance: 3 })) }) as Observation;
+    const { r, v, clock, witnesses } = rules(), near = (...names: string[]) => ({ nearbyPlayers: names.map((name) => ({ name, distance: 3 })) }) as Observation;
     const others = v.people.map((p) => p.name);
     clock.now = 100;
     r.feels("Vera", near(...others)); r.feels("Joan", near(...others));
     clock.now = 10000; r.feels("Joan", near(...others));
+    witnesses.push("Joan");
     r.died("Marc", 1, "Marc drowned");
+    expect(r.lines("Joan").join("; ")).toContain("you were there, today, when it happened: Marc drowned");
+    expect(r.lines("Vera").join("; ")).not.toContain("Marc drowned");
     clock.now = 25000;
     const rest = others.filter((n) => n !== "Marc");
     expect(r.feels("Vera", near(...rest)).join("; ")).toContain("you have not seen Marc for a day");
