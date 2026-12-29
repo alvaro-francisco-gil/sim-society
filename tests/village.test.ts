@@ -14,7 +14,7 @@ import { SHELTER_BEDS, shelter } from "../src/world/shelter.js";
 
 const { scenario: founders } = loadScenario("scenarios/founders.json");
 const found = () => foundVillage(founders, 7, "first");
-const lived = (v: Village, ...to: number[]) => { for (const t of to) v.chapters.push({ runId: `run-${t}`, from: today(v), to: t, snapshot: `${v.id}-day-${t + 1}`, expecting: [] }); return v; };
+const lived = (v: Village, ...to: number[]) => { for (const t of to) v.chapters.push({ runId: `run-${t}`, from: today(v), to: t, snapshot: `${v.id}-day-${t + 1}`, expecting: [], people: structuredClone(v.people) }); return v; };
 
 describe("the variants of the founders", () => {
   const people = (id: string) => loadScenario(`scenarios/${id}.json`).scenario;
@@ -374,17 +374,23 @@ describe("chapters", () => {
     expect(chapterScenario(founders, v, 3).agents.map((x) => x.name)).toContain("Nil");
   });
   it("are copied as they stood at a sunrise: nobody dead or born after it", () => {
-    const v = lived(found(), 3, 6);
+    const v = lived(found(), 3);
     v.chapters[0].expecting = [{ parents: ["Vera", "Marc"], name: "Nil" }];
     v.people.push(child(v, ["Vera", "Marc"], "Nil", 4));
     v.people[2].died = { day: 5, cause: "Pau starved to death" };
+    v.people[1].saw = [{ day: 5, cause: "Pau starved to death" }];
+    lived(v, 6);
     const c = copyVillage(v, "with-teacher", 4);
+    expect(c.people[1].saw).toBeUndefined(); // what it saw on day 5 has not happened yet
     expect(today(c)).toBe(4);
     expect(c.people.map((p) => p.name)).not.toContain("Nil");
     expect(c.expecting).toEqual([{ parents: ["Vera", "Marc"], name: "Nil" }]);
     expect(living(c)).toHaveLength(8);
     expect(v.people[2].died).toBeDefined();
     expect(() => copyVillage(v, "x", 5)).toThrow("no saved sunrise of day 5: 4, 7");
+    for (const old of v.chapters) delete old.people;
+    expect(() => copyVillage(v, "x", 4)).toThrow("it can be copied from 7");
+    expect(copyVillage(v, "x", 7).people).toEqual(v.people);
   });
   it("keep memories of the days kept, and only copies are interfered with", () => {
     const home = mkdtempSync(join(tmpdir(), "village-")), v = lived(found(), 3, 6);

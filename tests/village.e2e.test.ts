@@ -90,6 +90,11 @@ describe("a village lived in chapters", () => {
     expect(now.world.join()).toMatch(/white_bed \([123] blocks/); // where it lay down: its last look at day 1 may be from before it walked to bed
     expect(now.world.join()).toContain("it is day 2");
   });
+  it("leaves one knowing where one last slept, after a day of not sleeping", () => {
+    const slept = village.chapters[0].people!.find((p) => p.name === "EvAna")!.rest!;
+    expect(slept.home).toMatchObject({ slept: true });
+    expect(village.people.find((p) => p.name === "EvAna")!.rest).toMatchObject({ home: slept.home, woke: slept.woke });
+  });
   it("is copied as it stood that sunrise", () => {
     expect(village.chapters).toHaveLength(2);
     const c = makeCopy(readVillage(ID)!, COPY, 2);

@@ -244,6 +244,10 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       },
     })]);
     stopDays();
+    for (const p of o.village?.people ?? []) {
+      const kept = p.died ? undefined : bodies.find((b) => b.name === p.name)?.rest();
+      if (kept) p.rest = kept;
+    }
     stopWelcome();
     for (const line of smooth?.() ?? []) console.log(line);
     clearInterval(hungers);
@@ -314,7 +318,11 @@ async function settle(scenario: Scenario, center: { x: number; z: number }, bodi
     run(by ? `tp ${p.name} ${by}` : `spreadplayers ${center.x} ${center.z} 1 8 false ${p.name}`);
   }
   await sleep(1000);
-  for (const b of bodies) b.forget();
+  for (const b of bodies) {
+    b.forget();
+    const kept = begins ? undefined : village?.people.find((p) => p.name === b.name)?.rest;
+    if (kept) b.recall(kept);
+  }
   return door;
 }
 
