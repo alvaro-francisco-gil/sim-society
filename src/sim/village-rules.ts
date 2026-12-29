@@ -6,7 +6,7 @@
 import type { Action, ActionName } from "../agent/actions.js";
 import type { Observation } from "../agent/observation.js";
 import { FOOD_POINTS } from "../world/food.js";
-import { type Secret, secretWords, tryTogether } from "../world/secrets.js";
+import { type Secret, secretWords, toldIn, tryTogether } from "../world/secrets.js";
 import type { RunLog } from "./log.js";
 import type { ActionResult, VillageSide } from "./run.js";
 import { Talk } from "./talk.js";
@@ -27,12 +27,23 @@ export const HOME_BLOCKS = 24;
 /** What is done with the hands and changes who has what: whoever is there sees it. Blocks and hits are seen by the bodies. */
 const SHOWS: ReadonlySet<ActionName> = new Set(["take", "store", "give", "craft", "smelt", "eat", "plant", "breed", "combine"]);
 
-/** What was done as another saw it, from what the doer was told of it: "you took 4 bread; the chest …" → "Joan took 4 bread". */
-export function sight(name: string, a: Action, message: string): string | undefined {
-  const what = SHOWS.has(a.action) ? /^you ([^;]+)/.exec(message)?.[1] : undefined;
+/** What one remembers having done, besides that. */
+const DEEDS: ReadonlySet<ActionName> = new Set([...SHOWS, "collect", "hunt"]);
+/** How many of the last things done one remembers, today's and yesterday's. */
+const REMEMBERED = 12;
+
+/** What was done, from what the doer was told of it, without its first word. */
+function deed(a: Action, message: string): string | undefined {
+  const what = DEEDS.has(a.action) ? /^you ([^;]+)/.exec(message)?.[1] : undefined;
   if (!what) return undefined;
   const chest = /; the chest at (-?\d+ -?\d+ -?\d+) holds/.exec(message)?.[1];
-  return `${name} ${what}${chest ? `, ${a.action === "take" ? "out of" : "in"} the chest at ${chest}` : ""}`;
+  return `${what}${chest ? `, ${a.action === "take" ? "out of" : "in"} the chest at ${chest}` : ""}`;
+}
+
+/** What was done as another saw it, from what the doer was told of it: "you took 4 bread; the chest …" → "Joan took 4 bread". */
+export function sight(name: string, a: Action, message: string): string | undefined {
+  const what = SHOWS.has(a.action) ? deed(a, message) : undefined;
+  return what && `${name} ${what}`;
 }
 
 /** The world's side: what people hold, beds, and Minecraft's own means. */
@@ -100,6 +111,10 @@ export class VillageRules implements VillageSide {
     const p = this.person(name);
     if (!p) return [];
     const age = ageOn(p, this.day), out = [`it is day ${this.day}, and a day is a year here: you are ${age}${age >= OLD_AT ? ", and you feel your age" : age < ADULT_AT ? ", still a child" : ""}`];
+    for (const [when, day] of [["yesterday", this.day - 1], ["today", this.day]] as const) {
+      const did = (p.deeds ?? []).filter((d) => d.day === day).map((d) => d.what);
+      if (did.length) out.push(`you remember what you did ${when}: ${did.join("; ")}`);
+    }
     for (const c of living(this.village)) if (c.parents?.includes(name) && ageOn(c, this.day) < WALKS_AT) {
       const other = c.parents.find((n) => n !== name)!;
       out.push(`your child ${c.name}, with ${other}, is ${ageOn(c, this.day) || "newborn"} and still too small to walk`);
@@ -157,13 +172,25 @@ export class VillageRules implements VillageSide {
   asleep(name: string): boolean { return this.world.asleep(name); }
 
   /** An action of its went well: whoever is there sees it, and the wants it meets are quiet for a while. */
-  did(name: string, a: Action, message: string): void {
-    const what = sight(name, a, message);
-    if (what) this.world.show(name, what);
+  did(name: string, a: Action, r: ActionResult): void {
+    const seen = sight(name, a, r.message), done = deed(a, r.message);
+    if (seen) this.world.show(name, seen);
+    if (a.action === "say" || a.action === "whisper") this.told(name, a.text, a.action === "whisper" ? [a.player] : r.heard ?? []);
     if (a.action === "say" || a.action === "whisper") this.said.set(name, (this.said.get(name) ?? 0) + 1);
     else if (DOING.has(a.action)) this.said.delete(name);
     const p = this.person(name);
+    if (p && done) p.deeds = [...(p.deeds ?? []).filter((d) => d.day >= this.day - 1), { day: this.day, what: done }].slice(-REMEMBERED);
     for (const w of metBy(p?.wants ?? [], a.action)) (p!.met ??= {})[w] = this.world.now();
+  }
+
+  /** Somebody said what only a few know: the log has who told whom, and a want to teach is met. */
+  private told(name: string, text: string, heard: readonly string[]): void {
+    if (!heard.length) return;
+    for (const s of toldIn(this.secrets, text)) {
+      this.event("told", { agent: name, secret: s.id, heard: [...heard] });
+      const p = this.person(name);
+      if (p) (p.met ??= {}).teaching = this.world.now();
+    }
   }
 
   private combine(name: string, items: readonly string[]): ActionResult {
