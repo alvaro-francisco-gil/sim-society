@@ -92,4 +92,18 @@ describe("a body left to itself in the open world", () => {
     expect(body.observe().feel).toContain("by a zombie, and you ran from it");
     expect(body.health()).toBeGreaterThan(8);
   }, 40_000);
+
+  it("starves as slowly as it is told to", async () => {
+    run("kill @e[type=zombie]", `tp PerilAna ${x + 0.5} ${y} ${z + 0.5}`, "difficulty hard", "effect give PerilAna instant_health 1 5 true");
+    expect(rcon("simkit starving 60").trim()).toBe("ok");
+    run("effect give PerilAna hunger 30 255 true");
+    for (let i = 0; i < 40 && body.bot.food > 0; i++) await wait(500);
+    expect(body.bot.food).toBe(0);
+    await wait(14_000);
+    expect(body.bot.health).toBe(20);
+    run("simkit starving -");
+    await wait(10_000);
+    expect(body.bot.health).toBeLessThan(20);
+    run("difficulty peaceful");
+  }, 60_000);
 });

@@ -22,6 +22,10 @@ wild either, so a herd lasts only if it is bred. Any other run finding the serve
 **Sitting still makes one hungry too**, with `"appetite": 12` (food points a day, of a bar of 20; a loaf gives 5). Minecraft spends
 food on effort alone, so people who only talked were as full at sunset as at dawn.
 
+**Starving takes as long as the scenario says**: `"starving": 20`, the minutes from an empty stomach to death in full health, so a
+day. Minecraft's own 80 seconds are about four turns of a mind, too few to ask for a loaf and be answered. The kit plugin keeps it
+(`Food.java`), and a run that asks for it without the plugin stops.
+
 **A death is final.** It is logged with the server's own words (`"wild": "death"`, "Vera starved to death"), and the dead leave the
 server: Minecraft would wait for them to lie down before it skips a night.
 

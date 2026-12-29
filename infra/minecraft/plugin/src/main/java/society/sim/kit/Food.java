@@ -8,6 +8,7 @@ import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
@@ -18,6 +19,9 @@ import org.bukkit.event.player.PlayerQuitEvent;
  * lowers it and answers `food=<level>`; `-` lets it go. Eating goes through, and what a person ate is queued for the
  * engine as `<name> ate <item> <level>` (`/simkit poll`). A player who leaves is let go too, so a later run without
  * hunger finds the bar as Minecraft keeps it.
+ *
+ * `/simkit starving <seconds>` sets how long an empty stomach takes to cost a point of health in the open world, where
+ * bars are Minecraft's own (src/sim/wild.ts); `-` gives back Minecraft's four seconds.
  */
 final class Food implements Listener {
   private final SimKit kit;
@@ -26,7 +30,29 @@ final class Food implements Listener {
   /** Who has just eaten, and what: their bar is read as it is at the next tick. */
   private final Map<String, String> ate = new ConcurrentHashMap<>();
 
+  /** Milliseconds between two hurts of starving; 0 leaves them to Minecraft. */
+  private volatile long starvingMillis;
+  /** When each one starving was last hurt by it, or began to starve. */
+  private final Map<String, Long> starved = new ConcurrentHashMap<>();
+
   Food(SimKit kit) { this.kit = kit; }
+
+  void starving(int seconds) {
+    if (seconds < 0) throw new IllegalArgumentException("starving takes seconds of 0 or more, not " + seconds);
+    starvingMillis = seconds * 1000L;
+    starved.clear();
+  }
+
+  @EventHandler(ignoreCancelled = true)
+  public void onStarve(EntityDamageEvent e) {
+    if (starvingMillis == 0 || e.getCause() != EntityDamageEvent.DamageCause.STARVATION || !(e.getEntity() instanceof Player p)) return;
+    long now = System.currentTimeMillis();
+    if (hurts(starved.putIfAbsent(p.getName(), now), now, starvingMillis)) starved.put(p.getName(), now);
+    else e.setCancelled(true);
+  }
+
+  /** Whether starving hurts now one it last hurt at `last`; null, one who has only begun to starve. */
+  static boolean hurts(Long last, long now, long every) { return last != null && now - last >= every; }
 
   /** The `food` subcommand; its answer for the engine. */
   String command(String name, String[] args) {
@@ -56,7 +82,9 @@ final class Food implements Listener {
   /** Peaceful's refill and walking's drain are cancelled for a held bar; eating (an item) goes through. */
   @EventHandler(ignoreCancelled = true)
   public void onFood(FoodLevelChangeEvent e) {
-    if (!(e.getEntity() instanceof Player p) || !held.containsKey(p.getName())) return;
+    if (!(e.getEntity() instanceof Player p)) return;
+    if (e.getFoodLevel() > 0) starved.remove(p.getName());
+    if (!held.containsKey(p.getName())) return;
     if (e.getItem() == null) { e.setCancelled(true); return; }
     ate.put(p.getName(), e.getItem().getType().getKey().getKey());
   }
@@ -112,8 +140,8 @@ final class Food implements Listener {
   /** The saturation a held bar keeps: 5, never more than the bar itself (as in Minecraft), so 0 on an empty bar. */
   static float saturation(int level) { return Math.min(5f, level); }
 
-  void clear() { held.clear(); ate.clear(); regeneration(true); }
+  void clear() { held.clear(); ate.clear(); starving(0); regeneration(true); }
 
   @EventHandler
-  public void onQuit(PlayerQuitEvent e) { held.remove(e.getPlayer().getName()); ate.remove(e.getPlayer().getName()); }
+  public void onQuit(PlayerQuitEvent e) { held.remove(e.getPlayer().getName()); ate.remove(e.getPlayer().getName()); starved.remove(e.getPlayer().getName()); }
 }

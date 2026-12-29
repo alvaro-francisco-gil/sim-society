@@ -94,14 +94,23 @@ describe("the land in words", () => {
 
 describe("nature", () => {
   it("has monsters only where a scenario wants them", () => {
-    const sent = (monsters?: boolean) => { const out: string[] = []; setNature((c) => { out.push(c); return ""; }, fakeLog().log, monsters); return out; };
+    const sent = (monsters?: boolean) => { const out: string[] = []; setNature((c) => { out.push(c); return ""; }, fakeLog().log, { monsters }); return out; };
     expect(sent()).toContain("gamerule doMobSpawning false");
     expect(sent(true)).toContain("gamerule doMobSpawning true");
+  });
+  it("starves people as slowly as a scenario says, and never falls back to Minecraft's pace unsaid", () => {
+    const sent: string[] = [];
+    setNature((c) => { sent.push(c); return "ok"; }, fakeLog().log, { starving: 20 })();
+    expect(sent).toContain("simkit starving 60");
+    expect(sent.at(-1)).toBe("simkit starving -");
+    sent.length = 0;
+    expect(() => setNature((c) => { sent.push(c); return "Unknown command"; }, fakeLog().log, { starving: 20 })).toThrow("kit plugin");
+    expect(sent).toContain("difficulty peaceful");
   });
   it("is put back as it was", () => {
     const sent: string[] = [];
     const on: string[] = [];
-    setNature((c) => { on.push(c); return ""; }, fakeLog().log, false, true);
+    setNature((c) => { on.push(c); return ""; }, fakeLog().log, { goesOn: true });
     expect(on.filter((c) => c.startsWith("difficulty"))).toEqual(["difficulty hard"]); // peaceful, for a moment, would feed everyone
     const undo = setNature((c) => { sent.push(c); return /^gamerule \w+$/.test(c) ? "Gamerule x is currently set to: true" : "ok"; }, fakeLog().log);
     expect(sent.at(-1)).toBe("difficulty hard");
