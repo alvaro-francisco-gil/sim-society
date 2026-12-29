@@ -11,6 +11,9 @@
 # An 8B model fits but leaves room for only ~3 agents at a time (measured 2026-12-02).
 # On a bigger server, raise --gpu-memory-utilization and --max-num-seqs, or pick a larger model.
 #
+# Requests are answered in the order they come, but for a run with people in it, which asks to go first
+# (src/llm/openai-compatible.ts, `first`): a person waits for each reply, a probe beside it does not.
+#
 # Two model families at once (a teacher of one, students of the other), each on its own port; the
 # second serves under the first's lock (SIM_GPU_LOCK_HELD=1), so start it once the first is up:
 #   VLLM_GPU_UTIL=0.36 pnpm model:serve
@@ -52,5 +55,5 @@ exec ${WAIT_FOR_RAM:-} vllm serve "$MODEL" \
   --gpu-memory-utilization "${VLLM_GPU_UTIL:-0.77}" \
   --max-model-len "${VLLM_MAX_LEN:-6144}" \
   --max-num-seqs "${VLLM_MAX_SEQS:-16}" \
-  --seed 0 \
+  --seed 0 --scheduling-policy priority \
   "$@"

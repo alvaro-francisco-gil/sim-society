@@ -73,7 +73,8 @@ models vLLM serves and the RAM free.
   user at a time each. `pnpm mc:with <command>` runs a command on a free one, holding its lock: the first, or a second
   beside it when 4.5 GB of RAM are free (`SIM_SERVERS`, `SIM_SERVER_RAM_MB`), taken down afterwards. `SIM_SERVER=<n>` names one
   (`src/world/minecraft/which.ts`: each has its own container, world, ports and lock; snapshots, runs and villages are shared, and a
-  village is lived by one run at a time). `pnpm probe` takes the lock for Minecraft cells itself: do not wrap it. There is one gateway, so
+  village is lived by one run at a time). A server's files are in `/dev/shm` while it is up and return to `SIM_HOME` with `pnpm mc:down`: what must
+  last is a snapshot. `pnpm probe` takes the lock for Minecraft cells itself: do not wrap it. There is one gateway, so
   one run at a time has Switch players.
 - **RAM**: `pnpm model:serve` and a Minecraft server wait by themselves until they fit with 6 GB to spare (homelab's
   `heavy-job`); start any other job of 3 GB or more with `heavy-job --mem <GB> -- <command>`.

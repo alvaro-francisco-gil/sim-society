@@ -8,7 +8,7 @@ import { env, simHome } from "../env.js";
 import { LlmBackend } from "../llm/backend.js";
 import { MinecraftBody } from "../world/minecraft/body.js";
 import { Grove, groundY } from "../world/minecraft/grove.js";
-import { health, rcon, reset, restore, skinsDir, snapshot, stagedFor } from "../world/minecraft/server.js";
+import { health, keep, rcon, reset, restore, skinsDir, snapshot, stagedFor, up } from "../world/minecraft/server.js";
 import { RunLog } from "./log.js";
 import { type Taping, startTape } from "../filming/tape.js";
 import { judgeRun } from "../judge/metrics.js";
@@ -67,13 +67,15 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   if (o.snapshot && o.freshWorld) throw new Error("choose a snapshot or a fresh world, not both");
   const staged = o.snapshot ? stagedFor(o.snapshot) : undefined;
   if (staged && staged.scenario !== scenario.id) throw new Error(`snapshot ${o.snapshot} was staged for ${staged.scenario}, not ${scenario.id}`);
-  const snapshotHash = o.snapshot ? await restore(o.snapshot) : undefined;
+  const snapshotHash = o.snapshot ? await restore(o.snapshot, scenario.humans.length ? "people" : "agents") : undefined;
   if (scenario.battery) throw new Error("the battery runs in the text twin only for now (docs/battery.md): --setting text");
   if (scenario.course) throw new Error("a course runs in the text twin only for now (docs/course.md): --setting text");
   if (scenario.chain) throw new Error("a transmission chain runs in the text twin only for now (docs/chains.md): --setting text");
   // People in the open world change the land for good: they start from a saved world, never from what the last run left.
   if (scenario.wild && !o.snapshot && !o.freshWorld) throw new Error("the open world starts from a saved world: --world base (or --reset)");
   if (o.freshWorld) await reset();
+  // The server a person's game deserves, unless someone is on it already: a restart would throw them out.
+  if (scenario.humans.length && !o.snapshot && health() === "healthy" && /\b0 of a max\b/.test(rcon("list"))) await up("people");
   if (health() !== "healthy") throw new Error("the Minecraft server is not running: pnpm mc:up");
 
   const t0 = Date.now();
@@ -98,7 +100,9 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   if (scenario.record && switchPeople.length) throw new Error("a run with a Switch player is not recorded: its allow-list holds the run's own names alone");
   const dressed = new Set<string>();
   // A signal skips the finally: the gateway and the allow-list would stay up (twice by 2026-12-24).
-  const stopHandled = switchPeople.length ? onStop(() => closeGateway(log)) : () => {};
+  // The world is in memory: what people did in it goes on the disk as the run ends, not only when the server is taken down.
+  const keepWorld = () => { try { keep(); } catch (e) { console.error(`the world was not put on the disk: ${(e as Error).message}`); } };
+  const stopHandled = scenario.humans.length ? onStop(() => { if (switchPeople.length) closeGateway(log); keepWorld(); }) : () => {};
   try {
     await openGateway(scenario, switchPeople, log);
     wearSkins(scenario, log);
@@ -270,6 +274,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     buildings?.remove();
     stopHandled();
     if (switchPeople.length) closeGateway(log);
+    if (scenario.humans.length) keepWorld();
   }
 }
 

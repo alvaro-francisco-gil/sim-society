@@ -9,6 +9,7 @@ import { runInText } from "../src/sim/text-run.js";
 import { analyzeBuildings } from "../src/analysis/buildings.js";
 import { renderObservation } from "../src/agent/observation.js";
 import { EVALUATIVE } from "./evaluative.js";
+import { landLoaded } from "../src/world/minecraft/buildings.js";
 import {
   Cell, FILL_LIMIT, ParametricBuilding, describePlace, fillCommands, mergeCells, placeAll, placeBuilding, planBoxes, planZones, plannedCells, zoneFence,
 } from "../src/world/buildings.js";
@@ -82,6 +83,19 @@ describe("a zone's fence (markers only)", () => {
     expect(cells.get("6,65,2")?.block).toBe("oak_fence");
     expect(cells.has("1,64,0") || cells.has("6,65,1")).toBe(false); // gaps anyone walks through
     expect([...cells.values()].every((c) => c.x === 0 || c.x === 6 || c.z === 0 || c.z === 4)).toBe(true); // nothing inside
+  });
+});
+
+describe("the land under a building", () => {
+  const box = [{ x1: -40, y1: 60, z1: -3, x2: 5, y2: 70, z2: 20, block: "stone" }];
+  it("is waited for until every chunk of it is here, and not for ever", async () => {
+    const asked = new Set<string>();
+    let far = 0;
+    const bot = { blockAt: (v: { x: number; z: number }) => { asked.add(`${v.x >> 4} ${v.z >> 4}`); return v.x < -32 && far++ < 2 ? null : {}; } };
+    await landLoaded(box, bot as never);
+    expect(far).toBeGreaterThan(2);
+    expect(asked.size).toBe(4 * 3);
+    await landLoaded(box, { blockAt: () => null } as never, 300);
   });
 });
 

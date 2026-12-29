@@ -37,6 +37,21 @@ export function blockState(bot: Bot, x: number, y: number, z: number): string {
   return props.length ? `${b.name}[${props.join(",")}]` : b.name;
 }
 
+/** Waits for the land under the boxes to reach the bot, which takes longer than a placement's pause on a busy PC; what is still
+ *  missing after `ms` is for blockState to name. */
+export async function landLoaded(boxes: readonly Box[], bot: Pick<Bot, "blockAt">, ms = 30_000): Promise<void> {
+  const chunks = new Map<string, Vec3>();
+  for (const b of boxes) for (let x = b.x1; ; x = Math.min(x + 16, b.x2)) {
+    for (let z = b.z1; ; z = Math.min(z + 16, b.z2)) {
+      chunks.set(`${x >> 4} ${z >> 4}`, new Vec3(x, b.y1, z));
+      if (z >= b.z2) break;
+    }
+    if (x >= b.x2) break;
+  }
+  const until = Date.now() + ms;
+  while ([...chunks.values()].some((v) => !bot.blockAt(v)) && Date.now() < until) await new Promise((r) => setTimeout(r, 250));
+}
+
 /**
  * Builds the boxes (a building's plan, a zone's fence) with fill commands and returns the commands that
  * put back every block they changed, read from the world before building (block entities such as a
@@ -44,6 +59,7 @@ export function blockState(bot: Bot, x: number, y: number, z: number): string {
  * be put back.
  */
 export async function raiseBoxes(boxes: readonly Box[], bot: Bot, rcon: (cmd: string) => string, planned: (undo: string[]) => void = () => {}): Promise<{ built: string[]; undo: string[] }> {
+  await landLoaded(boxes, bot);
   const before: Cell[] = [];
   let n = 0;
   for (const c of plannedCells(boxes).values()) {

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, statSync, statfsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { env, simHome } from "../../env.js";
 import { waitForRam } from "./ram.js";
@@ -10,11 +10,15 @@ const COMPOSE = resolve(import.meta.dirname, "../../../infra/minecraft/compose.y
 /** Per-player state the server keeps inside the world: position, inventory, stats. */
 const PLAYER_STATE = ["playerdata", "stats", "advancements"];
 
-function dataDir(): string {
-  const { data } = here();
-  mkdirSync(data, { recursive: true });
-  return data;
-}
+/** Who a server is for, and the RAM it is expected to take. People get a wider view and all their memory from the start; agents alone get what they turn out to
+ *  need, so that more servers fit beside each other. What the agents see and can do is the same. */
+export type For = "people" | "agents";
+const SHAPE: Record<For, { gb: number; env: { SIM_MC_FIRST_MEMORY: string; SIM_MC_VIEW: string } }> = {
+  people: { gb: 4.5, env: { SIM_MC_FIRST_MEMORY: "3G", SIM_MC_VIEW: "8" } }, // with the Switch's gateway, 1 GB
+  agents: { gb: 2, env: { SIM_MC_FIRST_MEMORY: "768M", SIM_MC_VIEW: "6" } }, // 1.2 to 1.6 GB seen, up to the campus (2026-12-29)
+};
+
+const made = (dir: string): string => { mkdirSync(dir, { recursive: true }); return dir; };
 
 const snapshotsDir = () => join(simHome(), "snapshots");
 /** The pictures of the roles' skins (institution.skins): downloaded by hand, never committed, like the schematics. */
@@ -35,9 +39,34 @@ const IMAGE = "itzg/minecraft-server:java21";
 function inContainer(script: string, ...args: string[]): string {
   mkdirSync(snapshotsDir(), { recursive: true });
   const r = spawnSync("docker", ["run", "--rm", "--entrypoint", "sh",
-    "-v", `${dataDir()}:/data`, "-v", `${snapshotsDir()}:/snapshots`, IMAGE, "-c", script, "sh", ...args], { stdio: ["ignore", "pipe", "inherit"], encoding: "utf8" });
+    "-v", `${made(here().live)}:/data`, "-v", `${made(here().data)}:/disk`, "-v", `${snapshotsDir()}:/snapshots`, IMAGE, "-c", script, "sh", ...args], { stdio: ["ignore", "pipe", "inherit"], encoding: "utf8" });
   if (r.status !== 0) throw new Error(`world file operation failed: ${script}`);
   return r.stdout.trim();
+}
+
+const loaded = () => existsSync(join(here().live, ".loaded"));
+
+/**
+ * The server's files are in memory while it is up: it reads and writes them on its main thread, and this PC's disk can hold a
+ * write for seconds, which freezes the game for everyone in it (docs/playing-the-features.md, "Lag on a Switch").
+ * They come from the disk before a start and go back when the server is taken down; what must last is a snapshot.
+ */
+function load(): void {
+  if (loaded()) return;
+  const { bavail, bsize } = statfsSync(made(here().live));
+  if (bavail * bsize < 1e9) throw new Error(`less than 1 GB is free in ${here().live}, where the world is while the server is up: free some, or name another folder in SIM_LIVE`);
+  inContainer("rsync -a --delete /disk/ /data/ && touch /data/.loaded");
+}
+
+/** The files as they are, onto the disk. */
+function store(): void {
+  inContainer("rsync -a --delete --delay-updates --exclude=/.loaded /data/ /disk/");
+}
+
+/** Puts a running server's world on the disk without stopping it, so that people's session outlasts this PC's. */
+export function keep(): void {
+  rcon("save-off");
+  try { rcon("save-all flush"); store(); } finally { rcon("save-on"); }
 }
 
 /** The student kit, our Paper plugin (infra/minecraft/plugin), as the server loads it. */
@@ -63,11 +92,11 @@ export function buildKit(): string {
   return KIT_JAR;
 }
 
-function compose(...args: string[]): void {
+function compose(args: string[], who: For = "agents"): void {
   const w = here();
   const r = spawnSync("docker", ["compose", "--progress", "quiet", ...(w.project ? ["-p", w.project] : []), "-f", COMPOSE, ...args], {
     stdio: ["ignore", "ignore", "inherit"],
-    env: { ...process.env, SIM_MINECRAFT_DATA: dataDir(), SIM_KIT_JAR: KIT_JAR, SIM_SKINS: skinsDir(),
+    env: { ...process.env, ...SHAPE[who].env, SIM_MINECRAFT_DATA: made(w.live), SIM_KIT_JAR: KIT_JAR, SIM_SKINS: skinsDir(),
       SIM_MC_CONTAINER: w.container, MINECRAFT_PORT: String(w.port), MINECRAFT_RCON_PORT: String(w.rconPort), SIM_KIT_PACK_PORT: String(w.packPort) },
   });
   if (r.status !== 0) throw new Error(`docker compose ${args.join(" ")} failed`);
@@ -76,10 +105,12 @@ function compose(...args: string[]): void {
 /**
  * Bukkit refuses a second login from one address within 4 s (bukkit.yml, connection-throttle), and every
  * agent comes from the same Docker gateway, 500 ms apart: off, as in vanilla. Before the first start the
- * file holds only this; Paper adds its defaults around it.
+ * file holds only this; Paper adds its defaults around it. And a tick that takes over 2 s has Paper write down what
+ * every thread was doing (its default is 10 s), so that a freeze says its own cause; from the second start on.
  */
-function unthrottle(): void {
-  inContainer(`f=/data/bukkit.yml; if [ -f $f ]; then sed -i 's/^\\( *connection-throttle:\\).*/\\1 -1/' $f; else printf 'settings:\\n  connection-throttle: -1\\n' > $f; fi`);
+function settle(): void {
+  inContainer(`f=/data/bukkit.yml; if [ -f $f ]; then sed -i 's/^\\( *connection-throttle:\\).*/\\1 -1/' $f; else printf 'settings:\\n  connection-throttle: -1\\n' > $f; fi;
+    g=/data/config/paper-global.yml; if [ -f $g ]; then sed -i 's/^\\( *early-warning-delay:\\).*/\\1 2000/; s/^\\( *early-warning-every:\\).*/\\1 2000/' $g; fi`);
 }
 
 export function health(): string {
@@ -87,13 +118,15 @@ export function health(): string {
   return r.status === 0 ? r.stdout.trim() : "absent";
 }
 
-export async function up(timeoutMs = 300_000): Promise<void> {
+/** Starts the server, or restarts it when it is up for the others (`who`). */
+export async function up(who: For = "agents", timeoutMs = 300_000): Promise<void> {
   if (env("MINECRAFT_EULA", "").toUpperCase() !== "TRUE")
     throw new Error("MINECRAFT_EULA is not TRUE in .env: read https://www.minecraft.net/eula and set it if you accept it");
   buildKit();
-  unthrottle();
-  if (health() !== "healthy") waitForRam();
-  compose("up", "-d");
+  if (health() !== "healthy") waitForRam(SHAPE[who].gb);
+  load();
+  settle();
+  compose(["up", "-d"], who);
   const t0 = Date.now();
   while (health() !== "healthy") {
     if (Date.now() - t0 > timeoutMs) throw new Error(`server not healthy after ${timeoutMs / 1000} s (docker logs ${here().container})`);
@@ -101,14 +134,23 @@ export async function up(timeoutMs = 300_000): Promise<void> {
   }
 }
 
-export function down(): void {
+function stop(): void {
   closeRcon(here().container);
-  if (health() !== "absent") compose("down");
+  if (health() !== "absent") compose(["down"]);
+}
+
+/** Stops the server, puts its files on the disk and gives the memory back. */
+export function down(): void {
+  stop();
+  if (!loaded()) return;
+  store();
+  inContainer("find /data -mindepth 1 -delete");
 }
 
 /** A fresh world from the same seed: stop, delete the world folders under SIM_HOME, start. */
 export async function reset(): Promise<void> {
-  down();
+  stop();
+  load();
   inContainer("rm -rf /data/world /data/world_nether /data/world_the_end");
   await up();
 }
@@ -132,7 +174,8 @@ export async function snapshot(name: string, staged?: Staging): Promise<string> 
   if (existsSync(dest)) throw new Error(`snapshot ${name} exists; drop it first (pnpm mc:drop ${name})`);
   const wasUp = health() === "healthy";
   if (wasUp) rcon("save-all flush");
-  down();
+  stop();
+  load();
   const drop = staged ? "" : PLAYER_STATE.join(" ");
   const mark = staged ? ` && printf %s "$2" > STAGED${staged.center ? ` && printf %s "$3" > CENTER` : ""}` : "";
   inContainer(`cp -a /data/world "/snapshots/$1" && cd "/snapshots/$1" && rm -rf session.lock ${drop}${mark}`,
@@ -150,12 +193,13 @@ export function stagedFor(name: string): Staging | undefined {
 }
 
 /** Replaces the world with a snapshot and starts the server: every run from it begins identical. */
-export async function restore(name: string): Promise<string> {
+export async function restore(name: string, who: For = "agents"): Promise<string> {
   const src = snapshotDir(name);
   if (!existsSync(src)) throw new Error(`no snapshot ${name} (pnpm mc:snapshot ${name})`);
-  down();
+  stop();
+  load();
   inContainer('rm -rf /data/world && cp -a "/snapshots/$1" /data/world', name);
-  await up();
+  await up(who);
   return snapshotHash(name);
 }
 

@@ -30,6 +30,8 @@ export function splitThinking(content: string, reasoning?: string | null): { tex
 export class OpenAiCompatibleBackend implements LlmBackend {
   readonly id: string;
   readonly adapter?: AdapterRecord;
+  /** Whether its requests go before other runs' at a server they share: for a run with people in it, who wait for each reply. */
+  first = false;
   private sem: Semaphore;
   get baseUrl(): string { return this.o.baseUrl; }
   constructor(private o: OpenAiCompatibleOptions) {
@@ -52,6 +54,7 @@ export class OpenAiCompatibleBackend implements LlmBackend {
           seed: req.seed,
           max_tokens: (req.maxTokens ?? REPLY_TOKENS) + (req.thinkTokens ?? 0),
           ...this.o.extraBody,
+          ...(this.first ? { priority: -1 } : {}),
           ...(req.thinkTokens ? { chat_template_kwargs: { enable_thinking: true } } : {}),
         }),
       });

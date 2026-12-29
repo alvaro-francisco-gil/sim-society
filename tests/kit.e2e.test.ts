@@ -177,7 +177,7 @@ describe.skipIf(!present)("the student kit on the campus", () => {
       tester.chat("/hud right 300");
       await sleep(1000);
       seen.rightReply = chat.filter((m) => /Profile's right edge/.test(m)).at(-1);
-      seen.saved = JSON.parse(readFileSync(join(simHome(), "minecraft", "plugins", "SimKit", "hud.json"), "utf8")).Tester;
+      seen.saved = JSON.parse(readFileSync(join(here().live, "plugins", "SimKit", "hud.json"), "utf8")).Tester;
       tester.chat(`/hud right ${205}`);
       tester.chat("/hud");
       await sleep(1000);
