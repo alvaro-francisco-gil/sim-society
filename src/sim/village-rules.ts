@@ -24,6 +24,17 @@ export const CHILD_FOOD = 20;
 /** How far from them a bed, or someone who needs one, counts. */
 export const HOME_BLOCKS = 24;
 
+/** What is done with the hands and changes who has what: whoever is there sees it. Blocks and hits are seen by the bodies. */
+const SHOWS: ReadonlySet<ActionName> = new Set(["take", "store", "give", "craft", "smelt", "eat", "plant", "breed", "combine"]);
+
+/** What was done as another saw it, from what the doer was told of it: "you took 4 bread; the chest …" → "Joan took 4 bread". */
+export function sight(name: string, a: Action, message: string): string | undefined {
+  const what = SHOWS.has(a.action) ? /^you ([^;]+)/.exec(message)?.[1] : undefined;
+  if (!what) return undefined;
+  const chest = /; the chest at (-?\d+ -?\d+ -?\d+) holds/.exec(message)?.[1];
+  return `${name} ${what}${chest ? `, ${a.action === "take" ? "out of" : "in"} the chest at ${chest}` : ""}`;
+}
+
 /** The world's side: what people hold, beds, and Minecraft's own means. */
 export interface VillageWorld {
   held(name: string): Record<string, number>;
@@ -37,6 +48,8 @@ export interface VillageWorld {
   /** Makes a body the size of its age (1: full grown). */
   size(name: string, scale: number): void;
   asleep(name: string): boolean;
+  /** Tells whoever has one in sight what they saw of it. */
+  show(name: string, what: string): void;
   /** Ticks since the world's first sunrise. */
   now(): number;
 }
@@ -143,8 +156,10 @@ export class VillageRules implements VillageSide {
 
   asleep(name: string): boolean { return this.world.asleep(name); }
 
-  /** An action of its went well: the wants it meets are quiet for a while. */
-  did(name: string, a: Action): void {
+  /** An action of its went well: whoever is there sees it, and the wants it meets are quiet for a while. */
+  did(name: string, a: Action, message: string): void {
+    const what = sight(name, a, message);
+    if (what) this.world.show(name, what);
     if (a.action === "say" || a.action === "whisper") this.said.set(name, (this.said.get(name) ?? 0) + 1);
     else if (DOING.has(a.action)) this.said.delete(name);
     const p = this.person(name);
@@ -162,7 +177,7 @@ export class VillageRules implements VillageSide {
     this.world.hand(name, { [secret.gives.item]: secret.gives.count }, Object.fromEntries(put.map((i) => [i, 1])));
     const p = this.person(name), learned = secretWords(secret);
     if (p && !p.notes?.includes(learned)) p.notes = [...(p.notes ?? []), learned];
-    return { ok: true, message: `put together, ${put.join(", ")} became ${secret.gives.count} ${secret.gives.item}` };
+    return { ok: true, message: `you put ${put.join(", ")} together, and they became ${secret.gives.count} ${secret.gives.item}` };
   }
 
   private raise(name: string, other: string, called?: string): ActionResult {

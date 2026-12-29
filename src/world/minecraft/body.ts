@@ -7,7 +7,7 @@ import { ChatLine, Observation } from "../../agent/observation.js";
 import { addressee } from "../../analysis/look.js";
 import { solidBlocksOnLine } from "../beacons.js";
 import { type Hearing, heardMessage } from "../hearing.js";
-import type { HitNoticed } from "../hits.js";
+import { type HitNoticed, SEE_BLOCKS } from "../hits.js";
 import { slotAlreadyHolds } from "../pad-rules.js";
 import { FUEL, RECIPES, SMELT_SECONDS } from "../recipes.js";
 import { blocksFor, dropOf, nothingNear } from "../grounds.js";
@@ -230,6 +230,14 @@ export class MinecraftBody {
   /** A hit this body felt, saw or heard (src/world/hits.ts), in its next observation. */
   feel(h: HitNoticed): void { this.hits.push(h); }
 
+  /** Something another did in its sight, in its next observation. */
+  sees(what: string): void { this.note(what); }
+  /** Whether it can see what someone standing there does with their hands, whichever way it faces: people look round. */
+  hasInSight(at: { x: number; y: number; z: number }): boolean {
+    const there = new Vec3(at.x, at.y, at.z), me = this.bot.entity.position;
+    return me.distanceTo(there) <= SEE_BLOCKS && this.clear(me, there);
+  }
+
   /** Whether a public message from this player reaches this body: within the radius and, with
    *  wallsBlock, nothing solid on the line between their eyes. A speaker out of sight is not heard. */
   private canHear(from: string): boolean {
@@ -239,8 +247,11 @@ export class MinecraftBody {
   }
 
   private reaches(a: Vec3, b: Vec3, radius: number): boolean {
-    if (a.distanceTo(b) > radius) return false;
-    if (!this.hearing?.wallsBlock) return true;
+    return a.distanceTo(b) <= radius && (!this.hearing?.wallsBlock || this.clear(a, b));
+  }
+
+  /** Nothing solid between the eyes of two who stand there. */
+  private clear(a: Vec3, b: Vec3): boolean {
     const eye = (p: Vec3) => ({ x: p.x, y: p.y + EYE, z: p.z });
     return solidBlocksOnLine(eye(a), eye(b), (x, y, z) => this.bot.blockAt(new Vec3(x, y, z))?.boundingBox === "block") === 0;
   }

@@ -33,7 +33,10 @@ Besides what every body perceives (`src/agent/observation.ts`):
 - `World:` the hour, the kind of land or how deep underground one is, the way home from far off, what is too hard to break with what one holds, the animals in sight, and the nearest of each landmark (water, trees, crops, a bed, a
   furnace) with how far and which way. Ore is seen only where a face of it is open, and so are stone, gravel and clay.
 
-People near are named with how far they are, and whether they lie asleep.
+People near are named with how far they are, and whether they lie asleep. What someone does with their hands is seen by whoever
+is awake within 12 blocks with nothing solid between ("Joan took 4 bread, out of the chest at 5 64 0"): taking, storing, giving,
+crafting, smelting, eating, planting, breeding and combining (`SHOWS`, `src/sim/village-rules.ts`). One can only take unseen
+alone, behind a wall or while the rest sleep. What a person playing the game does at a chest is not shown yet.
 
 ## Wants
 

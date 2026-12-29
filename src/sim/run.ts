@@ -118,8 +118,8 @@ export interface VillageSide {
   feels?(name: string, o: Observation): string[];
   /** Whether one lies asleep, as anyone near can see. */
   asleep?(name: string): boolean;
-  /** An action of its went well. */
-  did?(name: string, a: Action): void;
+  /** An action of its went well, and what it was told of it. */
+  did?(name: string, a: Action, message: string): void;
   /** Actions one cannot take just now, and is not offered. */
   heldBack?(name: string): readonly ActionName[];
 }
@@ -741,7 +741,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
             : action.action === "save_skill" ? await saveSkill(a, action, until)
               : action.action === "use_skill" ? await useSkill(a, action.name, until)
                 : o.village?.act(body.name, action, obs) ?? await act(body, action, until);
-        if (a.last.ok) o.village?.did?.(body.name, action);
+        if (a.last.ok) o.village?.did?.(body.name, action, a.last.message);
         a.wastedInRow = a.last.wasted ? a.wastedInRow + 1 : 0;
         if (s.mind.wastedTurns === "told") a.last = tellWasted(a.last, a.wastedInRow);
         if (note) {

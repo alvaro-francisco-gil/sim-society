@@ -112,14 +112,14 @@ describe("a village's people", () => {
 
 /** The rules over a world of plain inventories. */
 function rules(v = found(), beds = 9) {
-  const clock = { now: 0 };
+  const clock = { now: 0 }, shown: [string, string][] = [];
   const bags: Record<string, Record<string, number>> = {}, events: RunEvent[] = [], ended: string[] = [];
   const r = new VillageRules(v, {
-    held: (n) => bags[n] ?? {}, bedsNear: () => beds, peopleNear: () => 8, end: (n) => { ended.push(n); }, size: () => {}, asleep: () => false, now: () => clock.now,
+    held: (n) => bags[n] ?? {}, bedsNear: () => beds, peopleNear: () => 8, end: (n) => { ended.push(n); }, size: () => {}, asleep: () => false, show: (n, what) => { shown.push([n, what]); }, now: () => clock.now,
     hand: (n, give, take) => { const b = (bags[n] ??= {}); for (const [i, k] of Object.entries(take)) b[i] -= k; for (const [i, k] of Object.entries(give)) b[i] = (b[i] ?? 0) + k; },
   }, { event: (e: RunEvent) => events.push(e) } as unknown as RunLog, drawSecrets(11, 4));
   r.morning(1);
-  return { v, r, clock, bags, events, ended, raise: (a: string, b: string, name?: string) => r.act(a, { action: "raise_child", player: b, name }, {} as Observation)! };
+  return { v, r, clock, shown, bags, events, ended, raise: (a: string, b: string, name?: string) => r.act(a, { action: "raise_child", player: b, name }, {} as Observation)! };
 }
 
 describe("going up to people", () => {
@@ -133,6 +133,20 @@ describe("going up to people", () => {
   });
 });
 
+describe("what one does among others", () => {
+  it("is shown as they would see it, where it changes who has what", () => {
+    const { r, shown } = rules();
+    r.did("Joan", { action: "take", item: "bread", count: 4 }, "you took 4 bread; the chest at 5 64 0 holds bread x6, oak_log x7");
+    r.did("Rosa", { action: "store", item: "oak_log", count: 7 }, "you stored 7 oak_log; the chest at 5 64 0 holds oak_log x7");
+    r.did("Nuria", { action: "smelt", item: "raw_iron", count: 1 }, "you smelted 1 iron_ingot; 2 raw_iron still in the furnace: smelt again later to take it out");
+    r.did("Teo", { action: "look_in_chest" }, "the chest at 5 64 0 holds bread x6");
+    r.did("Teo", { action: "note", text: "Joan took bread" }, "you wrote in your notebook (3 notes)");
+    expect(shown).toEqual([
+      ["Joan", "Joan took 4 bread, out of the chest at 5 64 0"], ["Rosa", "Rosa stored 7 oak_log, in the chest at 5 64 0"], ["Nuria", "Nuria smelted 1 iron_ingot"],
+    ]);
+  });
+});
+
 describe("wants", () => {
   const with_ = (...near: number[]) => ({ nearbyPlayers: near.map((distance, i) => ({ name: `N${i}`, distance })) }) as Observation;
   it("are felt once long unmet, more so later, and rest when met", () => {
@@ -141,18 +155,18 @@ describe("wants", () => {
     expect(feels(100)).toEqual([]);
     expect(feels(3100)).toEqual(["your hands feel idle"]);
     expect(feels(12100)[0]).toContain("you miss making things");
-    r.did("Marc", { action: "say", text: "hello" });
+    r.did("Marc", { action: "say", text: "hello" }, "");
     expect(feels(12200)).toHaveLength(1);
-    r.did("Marc", { action: "craft", item: "stick", count: 4 });
+    r.did("Marc", { action: "craft", item: "stick", count: 4 }, "");
     expect(feels(12300)).toEqual([]);
   });
   it("talk wears on one who does nothing else", () => {
     const { r } = rules(), feels = () => r.feels("Pau", with_(3)).join("; ");
-    for (let i = 0; i < 6; i++) r.did("Pau", { action: "say", text: `word ${i}` });
+    for (let i = 0; i < 6; i++) r.did("Pau", { action: "say", text: `word ${i}` }, "");
     expect(feels()).toContain("all this talk is wearing on you");
-    r.did("Pau", { action: "wait", seconds: 5 });
+    r.did("Pau", { action: "wait", seconds: 5 }, "");
     expect(feels()).toContain("talk");
-    r.did("Pau", { action: "dig", x: 0, y: 60, z: 0 });
+    r.did("Pau", { action: "dig", x: 0, y: 60, z: 0 }, "");
     expect(feels()).not.toContain("talk");
   });
   it("one long out of sight is missed, dead or not, except by who saw the death", () => {
