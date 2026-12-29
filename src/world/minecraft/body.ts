@@ -16,7 +16,7 @@ import { groundY } from "./grove.js";
 import { Pad } from "./pad.js";
 import type { Routes } from "./routes.js";
 import { LUCKY_DROPS, SIGHT_BLOCKS } from "../wild.js";
-import { LANDMARK_BLOCKS, Wild, bedHead } from "./wild.js";
+import { LANDMARK_BLOCKS, ROCK, Wild, bedHead } from "./wild.js";
 
 const { pathfinder, Movements, goals } = pathfinderPkg;
 type CraftRecipe = ReturnType<Bot["recipesFor"]>[number];
@@ -279,7 +279,12 @@ export class MinecraftBody {
         clearTimeout(timer);
         bot.off("error", joinError);
         bot.loadPlugin(pathfinder);
-        bot.pathfinder.setMovements(walkingOnly(new Movements(bot)));
+        const moves = walkingOnly(new Movements(bot));
+        if (o.wild) {
+          // Magma burns whoever stands on it, and drags swimmers down onto it: one of eight founders died so (2026-12-29).
+          moves.fences.add(bot.registry.blocksByName.magma_block.id); // a block, and no floor
+          moves.blocksToAvoid.add(bot.registry.blocksByName.bubble_column.id);
+        }
         // Wall-clock time, so the short tickTimeout below leaves a search far less computing in it: at 15 s,
         // Qwen's walks across the campus's floors stopped short (2026-12-19).
         // In the open world long walks go in legs (Wild.toward), and a leg that leads nowhere is given up soon.
@@ -287,7 +292,10 @@ export class MinecraftBody {
         // Every body of a run shares one event loop: at the default 40 ms of path search per 50 ms tick, nine
         // walking at once starved one another's movement (a 28 s walk across the campus took over 60 s, 2026-12-19).
         bot.pathfinder.tickTimeout = PATH_MS_PER_TICK;
-        resolve(new MinecraftBody(bot, o.t0, o.wild));
+        const body = new MinecraftBody(bot, o.t0, o.wild);
+        if (o.wild) moves.exclusionAreasStep.push((b) => (body.wild!.shuns(b.position) ? 200 : 0));
+        bot.pathfinder.setMovements(moves);
+        resolve(body);
       });
     });
   }
@@ -299,7 +307,7 @@ export class MinecraftBody {
     const inventory: Record<string, number> = {};
     for (const it of b.inventory.items()) inventory[it.name] = (inventory[it.name] ?? 0) + it.count;
     const nearbyBlocks: Record<string, number> = {};
-    for (const p of this.scan((n) => NOTABLE.test(n), 16, 8)) {
+    for (const p of this.scan((n) => NOTABLE.test(n) || (!!this.wild && ROCK.test(n)), 16, 8)) {
       if (this.wild && !this.wild.shows(p)) continue;
       const block = b.blockAt(p)!, n = block.name;
       if (this.wild && n.endsWith("_bed") && block.getProperties().part === "foot") continue; // a bed is two blocks and one bed
@@ -345,7 +353,7 @@ export class MinecraftBody {
     this.walkMs = Math.max(1000, timeoutMs - 3000); // a bounded walk ends, and reports, before the action times out
     this.endsAt = Date.now() + this.walkMs;
     this.keepWalking = !!o.keepWalking;
-    const running = (this.wild ? this.wild.outOfHole(a).then((out) => this.run(a).then((r) => (out ? { ...r, message: `you climbed out of the hole; ${r.message}` } : r))) : this.run(a)).catch((e: Error): ActionResult => ({ ok: false, message: e.message }));
+    const running = (this.wild ? this.wild.outOfHole(a).then((out) => this.run(a).then((r) => this.wild!.outOfCave(a, r)).then((r) => (out ? { ...r, message: `you climbed out of the hole; ${r.message}` } : r))) : this.run(a)).catch((e: Error): ActionResult => ({ ok: false, message: e.message }));
     let timer: NodeJS.Timeout | undefined;
     const timedOut = new Promise<"timeout">((resolve) => { timer = setTimeout(() => resolve("timeout"), timeoutMs); });
     const first = await Promise.race([running, timedOut]);
@@ -617,6 +625,7 @@ export class MinecraftBody {
           .sort((p, q) => Number(p.y > feet + 3) - Number(q.y > feet + 3) || taken(p) - taken(q) || flat(p) - flat(q) || p.x - q.x || p.z - q.z || p.y - q.y)
           .slice(0, a.count)
           .map((p) => b.blockAt(p)).filter((x): x is NonNullable<typeof x> => !!x);
+        if (!targets.length && this.wild && !kinds.some((k) => k.endsWith("_ore")) && this.scan((n) => kinds.includes(n), 8, 12).length) throw new Error(`no ${a.block} lies open near you, only under the ground: it takes digging`);
         if (!targets.length) throw new Error(nothingNear(a.block, range));
         const items = [...new Set(this.wild ? kinds.flatMap((k) => this.wild!.drops(k)) : kinds.map(dropOf))], held = () => Object.fromEntries(items.map((i) => [i, this.count(i)]));
         const mine = [...new Set(targets.map((t) => col(t.position)))].filter((k) => !claims.has(k));
@@ -750,6 +759,7 @@ export class MinecraftBody {
         const box = await b.openContainer(chest);
         await new Promise((r) => setTimeout(r, 400)); // the chest's contents arrive just after it opens
         let moved = 0;
+        const had = "item" in a ? this.count(a.item) : 0;
         try {
           if (a.action !== "look_in_chest") {
             const item = this.mc.itemsByName[a.item];
@@ -767,7 +777,11 @@ export class MinecraftBody {
           // Two chests in one room, spoken of only as "the chest", had eight people looking for loaves that were in the other (2026-12-29).
           const { x, y, z } = chest.position;
           return { ok: true, message: `${did}the chest${this.wild ? ` at ${x} ${y} ${z}` : ""} holds ${contents}` };
-        } finally { box.close(); }
+        } finally {
+          box.close();
+          // The pack hears of it a moment later: one who took 8 loaves saw 1, and told everyone (2026-12-29).
+          for (let i = 0; i < 20 && "item" in a && Math.abs(this.count(a.item) - had) < moved; i++) await new Promise((r) => setTimeout(r, 50));
+        }
       }
       case "craft": {
         const item = this.mc.itemsByName[a.item];

@@ -24,6 +24,8 @@ const LIFE: ((p: At) => unknown)[] = [
   () => ({ action: "smelt", item: "cooked_beef", count: 1 }),
   () => ({ action: "collect", block: "cobblestone", count: 1 }),
   () => ({ action: "explore", direction: "east", blocks: 24 }),
+  () => ({ action: "explore", direction: "west", blocks: 24 }),
+  () => ({ action: "explore", direction: "east", blocks: 16 }), // to level ground, for the bed
   () => ({ action: "place", block: "white_bed" }),
   () => ({ action: "sleep" }),
 ];
@@ -44,7 +46,7 @@ const scenario = Scenario.parse({
     "execute at WildAna run summon sheep ~4 ~ ~2", "effect give WildBruno wither 60 4",
   ],
   actions: ["hunt", "craft", "build", "dig", "plant", "collect", "place", "smelt", "explore", "sleep", "wait"],
-  budget: { seconds: 170, stepsPerAgent: 20 },
+  budget: { seconds: 220, stepsPerAgent: 20 },
   actionTimeoutSeconds: 30,
 });
 
@@ -63,6 +65,8 @@ describe("living in the open world", () => {
       // Before the turn that fails at once, so the body knows where it is by the next.
       home ??= { x, y, z };
       if (turn === 9) for (const c of ["execute at WildAna run fill ~ ~-4 ~ ~ ~-1 ~ air", "execute at WildAna align xz run tp WildAna ~0.5 ~-4 ~0.5"]) rcon(c);
+      // A closed cave, too wide to be a hole one stands in, with nothing to climb in its middle.
+      if (turn === 11) for (const c of ["execute at WildAna run fill ~-7 ~-9 ~-7 ~7 ~-2 ~7 dirt", "execute at WildAna run fill ~-4 ~-6 ~-4 ~4 ~-4 ~4 air", "execute at WildAna align xz run tp WildAna ~0.5 ~-6 ~0.5"]) rcon(c);
       return JSON.stringify(LIFE[turn++]?.(home) ?? { action: "wait", seconds: 2 });
     });
     const run = await runInMinecraft({ scenario, scenarioSha256: "e2e", backend, label: "e2e", seed: 0, freshWorld: false, snapshot: await baseSnapshot() });
@@ -81,8 +85,9 @@ describe("living in the open world", () => {
     expect(y(12)).toBeGreaterThan(y(9) - 3);
     ok(11, "heading east");
   });
+  it("climbs out of a closed cave", () => { ok(12, "came out under the open sky"); });
   it("sleeps through the night, though someone died, and the run ends with its days", () => {
-    ok(13, "you slept until morning");
+    ok(15, "you slept until morning");
     expect(events.some((e) => e.type === "world" && e.wild === "over")).toBe(true);
   });
   it("lets the dead go for good, with the cause", () => {
