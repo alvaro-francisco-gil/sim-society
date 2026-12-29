@@ -135,7 +135,7 @@ export function child(v: Village, parents: [string, string], wanted: string | un
   });
   // Of what its parents want, it wants some; a child of its own is for later, as it is for everyone.
   const wants = [...new Set([...(a.wants ?? []), ...(b.wants ?? [])])].filter((w) => w === "child" || lot(v.seed, "want", name, w) < 0.5);
-  return { name, born: day, parents, ...(a.wants || b.wants ? { wants } : {}), traits: [...new Set(traits)], description: `You were born here. Your parents are ${a.name} and ${b.name}.` };
+  return { name, born: day, parents, ...(a.wants || b.wants ? { wants } : {}), traits: [...new Set(traits)], description: `You were born here, and speak the language everyone here speaks. Your parents are ${a.name} and ${b.name}.` };
 }
 
 /** A copy of a village as it stood at a sunrise, to change one thing in: the chapters up to that day, and nobody born or dead after it. */

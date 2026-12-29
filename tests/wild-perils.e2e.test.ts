@@ -14,6 +14,8 @@ describe("a body left to itself in the open world", () => {
   let body: MinecraftBody, x: number, y: number, z: number;
   const me = () => body.bot.entity.position;
   const run = (...commands: string[]) => { for (const c of commands) rcon(c); };
+  /** Grass on solid stone, with nothing of an earlier test left in it. */
+  const level = () => run(`fill ${x - 12} ${y} ${z - 12} ${x + 12} ${y + 5} ${z + 12} air`, `fill ${x - 12} ${y - 1} ${z - 12} ${x + 12} ${y - 1} ${z + 12} grass_block`, `fill ${x - 12} ${y - 7} ${z - 12} ${x + 12} ${y - 2} ${z + 12} stone`);
 
   beforeAll(async () => {
     loadEnv();
@@ -23,7 +25,7 @@ describe("a body left to itself in the open world", () => {
     await wait(3000);
     ({ x, z } = me().floored());
     y = groundY(body.bot, x, z) + 1;
-    run(`fill ${x - 12} ${y} ${z - 12} ${x + 12} ${y + 5} ${z + 12} air`, `fill ${x - 12} ${y - 1} ${z - 12} ${x + 12} ${y - 1} ${z + 12} grass_block`, `fill ${x - 12} ${y - 7} ${z - 12} ${x + 12} ${y - 2} ${z + 12} stone`);
+    level();
   });
   afterAll(() => {
     run("kill @e[type=zombie]", "difficulty peaceful", "gamerule doMobSpawning true", "gamerule doDaylightCycle true");
@@ -63,6 +65,15 @@ describe("a body left to itself in the open world", () => {
     await wait(2000);
     expect(await body.execute({ action: "go_to", x, y, z }, 60_000)).toMatchObject({ ok: true, message: expect.stringContaining("climbed out") });
     run(`fill ${x + 1} ${y - 4} ${z - 12} ${x + 11} ${y - 1} ${z - 4} dirt`);
+  }, 70_000);
+
+  it("climbs out of a wide pit it can walk about in", async () => {
+    level();
+    run(`fill ${x - 4} ${y - 5} ${z - 4} ${x + 4} ${y - 1} ${z + 4} air`, "clear PerilAna", "give PerilAna stone_pickaxe", `tp PerilAna ${x + 0.5} ${y - 5} ${z + 0.5}`);
+    await wait(1500);
+    expect(await body.execute({ action: "go_to", x: x + 11, y, z }, 60_000)).toMatchObject({ ok: true, message: expect.stringContaining("came out under the open sky") });
+    expect(me().y).toBeGreaterThan(y - 1.5);
+    level();
   }, 70_000);
 
   it("swims to where there is air when a flooded cave's roof keeps it under", async () => {

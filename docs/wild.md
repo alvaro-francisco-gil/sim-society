@@ -123,12 +123,14 @@ An untouched copy beside it shows what would have happened anyway, and several o
 `pnpm sim village <scenario> --id <name>` without `--days` shows what each day brought that the village had not had before: things
 held for the first time, and the share of words never said there. Two days in a row with next to nothing, and it says since when
 (`src/sim/village-days.ts`). It counts novelty, not whether the days were good ones, and a village can be stuck and look settled.
+New words mislead when somebody speaks another language: a child who took up Catalan made day 16 of `haiku-3` look new.
 What the villages on Claude Haiku have shown so far, to be corrected as more are lived:
 
 | To learn | Days | Why |
 |---|---|---|
 | Whether a change to the world works | 1 or 2 | faults of ours have shown within the first day or two |
-| How a village settles | 5 to 7 | in `haiku-3`, the only one lived past day 5, most new things came by day 3 and next to none from day 7, until a death told and a child chosen on day 10 |
+| How a village feeds itself | 6 or more | eight people burn some 20 loaves' worth a day and begin with 64: until day 4 or 5 they live on what they were given |
+| How a village settles | 5 to 7, not yet seen under real hunger | in `haiku-3`, the only one lived past day 5, most new things came by day 3 and next to none from day 7, until a death told and a child chosen on day 10 |
 | What a teacher, a rule or a newcomer changes | 3, from a copy at day 5 or later, at least three copies with it and three without | the one time a teacher was heeded, a pupil used it the same day, and the village tried it out the next; three is a guess until copies are compared |
 | What a childhood changes | 8 to 10 from the birth | a child walks at 5 |
 | What passes to the next generation | 20 or more from the birth | a child is grown at 16 |
@@ -160,7 +162,8 @@ stays up. Nobody can raise a child with them. Everyone is sent off when a chapte
 
 ## Limits
 
-- A walk goes only where feet can go. In a hole, any action that goes somewhere first cuts steps up through natural ground;
+- A walk goes only where feet can go, and where no way leads straight on, to the ground within reach that lies nearest to where
+  one is going. Shut in there, under the ground or in a pit, one cuts steps up toward the sky. In a hole, any action that goes somewhere first cuts steps up through natural ground;
   what people made is never broken for it, so someone walled in must `dig` out. With a pickaxe, `collect` also digs its way to
   ore in sight within 20 blocks, never beside water or lava, nor within 6 blocks of a bed, chest or workplace. Nothing is dug while swimming: it takes
   twenty-five times as long and what falls floats off.
