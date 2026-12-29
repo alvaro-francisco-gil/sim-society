@@ -10,7 +10,7 @@ export type Direction = (typeof DIRECTIONS)[number];
 /** Raw food and other things a furnace turns into something better, beside the engine's own RECIPES. */
 export const COOKING: Readonly<Record<string, string>> = {
   cooked_beef: "beef", cooked_porkchop: "porkchop", cooked_mutton: "mutton", cooked_chicken: "chicken", cooked_rabbit: "rabbit",
-  cooked_cod: "cod", cooked_salmon: "salmon", baked_potato: "potato", charcoal: "oak_log", glass: "sand", stone: "cobblestone",
+  iron_ingot: "raw_iron", copper_ingot: "raw_copper", gold_ingot: "raw_gold", cooked_cod: "cod", cooked_salmon: "salmon", baked_potato: "potato", charcoal: "oak_log", glass: "sand", stone: "cobblestone",
 };
 
 /** How many items one of a fuel smelts, or undefined for what does not burn here. */

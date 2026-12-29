@@ -656,7 +656,12 @@ export class MinecraftBody {
         if (this.wild && a.block === "water") throw new Error("water cannot be gathered by hand, only in a bucket, and nobody here needs to drink");
         this.wild?.canGather(kinds);
         const range = this.wild ? LANDMARK_BLOCKS : 32, found = this.scan((n) => kinds.includes(n), range, 12).filter((p) => open(p) && (this.wild?.ripe(p) ?? true));
-        if (this.wild && found.length && !found.some((p) => this.wild!.inReach(p))) throw new Error(`every ${a.block} in sight is too high up to reach: look for another tree`);
+        const fellHigh = async (): Promise<ActionResult> => {
+          const gives = kinds.flatMap((k) => this.wild!.drops(k)), held = () => gives.reduce((s, i) => s + this.count(i), 0), before = held(), n = await this.wild!.fellHigh(found, a.count);
+          if (n === undefined) return { ok: false, message: `every ${a.block} in sight is too high up to reach from the ground, and you hold too little earth or stone to pile up under one: a few dirt or cobblestone would do` };
+          return n ? { ok: held() > before, message: `you piled up under the tree, cut ${n} ${a.block} and took the pile down again; you got ${held() - before}` } : { ok: false, message: `every ${a.block} in sight is too high up to reach: look for another tree` };
+        };
+        if (this.wild && found.length && !found.some((p) => this.wild!.inReach(p))) return await fellHigh();
         // Nothing of a building is broken: walls, floors, furniture and roof stay (Álvaro, 2026-12-21).
         const outside = found.filter((p) => !this.inBuilding?.(p) && (this.wild?.inReach(p) ?? true));
         if (found.length && !outside.length) throw new Error(`every ${a.block} within 32 blocks is part of a building, and nothing of a building is broken: gather in the grounds outside`);
@@ -679,7 +684,7 @@ export class MinecraftBody {
         };
         const digs = this.wild?.hasPick() && !a.block.endsWith("_log");
         if (near && !near.length && digs) return await digThere();
-        if (near && !near.length) return a.block.endsWith("_log") ? { ok: false, message: `every ${a.block} in sight is too high up to reach: look for another tree` } : { ok: false, message: `you see ${a.block} ${Math.round(targets[0].position.distanceTo(me))} blocks ${directionTo(me, targets[0].position)}, but there is no way to it on foot: only by digging` };
+        if (near && !near.length) return a.block.endsWith("_log") ? await fellHigh() : { ok: false, message: `you see ${a.block} ${Math.round(targets[0].position.distanceTo(me))} blocks ${directionTo(me, targets[0].position)}, but there is no way to it on foot: only by digging` };
         if (!targets.length) throw new Error(nothingNear(a.block, range));
         const items = [...new Set(this.wild ? kinds.flatMap((k) => this.wild!.drops(k)) : kinds.map(dropOf))], held = () => Object.fromEntries(items.map((i) => [i, this.count(i)]));
         const mine = [...new Set(targets.map((t) => col(t.position)))].filter((k) => !claims.has(k));
@@ -689,13 +694,16 @@ export class MinecraftBody {
           // Walk within reach, dig, then step to the drops. Not mineflayer-collectblock: it paths
           // onto each drop, and a drop under the rest of the trunk has no standing room, so its
           // search ran until the action timed out.
+          let missed = 0;
           for (const target of targets) {
+            if (this.wild && missed === 2) break; // what one hoped to walk to is not to be walked to
             const block = b.blockAt(target.position);
             if (!block || !kinds.includes(block.name)) continue; // "cobblestone" names stone: the kinds, not the word asked for
             const from = near?.find((n) => n.at.equals(block.position))?.from;
             if (from) { if (!b.canDigBlock(block)) await this.walk(new goals.GoalNear(from.x, from.y, from.z, 0), 15_000); }
             else await this.legsTo(block.position);
             if (!b.canDigBlock(block)) await this.walk(new goals.GoalNear(block.position.x, block.position.y, block.position.z, 2), 15_000);
+            missed = b.canDigBlock(block) ? 0 : missed + 1;
             if (digs && !dug.length && !b.canDigBlock(block)) break; // no walk leads there: the turn's time is for digging
             if (this.wild) await this.wild.tool(block);
             if (b.canDigBlock(block)) { await b.dig(block, true); dug.push(block.position); broke.push({ block: block.name, x: block.position.x, y: block.position.y, z: block.position.z }); if (this.wild) { if (block.name.endsWith("_log")) await this.wild.standUnder(block.position); await this.wild.pickUp(block.position); } }
@@ -751,7 +759,7 @@ export class MinecraftBody {
         const item = this.mc.itemsByName[a.block];
         if (!item || this.count(a.block) < 1) throw new Error(`you have no ${a.block}`);
         if (this.wild && a.block.endsWith("_bed")) return this.wild.placeBed(a.block);
-        const ref = this.placeSpot();
+        const ref = this.placeSpot((p) => !this.wild?.standing(p));
         if (!ref) throw new Error("there is no free spot next to you to place it");
         await b.equip(item.id, "hand");
         await b.placeBlock(ref, new Vec3(0, 1, 0));
@@ -983,13 +991,13 @@ export class MinecraftBody {
   }
 
   /** A solid block next to the agent with air above it, to place a block on. */
-  private placeSpot() {
+  private placeSpot(free: (p: Vec3) => boolean = () => true) {
     const b = this.bot;
     const feet = b.entity.position.offset(0, 0.2, 0).floored(); // on tilled soil the feet are a little under its top
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
       const below = b.blockAt(feet.offset(dx, -1, dz));
       const at = b.blockAt(feet.offset(dx, 0, dz));
-      if (below && below.boundingBox === "block" && at && at.name === "air") return below;
+      if (below && below.boundingBox === "block" && at && at.name === "air" && free(at.position)) return below;
     }
     return undefined;
   }
