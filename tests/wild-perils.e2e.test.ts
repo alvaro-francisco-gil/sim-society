@@ -48,6 +48,15 @@ describe("a body left to itself in the open world", () => {
     expect(await body.execute({ action: "go_to", x, y, z }, 60_000)).toMatchObject({ ok: true, message: expect.stringContaining("climbed out") });
   }, 70_000);
 
+  it("climbs out of a well whose only other way is under water", async () => {
+    // A pond sunk in the ground, and beside it a well its water runs into through the rock.
+    run(`fill ${x + 1} ${y - 4} ${z - 12} ${x + 11} ${y - 3} ${z - 8} water`, `fill ${x + 1} ${y - 2} ${z - 12} ${x + 11} ${y - 1} ${z - 8} air`, `fill ${x + 5} ${y - 4} ${z - 7} ${x + 5} ${y - 3} ${z - 5} water`, `fill ${x + 5} ${y - 2} ${z - 5} ${x + 5} ${y - 1} ${z - 5} air`);
+    run("clear PerilAna", "give PerilAna stone_pickaxe", `tp PerilAna ${x + 5 + 0.5} ${y - 3} ${z - 5 + 0.5}`);
+    await wait(2000);
+    expect(await body.execute({ action: "go_to", x, y, z }, 60_000)).toMatchObject({ ok: true, message: expect.stringContaining("climbed out") });
+    run(`fill ${x + 1} ${y - 4} ${z - 12} ${x + 11} ${y - 1} ${z - 4} dirt`);
+  }, 70_000);
+
   it("swims to where there is air when a flooded cave's roof keeps it under", async () => {
     // Two high and full of water, five long, with a shaft of air at the far end.
     run(`fill ${x - 10} ${y - 6} ${z + 6} ${x - 4} ${y - 5} ${z + 6} water`, `fill ${x - 4} ${y - 4} ${z + 6} ${x - 4} ${y - 3} ${z + 6} air`, `tp PerilAna ${x - 10 + 0.5} ${y - 6} ${z + 6 + 0.5}`);

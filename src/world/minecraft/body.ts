@@ -16,7 +16,7 @@ import { groundY } from "./grove.js";
 import { Pad } from "./pad.js";
 import type { Routes } from "./routes.js";
 import { LUCKY_DROPS, SIGHT_BLOCKS, directionTo } from "../wild.js";
-import { GROUND, LANDMARK_BLOCKS, ROCK, Wild, bedHead } from "./wild.js";
+import { GROUND, LANDMARK_BLOCKS, ROCK, WATER, Wild, bedHead } from "./wild.js";
 
 const { pathfinder, Movements, goals } = pathfinderPkg;
 type CraftRecipe = ReturnType<Bot["recipesFor"]>[number];
@@ -113,6 +113,9 @@ function wildMoves(bot: Bot): Moves {
   // Magma burns whoever stands on it, and drags swimmers down onto it: one of eight founders died so (2026-12-29).
   moves.fences.add(bot.registry.blocksByName.magma_block.id); // a block, and no floor
   moves.blocksToAvoid.add(bot.registry.blocksByName.bubble_column.id);
+  // Nobody walks home under water: the shortest way led out of a well into a drowned cave, and Nuria took it (2026-12-29).
+  const watery = (b: { name?: string } | null) => WATER.test(b?.name ?? "");
+  moves.exclusionAreasStep.push((b) => (watery(b) && b.position && watery(bot.blockAt(b.position.offset(0, 1, 0))) ? 100 : 0));
   // Whoever swims at the top of deep water climbs out onto a bank one block up. The pathfinder measures the step from the
   // bottom of the water and holds it to be too high: Ines sat a day and a night in a pool under the village (2026-12-29).
   const m = moves as unknown as Climb, jumpUp = m.getMoveJumpUp.bind(m), look = m.getBlock.bind(m);
