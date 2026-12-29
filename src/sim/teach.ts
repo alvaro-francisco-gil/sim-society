@@ -11,6 +11,7 @@
  */
 import { z } from "zod";
 import type { ActionName } from "../agent/actions.js";
+import type { TeachingJudgement } from "../judge/metrics.js";
 import { WOOL } from "../world/minecraft/pad.js";
 
 export const CONDITIONS = ["dialogue", "demonstration", "manual", "no-teacher", "wrong-teacher", "told"] as const;
@@ -47,6 +48,9 @@ export const Teach = z.object({
   teacher: z.string().optional(),
   students: z.array(z.string()).min(1),
   testSeconds: z.number().int().min(10),
+  /** false leaves the pre-test out. A mind with a memory stream remembers its guesses there and lays them again in the
+   *  post-test, whatever it was taught (docs/test-log.md, 29 Dec 2026). The judge then gives each student's post-test and no gain. */
+  preTest: z.boolean().default(true),
   teachSeconds: z.number().int().min(5),
   /** Keep the recent steps across phases; by default only the notebook carries over. */
   keepMemory: z.boolean().default(false),
@@ -80,9 +84,21 @@ export function teachProblems(t: Teach, agents: string[], budgetSeconds: number)
     if (t.practiceSlots === undefined || t.practiceSlots === t.slots) out.push("version 2 needs practiceSlots different from slots, so an example cannot be copied onto a test pad");
     if (t.level >= 2 && t.kinds < 4) out.push("version 2 at level 2 or more needs at least 4 kinds");
   } else if (t.practiceSlots !== undefined && t.practiceSlots !== t.slots) out.push("version 1 teaches the pattern it tests: practiceSlots must equal slots");
-  const need = 2 * t.testSeconds + t.teachSeconds;
+  const need = (t.preTest ? 2 : 1) * t.testSeconds + t.teachSeconds;
   if (budgetSeconds < need) out.push(`the budget (${budgetSeconds} s) is shorter than the protocol (${need} s)`);
   return out;
+}
+
+type Means = Partial<TeachingJudgement["mean"]> & { n: number };
+
+/** A run's teaching means from its judge.json: the judge's own over students with both tests, or, in a run with
+ *  no pre-test (`preTest: false`), the plain means of the judge's post-test scores. */
+export function teachMeans(t: Pick<TeachingJudgement, "mean" | "students">): Means {
+  if (t.mean.n > 0) return t.mean;
+  const posts = Object.values(t.students).flatMap((s) => s.post ?? []);
+  if (!posts.length) return t.mean;
+  const mean = (of: (p: (typeof posts)[number]) => number) => Math.round((1000 * posts.reduce((a, p) => a + of(p), 0)) / posts.length) / 1000;
+  return { n: posts.length, post: mean((p) => p.score), exactPost: mean((p) => Number(p.exact)), shiftedPost: mean((p) => p.shifted ?? 0) };
 }
 
 /** A small, fast, seeded generator (mulberry32): the same seed gives the same skill everywhere. */

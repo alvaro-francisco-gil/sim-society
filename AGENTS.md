@@ -25,7 +25,7 @@ Each decision opens with a `**Summary:**` / `**Binds:**` / `**Recheck:**` block;
 | Path | What |
 |---|---|
 | `src/llm/` | Model backends behind one interface: `openai-compatible` (vLLM, self-hosted), `claude-cli` (the Claude subscription, capped), `scripted` (tests and controls) |
-| `src/agent/` | The mind: observation → prompt → one JSON action, validated (`actions.ts`), with a retry and bounded memory; what it keeps beyond that: `docs/memory.md` |
+| `src/agent/` | The mind: observation → prompt → one JSON action, validated (`actions.ts`), with a retry and bounded memory; what it keeps beyond that: `docs/memory.md`; mechanisms after the brain, such as sleep: `docs/minds.md` |
 | `src/world/minecraft/` | The body (Mineflayer: perceive, act) and the server control (Docker, RCON) |
 | `src/world/text/` | The text twin: the same scenarios with no body, on a virtual clock (`pnpm sim run <scenario> --setting text`; `docs/text-twin.md`) |
 | `src/world/beacons.ts` | Digital beacons: simulated proximity name tags and room tags, with the ground truth they stand for (`beacons*.csv`, `beacons.log` per run) |

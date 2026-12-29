@@ -213,6 +213,10 @@ A program with parameters, as Voyager's are. **Skills stay fixed sequences of ac
 (Álvaro, 2026-12-09): one that walks to coordinates or places in slot 3 does exactly that again. Outside a graded
 task, "worked" means the world accepted every action, not that a goal was met.
 
+## Sleep
+
+What a mind does with its day at night, on the memory stream (`mind.sleep`): [minds.md](minds.md).
+
 ## Memories of people
 
     "mind": { "people": {} }

@@ -31,3 +31,11 @@ only, never a paper's text or tables. What the field knows per task is in [../so
 | laban-2025-lost-in-conversation | LLMs Get Lost In Multi-Turn Conversation | teach-skill | [digest](laban-2025-lost-in-conversation.md) |
 | li-2026-teachbench | TeachBench: A Syllabus-Grounded Framework for Evaluating Teaching Ability in Large Language Models | teach-skill | [digest](li-2026-teachbench.md) |
 | yang-2021-classroom-quizzing | Testing (Quizzing) Boosts Classroom Learning: A Systematic and Meta-Analytic Review | teach-skill, academy | [digest](yang-2021-classroom-quizzing.md) |
+| mcclelland-1995-complementary-learning-systems | Why There Are Complementary Learning Systems in the Hippocampus and Neocortex | minds | [digest](mcclelland-1995-complementary-learning-systems.md) |
+| hoel-2021-overfitted-brain | The overfitted brain: Dreams evolved to assist generalization | minds | [digest](hoel-2021-overfitted-brain.md) |
+| mattar-2018-prioritized-replay | Prioritized memory access explains planning and hippocampal replay | minds | [digest](mattar-2018-prioritized-replay.md) |
+| tononi-2014-price-of-plasticity | Sleep and the price of plasticity: from synaptic and cellular homeostasis to memory consolidation and integration | minds | [digest](tononi-2014-price-of-plasticity.md) |
+| lewis-2018-replay-creativity | How Memory Replay in Sleep Boosts Creative Problem-Solving | minds | [digest](lewis-2018-replay-creativity.md) |
+| wamsley-2010-dreaming-learning-task | Dreaming of a Learning Task is Associated with Enhanced Sleep-Dependent Memory Consolidation | minds | [digest](wamsley-2010-dreaming-learning-task.md) |
+| zou-2026-can-an-llm-dream | Can an LLM dream? Testing the overfitted brain hypothesis on an agent with text memory | minds | [digest](zou-2026-can-an-llm-dream.md) |
+| zhang-2026-faulty-memories | Useful Memories Become Faulty When Continuously Updated by LLMs | minds | [digest](zhang-2026-faulty-memories.md) |

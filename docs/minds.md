@@ -1,0 +1,70 @@
+# Minds after the brain
+
+A sub-line of `minds` ([knowledge/goals.md](knowledge/goals.md)): shape what surrounds the language model after what
+neuroscience knows, one mechanism at a time, each a tool that is off by default (Álvaro, 2026-12-29: "make the mind of the
+agent the closer that we can to what we have learnt from neuroscience"). Direction:
+[D-minds](knowledge/directions.md). What comes next: [plans/ongoing/minds-after-the-brain.md](plans/ongoing/minds-after-the-brain.md).
+
+**What closeness means here.** The model's inside is not ours to rearrange. A tool copies what a mechanism does (what is
+stored, brought back, lost, attended to), not its anatomy, and nothing found with it is a fact about brains. The weights
+can change only by training (`docs/generations.md`).
+
+## The map
+
+| In the brain | What it does | Here | Digests |
+|---|---|---|---|
+| Working memory | Holds the moment | `mind.memorySteps` (docs/memory.md) | |
+| Hippocampus | Stores episodes fast | `mind.stream` (docs/memory.md) | [mcclelland-1995](knowledge/papers/mcclelland-1995-complementary-learning-systems.md) |
+| Neocortex | Learns slowly from many episodes | generations: weights trained on a run (docs/generations.md) | [mcclelland-1995](knowledge/papers/mcclelland-1995-complementary-learning-systems.md) |
+| Habits | What worked, without thinking | `mind.skills` (docs/memory.md) | |
+| Replay in sleep | Brings the useful past back | `mind.sleep`: `replay`, `episodes`, `older` | [mattar-2018](knowledge/papers/mattar-2018-prioritized-replay.md) |
+| Dreaming | Recombines; what for is disputed | `mind.sleep`: `scenes`, `strangeness`, `keep` | [hoel-2021](knowledge/papers/hoel-2021-overfitted-brain.md), [lewis-2018](knowledge/papers/lewis-2018-replay-creativity.md), [wamsley-2010](knowledge/papers/wamsley-2010-dreaming-learning-task.md) |
+| Synaptic downscaling | Weakens what was not used | `mind.sleep`: `fade`, `strengthen` | [tononi-2014](knowledge/papers/tononi-2014-price-of-plasticity.md) |
+| Prediction error, reconsolidation, mind-wandering, emotion on memory | | not built | |
+
+## Sleep
+
+    "mind": { "stream": {}, "sleep": {} }
+
+Off by default; it works on the memory stream, and needs nights: `days`, or the open world, where it follows a `sleep` that
+lasted until morning. Code: `src/agent/sleep.ts`; tests: `tests/sleep.test.ts`. In one night, for each agent:
+
+1. **The day comes back.** Up to `episodes` moments heard, seen or done since the last night, the same words once. Salient
+   first: importance, more for a failure, more for words rare that day, less for a moment like one already back. With
+   them `older` moments of earlier days, at random.
+2. **Scenes.** `scenes` times, three fragments run together into a short scene that never happened, one model call each.
+3. **Morning.** One more call asks for at most `insights` insights, true of what was lived. They are stored as a
+   reflection's are.
+4. **Weights.** What came back gains `strengthen`; every other lived moment loses `fade`. Insights never fade.
+
+| Lever | Default | |
+|---|---|---|
+| `replay` | `"salient"` | or `"recent"`, `"random"` (the control) |
+| `episodes`, `older` | 12, 3 | how many come back |
+| `scenes` | 2 | 0: replay alone |
+| `strangeness` | 0.5 | how likely a further fragment is any moment ever lived, rather than the one most like the first |
+| `keep` | `"faint"` | a scene stays as the weakest memory, saying it never happened; or `"nothing"` |
+| `insights` | 3 | 0: none, and no call |
+| `strengthen`, `fade` | 1, 0.5 | importance, which runs from 1 to 10 |
+
+- **The questions carry no word of the theory** (no "dream", no "memory"): models have read it. A test holds this.
+- **Its control** is `days.reflectionPasses: 3`, the notebook rewritten with as many calls as a default night.
+- `days.reflection` is separate and on by default: set it to `false` to have sleep alone.
+- **Logged** as `memory` events with `part: "sleep"`: each `scene`, the `morning`, and the `night` (what came back, how
+  many memories got stronger and fainter). The replay page shows them.
+- A rerun with the same seed draws the same moments.
+
+### What the first test showed
+
+On Qwen3-4B a night of sleep before the test did slightly better than an empty night, and no better than replay without
+scenes (`docs/test-log.md`, "a night between lesson and test"). Set `teach.preTest: false` with teach-skill: the stream
+brings pre-test guesses back, and they win over the lesson.
+
+### What the reading says against it
+
+Expect little from scenes until shown. The nearest test, on an assistant with text memory, found no gain from distorted
+nights, and false details kept as facts ([zou-2026](knowledge/papers/zou-2026-can-an-llm-dream.md)); ours are marked as
+not having happened, and the lived moments are left as they were. In people the evidence that dreaming, apart from
+replay, helps learning is mixed (wamsley-2010). Tononi and Cirelli hold that sleep protects and does not
+strengthen: that is `strengthen: 0`. Lessons rewritten in place get worse with time
+([zhang-2026](knowledge/papers/zhang-2026-faulty-memories.md)), which is why insights are only added.

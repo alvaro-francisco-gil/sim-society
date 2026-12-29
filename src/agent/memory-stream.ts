@@ -32,7 +32,7 @@ export const StreamConfig = z.object({
 });
 export type StreamConfig = z.infer<typeof StreamConfig>;
 
-export type MemoryKind = "heard" | "seen" | "did" | "insight";
+export type MemoryKind = "heard" | "seen" | "did" | "insight" | "imagined";
 export interface Memory { id: number; step: number; kind: MemoryKind; text: string; importance: number; lastAccess: number }
 
 export interface StreamState {
@@ -43,11 +43,16 @@ export interface StreamState {
   gathered: number;
   /** The last action, waiting for its result in the next observation. */
   pending?: { text: string; action: Action["action"] };
+  /** Nights slept (src/agent/sleep.ts), and the first memory of the day since the last of them. */
+  nights?: number;
+  dayFrom?: number;
   memories: Memory[];
 }
 
 /** Importance, 1 to 10, by kind of memory: what changes the world or is said to you weighs more than what passes by. */
-export const IMPORTANCE = { seen: 2, heard: 4, heardPrivately: 6, heardWorld: 6, did: 3, changedWorld: 4, failed: 5, note: 6, insight: 8 } as const;
+export const IMPORTANCE = { seen: 2, heard: 4, heardPrivately: 6, heardWorld: 6, did: 3, changedWorld: 4, failed: 5, note: 6, insight: 8, imagined: 1 } as const;
+/** How a memory says that what was done did not work. */
+export const FAILED = ", but it failed: ";
 
 const REFLECT_ON = 20;
 const Insights = z.object({ insights: z.array(z.string().min(1).max(300)).max(3) });
@@ -141,8 +146,32 @@ export class MemoryStream implements MindPart {
     const { text, action: kind } = this.s.pending!;
     this.s.pending = undefined;
     if (!r) { this.add("did", text, IMPORTANCE.did); return; }
-    if (!r.ok) { this.add("did", `${text}, but it failed: ${r.message}`, IMPORTANCE.failed); return; }
+    if (!r.ok) { this.add("did", `${text}${FAILED}${r.message}`, IMPORTANCE.failed); return; }
     this.add("did", `${text}: ${r.message}`, kind === "note" ? IMPORTANCE.note : CHANGES_WORLD.has(kind) ? IMPORTANCE.changedWorld : IMPORTANCE.did);
+  }
+
+  get nights(): number { return this.s.nights ?? 0; }
+
+  /** What was stored since the last night slept. */
+  sinceSlept(): Memory[] { return this.s.memories.filter((m) => m.id >= (this.s.dayFrom ?? 1)); }
+
+  /** What came back in the night (by its text) is remembered better and counts as fresh; every other that `fades` loses weight. */
+  wake(cameBack: ReadonlySet<string>, fades: (m: Memory) => boolean, strengthen: number, fade: number): { strengthened: number; faded: number } {
+    const n = { strengthened: 0, faded: 0 };
+    for (const m of this.s.memories) {
+      const back = cameBack.has(m.text), was = m.importance;
+      if (back) m.lastAccess = this.s.step;
+      m.importance = back ? Math.max(was, Math.min(10, was + strengthen)) : fades(m) ? Math.min(was, Math.max(1, was - fade)) : was;
+      if (m.importance > was) n.strengthened++; else if (m.importance < was) n.faded++;
+    }
+    return n;
+  }
+
+  /** The night is over: a new day of memories begins, and the night's thinking counts as a reflection. */
+  slept(): void {
+    this.s.nights = this.nights + 1;
+    this.s.dayFrom = this.s.nextId;
+    this.s.gathered = 0;
   }
 
   due(): OutOfTurn | undefined {

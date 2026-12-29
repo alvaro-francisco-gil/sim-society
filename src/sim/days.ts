@@ -23,6 +23,8 @@ export const Days = z.object({
   /** At night each agent rewrites its notebook, in at most reflectionChars. */
   reflection: z.boolean().default(true),
   reflectionChars: z.number().int().min(100).max(3000).default(800),
+  /** How many times over it rewrites it, a model call each: the same thinking as a night of sleep has (src/agent/sleep.ts), as its control. */
+  reflectionPasses: z.number().int().min(1).max(8).default(1),
   /** Empty every notebook at night (after any reflection): a control. */
   wipeNotebooks: z.boolean().default(false),
   /** Keep the recent steps across a night; by default only the notebook carries over. */
