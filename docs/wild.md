@@ -42,6 +42,9 @@ building, growing, roaming, finding, quiet, a child. One long unmet is felt ("yo
 time at most, and rests once something is done that meets it. It is said as a feeling; what would meet it is not said. A child
 born here takes some of each parent's.
 
+Two more are everyone's: talk wears on one who has said six things and done nothing since, and whoever has not been seen for a day
+is missed ("you have not seen Marc for 2 days"), alive or dead, except by those who saw the death.
+
 ## What a person can do
 
 Offered only in an open-world scenario: `explore`, `hunt`, `breed`, `plant`, `build`, `dig`, `sleep`, `hit`, `combine`,
@@ -56,7 +59,8 @@ and walks below that. Where a cave has no way on, a walk cuts steps up toward th
 
 Models know Minecraft, so nothing in it can be taught to them. `wild.secrets` draws invented facts from a seed: three common
 things that, put together (`combine`), make a fourth worth having. Two right of three says so. `known` names who begins with
-one in the notebook. Who made each, and when, is in the log (`"village": "combine"`) and in `analysis.json`.
+one: it is part of who that person is, as is whatever one finds out later. Notes are written only when one chooses to
+(`mind.notes`: `action`); with one beside every turn, the last ten, all on bread, were all the notebook held. Who made each, and when, is in the log (`"village": "combine"`) and in `analysis.json`.
 
 ## A village
 
@@ -65,7 +69,7 @@ one in the notebook. Who made each, and when, is in the log (`"village": "combin
     pnpm sim village scenarios/founders.json --id first                         # who lives there now
     pnpm sim village scenarios/founders.json --id first --copy with-teacher --from 4 --add scenarios/people/teacher.json --days 6
 
-`wild.villages` says who settles where; each village finds one shelter, with a bed each and two chests of bread, that belongs to
+`wild.villages` says who settles where; each village finds one shelter, with a bed each and a chest of bread, that belongs to
 nobody and can be taken down. Two entries make two villages, `x` and `z` blocks from the centre.
 
 **A day is a year.** People are told their age and the day; a life past 55 may end at any sunrise, likelier each year. Two adults

@@ -22,7 +22,9 @@ export interface Villager {
   /** What it wants besides staying alive (src/sim/wants.ts), and the world's tick when each was last met. */
   wants?: WantName[];
   met?: Partial<Record<WantName, number>>;
-  /** What it knows as it arrives. */
+  /** The world's tick when it last saw each of the others. */
+  seen?: Record<string, number>;
+  /** What it knows for good: as it arrived, and what it has found out by putting things together. */
   notes?: string[];
   died?: { day: number; cause: string };
   /** The day it came from elsewhere (a founder of day 1 has none): an intervention. */

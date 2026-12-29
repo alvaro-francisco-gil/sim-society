@@ -285,7 +285,7 @@ async function settle(scenario: Scenario, center: { x: number; z: number }, bodi
     await sleep(3000);
     const near = bodies.find((b) => v.people.includes(b.name))!.bot;
     if (!v.shelter) continue;
-    const s = shelter(at, groundY(near, at.x, at.z), v.people.length, 4 * (v.people.length + scenario.humans.length));
+    const s = shelter(at, groundY(near, at.x, at.z), v.people.length, 8 * (v.people.length + scenario.humans.length));
     door ??= s.door;
     for (const c of s.commands) run(c);
     v.people.forEach((n, i) => run(`tp ${n} ${s.door.x + (i % 6) - 2.5} ${s.door.y} ${s.door.z + 0.5 - Math.floor(i / 6)}`));
