@@ -17,6 +17,10 @@ import { ADULT_AT, LAST_CHILD_AT, OLD_AT, type Village, type Villager, WALKS_AT,
 const BESIDE = 3;
 /** Not seen for this long, in ticks, someone is missed: a day. */
 const MISSED = 24000;
+/** From how near one comes upon the dead, in blocks. */
+const FOUND_BLOCKS = 12;
+/** How much one keeps of what was said about a child, in characters. */
+const KEPT = 280;
 /** What raising a child takes: food put by, in points of the food bar, taken from both. */
 export const CHILD_FOOD = 20;
 /** How far from them a bed, or someone who needs one, counts. */
@@ -57,6 +61,7 @@ export interface VillageWorld {
   /** Makes a body the size of its age (1: full grown). */
   size(name: string, scale: number): void;
   asleep(name: string): boolean;
+  where(name: string): { x: number; y: number; z: number } | undefined;
   /** Tells whoever has one in sight what they saw of it; who that was. */
   show(name: string, what: string): string[];
   /** Ticks since the world's first sunrise. */
@@ -99,7 +104,7 @@ export class VillageRules implements VillageSide {
   /** One died: the village remembers when and of what. Returns the cause, in the village's words when age was it. */
   died(name: string, day: number, said: string): string {
     const p = this.person(name), cause = this.endsToday.has(name) && p ? `${name} died of old age at ${ageOn(p, day)}` : said;
-    if (p) p.died = { day, cause };
+    if (p) p.died = { day, cause, at: this.world.where(name) };
     // Whoever saw it knows, and does not go on missing them. Marc stood beside Clara, who drowned, and talked on to them (haiku-3-clara4).
     for (const n of this.world.show(name, cause)) {
       const q = this.person(n);
@@ -118,7 +123,13 @@ export class VillageRules implements VillageSide {
       const did = (p.deeds ?? []).filter((d) => d.day === day).map((d) => d.what);
       if (did.length) out.push(`you remember what you did ${when}: ${did.join("; ")}`);
     }
-    for (const s of p.saw ?? []) out.push(`you were there, ${s.day === this.day ? "today" : s.day === this.day - 1 ? "yesterday" : `${this.day - s.day} days ago`}, when it happened: ${s.cause}`);
+    const ago = (day: number) => (day === this.day ? "today" : day === this.day - 1 ? "yesterday" : `${this.day - day} days ago`);
+    for (const s of p.saw ?? []) out.push(s.found ? `you came upon the body, ${ago(s.day)}: ${s.cause}` : `you were there, ${ago(s.day)}, when it happened: ${s.cause}`);
+    if (!this.parent(name)) {
+      const { said, heard } = p.ofChild ?? {};
+      if (said) out.push(`you remember what you said to ${said.who}, ${ago(said.day)}: "${said.text}"`);
+      if (heard) out.push(`you remember what ${heard.who} said to you, ${ago(heard.day)}: "${heard.text}"`);
+    }
     for (const c of living(this.village)) if (c.parents?.includes(name) && ageOn(c, this.day) < WALKS_AT) {
       const other = c.parents.find((n) => n !== name)!;
       out.push(`your child ${c.name}, with ${other}, is ${ageOn(c, this.day) || "newborn"} and still too small to walk`);
@@ -130,6 +141,20 @@ export class VillageRules implements VillageSide {
     return out;
   }
 
+  /** It has a child, or is to have one. */
+  private parent(name: string): boolean { return living(this.village).some((c) => c.parents?.includes(name)) || this.village.expecting.some((e) => e.parents.includes(name)); }
+
+  /** Whoever comes by where one died finds them. Six people spent a whole day calling for Nuria, dead two days (haiku-3, 2026-12-29). */
+  private comesUpon(p: Villager, me: { x: number; y: number; z: number }): void {
+    for (const q of this.village.people) {
+      const at = q.died?.at;
+      if (!at || Math.hypot(at.x - me.x, at.y - me.y, at.z - me.z) > FOUND_BLOCKS || p.saw?.some((s) => s.cause === q.died!.cause)) continue;
+      delete p.seen?.[q.name];
+      (p.saw ??= []).push({ day: this.day, cause: q.died!.cause, found: true });
+      this.event("found", { agent: p.name, dead: q.name });
+    }
+  }
+
   /** Who lived here and has not been seen for a day or more, as one would notice; that someone died is known to who was there. */
   private missed(p: Villager, o: Observation): string[] {
     const now = this.world.now();
@@ -137,6 +162,7 @@ export class VillageRules implements VillageSide {
     // dead were last about on the day they died.
     p.seen ??= p.arrived || p.parents ? {} : Object.fromEntries(this.village.people.filter((q) => q.name !== p.name && ageOn(q, this.day) >= WALKS_AT).map((q) => [q.name, q.died ? (q.died.day - 1) * MISSED : now]));
     for (const q of o.nearbyPlayers) p.seen[q.name] = now;
+    if (o.position) this.comesUpon(p, o.position);
     const gone = new Map<number, string[]>();
     for (const [n, t] of Object.entries(p.seen)) if (now - t >= MISSED) { const days = Math.floor((now - t) / MISSED); gone.set(days, [...(gone.get(days) ?? []), n]); }
     return [...gone].map(([days, names]) => `you have not seen ${names.join(" or ")} for ${days === 1 ? "a day" : `${days} days`}`);
@@ -167,7 +193,7 @@ export class VillageRules implements VillageSide {
     if (o.nearbyPlayers.some((q) => q.distance <= this.sayRadius)) this.alone.delete(name);
     else if (!this.alone.has(name)) this.alone.set(name, now);
     else if (now - this.alone.get(name)! >= QUIET_TICKS) met.quiet = now;
-    if (living(this.village).some((c) => c.parents?.includes(name)) || this.village.expecting.some((e) => e.parents.includes(name))) met.child = now;
+    if (this.parent(name)) met.child = now;
     return [...beyond, ...p.wants.filter((w) => w !== "child" || (age >= ADULT_AT && age <= LAST_CHILD_AT))
       .map((w) => ({ unmet: now - (met[w] ??= now), w })).sort((a, b) => b.unmet - a.unmet)
       .flatMap(({ w, unmet }) => { const f = felt(w, unmet); return !f ? [] : w === "child" && !p.confided ? `${f}, and have told nobody` : f; }).slice(0, 2)];
@@ -184,7 +210,14 @@ export class VillageRules implements VillageSide {
     else if (DOING.has(a.action)) this.said.delete(name);
     const p = this.person(name);
     // Four longed for a child from morning to night, two days running, and none said a word of it (haiku-3 and haiku-two, 2026-12-29).
-    if (p && (a.action === "whisper" || a.action === "say" && r.heard?.length) && /\b(child|baby)\b/i.test(a.text)) p.confided = true;
+    const heard = a.action === "whisper" ? [a.player] : a.action === "say" ? r.heard ?? [] : [];
+    if (p && heard.length && (a.action === "whisper" || a.action === "say") && /\b(child|baby)\b/i.test(a.text)) {
+      p.confided = true;
+      // Vera and Marc agreed to have a child, and by the next morning neither knew of it: a mind keeps six turns (haiku-3, day 8).
+      const text = a.text.length > KEPT ? `${a.text.slice(0, KEPT)}…` : a.text;
+      (p.ofChild ??= {}).said = { day: this.day, who: heard.join(" and "), text };
+      for (const n of heard) { const q = this.person(n); if (q) (q.ofChild ??= {}).heard = { day: this.day, who: name, text }; }
+    }
     if (p && done) p.deeds = [...(p.deeds ?? []).filter((d) => d.day >= this.day - 1), { day: this.day, what: done }].slice(-REMEMBERED);
     for (const w of metBy(p?.wants ?? [], a.action)) (p!.met ??= {})[w] = this.world.now();
   }
