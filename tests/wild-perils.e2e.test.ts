@@ -36,6 +36,12 @@ describe("a body left to itself in the open world", () => {
     expect(me().y + 1.62).toBeGreaterThan(y - 1.2);
   });
 
+  it("climbs out of deep water onto its bank", async () => {
+    run(`fill ${x - 3} ${y - 5} ${z + 9} ${x - 1} ${y - 1} ${z + 11} water`, `tp PerilAna ${x - 2 + 0.5} ${y - 1} ${z + 10 + 0.5}`);
+    await wait(1500);
+    expect(await body.execute({ action: "go_to", x, y, z }, 25_000)).toMatchObject({ ok: true, message: expect.stringContaining("you reached") });
+  }, 40_000);
+
   it("climbs out of a flooded pocket under the ground", async () => {
     run(`fill ${x - 6} ${y - 6} ${z} ${x - 6} ${y - 4} ${z} air`, `fill ${x - 6} ${y - 6} ${z} ${x - 6} ${y - 5} ${z} water`, "give PerilAna stone_pickaxe", `tp PerilAna ${x - 6 + 0.5} ${y - 6} ${z + 0.5}`);
     await wait(2000);
