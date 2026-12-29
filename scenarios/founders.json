@@ -16,6 +16,7 @@
     "days": 3,
     "appetite": 12,
     "starving": 20,
+    "mending": 40,
     "villages": [{ "name": "first", "people": ["Vera", "Marc", "Pau", "Rosa", "Joan", "Nuria", "Teo", "Ines"] }],
     "secrets": { "count": 4, "seed": 11, "known": { "Ines": 1 } }
   },

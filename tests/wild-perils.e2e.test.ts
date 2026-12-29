@@ -106,4 +106,37 @@ describe("a body left to itself in the open world", () => {
     expect(body.bot.health).toBeLessThan(20);
     run("difficulty peaceful");
   }, 60_000);
+
+  it("mends once fed, though not to the full", async () => {
+    run(`tp PerilAna ${x + 0.5} ${y} ${z + 0.5}`, "difficulty hard", "effect clear PerilAna", "effect give PerilAna saturation 1 20 true");
+    await wait(1500);
+    run("effect give PerilAna hunger 30 255 true");
+    for (let i = 0; i < 80 && body.bot.food > 14; i++) await wait(100);
+    run("effect clear PerilAna");
+    await wait(500);
+    expect(body.bot.food).toBeGreaterThan(6);
+    expect(body.bot.food).toBeLessThan(18);
+    run("damage PerilAna 10");
+    await wait(6000);
+    const hurt = body.bot.health;
+    expect(hurt).toBeLessThan(12);
+    expect(rcon("simkit mending 3").trim()).toBe("ok");
+    await wait(8000);
+    expect(body.bot.health).toBeGreaterThan(hurt + 0.9);
+    expect(body.bot.health).toBeLessThan(hurt + 4);
+    run("simkit mending -", "difficulty peaceful");
+  }, 40_000);
+
+  it("hands a loaf to who is in the same hole, without climbing out first", async () => {
+    const other = await MinecraftBody.connect({ username: "PerilBea", host: "127.0.0.1", port: here().port, version: "1.21.1", t0: Date.now(), wild: true });
+    try {
+      run(`fill ${x - 10} ${y - 6} ${z - 9} ${x - 6} ${y - 5} ${z - 9} air`, "gamemode survival PerilBea", "clear PerilAna", "give PerilAna bread 1", "give PerilAna stone_pickaxe",
+        `tp PerilAna ${x - 10 + 0.5} ${y - 6} ${z - 9 + 0.5}`, `tp PerilBea ${x - 6 + 0.5} ${y - 6} ${z - 9 + 0.5}`);
+      await wait(2000);
+      const r = await body.execute({ action: "give", player: "PerilBea", item: "bread", count: 1 }, 30_000);
+      expect(r).toMatchObject({ ok: true });
+      expect(r.message).not.toContain("climbed");
+      expect(me().y).toBeLessThan(y - 5);
+    } finally { other.quit(); }
+  }, 50_000);
 });

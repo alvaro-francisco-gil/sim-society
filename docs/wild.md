@@ -26,6 +26,9 @@ food on effort alone, so people who only talked were as full at sunset as at daw
 day. Minecraft's own 80 seconds are about four turns of a mind, too few to ask for a loaf and be answered. The kit plugin keeps it
 (`Food.java`), and a run that asks for it without the plugin stops.
 
+**Whoever eats mends**: `"mending": 40`, the minutes from near death to full health with 7 food or more, so two days. Minecraft mends
+only those with 18 food or more, which this appetite leaves almost nobody, and a wound lasted for good. The plugin keeps it too.
+
 **A death is final.** It is logged with the server's own words (`"wild": "death"`, "Vera starved to death"), and the dead leave the
 server: Minecraft would wait for them to lie down before it skips a night.
 

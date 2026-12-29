@@ -21,7 +21,9 @@ import org.bukkit.event.player.PlayerQuitEvent;
  * hunger finds the bar as Minecraft keeps it.
  *
  * `/simkit starving <seconds>` sets how long an empty stomach takes to cost a point of health in the open world, where
- * bars are Minecraft's own (src/sim/wild.ts); `-` gives back Minecraft's four seconds.
+ * bars are Minecraft's own (src/sim/wild.ts); `-` gives back Minecraft's four seconds. `/simkit mending <seconds>` sets
+ * how long one who has eaten, though not their fill, takes to mend a point; `-` leaves mending to Minecraft, whose
+ * players mend with 18 food or more and otherwise never.
  */
 final class Food implements Listener {
   private final SimKit kit;
@@ -35,7 +37,34 @@ final class Food implements Listener {
   /** When each one starving was last hurt by it, or began to starve. */
   private final Map<String, Long> starved = new ConcurrentHashMap<>();
 
+  /** Milliseconds between two points mended below Minecraft's own 18 food; 0, none. */
+  private volatile long mendingMillis;
+  /** When each one hurt last mended a point, or began to. */
+  private final Map<String, Long> mended = new ConcurrentHashMap<>();
+  /** The least food one mends with: below it people are told they are very hungry and weak (src/world/wild.ts). */
+  static final int MENDS_FROM = 7;
+  /** From here on Minecraft mends by itself. */
+  static final int FULL = 18;
+
   Food(SimKit kit) { this.kit = kit; }
+
+  void mending(int seconds) {
+    if (seconds < 0) throw new IllegalArgumentException("mending takes seconds of 0 or more, not " + seconds);
+    mendingMillis = seconds * 1000L;
+    mended.clear();
+  }
+
+  static boolean mends(int food) { return food >= MENDS_FROM && food < FULL; }
+
+  private void mend(long now) {
+    for (Player p : Bukkit.getOnlinePlayers()) {
+      double max = p.getAttribute(org.bukkit.attribute.Attribute.GENERIC_MAX_HEALTH).getValue();
+      if (p.isDead() || p.getHealth() >= max || !mends(p.getFoodLevel())) { mended.remove(p.getName()); continue; }
+      if (!due(mended.putIfAbsent(p.getName(), now), now, mendingMillis)) continue;
+      heal(p);
+      mended.put(p.getName(), now);
+    }
+  }
 
   void starving(int seconds) {
     if (seconds < 0) throw new IllegalArgumentException("starving takes seconds of 0 or more, not " + seconds);
@@ -47,12 +76,12 @@ final class Food implements Listener {
   public void onStarve(EntityDamageEvent e) {
     if (starvingMillis == 0 || e.getCause() != EntityDamageEvent.DamageCause.STARVATION || !(e.getEntity() instanceof Player p)) return;
     long now = System.currentTimeMillis();
-    if (hurts(starved.putIfAbsent(p.getName(), now), now, starvingMillis)) starved.put(p.getName(), now);
+    if (due(starved.putIfAbsent(p.getName(), now), now, starvingMillis)) starved.put(p.getName(), now);
     else e.setCancelled(true);
   }
 
-  /** Whether starving hurts now one it last hurt at `last`; null, one who has only begun to starve. */
-  static boolean hurts(Long last, long now, long every) { return last != null && now - last >= every; }
+  /** Whether what comes every so often comes now to one it last came to at `last`; null, one for whom it has only begun. */
+  static boolean due(Long last, long now, long every) { return last != null && now - last >= every; }
 
   /** The `food` subcommand; its answer for the engine. */
   String command(String name, String[] args) {
@@ -93,6 +122,7 @@ final class Food implements Listener {
   void tick() {
     regeneration(held.isEmpty());
     boolean heal = ++ticks % 20 == 0;
+    if (heal && mendingMillis > 0) mend(System.currentTimeMillis());
     held.forEach((name, n) -> {
       Player p = Bukkit.getPlayerExact(name);
       if (p == null) return;
@@ -140,7 +170,7 @@ final class Food implements Listener {
   /** The saturation a held bar keeps: 5, never more than the bar itself (as in Minecraft), so 0 on an empty bar. */
   static float saturation(int level) { return Math.min(5f, level); }
 
-  void clear() { held.clear(); ate.clear(); starving(0); regeneration(true); }
+  void clear() { held.clear(); ate.clear(); starving(0); mending(0); regeneration(true); }
 
   @EventHandler
   public void onQuit(PlayerQuitEvent e) { held.remove(e.getPlayer().getName()); ate.remove(e.getPlayer().getName()); starved.remove(e.getPlayer().getName()); }

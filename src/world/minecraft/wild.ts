@@ -487,6 +487,7 @@ export class Wild {
       this.toAir = this.wayToAir();
       for (let i = 0; i < 120 && this.wet(HEAD); i++) await sleep(100);
     }
+    if ((a.action === "give" || a.action === "go_to_player") && this.canWalkTo(a.player)) return false;
     if (this.climbing && this.depth()) { await this.climb(); return !this.depth(); }
     if (this.reachable().length >= HOLE_CELLS) return false;
     let climbed = false;
@@ -495,6 +496,13 @@ export class Wild {
       climbed = true;
     }
     return climbed && this.reachable().length >= HOLE_CELLS;
+  }
+
+  /** Whether one can walk to someone from where one stands, a hole or a cave as it may be: Marc, a loaf in hand for Vera who
+   *  starved four blocks away, climbed off toward the sky each time he gave it (haiku-4b, day 3, 2026-12-29). */
+  private canWalkTo(name: string): boolean {
+    const p = this.bot.players[name]?.entity?.position;
+    return !!p && this.reachable(CAVE_CELLS).some((c) => c.offset(0.5, 0, 0.5).distanceTo(p) <= 2);
   }
 
   /** Cuts one step up on the side that takes the least digging, and stands on it. */

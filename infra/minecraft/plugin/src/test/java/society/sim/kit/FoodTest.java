@@ -13,9 +13,17 @@ class FoodTest {
 
   @Test
   void starvingHurtsOnceInSoLongAndNotAsItBegins() {
-    org.junit.jupiter.api.Assertions.assertFalse(Food.hurts(null, 100_000, 60_000));
-    org.junit.jupiter.api.Assertions.assertFalse(Food.hurts(100_000L, 104_000, 60_000));
-    org.junit.jupiter.api.Assertions.assertTrue(Food.hurts(100_000L, 160_000, 60_000));
+    org.junit.jupiter.api.Assertions.assertFalse(Food.due(null, 100_000, 60_000));
+    org.junit.jupiter.api.Assertions.assertFalse(Food.due(100_000L, 104_000, 60_000));
+    org.junit.jupiter.api.Assertions.assertTrue(Food.due(100_000L, 160_000, 60_000));
+  }
+
+  @Test
+  void theFedMendAndTheHungryDoNot() {
+    org.junit.jupiter.api.Assertions.assertFalse(Food.mends(6));
+    org.junit.jupiter.api.Assertions.assertTrue(Food.mends(7));
+    org.junit.jupiter.api.Assertions.assertTrue(Food.mends(17));
+    org.junit.jupiter.api.Assertions.assertFalse(Food.mends(18));
   }
 
   @Test

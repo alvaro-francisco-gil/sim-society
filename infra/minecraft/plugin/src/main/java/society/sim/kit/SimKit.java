@@ -291,6 +291,9 @@ public final class SimKit extends JavaPlugin {
         case "starving" -> {
           food.starving(args[1].equals("-") ? 0 : Integer.parseInt(args[1]));
         }
+        case "mending" -> {
+          food.mending(args[1].equals("-") ? 0 : Integer.parseInt(args[1]));
+        }
         case "holding" -> {
           sender.sendMessage("holding=" + String.join(",", hud.holding()));
           return true;
