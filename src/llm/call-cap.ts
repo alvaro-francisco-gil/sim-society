@@ -2,7 +2,7 @@ import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync } from "no
 import { dirname } from "node:path";
 import { Completion, CompletionRequest, LlmBackend } from "./backend.js";
 
-/** The cap is spent: the run ends in an error, so no number is read from agents that went silent. */
+/** The cap, or what a subscription can spare, is spent: the run ends in an error, so no number is read from agents that went silent. */
 export class CallCapReached extends Error {}
 
 /**
