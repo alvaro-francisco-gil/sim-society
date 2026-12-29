@@ -7,7 +7,7 @@ import { ChatLine, Observation } from "../../agent/observation.js";
 import { addressee } from "../../analysis/look.js";
 import { solidBlocksOnLine } from "../beacons.js";
 import { type Hearing, heardMessage } from "../hearing.js";
-import type { HitNoticed } from "../hits.js";
+import { type HitNoticed, SEE_BLOCKS } from "../hits.js";
 import { slotAlreadyHolds } from "../pad-rules.js";
 import { FUEL, RECIPES, SMELT_SECONDS } from "../recipes.js";
 import { blocksFor, dropOf, nothingNear } from "../grounds.js";
@@ -230,6 +230,14 @@ export class MinecraftBody {
   /** A hit this body felt, saw or heard (src/world/hits.ts), in its next observation. */
   feel(h: HitNoticed): void { this.hits.push(h); }
 
+  /** Something another did in its sight, in its next observation. */
+  sees(what: string): void { this.note(what); }
+  /** Whether it can see what someone standing there does with their hands, whichever way it faces: people look round. */
+  hasInSight(at: { x: number; y: number; z: number }): boolean {
+    const there = new Vec3(at.x, at.y, at.z), me = this.bot.entity.position;
+    return me.distanceTo(there) <= SEE_BLOCKS && this.clear(me, there);
+  }
+
   /** Whether a public message from this player reaches this body: within the radius and, with
    *  wallsBlock, nothing solid on the line between their eyes. A speaker out of sight is not heard. */
   private canHear(from: string): boolean {
@@ -239,8 +247,11 @@ export class MinecraftBody {
   }
 
   private reaches(a: Vec3, b: Vec3, radius: number): boolean {
-    if (a.distanceTo(b) > radius) return false;
-    if (!this.hearing?.wallsBlock) return true;
+    return a.distanceTo(b) <= radius && (!this.hearing?.wallsBlock || this.clear(a, b));
+  }
+
+  /** Nothing solid between the eyes of two who stand there. */
+  private clear(a: Vec3, b: Vec3): boolean {
     const eye = (p: Vec3) => ({ x: p.x, y: p.y + EYE, z: p.z });
     return solidBlocksOnLine(eye(a), eye(b), (x, y, z) => this.bot.blockAt(new Vec3(x, y, z))?.boundingBox === "block") === 0;
   }
@@ -633,7 +644,7 @@ export class MinecraftBody {
           const n = await this.wild.digDown(kinds, a.count);
           return n ? { ok: true, message: `you dug steps down into the ground and got ${n} of what ${a.block} gives` } : { ok: false, message: `the ${a.block} near you lies under the ground, and you found nowhere to dig down to it` };
         }
-        if (near && !near.length) return { ok: false, message: `you see ${a.block} ${Math.round(targets[0].position.distanceTo(me))} blocks ${directionTo(me, targets[0].position)}, but there is no way to it on foot: only by digging` };
+        if (near && !near.length) return a.block.endsWith("_log") ? { ok: false, message: `every ${a.block} in sight is too high up to reach: look for another tree` } : { ok: false, message: `you see ${a.block} ${Math.round(targets[0].position.distanceTo(me))} blocks ${directionTo(me, targets[0].position)}, but there is no way to it on foot: only by digging` };
         if (!targets.length) throw new Error(nothingNear(a.block, range));
         const items = [...new Set(this.wild ? kinds.flatMap((k) => this.wild!.drops(k)) : kinds.map(dropOf))], held = () => Object.fromEntries(items.map((i) => [i, this.count(i)]));
         const mine = [...new Set(targets.map((t) => col(t.position)))].filter((k) => !claims.has(k));
@@ -651,7 +662,7 @@ export class MinecraftBody {
             else await this.legsTo(block.position);
             if (!b.canDigBlock(block)) await this.walk(new goals.GoalNear(block.position.x, block.position.y, block.position.z, 2), 15_000);
             if (this.wild) await this.wild.tool(block);
-            if (b.canDigBlock(block)) { await b.dig(block, true); dug.push(block.position); broke.push({ block: block.name, x: block.position.x, y: block.position.y, z: block.position.z }); if (this.wild) await this.wild.pickUp(block.position); }
+            if (b.canDigBlock(block)) { await b.dig(block, true); dug.push(block.position); broke.push({ block: block.name, x: block.position.x, y: block.position.y, z: block.position.z }); if (this.wild) { if (block.name.endsWith("_log")) await this.wild.standUnder(block.position); await this.wild.pickUp(block.position); } }
           }
           // Only what this agent's own digging dropped: a neighbour's drops are theirs to pick up.
           const mineDrops = () => Object.values(b.entities)

@@ -33,8 +33,8 @@ const ANIMAL_BLOCKS = 32;
 const HEAD = 1.6;
 /** Home is worth mentioning from this far off. */
 const HOME_FAR = 24;
-/** How far above the ground a standing body breaks a block. */
-const REACH_UP = 5;
+/** How far above the ground a body standing right under a block breaks it. */
+const REACH_UP = 7;
 export const LANDMARK_BLOCKS = 40;
 /** Looked for apart, so a forest does not hide the pond behind it. */
 /** Rock and ground one looks for, told among the near blocks: with only ores named, eight people looked for stone for two
@@ -498,6 +498,21 @@ export class Wild {
   private gained(before: Record<string, number>): string {
     const now = this.held();
     return Object.keys(now).filter((i) => now[i] > (before[i] ?? 0)).map((i) => `${now[i] - (before[i] ?? 0)} ${i}`).join(" and ");
+  }
+
+  /** Steps into the gap at the foot of a trunk just cut, through the leaves of a low crown: from there one reaches its upper
+   *  logs, and they fall on one's head. Paths go round leaves, so what fell inside a low crown could not be reached. */
+  async standUnder(log: Vec3): Promise<void> {
+    const open = (p: Vec3) => this.bot.blockAt(p)?.boundingBox === "empty", foot = log.clone();
+    while (log.y - foot.y < REACH_UP && open(foot.offset(0, -1, 0))) foot.y--;
+    if (!open(foot) || this.bot.entity.position.floored().equals(foot)) return;
+    const from = this.bot.entity.position.floored(), steps = 2 * Math.max(Math.abs(foot.x - from.x), Math.abs(foot.z - from.z));
+    if (steps > 8) return;
+    for (let i = 1; i <= steps; i++) for (const up of [1, 0]) {
+      const p = new Vec3(Math.round(from.x + ((foot.x - from.x) * i) / steps), foot.y + up, Math.round(from.z + ((foot.z - from.z) * i) / steps)), leaf = this.bot.blockAt(p);
+      if (leaf?.name.endsWith("_leaves") && this.bot.canDigBlock(leaf)) await this.bot.dig(leaf, true);
+    }
+    if (open(foot.offset(0, 1, 0))) await this.legs.walk(foot, 0, 3000);
   }
 
   /** Picks up what lies near a spot, a few seconds at most, where one can get to it: twice round, as what falls is told of late

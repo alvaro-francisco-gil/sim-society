@@ -67,6 +67,9 @@ describe("a village lived in chapters", () => {
   it("finds a shelter with a bed for each, and food", () => {
     expect(log(0).find((e) => e.type === "result" && e.agent === "EvAna" && e.step === 2)).toMatchObject({ ok: true, message: expect.stringContaining("you took 6 bread") });
   });
+  it("shows what one takes to who stands by", () => {
+    expect(log(0).filter((e) => e.type === "observation" && e.agent === "EvBea").flatMap((e) => (e.observation as { seen?: string[] }).seen ?? []).join()).toContain("EvAna took 6 bread, out of the chest at");
+  });
   it("lets two choose a child, which is born at sunrise", () => {
     expect(log(0).some((e) => e.type === "world" && e.village === "expecting")).toBe(true);
     expect(log(1).find((e) => e.type === "world" && e.village === "birth")).toMatchObject({ child: "Nil", day: 2 });
