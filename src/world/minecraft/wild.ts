@@ -85,12 +85,12 @@ const SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
 const GOES: ReadonlySet<Action["action"]> = new Set(["go_to", "go_to_player", "explore", "hunt", "plant", "collect", "give", "sleep"]);
 const AROUND = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const;
 /** Blocks a body swims in. What grows in water fills its block with it: Clara stood in tall seagrass and drowned (2026-12-29). */
-const WATER = /^(water|bubble_column|seagrass|tall_seagrass|kelp|kelp_plant)$/;
+export const WATER = /^(water|bubble_column|seagrass|tall_seagrass|kelp|kelp_plant)$/;
 /** With no more breath than this (of 20, which last fifteen seconds) beyond what the way to the air takes, one makes for it,
  *  whatever one was at; with nothing to do, at once. */
 const BREATH_TO_SPARE = 6;
 /** How much water is looked through for a way up to it. */
-const SWIM_CELLS = 800;
+const SWIM_CELLS = 4000;
 /** What one piles up to stand on. */
 const PILE = /^(dirt|cobblestone|cobbled_deepslate|andesite|diorite|granite|tuff|netherrack|stone)$/;
 /** From one's eyes to the middle of a block one can still break. */
@@ -445,7 +445,9 @@ export class Wild {
 
   /** Where one can get on foot from here, up to so many cells, nearest first: steps of one up, and drops of three. */
   private reachable(most = HOLE_CELLS): Vec3[] {
-    const seen = new Set<string>(), start = this.bot.entity.position.offset(0, 0.2, 0).floored(), todo = [start], diving = this.watery(start.offset(0, 1, 0));
+    const seen = new Set<string>(), feet = this.bot.entity.position.offset(0, 0.2, 0).floored();
+    // Treading water with the head out of it, one is at its top.
+    const start = this.watery(feet.offset(0, 1, 0)) && !this.wet(HEAD) ? feet.offset(0, 1, 0) : feet, todo = [start], diving = this.watery(start.offset(0, 1, 0));
     seen.add(`${start}`);
     for (let i = 0; i < todo.length && todo.length < most; i++) {
       const p = todo[i];
@@ -454,7 +456,9 @@ export class Wild {
         const q = p.offset(x, y, z);
         if (y < 0 && this.bot.blockAt(p.offset(x, 1, z))?.boundingBox !== "empty") break;
         // Along the top of the water, not under it: Ines was sent from wall to wall of a drowned cave.
-        if (!this.legs.standable(q) && !this.watery(q) || !diving && this.watery(q.offset(0, 1, 0))) continue;
+        // And only where there is room for a head over it: five people stood a day in a well over a drowned passage, held to be
+        // free to walk (haiku-3, day 7, 2026-12-29).
+        if (!this.legs.standable(q) && !(this.watery(q) && this.bot.blockAt(q.offset(0, 1, 0))?.boundingBox === "empty") || !diving && this.watery(q.offset(0, 1, 0))) continue;
         if (!seen.has(`${q}`) && !this.shuns(q)) { seen.add(`${q}`); todo.push(q); }
         break;
       }
@@ -469,13 +473,14 @@ export class Wild {
    */
   async outOfHole(a: Action): Promise<boolean> {
     if (!GOES.has(a.action) || this.bot.isSleeping) return false;
+    // Under water one makes for the air first, as anyone would: Nuria set out for home from under a cave's roof until drowned
+    // (haiku-3, day 6, 2026-12-29).
+    if (this.wet(HEAD)) {
+      this.toAir = this.wayToAir();
+      for (let i = 0; i < 120 && this.wet(HEAD); i++) await sleep(100);
+    }
     if (this.climbing && this.depth()) { await this.climb(); return !this.depth(); }
     if (this.reachable().length >= HOLE_CELLS) return false;
-    // Under water one swims up first, as anyone would.
-    if (this.wet(HEAD)) {
-      for (let i = 0; i < 80 && this.wet(HEAD); i++) await sleep(100);
-      if (this.reachable().length >= HOLE_CELLS) return false;
-    }
     let climbed = false;
     while (this.left() > 5000 && this.reachable().length < HOLE_CELLS) {
       if (!(await this.stepUp())) break;
