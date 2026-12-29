@@ -283,7 +283,7 @@ advertises, and the house's router drops it. What works (2026-12-24, a Switch on
 a playit.gg tunnel of type "Minecraft Bedrock" (Bedrock Dedicated Server) to local 19132, made once on playit.gg
 with the play world's agent (`PLAYIT_SECRET_KEY`), and its **UDP** address in `SIM_GATEWAY_ADVERTISE` in `.env` (for example
 `SIM_GATEWAY_ADVERTISE=147.185.221.221:56389`, from the tunnel's page; comma-separated for several). Each gateway
-start writes it into Geyser's `advertise-addresses` and starts the tunnel beside the gateway (`sim-society-gateway-tunnel`,
+start writes it, after this PC's own address on the home network, into Geyser's `advertise-addresses` and starts the tunnel beside the gateway (`sim-society-gateway-tunnel`,
 stopped with it; not when the play world's tunnel is already up); unset, Geyser offers this PC's own addresses, which only
 reach it from the home network. The very first start writes Geyser's defaults, so the setting holds from the
 second start on. Public bots such as BedrockConnect's BCMain are gone (Pugmatt/BedrockConnect#670) and not needed.
@@ -291,10 +291,16 @@ The research server allows flight (`ALLOW_FLIGHT`): Bedrock movement through Gey
 kicked the Switch 14 s after joining, mid-teleport ("floating too long", 2026-12-24); after such a kick the friend
 invite went stale, so restart Minecraft (or the run) before trying again.
 
-Several Switches (not tried yet): one `.Gamertag` per person in `humans` and a dorm each in `days.homes`; each
-person has their own Xbox account, sends one friend request to the world's account, and has Minecraft and
-Nintendo Switch Online on their own console. The run starts only when all of them have joined, so give the
-window (`humanJoinSeconds`) time for everyone.
+**Lag on a Switch.** Every 10 seconds the run logs how each Switch's connection and the server's ticks are doing (`smoothness`
+in `events.jsonl`, `src/sim/smoothness.ts`), and it ends with a line for each. A long way there and back is the network: at home it
+should be a few tens of ms, and through the tunnel it was about 145 ms from this PC to playit.gg alone, which answered from
+California (2026-12-29). Much waiting to be sent, with a short way, is Geyser's transport (GeyserMC/Geyser#7089, open).
+Ticks over 50 ms are the server.
+
+Several Switches: two joined the open world at once on 2026-12-29. One `.Gamertag` per person in `humans`, and on the campus a
+dorm each in `days.homes`; each person has their own Xbox account, sends one friend request to the world's account, and has
+Minecraft and Nintendo Switch Online on their own console. On the campus the run starts only when all of them have joined,
+so give the window (`humanJoinSeconds`) time for everyone.
 
 What differs from a computer: the kit's resource pack does not reach Bedrock, so the schedule is the sidebar's
 `Now` line only; chat buttons (`!help`, `!shop`) cannot be clicked, so type the commands; the book's menus,

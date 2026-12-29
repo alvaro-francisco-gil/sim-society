@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advertiseLine, allowListCommands, isBedrock, parseAllowList, velocityToml, wantsTunnel } from "../src/world/minecraft/gateway.js";
+import { advertiseLine, allowListCommands, homeAddress, isBedrock, parseAllowList, parseConnections, velocityToml, wantsTunnel } from "../src/world/minecraft/gateway.js";
 import { Scenario } from "../src/sim/scenario.js";
 
 describe("the gateway for Switch players", () => {
@@ -36,6 +36,27 @@ describe("the gateway for Switch players", () => {
     expect(advertiseLine(" a.example:1, [2001:db8::1]:19133 ")).toBe("    advertise-addresses: ['a.example:1', '[2001:db8::1]:19133']");
     expect(advertiseLine("")).toBe("    advertise-addresses: []");
     expect(() => advertiseLine("x|y")).toThrow(/not an address/);
+  });
+
+  it("offers this PC's home address before the tunnel's, and only beside one", () => {
+    expect(advertiseLine("a.example:1", "192.168.1.5")).toBe("    advertise-addresses: ['192.168.1.5', 'a.example:1']");
+    expect(advertiseLine("192.168.1.5", "192.168.1.5")).toBe("    advertise-addresses: ['192.168.1.5']");
+    expect(advertiseLine("", "192.168.1.5")).toBe("    advertise-addresses: []");
+  });
+
+  it("finds this PC's own address without sending anything", async () => {
+    const a = await homeAddress();
+    if (a !== undefined) expect(a).toMatch(/^\d+\.\d+\.\d+\.\d+$/);
+  });
+
+  it("reads how each Switch's connection is doing from the gateway's log, the last answer of each", () => {
+    const line = (s: string) => `[11:47:16 INFO]: ${s}\n`;
+    expect(parseConnections(line("AnaS: round trip 300 ms, queued 1.5 KiB, retransmitted 4, timeouts 1") + line("Bea Two: round trip 9 ms, queued 0 B, retransmitted 0, timeouts 0")
+      + line("AnaS: round trip 280 ms, queued 1.0 MiB, retransmitted 5, timeouts 1"))).toEqual([
+      { player: ".AnaS", ms: 280, queuedBytes: 1048576, resent: 5, timeouts: 1 },
+      { player: ".Bea_Two", ms: 9, queuedBytes: 0, resent: 0, timeouts: 0 },
+    ]);
+    expect(parseConnections(line("No players are connected over NetherNet."))).toEqual([]);
   });
 
   it("brings its playit.gg tunnel only for a Switch away from home, with a key, and not beside the play world's", () => {
