@@ -632,6 +632,11 @@ export class MinecraftBody {
         try {
           const ground = groundY(b, Math.floor(x), Math.floor(z)) + 1;
           const beside = this.wild && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => this.standable(x + dx, y, z + dz)); // a wall's foot, not its top
+          // Right beside it underground, the spot it just dug is meant, not the hill above it: Ines dug at a cave's wall for
+          // ten minutes and each step into the gap became a walk to the hilltop (haiku-3, day 7, 2026-12-29).
+          const full = this.wild && !beside && y < ground - 2 && b.entity.position.distanceTo(new Vec3(x + 0.5, y, z + 0.5)) < 5 && !this.standable(x, y, z)
+            ? [0, 1].map((up) => b.blockAt(new Vec3(Math.floor(x), Math.floor(y) + up, Math.floor(z)))).find((q) => q?.boundingBox === "block") : undefined;
+          if (full) return { ok: false, message: `there is no room to stand at ${x} ${y} ${z}: ${full.name} fills ${full.position.x} ${full.position.y} ${full.position.z}, and a body is two blocks high` };
           if (!this.standable(x, y, z) && !beside && Math.abs(y - ground) > 2) { note = ` (the ground there is at y ${ground}, not ${a.y})`; y = ground; }
         } catch { /* not loaded yet: keep the y given */ }
         const far = await this.legsTo({ x, z });
