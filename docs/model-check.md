@@ -46,7 +46,7 @@ from agents that went silent.
 
 **Which subscription, and whether at all** (`src/llm/claude-account.ts`, Álvaro 2026-12-29). A week's use is a budget spent
 evenly, and what is unused at the reset is lost. Before a run each account in `CLAUDE_ACCOUNTS` (names of `cs --accounts`,
-comma-separated; `ghostaff` alone unless said) is asked one word, which brings its limits. The one furthest behind the pace
+comma-separated; `ghostaff,personal` unless said, both allowed by Álvaro on 2026-12-29) is asked one word, which brings its limits. The one furthest behind the pace
 is used, if it is at least 20 points of the week behind, under half of its five hours and under 85% of its week; if none is,
 the run does not start and says why. A run going on stops at 80% of the five hours or 90% of the week. Only Haiku
 runs this way. Anything else needs Álvaro's word, and then `CLAUDE_ACCEPTED=<account>` skips the check at the start.
