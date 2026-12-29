@@ -100,6 +100,9 @@ describe("nature", () => {
   });
   it("is put back as it was", () => {
     const sent: string[] = [];
+    const on: string[] = [];
+    setNature((c) => { on.push(c); return ""; }, fakeLog().log, false, true);
+    expect(on.filter((c) => c.startsWith("difficulty"))).toEqual(["difficulty hard"]); // peaceful, for a moment, would feed everyone
     const undo = setNature((c) => { sent.push(c); return /^gamerule \w+$/.test(c) ? "Gamerule x is currently set to: true" : "ok"; }, fakeLog().log);
     expect(sent.at(-1)).toBe("difficulty hard");
     sent.length = 0;

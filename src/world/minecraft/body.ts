@@ -730,6 +730,9 @@ export class MinecraftBody {
         const digs = this.wild?.hasPick() && !a.block.endsWith("_log");
         if (near && !near.length && digs) return await digThere();
         if (near && !near.length) return a.block.endsWith("_log") ? await fellHigh() : { ok: false, message: `you see ${a.block} ${Math.round(targets[0].position.distanceTo(me))} blocks ${directionTo(me, targets[0].position)}, but there is no way to it on foot: only by digging` };
+        // Seven looked for ripe wheat 25 times in two days and were told there was none, standing in it (haiku-3, 2026-12-29).
+        const growing = !found.length && this.wild ? this.scan((n) => kinds.includes(n), range, 12).filter((p) => !this.wild!.ripe(p)) : [];
+        if (growing.length) return { ok: false, message: `the ${a.block} in sight is still growing, ${growing.length === 1 ? "one plant" : `${growing.length} plants`}: the nearest is ${this.wild!.grown(growing[0])} grown, and it is of use only when ripe` };
         if (!targets.length) throw new Error(nothingNear(a.block, range));
         const items = [...new Set(this.wild ? kinds.flatMap((k) => this.wild!.drops(k)) : kinds.map(dropOf))], held = () => Object.fromEntries(items.map((i) => [i, this.count(i)]));
         const mine = [...new Set(targets.map((t) => col(t.position)))].filter((k) => !claims.has(k));

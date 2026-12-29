@@ -106,6 +106,8 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   try {
     await openGateway(scenario, switchPeople, log);
     wearSkins(scenario, log);
+    // Before anyone is back in it: the server rests peaceful, which feeds whoever joins.
+    if (scenario.wild && staged) { calm = setNature(rcon, log, scenario.wild.monsters, true); calmStop = onStop(calm); }
     for (const a of scenario.agents) {
       bodies.push(await MinecraftBody.connect({ username: a.name, host: "127.0.0.1", port: here().port, version, t0, wild: !!scenario.wild }));
       bodies.at(-1)!.hearing = scenario.hearing;
@@ -146,8 +148,8 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     }
     if (staged) log.event({ type: "setup", command: `staged snapshot ${o.snapshot}: agents rejoin where it left them` });
     // A run stopped short in the open world leaves the server on hard: everyone else's is peaceful.
-    if (scenario.wild) { calm = setNature(rcon, log, scenario.wild.monsters); calmStop = onStop(calm); }
-    else if (!/peaceful/i.test(rcon("difficulty"))) rcon("difficulty peaceful");
+    if (scenario.wild && !staged) { calm = setNature(rcon, log, scenario.wild.monsters); calmStop = onStop(calm); }
+    else if (!scenario.wild && !/peaceful/i.test(rcon("difficulty"))) rcon("difficulty peaceful");
     const center = staged ? staged.center : await place(scenario, log);
     const door = scenario.wild && center ? await settle(scenario, center, bodies, !staged, o.village, log) : undefined;
     buildings = scenario.buildings ? await raise(scenario, center, bodies, log, version) : undefined;
@@ -267,6 +269,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     for (const n of dressed) for (const c of outfitCommands(n)) try { rcon(c); } catch { /* gone */ }
     humans?.end();
     for (const b of bodies) b.quit();
+    if (scenario.wild) await sleep(500); // gone before the server is peaceful again: they keep the hunger they had
     calmStop();
     try { calm(); } catch { /* the server is gone */ }
     exam?.remove();

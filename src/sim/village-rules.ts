@@ -142,13 +142,22 @@ export class VillageRules implements VillageSide {
     }
     for (const c of living(this.village)) if (c.parents?.includes(name) && ageOn(c, this.day) < WALKS_AT) {
       const other = c.parents.find((n) => n !== name)!;
-      out.push(`your child ${c.name}, with ${other}, is ${ageOn(c, this.day) || "newborn"} and still too small to walk`);
-    }
+      out.push(`your child ${c.name}, with ${other}, is ${ageOn(c, this.day) || "newborn"} and still too small to walk: ${this.carrier(c) === name ? "you have it with you" : `${this.carrier(c)} has it with them`}`);
+    } else if (c.parents && ageOn(c, this.day) < WALKS_AT && p.seen?.[this.carrier(c)!] !== undefined) out.push(`${c.name}, child of ${c.parents.join(" and ")}, is ${ageOn(c, this.day) || "newborn"} and too small to walk: ${this.carrier(c)} has it with them`);
     for (const e of this.village.expecting) if (e.parents.includes(name)) out.push(`you and ${e.parents.find((n) => n !== name)} are to have a child, born at sunrise`);
     for (const [who, w] of this.wishes) if (w.with === name && !this.village.expecting.some((e) => e.parents.includes(who))) out.push(`${who} would like to raise a child with you${w.name ? ` and call it ${w.name}` : ""}; it is for you both to choose`);
     const gone = this.village.people.filter((q) => q.died?.day === this.day && q.name !== name && q.parents?.concat(p.parents ?? []).includes(name));
     for (const q of gone) out.push(`your child ${q.name} has died`);
     return out;
+  }
+
+  /**
+   * Who has a small child with them: a parent, or whoever is left. It has no body until it walks, and one night seven looked
+   * for a child of one year who had never been anywhere (haiku-3, day 12, 2026-12-29).
+   */
+  private carrier(c: Villager): string | undefined {
+    const able = walking(this.village, this.day);
+    return (c.parents?.map((n) => able.find((p) => p.name === n)).find((p) => p) ?? able[0])?.name;
   }
 
   /** It has a child, or is to have one. */
