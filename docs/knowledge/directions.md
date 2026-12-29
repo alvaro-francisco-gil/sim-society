@@ -2,19 +2,18 @@
 
 **Phase: explore.**
 
-**Since 2026-12-28 the main direction is D-village** (Álvaro, "go"): an open world where people live on their own, and the
-academy's structures and teachers are changes tested inside it. The text below on D-academy holds for those changes.
+What the directions serve is in [goals.md](goals.md).
 
-**The research was decided on 2026-12-09: D-academy** (Álvaro, 2026-12-09, "go" to these picks): which structures and
-incentives of a residential academy foster learning, measured by what learners can then do in the world
-(D-teach-skill's test). D-embodiment, Minecraft against text, is run once as a check. The same "go" took the
-shifted score and the economy into the judge (v4), the standard student setup, and teach-skill@2 as the task
-version.
+**The main direction is D-village** (Álvaro, 2026-12-28, "go"): an open world where people live on their own, in which a
+school, a teacher or a rule is a change tested against the same village without it. **D-academy** (Álvaro, 2026-12-09,
+"go") supplies those changes: which structures and incentives of a residential academy foster learning, measured by
+D-teach-skill's test. D-embodiment, Minecraft against text, is run once as a check. The 2026-12-09 "go" also took the
+shifted score and the economy into the judge (v4), the standard student setup, and teach-skill@2 as the task version.
 
 Recorded experiments wait for a stronger open model. Access to the lab server is pending (Álvaro, 2026-12-09:
-"for 2 we need to wait"). Qwen3-4B follows a told rule but passes the harder rule from agent to agent at chance (docs/model-check.md), so
-no structure could show an effect with it.
-Until then, tests on this GPU only, as before (2026-12-05).
+"for 2 we need to wait"). Qwen3-4B follows a told rule but passes the harder rule from agent to agent at chance
+(docs/model-check.md), so no structure could show an effect with it. Until then, tests on this GPU only (2026-12-05),
+and tools that experiments will plug in (goals.md, "This stage").
 
 | Rank | Direction | Status | Budget | Kill criterion |
 |---|---|---|---|---|
