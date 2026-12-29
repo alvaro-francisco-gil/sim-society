@@ -5,8 +5,9 @@
 human life", and approved the picks below with "go, dont overwrite what has been done in the repo so far. and reuse some of
 the code or library that may be useful to standardize".
 **Next:** until 29 Dec every sunrise refilled the food bars, so what villages did about food, and how many days a run needs, is
-being learnt again with real hunger (`docs/test-log.md`, "the first days with real hunger"): (1) `haiku-4b`, founders, to about
-day 7; `haiku-two-b`, two villages, from its third day; `haiku-3`, thirteen days old, to day 16, when Lluc, its first child, walks.
+being learnt again with real hunger (`docs/test-log.md`, "the first days with real hunger"): (1) `haiku-4b`, founders, from
+its fourth day to about day 7; `haiku-two-b`, two villages, from its fourth; `haiku-3`, fourteen days old, to day 16, when Lluc, its first
+child, walks.
 (2) Then the days in `docs/wild.md` ("How many days") again. (3) Then copies from a settled sunrise, three with a teacher and three
 without, three days each, once Álvaro has seen the cost. Thirty days wait for his yes.
 

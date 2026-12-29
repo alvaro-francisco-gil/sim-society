@@ -5,7 +5,7 @@
   "agents": [
     { "name": "Vera", "age": 31, "wants": ["making", "building", "finding"], "description": "You grew up in a village by a river, with two brothers. You are curious and stubborn, and you like to finish what you start." }
   ],
-  "wild": { "days": 3, "appetite": 12, "starving": 20 },
+  "wild": { "days": 3, "appetite": 12, "starving": 20, "mending": 40 },
   "setup": ["time set 0", "weather clear"],
   "spread": { "biome": "minecraft:plains", "radius": 4 },
   "afterPlacement": ["give Vera minecraft:bread 3"],

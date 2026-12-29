@@ -107,6 +107,12 @@ describe("nature", () => {
     expect(() => setNature((c) => { sent.push(c); return "Unknown command"; }, fakeLog().log, { starving: 20 })).toThrow("kit plugin");
     expect(sent).toContain("difficulty peaceful");
   });
+  it("mends the fed as slowly as a scenario says", () => {
+    const sent: string[] = [];
+    setNature((c) => { sent.push(c); return "ok"; }, fakeLog().log, { mending: 40 })();
+    expect(sent).toContain("simkit mending 120");
+    expect(sent.at(-1)).toBe("simkit mending -");
+  });
   it("is put back as it was", () => {
     const sent: string[] = [];
     const on: string[] = [];
