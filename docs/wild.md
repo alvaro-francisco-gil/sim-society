@@ -118,7 +118,7 @@ What the villages on Claude Haiku have shown so far, to be corrected as more are
 | To learn | Days | Why |
 |---|---|---|
 | Whether a change to the world works | 1 or 2 | faults of ours have shown within the first day or two |
-| How a village settles | 5 to 7 | in `haiku-3`, the only one lived past day 5, most new things came by day 3 and next to none after day 6 |
+| How a village settles | 5 to 7 | in `haiku-3`, the only one lived past day 5, most new things came by day 3 and next to none from day 7, until a death told and a child chosen on day 10 |
 | What a teacher, a rule or a newcomer changes | 3, from a copy at day 5 or later, at least three copies with it and three without | the one time a teacher was heeded, a pupil used it the same day, and the village tried it out the next; three is a guess until copies are compared |
 | What a childhood changes | 8 to 10 from the birth | a child walks at 5 |
 | What passes to the next generation | 20 or more from the birth | a child is grown at 16 |
