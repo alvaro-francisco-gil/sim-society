@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { env, simHome } from "../../env.js";
+import { waitForRam } from "./ram.js";
 import { closeRcon, rconCommand } from "./rcon.js";
 import { here } from "./which.js";
 
@@ -91,6 +92,7 @@ export async function up(timeoutMs = 300_000): Promise<void> {
     throw new Error("MINECRAFT_EULA is not TRUE in .env: read https://www.minecraft.net/eula and set it if you accept it");
   buildKit();
   unthrottle();
+  if (health() !== "healthy") waitForRam();
   compose("up", "-d");
   const t0 = Date.now();
   while (health() !== "healthy") {

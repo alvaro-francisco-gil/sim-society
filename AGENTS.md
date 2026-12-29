@@ -75,6 +75,8 @@ models vLLM serves and the RAM free.
   (`src/world/minecraft/which.ts`: each has its own container, world, ports and lock; snapshots, runs and villages are shared, and a
   village is lived by one run at a time). `pnpm probe` takes the lock for Minecraft cells itself: do not wrap it. There is one gateway, so
   one run at a time has Switch players.
+- **RAM**: `pnpm model:serve` and a Minecraft server wait by themselves until they fit with 6 GB to spare (homelab's
+  `heavy-job`); start any other job of 3 GB or more with `heavy-job --mem <GB> -- <command>`.
 - RAM is often short (other projects can leave under 6 GB free): each text-twin run is a Node process of about
   150 MB, and `pnpm probe` runs fewer at once when RAM is low.
 
