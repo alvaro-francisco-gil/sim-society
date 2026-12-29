@@ -5,7 +5,9 @@ import { describe, expect, it } from "vitest";
 import { IMPORTANCE, MemoryStream, StreamConfig } from "../src/agent/memory-stream.js";
 import { Night, SleepConfig, fragments, replayed, sleep } from "../src/agent/sleep.js";
 import { ScriptedBackend } from "../src/llm/scripted.js";
-import type { RunEvent } from "../src/sim/log.js";
+import { VirtualClock } from "../src/sim/clock.js";
+import { type RunEvent, RunLog } from "../src/sim/log.js";
+import { type Body, runScenario } from "../src/sim/run.js";
 import { Scenario } from "../src/sim/scenario.js";
 import { rng } from "../src/sim/teach.js";
 import { runInText } from "../src/sim/text-run.js";
@@ -147,6 +149,31 @@ describe("sleep in a run", () => {
   it("rewrites the notebook as many times as its control says", async () => {
     const { events } = await run(scenario({ actions: ["say", "wait", "note"], days: { count: 2, dayMinutes: 0.5, reflectionPasses: 3 } }, {}));
     expect(events.filter((e) => e.type === "reflection" && e.agent === "Ana")).toHaveLength(3);
+  });
+
+  /** One person of the open world who does a few things and lies down once; the bed answers `slept`. */
+  const openWorld = async (slept: { ok: boolean; message: string }, atNight = (): string => '{"insights":["x"],"scene":"y"}') => {
+    const s = Scenario.parse({ id: "t", description: "", world: "w", agents: [{ name: "Ana", description: "" }], wild: { days: 1 }, spread: { biome: "minecraft:plains", radius: 3 }, actions: ["explore", "sleep"], budget: { seconds: 600, stepsPerAgent: 5 }, mind: { stream: {}, sleep: {} } });
+    const body: Body = {
+      name: "Ana", quit() {}, execute: async (a) => (a.action === "sleep" ? slept : { ok: true, message: "you walked" }),
+      observe: (last) => ({ t: 0, position: { x: 0, y: 64, z: 0 }, health: 20, food: 20, timeOfDay: 1000, inventory: {}, nearbyBlocks: {}, nearbyPlayers: [], chat: [], lastResult: last }),
+    };
+    let turn = 0;
+    const llm = new ScriptedBackend("w", (req) => (/^(You are asleep|It is almost)/.test(req.messages.at(-1)!.content) ? atNight() : ++turn === 3 ? '{"action":"sleep"}' : '{"action":"explore","direction":"east","blocks":16}'));
+    const dir = mkdtempSync(join(tmpdir(), "sim-sleep-")), clock = new VirtualClock(1_000_000, 0), log = new RunLog(dir, 1_000_000, () => clock.now());
+    const [sum] = await runScenario({ scenario: s, scenarioSha256: "x", backend: llm, bodies: [body], log, runId: "r", seed: 1, t0: 1_000_000, world: {}, clock });
+    return { sum, kinds: readFileSync(join(log.dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as RunEvent).filter((e) => e.type === "memory").map((e) => e.kind) };
+  };
+
+  it("follows a sleep that lasted until morning in the open world, and no other", async () => {
+    expect((await openWorld({ ok: true, message: "you slept until morning" })).kinds).toEqual(["scene", "scene", "morning", "night"]);
+    expect((await openWorld({ ok: false, message: "something woke you before morning" })).kinds).toEqual([]);
+  });
+
+  it("does not cost a village its day when the model fails at night", async () => {
+    const { sum, kinds } = await openWorld({ ok: true, message: "you slept until morning" }, () => { throw new Error("fetch failed"); });
+    expect(sum).toMatchObject({ steps: 5, llmErrors: 1 });
+    expect(kinds).toEqual([]);
   });
 
   it("is refused without a memory stream, and where nobody sleeps", () => {
