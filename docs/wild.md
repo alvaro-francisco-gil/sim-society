@@ -117,6 +117,8 @@ knows too, and stops missing them (log: `found`, `told_death`). Whoever first co
 **We do not meddle in a village; we copy it.** `--copy` makes one as it stood at a saved sunrise, and only a copy takes `--add`, a
 person from elsewhere: `{ "name", "age", "description", "temperament", "notes" }`. Each such change is kept in the village's file.
 An untouched copy beside it shows what would have happened anyway, and several of each what is chance.
+A copy holds only what its people had done and seen by that sunrise. Chapters lived before 30 Dec 2026 did not keep that, so
+those villages can be copied from their last sunrise alone.
 
 ### How many days
 
@@ -130,7 +132,7 @@ What the villages on Claude Haiku have shown so far, to be corrected as more are
 |---|---|---|
 | Whether a change to the world works | 1 or 2 | faults of ours have shown within the first day or two |
 | How a village feeds itself | 6 or more | eight people burn some 20 loaves' worth a day and begin with 64: until day 4 or 5 they live on what they were given |
-| How a village settles | 5 to 7, not yet seen under real hunger | in `haiku-3`, the only one lived past day 5, most new things came by day 3 and next to none from day 7, until a death told and a child chosen on day 10 |
+| How a village settles | 4 or 5, seen once under real hunger | in `haiku-two-b` new words fell from 9 % on days 2 and 3 to 4 and 6 %, and on days 4 and 5 it lived by one round: count, hunt, store, tell, sleep. In `haiku-3`, fed every sunrise until day 12, it was 5 to 7 |
 | What a teacher, a rule or a newcomer changes | 3, from a copy at day 5 or later, at least three copies with it and three without | the one time a teacher was heeded, a pupil used it the same day, and the village tried it out the next; three is a guess until copies are compared |
 | What a childhood changes | 8 to 10 from the birth | a child walks at 5 |
 | What passes to the next generation | 20 or more from the birth | a child is grown at 16 |

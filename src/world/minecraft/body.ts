@@ -16,7 +16,7 @@ import { groundY } from "./grove.js";
 import { Pad } from "./pad.js";
 import type { Routes } from "./routes.js";
 import { LUCKY_DROPS, SIGHT_BLOCKS, directionTo } from "../wild.js";
-import { GROUND, LANDMARK_BLOCKS, ROCK, WATER, Wild, bedHead } from "./wild.js";
+import { GROUND, LANDMARK_BLOCKS, ROCK, type Rest, WATER, Wild, bedHead } from "./wild.js";
 
 const { pathfinder, Movements, goals } = pathfinderPkg;
 type CraftRecipe = ReturnType<Bot["recipesFor"]>[number];
@@ -241,6 +241,9 @@ export class MinecraftBody {
   where(): { x: number; y: number; z: number } { const p = this.bot.entity.position; return { x: p.x, y: p.y, z: p.z }; }
   ground(): string { return this.bot.blockAt(this.bot.entity.position.offset(0, -0.5, 0))?.name ?? "unknown"; }
   food(): number { return this.bot.food; }
+  /** What it keeps between runs of a village's life (Wild.keeps). */
+  rest(): Rest | undefined { return this.wild?.keeps(); }
+  recall(r: Rest): void { this.wild?.recall(r); }
   /** What it holds, by item. */
   held(): Record<string, number> {
     const out: Record<string, number> = {};
@@ -411,7 +414,14 @@ export class MinecraftBody {
     }
     this.acting = false;
     if (first !== "timeout") return first;
-    return { ok: false, message: `${a.action} took too long (over ${Math.round(timeoutMs / 1000)} s) and was stopped` };
+    return { ok: false, message: `${a.action} took too long (over ${Math.round(timeoutMs / 1000)} s) and was stopped${this.wild ? this.gotTo(a) : ""}` };
+  }
+
+  /** Where a walk that ran out of time has got to: told only that it took too long, people gave up the way home (haiku-4b, 2026-12-29). */
+  private gotTo(a: Action): string {
+    if (a.action !== "go_to" && a.action !== "explore" && a.action !== "go_to_player") return "";
+    const me = this.bot.entity.position, off = a.action === "go_to" ? Math.round(Math.hypot(a.x - me.x, a.z - me.z)) : undefined;
+    return `; you are at ${Math.floor(me.x)} ${Math.round(me.y)} ${Math.floor(me.z)}${off === undefined ? "" : `, ${off} blocks from there`}: you can go on from here`;
   }
 
   /** Feet fit at (x, y, z): on a solid block, the feet's block clear (or a carpet) and the head's clear. */

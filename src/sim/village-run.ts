@@ -127,7 +127,7 @@ async function live(o: VillageRunOptions): Promise<{ village: Village; runs: Min
     const lasted = lastDay(run.dir);
     if (lasted === undefined && living(next).some((p) => walking(v, day).some((q) => q.name === p.name))) throw new Error(`the chapter ran out of time before its last sunrise (${run.dir}): the village stays at day ${day}`);
     await snapshot(name, { scenario: scenario.id, center: run.center });
-    next.chapters.push({ runId: run.runId, from: day, to: day + scenario.wild!.days - 1, snapshot: name, expecting: structuredClone(next.expecting) });
+    next.chapters.push({ runId: run.runId, from: day, to: day + scenario.wild!.days - 1, snapshot: name, expecting: structuredClone(next.expecting), people: structuredClone(next.people) });
     saveVillage(next);
     v = next;
   }

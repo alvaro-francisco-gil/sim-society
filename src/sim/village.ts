@@ -6,6 +6,7 @@
  * One Minecraft day is one year. A child is born at the sunrise after two adults both chose to raise one, is too small to
  * walk until WALKS_AT, and then lives as everyone does, with its parents' temperaments mixed and no memory of anything.
  */
+import type { Rest } from "../world/minecraft/wild.js";
 import { drawSecrets, secretWords } from "../world/secrets.js";
 import { NAMES } from "./population.js";
 import { rng } from "./teach.js";
@@ -30,6 +31,8 @@ export interface Villager {
   saw?: { day: number; cause: string; found?: boolean; from?: string; laid?: string }[];
   /** The last it said of having a child to somebody, and the last somebody said of it to them. */
   ofChild?: Partial<Record<"said" | "heard", { day: number; who: string; text: string }>>;
+  /** Where it last slept, and when it woke and was last spoken to. */
+  rest?: Rest;
   /** What it did with its hands, today and the day before, as it remembers it. */
   deeds?: { day: number; what: string }[];
   /** What it knows for good: as it arrived, and what it has found out by putting things together. */
@@ -41,8 +44,9 @@ export interface Villager {
   arrived?: number;
 }
 
-/** A stretch of the village's life: one run, from a sunrise to a sunrise, and the world saved at its end. */
-export interface Chapter { runId: string; from: number; to: number; snapshot: string; expecting: Expected[] }
+/** A stretch of the village's life: one run, from a sunrise to a sunrise, and the world and the people as they were at its
+ *  end (chapters lived before 2026-12-30 have no people). */
+export interface Chapter { runId: string; from: number; to: number; snapshot: string; expecting: Expected[]; people?: Villager[] }
 export interface Expected { parents: [string, string]; name?: string }
 export interface Village {
   id: string;
@@ -138,12 +142,17 @@ export function child(v: Village, parents: [string, string], wanted: string | un
   return { name, born: day, parents, ...(a.wants || b.wants ? { wants } : {}), traits: [...new Set(traits)], description: `You were born here, and speak the language everyone here speaks. Your parents are ${a.name} and ${b.name}.` };
 }
 
-/** A copy of a village as it stood at a sunrise, to change one thing in: the chapters up to that day, and nobody born or dead after it. */
+/**
+ * A copy of a village as it stood at a sunrise, to change one thing in: the chapters up to that day, and its people as they
+ * were, with nothing they did, saw or heard later. Marc of haiku-4b was told for five days, Vera beside him, that he had seen
+ * her starve: it had happened in the village copied, on the day after (2026-12-29).
+ */
 export function copyVillage(v: Village, id: string, day: number): Village {
   const chapters = v.chapters.filter((c) => c.to < day);
   if ((chapters.at(-1)?.to ?? 0) + 1 !== day || !chapters.length) throw new Error(`${v.id} has no saved sunrise of day ${day}: ${v.chapters.map((c) => c.to + 1).join(", ") || "none yet"}`);
-  const people = v.people.filter((p) => (p.arrived ?? p.born) < day).map((p) => { const { died, ...rest } = p; return structuredClone(died && died.day < day ? p : rest); });
-  return { ...structuredClone(v), id, chapters: structuredClone(chapters), people, expecting: structuredClone(chapters.at(-1)!.expecting), copyOf: { id: v.id, day }, interventions: v.interventions.filter((i) => i.day < day) };
+  const people = chapters.at(-1)!.people ?? (day === today(v) ? v.people : undefined);
+  if (!people) throw new Error(`${v.id} did not keep what its people knew on day ${day}: it can be copied from ${today(v)}`);
+  return { ...structuredClone(v), id, chapters: structuredClone(chapters), people: structuredClone(people), expecting: structuredClone(chapters.at(-1)!.expecting), copyOf: { id: v.id, day }, interventions: v.interventions.filter((i) => i.day < day) };
 }
 
 /** What is wrong with a village's data, so a chapter never starts from a broken one. */

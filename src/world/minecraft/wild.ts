@@ -116,6 +116,10 @@ export function bedHead(b: Block): "free" | "taken" | undefined {
   return !b.name.endsWith("_bed") || p.part !== "head" ? undefined : String(p.occupied) === "true" ? "taken" : "free";
 }
 
+/** Where home is, and the world's age when one last woke and was last spoken to. Told anew each morning that home was where they
+ *  stood, six people took the cave they had slept in for their shelter and dug for its chest (haiku-4b, 2026-12-29). */
+export interface Rest { home?: { x: number; y: number; z: number; slept: boolean }; woke?: number; spoken?: number }
+
 export class Wild {
   private mc: ReturnType<typeof minecraftData>;
   /** The world's age when the body last woke (or arrived rested). */
@@ -124,6 +128,16 @@ export class Wild {
   private home?: { at: Vec3; slept: boolean };
   /** The world's age when someone last spoke to it. */
   private spoken?: number;
+
+  /** What a life keeps from one run to the next of where it last slept, when, and when it was last spoken to. */
+  keeps(): Rest {
+    return { ...(this.home ? { home: { x: this.home.at.x, y: this.home.at.y, z: this.home.at.z, slept: this.home.slept } } : {}), ...(this.woke !== undefined ? { woke: this.woke } : {}), ...(this.spoken !== undefined ? { spoken: this.spoken } : {}) };
+  }
+  recall(r: Rest): void {
+    if (r.home) this.home = { at: new Vec3(r.home.x, r.home.y, r.home.z), slept: r.home.slept };
+    this.woke = r.woke;
+    this.spoken = r.spoken;
+  }
 
   constructor(private bot: Bot, private legs: Legs) {
     this.mc = minecraftData(bot.version);
