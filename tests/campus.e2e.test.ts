@@ -49,7 +49,7 @@ describe.skipIf(!present)("the campus in Minecraft", () => {
     const run = await runInMinecraft({ scenario: scenario(), scenarioSha256: "e2e", backend: new ScriptedBackend("bob", () => '{"action":"wait","seconds":15}'), agentBackends: { Ana: ana }, label: "e2e", seed: 0, freshWorld: false, snapshot: await baseSnapshot() });
     dir = run.dir;
     events = readFileSync(join(run.dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
-  }, 900_000);
+  });
 
   it("walks from a dorm to a classroom, up to the hall, from the hall up to the library over it, and back down", () => {
     const results = events.filter((e) => e.type === "result" && e.agent === "Ana" && /^you (are in|did not get into)/.test(String(e.message))).map((e) => e.message);

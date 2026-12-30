@@ -63,7 +63,7 @@ describe("a village lived in chapters", () => {
     const again = await liveOn({ base, id: ID, days: 1, chapterDays: 1, seed: 0, world: "base", backend: waking, label: "e2e" });
     village = again.village;
     runs.push(...again.runs);
-  }, 900_000);
+  });
   afterAll(clean);
 
   it("finds a shelter with a bed for each, and food", () => {

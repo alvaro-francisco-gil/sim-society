@@ -112,7 +112,7 @@ describe("a person takes the exam", () => {
     dir = run.dir;
     events = readFileSync(join(dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
     exam = (JSON.parse(readFileSync(join(dir, "analysis.json"), "utf8")) as { exam: ExamAnalysis }).exam;
-  }, 600_000);
+  });
   afterAll(() => guest?.quit());
 
   it("on a pad of their own, facing it, with the wool alone and allowed to build", () => {

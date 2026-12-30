@@ -73,7 +73,7 @@ describe("living in the open world", () => {
     const run = await runInMinecraft({ scenario, scenarioSha256: "e2e", backend, label: "e2e", seed: 0, freshWorld: false, snapshot: await baseSnapshot() });
     events = readFileSync(join(run.dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
     difficulty = rcon("difficulty");
-  }, 400_000);
+  });
 
   it("hunts, and picks up what falls", () => { ok(1, "mutton"); });
   it("builds against the ground and on what it built, and digs it out again", () => { ok(3, "you put oak_planks"); ok(4, "you put oak_planks"); ok(5, "1 oak_planks"); });
