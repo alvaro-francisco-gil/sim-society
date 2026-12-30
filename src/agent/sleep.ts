@@ -8,8 +8,8 @@
  * `strengthen: 0` and `fade: 0` no memory changes weight. The questions carry no word of the theory behind them.
  */
 import { z } from "zod";
-import { bm25, tokens } from "./bm25.js";
-import { FAILED, IMPORTANCE, Memory, MemoryStream } from "./memory-stream.js";
+import { alike, bm25, tokens } from "./bm25.js";
+import { FAILED, IMPORTANCE, Memory, MemoryStream, isLived } from "./memory-stream.js";
 import type { OutOfTurn } from "./mind.js";
 
 export const SleepConfig = z.object({
@@ -45,7 +45,6 @@ const ALIKE_LOSS = 6;
 const Scene = z.object({ scene: z.string().trim().min(1).transform((t) => t.slice(0, 500)) });
 const Morning = z.object({ insights: z.array(z.string().trim().min(1).max(300)) });
 
-const lived = (m: Memory) => m.kind === "heard" || m.kind === "seen" || m.kind === "did";
 const list = (xs: readonly string[]) => xs.map((x) => `- ${x}`).join("\n");
 
 /** The day's moments, one for each text: the same thing lived ten times comes back once, as its latest. */
@@ -65,12 +64,6 @@ function shuffled<T>(xs: readonly T[], random: () => number): T[] {
   const out = [...xs];
   for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
   return out;
-}
-
-/** The share of two moments' words that both have. */
-function alike(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
-  const both = [...a].filter((t) => b.has(t)).length;
-  return both / (a.size + b.size - both || 1);
 }
 
 /** The moments that come back in a night, in the order they do. */
@@ -104,9 +97,9 @@ export function fragments(first: Memory, night: readonly Memory[], ever: readonl
 
 /** A night, as questions one after the other; what it did when it is over, or undefined when nothing was lived since the last. */
 export function* sleep(stream: MemoryStream, c: SleepConfig, random: () => number): Generator<OutOfTurn, Night | undefined> {
-  const day = stream.sinceSlept().filter(lived);
+  const day = stream.sinceSlept().filter(isLived);
   if (!day.length) return undefined;
-  const ever = moments(stream.memories.filter(lived)), today = new Set(day.map((m) => m.text));
+  const ever = moments(stream.memories.filter(isLived)), today = new Set(day.map((m) => m.text));
   const night = [...replayed(day, c, random), ...shuffled(ever.filter((m) => !today.has(m.text)), random).slice(0, c.older)];
   const scenes: string[] = [], insights: string[] = [];
   for (let i = 0; i < c.scenes; i++) {
@@ -124,7 +117,7 @@ export function* sleep(stream: MemoryStream, c: SleepConfig, random: () => numbe
     schema: Morning,
     take: (v) => { insights.push(...(v as z.infer<typeof Morning>).insights.slice(0, c.insights).map((t) => `I realised: ${t}`)); return insights; },
   };
-  const weighed = stream.wake(new Set(night.map((m) => m.text)), lived, c.strengthen, c.fade);
+  const weighed = stream.wake(new Set(night.map((m) => m.text)), isLived, c.strengthen, c.fade);
   if (c.keep === "faint") for (const s of scenes) stream.add("imagined", `I imagined this in my sleep, it never happened: ${s}`, IMPORTANCE.imagined);
   for (const t of insights) stream.add("insight", t, IMPORTANCE.insight);
   stream.slept();

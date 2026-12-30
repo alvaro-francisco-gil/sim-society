@@ -39,3 +39,9 @@ export function bm25(query: readonly string[], docs: readonly (readonly string[]
 
 /** Rough tokens of a text for a prompt budget: about four characters each. */
 export const approxTokens = (text: string): number => Math.ceil(text.length / 4);
+
+/** The share of two texts' words that both have. */
+export function alike(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
+  const both = [...a].filter((t) => b.has(t)).length;
+  return both / (a.size + b.size - both || 1);
+}
