@@ -23,6 +23,7 @@ can change only by training (`docs/generations.md`).
 | Prediction error | What was not foreseen is kept better | `mind.stream`: `surprise` | [rouhani-2018](knowledge/papers/rouhani-2018-surprising-rewards.md), [song-2026](knowledge/papers/song-2026-d-mem.md) |
 | Habituation | The same again counts for less | `mind.stream`: `repeats` | [xiong-2026](knowledge/papers/xiong-2026-experience-following.md) |
 | Source monitoring | Told, seen, or only my idea? | `mind.stream`: `sources` | [xiong-2026](knowledge/papers/xiong-2026-experience-following.md) |
+| Holding a goal in mind | What one is to do now wins over what one usually does | `mind.stream`: `instructions`; `mind.briefs` | |
 | Reconsolidation, mind-wandering, emotion on memory | | not built | |
 
 ## Surprise, repeats and sources
@@ -38,10 +39,26 @@ Three levers of the memory stream, each off by default and apart from the others
 | `sources` | `"plain"` | `"told"`: what one laid, wrote or said oneself comes back saying that nobody has confirmed it |
 
 Shown working in `docs/test-log.md` (30 Dec, the old guess): surprise with sources did best on both models, repeats did
-nothing. What an agent is told in its instructions never enters the stream, so what it remembers doing can win over it.
+nothing.
 
 Code: `src/agent/memory-stream.ts`; tests: `tests/memory-stream.test.ts`. Surprise is worked out, not asked for: an agent that
 says what it expects before each act would cost tokens every turn. Sleep brings back by importance, so what surprised comes back first.
+
+## Instructions against habit
+
+    "mind": { "stream": { "instructions": "stored" }, "briefs": "after" }
+
+What an agent remembers doing can win over what its instructions say now. Two levers, both as before by default:
+
+| Lever | Default | |
+|---|---|---|
+| `stream.instructions` | `"apart"` | `"stored"`: each sentence of a phase's instructions is also a memory, "I was told: …"; the same sentence again is one memory, fresh once more |
+| `briefs` | `"before"` | where the instructions stand in the prompt: before the notebook and memories, `"after"` them, or `"both"` |
+
+Shown working in `docs/test-log.md` (30 Dec, instructions remembered as told): stored helped both models, after did as well
+on Qwen3-8B only. Part of what storing does is to take the room of old memories, so its worth depends on `promptTokens`.
+
+Code: `src/agent/memory-stream.ts`, `src/agent/mind.ts`; tests: `tests/memory-stream.test.ts`.
 
 ## Sleep
 

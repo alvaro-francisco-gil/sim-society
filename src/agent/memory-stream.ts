@@ -36,6 +36,9 @@ export const StreamConfig = z.object({
   repeats: z.enum(["kept", "once"]).default("kept"),
   /** What one laid, wrote or said oneself comes back as it is ("plain"), or saying that nobody has confirmed it ("told"). */
   sources: z.enum(["plain", "told"]).default("plain"),
+  /** What one is told to do for now (a phase's instructions) stands in the prompt alone ("apart"), or is also remembered,
+   *  sentence by sentence, as something one was told ("stored"). */
+  instructions: z.enum(["apart", "stored"]).default("apart"),
 });
 export type StreamConfig = z.infer<typeof StreamConfig>;
 
@@ -52,6 +55,8 @@ export interface StreamState {
   gathered: number;
   /** The last action, waiting for its result in the next observation. */
   pending?: { text: string; action: Action["action"] };
+  /** Sentences of the instructions just given, stored at the next observation (`instructions: "stored"`). */
+  told?: string[];
   /** Nights slept (src/agent/sleep.ts), and the first memory of the day since the last of them. */
   nights?: number;
   dayFrom?: number;
@@ -61,7 +66,7 @@ export interface StreamState {
 }
 
 /** Importance, 1 to 10, by kind of memory: what changes the world or is said to you weighs more than what passes by. */
-export const IMPORTANCE = { seen: 2, heard: 4, heardPrivately: 6, heardWorld: 6, did: 3, changedWorld: 4, failed: 5, note: 6, insight: 8, imagined: 1 } as const;
+export const IMPORTANCE = { seen: 2, heard: 4, heardPrivately: 6, heardWorld: 6, instructed: 6, did: 3, changedWorld: 4, failed: 5, note: 6, insight: 8, imagined: 1 } as const;
 /** How a memory says that what was done did not work. */
 export const FAILED = ", but it failed: ";
 
@@ -175,6 +180,8 @@ export class MemoryStream implements MindPart {
   recall(o: Observation): string | undefined {
     this.s.step++;
     if (this.s.pending) this.settle(o.lastResult);
+    for (const t of this.s.told ?? []) this.keepTold(t);
+    this.s.told = undefined;
     const picked = this.retrieve(queryOf(o));
     for (const c of o.chat) {
       if (c.from === "World") this.add("heard", `World: ${c.text}`, IMPORTANCE.heardWorld);
@@ -183,6 +190,17 @@ export class MemoryStream implements MindPart {
     }
     for (const x of o.seen ?? []) this.add("seen", `I saw ${x}`, IMPORTANCE.seen);
     return picked.length ? [HEADER, ...picked.map((m) => line(m, this.s.step))].join("\n") : undefined;
+  }
+
+  briefed(brief: string): void {
+    if (this.c.instructions === "stored") this.s.told = brief.split(/(?<=[.!?])\s+/).filter(Boolean);
+  }
+
+  /** The same instruction again (the brief of every lesson) is one memory, fresh once more. */
+  private keepTold(sentence: string): void {
+    const text = `I was told: "${sentence}"`, held = this.s.memories.find((m) => m.text === text);
+    if (held) held.lastAccess = this.s.step;
+    else this.add("heard", text, IMPORTANCE.instructed);
   }
 
   decided(_o: Observation, d: Decision): void {

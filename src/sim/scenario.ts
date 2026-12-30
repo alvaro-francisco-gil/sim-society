@@ -20,6 +20,7 @@ import { Hunger, hungerProblems } from "./hunger.js";
 import { Lives, livesProblems } from "./lives.js";
 import { WANT_NAMES } from "./wants.js";
 import { Wild, wildProblems } from "./wild.js";
+import { BRIEFS } from "../agent/mind.js";
 import { StreamConfig } from "../agent/memory-stream.js";
 import { SleepConfig } from "../agent/sleep.js";
 import { PeopleConfig } from "../agent/people-memory.js";
@@ -145,6 +146,9 @@ export const Scenario = z.object({
     notes: z.enum(["action", "beside"]).default("action"),
     /** Whether the actions' examples carry values ("given") or name what goes there ("blank"; docs/memory.md). */
     examples: z.enum(["given", "blank"]).default("given"),
+    /** Where a phase's instructions stand in the prompt: "before" the notebook and what is remembered, "after" them,
+     *  the last thing read before the actions, or "both" (docs/minds.md). */
+    briefs: z.enum(BRIEFS).default("before"),
     /** A turn that changed nothing (ActionResult.wasted): its result alone, "plain"; or "told", with how many such turns
      *  in a row that makes and to do something else (docs/memory.md). */
     wastedTurns: z.enum(["plain", "told"]).default("plain"),
@@ -167,7 +171,7 @@ export const Scenario = z.object({
     skills: SkillsConfig.optional(),
     /** What each agent keeps of each other person: hits felt and seen (src/agent/people-memory.ts, docs/memory.md). */
     people: PeopleConfig.optional(),
-  }).default({ memorySteps: 8, history: "whole", notes: "action", examples: "given", wastedTurns: "plain", temperature: 0.7, heardChars: HEARD_CHARS, seenChars: SEEN_CHARS, promptChars: PROMPT_CHARS }),
+  }).default({ memorySteps: 8, history: "whole", notes: "action", examples: "given", briefs: "before", wastedTurns: "plain", temperature: 0.7, heardChars: HEARD_CHARS, seenChars: SEEN_CHARS, promptChars: PROMPT_CHARS }),
   actionTimeoutSeconds: z.number().min(5).default(60),
   /** How fast agents speak: a say or whisper holds its speaker its length over this many characters a
    *  second (at least SPEECH_MIN_MS); talk is never refused, only paced. null: speech takes no time. */
