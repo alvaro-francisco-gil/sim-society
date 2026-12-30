@@ -776,3 +776,31 @@ Written before any of these days was lived. A test, not an experiment.
 - **"Feeds itself" means**: over the last two days nobody dies of hunger, fewer than a third end the day very hungry, and what is eaten is not the given bread.
   Two of three villages or more: a village can. None: the land or what they are told of it is looked at next, before any teacher or rule.
 - A day the world itself spoils (it stops by itself, `docs/wild.md`) is mended and lived again, and counts for nothing.
+
+## 30 Dec, instructions remembered as told: the old guess gives way, for want of room (Qwen3-4B and Qwen3-8B; probes/told-in-stream-*.json)
+The task of "the old guess" above: teach-skill@2 in the text twin, level 2, a pre-test in which everyone guesses, two days with a night before the post-test, a memory stream of 250 tokens unless said. 12 rules (seeds 0 to 11), 36 students a cell, chance 0.25. Difference from the stream as it was, 95 % over rules. "Guess first": students whose first pattern in the post-test was their own from the pre-test. "Held": recalled memories that hold that guess at the first turn of the post-test, per student, replayed from the logs without a model, with the instructions' text approximated.
+**The rule only in the post-test's instructions** (4B: 2026-12-30T12-55-45-677Z.json, 2026-12-30T13-58-48-301Z.json; 8B: 2026-12-30T15-31-42-758Z.json, 2026-12-30T16-15-11-765Z.json)
+| Instructions | 4B post | Minus as it was | Guess first | Held | 8B post | Minus as it was | Guess first | Held |
+|---|---|---|---|---|---|---|---|---|
+| as it was | 0.27 | | 34 | 3.0 | 0.31 | | 26 | 3.4 |
+| `instructions` stored | 0.93 | +0.66 [0.57, 0.76] | 2 | 0.9 | 0.87 | +0.57 [0.42, 0.71] | 0 | 2.1 |
+| stored, with surprise 3 and sources | 0.96 | +0.69 [0.57, 0.81] | 1 | | 0.86 | +0.55 [0.41, 0.68] | 2 | |
+| surprise 3 and sources alone | 0.47 | +0.20 [0.10, 0.31] | 20 | | 0.33 | +0.02 [-0.01, 0.06] | 28 | |
+| `mind.briefs` after | 0.49 | +0.22 [0.14, 0.30] | 18 | | 0.85 | +0.54 [0.40, 0.68] | 2 | |
+| `mind.briefs` both | 0.55 | +0.28 [0.13, 0.45] | 16 | 3.6 | 0.47 | +0.16 [0.08, 0.28] | 9 | 3.9 |
+| stored, 500 tokens | 0.47 | +0.20 [0.11, 0.29] | 22 | 4.6 | 0.55 | +0.24 [0.15, 0.34] | 10 | 4.6 |
+| as it was, 500 tokens | 0.29 | +0.01 [-0.05, 0.09] | 33 | 7.7 | 0.33 | +0.02 [-0.01, 0.07] | 25 | 6.7 |
+| no stream | 0.90 | +0.64 [0.49, 0.78] | 0 | | 1.00 | +0.69 [0.61, 0.78] | 0 | |
+
+**The rule taught in a 60 s lesson after the guess** (4B: 2026-12-30T14-39-09-268Z.json; 8B: 2026-12-30T16-47-53-545Z.json)
+| Stream | 4B post | Minus as it was | 8B post | Minus as it was |
+|---|---|---|---|---|
+| as it was | 0.34 | | 0.79 | |
+| surprise 3, sources | 0.54 | +0.20 [0.06, 0.34] | 0.88 | +0.09 [-0.01, 0.19] |
+| `instructions` stored | 0.81 | +0.47 [0.31, 0.63] | 0.89 | +0.10 [0.00, 0.20] |
+| all of them | 0.73 | +0.39 [0.19, 0.58] | 0.94 | +0.15 [-0.02, 0.32] |
+
+**Stored instructions work on both models, and much of it is room**: with 500 tokens the rule is recalled as before, more of the old guess comes back with it, and most of the gain goes. In the lesson the post-test's instructions do not hold the rule, so the gain there cannot be the rule's second copy. A larger memory is not a better one here.
+**On the 8B moving the instructions after the memories does as well as storing them**, and costs nothing; on the 4B it does not. Showing them in both places does worse than after alone on the 8B, which nothing above explains: how often the guess is seen is not the whole account.
+Surprise with sources helped again where the rule is taught, on the same 12 rules as before, so this is no independent repeat; added to stored instructions it shows nothing.
+Not tried: a prompt with many instructions (the campus), Minecraft, or `after` with a lesson.

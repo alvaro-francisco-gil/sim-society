@@ -2,7 +2,7 @@
 
 **Priority:** medium
 **Gate:** none
-**Next:** instructions in the stream: what an agent is told to do is stored as told, so that it can compete with what it remembers doing.
+**Next:** gist: memories that say the same in other words become one, as `repeats` does only for the same words; it is what crowds a stream (`probes/told-in-stream-why-4b.json`).
 
 Approved by Álvaro, 2026-12-29 ("go", to all the picks). What it is and the map: `docs/minds.md`. Tests only until a
 stronger model is in place (AGENTS.md, "Hard stops").
@@ -10,10 +10,9 @@ stronger model is in place (AGENTS.md, "Hard stops").
 ## Order
 
 1. **Sleep** (`mind.sleep`): built; its demonstration is in `docs/test-log.md`.
-2. **Surprise**, with `repeats` and `sources` (`mind.stream`): built; its demonstration is in `docs/test-log.md`. Next to it,
-   **instructions in the stream**: a rule given only in the test's instructions loses to one's own old guess on both models
-   (`probes/old-guess-4b.json`, `old-guess-8b.json`).
-3. **Forgetting**: moments fade with disuse by day too, not only at night.
+2. **Surprise**, with `repeats` and `sources` (`mind.stream`): built; its demonstration is in `docs/test-log.md`. **Instructions against
+   habit** (`mind.stream.instructions`, `mind.briefs`): built, shown there too.
+3. **Gist**, then **forgetting**: near-repeats merge; moments fade with disuse by day too, not only at night.
 4. **Mind-wandering**: the same recombining in idle moments.
 5. **Emotion**: mood marks what is stored.
 6. **Reconsolidation**: a recalled memory can be rewritten. Last, as rewriting is what harms most in zhang-2026.
