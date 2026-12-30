@@ -519,6 +519,24 @@ export class Wild {
   }
 
   /**
+   * Breaks away what grew or fell where one stands, and names it. The server puts back whoever jumps with their head in a block:
+   * a tree Rosa planted grew round Nuria, who starved two days on the spot, every walk "out of time" (haiku-two-c, days 8 and 9, 2026-12-30).
+   */
+  async breakFree(): Promise<string | undefined> {
+    const b = this.bot, broke = new Set<string>();
+    if (b.isSleeping) return undefined;
+    const p = b.entity.position, half = 0.3 - 1e-3, tall = 1.8 - 1e-3;
+    for (let y = Math.floor(p.y + 1e-3); y <= Math.floor(p.y + tall); y++) for (let x = Math.floor(p.x - half); x <= Math.floor(p.x + half); x++) for (let z = Math.floor(p.z - half); z <= Math.floor(p.z + half); z++) {
+      const block = b.blockAt(new Vec3(x, y, z));
+      if (!block || !(GROUND.test(block.name) || block.name.endsWith("_log"))) continue;
+      const within = (block.shapes as number[][]).some(([x0, y0, z0, x1, y1, z1]) => x + x0 < p.x + half && x + x1 > p.x - half && y + y0 < p.y + tall && y + y1 > p.y + 1e-3 && z + z0 < p.z + half && z + z1 > p.z - half);
+      if (!within) continue;
+      try { await b.dig(block, true); broke.add(block.name); } catch { /* the action says how far it came */ }
+    }
+    return broke.size ? [...broke].join(" and ") : undefined;
+  }
+
+  /**
    * Before an action that goes somewhere: out of a hole one cannot walk out of, by cutting steps up through natural ground.
    * The pathfinder could dig its own way, but over open land its search among everything it might dig did not end in 20 s
    * (2026-12-28). Whether it climbed; where there is no ground to cut, it stays for the action to say so.
