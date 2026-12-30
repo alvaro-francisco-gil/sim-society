@@ -23,6 +23,8 @@ export interface Legs {
   tunnel(p: { x: number; y: number; z: number }, range: number, ms: number): Promise<boolean>;
   /** Walks until it is that many blocks nearer to a spot, by whatever ground leads there; whether it is. */
   nearer(p: { x: number; z: number }, by: number, ms: number): Promise<boolean>;
+  /** Whether next to no light of the sky reaches a spot: well inside a cave. */
+  dark(p: Vec3): boolean;
   scan(match: (name: string) => boolean, radius: number, dy: number): Vec3[];
   /** Whether a body can stand with its feet there. */
   standable(p: Vec3): boolean;
@@ -726,7 +728,8 @@ export class Wild {
       tried.add(`${wall}`);
       await this.legs.walk(wall, 0, Math.min(this.left() - 1000, 10_000));
     }
-    this.climbing = this.shutIn(1) && this.bot.entity.position.y - from >= 1;
+    // With no time left to climb in, the next walk climbs, and does not go back down first.
+    this.climbing = this.shutIn(1) && (this.bot.entity.position.y - from >= 1 || this.left() <= 5000);
     if (!this.shutIn(1)) this.escaped = { cave: new Set(cave.filter((p) => this.depth(p)).map(String)), until: Date.now() + SHUN_MS };
     return Math.round(this.bot.entity.position.y - from);
   }
@@ -757,7 +760,8 @@ export class Wild {
    * through the whole hill when that spot cannot be reached, and eight bodies searching at once left none able to walk
    * (founders, 2026-12-28). Where a leg fails it goes to whatever ground it can walk to that lies nearest to the spot. Each
    * step of it ends nearer than the last, so it never goes to and fro; it ends within `near` blocks, when nothing leads on,
-   * or when the action's time is up.
+   * or when the action's time is up. From under the sky it keeps out of caves (Legs.nearer): Pau, out looking for Rosa, was
+   * led into one and shut in there until the end of the day (haiku-two-c, day 9, 2026-12-30).
    */
   async toward(to: { x: number; z: number }, near: number): Promise<void> {
     const b = this.bot, off = (p: { x: number; z: number } = b.entity.position) => Math.hypot(to.x - p.x, to.z - p.z);
@@ -774,7 +778,8 @@ export class Wild {
   /** The way on foot to the ground nearest to a spot, in stretches; none where that is no nearer than here. */
   private wayRound(off: (p?: { x: number; z: number }) => number): Vec3[] {
     const from = new Map<Vec3, Vec3>(), d = off();
-    let at: Vec3 | undefined = this.reachable(ROUND_CELLS, from).reduce((m, p) => (off(p) < off(m) ? p : m));
+    const under = this.legs.dark(this.bot.entity.position);
+    let at: Vec3 | undefined = this.reachable(ROUND_CELLS, from).filter((p, i) => !i || under || !this.legs.dark(p)).reduce((m, p) => (off(p) < off(m) ? p : m));
     if (off(at) > d - 4) return [];
     const way: Vec3[] = [];
     for (; at; at = from.get(at)) way.unshift(at);

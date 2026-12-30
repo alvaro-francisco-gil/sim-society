@@ -57,7 +57,7 @@ describe("exams in Minecraft", () => {
     events = readFileSync(join(r.dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
     exam = (JSON.parse(readFileSync(join(r.dir, "analysis.json"), "utf8")) as { exam: ExamAnalysis }).exam;
     before.dir = r.dir;
-  }, 600_000);
+  });
 
   it("tests each student alone at its pad and grades what it laid, a block it replaced included", () => {
     expect(events.filter((e) => e.type === "phase").map((e) => e.name)).toEqual(["exam-before", "class", "exam-after"]);

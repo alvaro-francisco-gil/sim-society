@@ -96,7 +96,7 @@ one: it is part of who that person is, as is whatever one finds out later. Notes
     pnpm sim village scenarios/founders.json --id first --copy with-teacher --from 4 --add scenarios/people/teacher.json --days 6
 
 `wild.villages` says who settles where; each village finds one shelter, with a bed each and a chest of bread, that belongs to
-nobody and can be taken down. Two entries make two villages, `x` and `z` blocks from the centre. The people of one are
+nobody and can be taken down. `wild.loaves` is how many loaves it holds for each who settles there (8). Two entries make two villages, `x` and `z` blocks from the centre. The people of one are
 strangers to the other until they meet: nobody misses whom they have not met here.
 
 **A day is a year.** People are told their age and the day; a life past 55 may end at any sunrise, likelier each year. Two adults
@@ -109,6 +109,12 @@ parents' temperaments mixed, and no memories.
 walking. At its end three things are saved together: the land with everyone in it (snapshot `<id>-day-<n>`), what each remembers
 (`docs/memory.md`, "Lives across runs"), and who lives (`SIM_HOME/villages/<id>.json`). A chapter that fails leaves the village at
 its last sunrise.
+
+**Stopped by itself.** A chapter ends at once, unsaved, when somebody fails to get anywhere six times in four minutes, or when ten
+tries in a row to reach one person fail (`src/sim/stuck.ts`; log: `stuck`): twice such a fault of ours starved people while the
+day went on. The world as it held them is saved as `<id>-stuck`. Once the fault is mended, the day is lived again from its
+sunrise; where the world is not at fault, `--past-stuck` lives on and only logs it. Read over the 57 village days lived until
+30 Dec it stops nine, each of them one in which somebody was in a hole, a cave or a tree.
 
 **Talk.** A message that says what everyone near has just heard, from the speaker or from another, is not said, and the
 speaker is told so (`src/sim/talk.ts`): on small models an agreement turned into the same sentence passed round for minutes.
@@ -172,7 +178,7 @@ stays up. Nobody can raise a child with them. Everyone is sent off when a chapte
 
 ## Limits
 
-- A walk goes only where feet can go, and where no way leads straight on, to the ground within reach that lies nearest to where
+- A long walk that sets out under the open sky keeps out of caves. A walk goes only where feet can go, and where no way leads straight on, to the ground within reach that lies nearest to where
   one is going. Shut in there, under the ground or in a pit, one cuts steps up toward the sky. In a hole, any action that goes somewhere first cuts steps up through natural ground;
   what people made is never broken for it, so someone walled in must `dig` out. With a pickaxe, `collect` also digs its way to
   ore in sight within 20 blocks, never beside water or lava, nor within 6 blocks of a bed, chest or workplace. Nothing is dug while swimming: it takes

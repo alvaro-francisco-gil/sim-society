@@ -34,9 +34,10 @@ const base = Scenario.parse({
   mind: { memorySteps: 2, stream: {} }, budget: { seconds: 300, stepsPerAgent: 200 }, actionTimeoutSeconds: 30,
 });
 
+const HELD = `${ID}-held`;
 function clean(): void {
   for (const n of listSnapshots()) if (n.startsWith(`${ID}-`)) dropSnapshot(n);
-  for (const id of [ID, COPY]) for (const p of [join(simHome(), "villages", `${id}.json`), join(simHome(), "lives", id)]) if (existsSync(p)) rmSync(p, { recursive: true });
+  for (const id of [ID, COPY, HELD]) for (const p of [join(simHome(), "villages", `${id}.json`), join(simHome(), "lives", id)]) if (existsSync(p)) rmSync(p, { recursive: true });
 }
 
 describe("a village lived in chapters", () => {
@@ -62,7 +63,7 @@ describe("a village lived in chapters", () => {
     const again = await liveOn({ base, id: ID, days: 1, chapterDays: 1, seed: 0, world: "base", backend: waking, label: "e2e" });
     village = again.village;
     runs.push(...again.runs);
-  }, 900_000);
+  });
   afterAll(clean);
 
   it("finds a shelter with a bed for each, and food", () => {
@@ -101,4 +102,16 @@ describe("a village lived in chapters", () => {
     expect(c.people.map((p) => p.name)).toEqual(["EvAna", "EvBea"]);
     expect(c.expecting).toHaveLength(1);
   });
+  it("stops by itself, unsaved, when the world holds someone fast", async () => {
+    let caged = false;
+    const backend = new ScriptedBackend("village", (req) => {
+      if (/You are EvBea,/.test(req.system)) return '{"action":"wait","seconds":5}';
+      if (!caged) { caged = true; rcon("execute at EvAna run fill ~-1 ~-1 ~-1 ~1 ~2 ~1 bedrock hollow"); }
+      return '{"action":"go_to","x":300,"y":70,"z":300}';
+    });
+    const scenario = { ...base, actions: ["go_to", "wait"] as Scenario["actions"], setup: ["time set 1000"], budget: { seconds: 900, stepsPerAgent: 2000 } };
+    await expect(liveOn({ base: scenario, id: HELD, days: 1, chapterDays: 1, seed: 0, world: "base", backend, label: "e2e" })).rejects.toThrow(/EvAna cannot get away from/);
+    expect(readVillage(HELD)?.chapters ?? []).toEqual([]);
+    expect(listSnapshots()).toContain(`${HELD}-stuck`);
+  }, 900_000);
 });

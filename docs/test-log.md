@@ -767,3 +767,12 @@ teach-skill@2 in the text twin, level 2, a memory stream of 250 tokens, two days
 **Both models lay what they remember doing over what the test's own instructions say.** The stream holds the guess and never the instructions, so surprise could not have helped in the first table: its zero there says nothing of surprise. Wiping the notebook leaves most of the old guess, so the stream carries it more than the notes do.
 The 4B cells of the first table ran before a refused note was marked as one's own idea too; all the others ran after. The lessons are not word for word the same between cells, so part of a difference may be the lesson's. Marking works through words: some students wrote "my own idea" in their notes and laid the guess all the same.
 **The night on Qwen3-8B has no room to show anything** (the grid of 29 Dec with the other model, no pre-test, 2026-12-30T05-18-55-425Z.json): nothing 0.95, rewritten 0.97, replay alone 0.97, sleep 0.96, told 1.00; sleep minus nothing +0.01 [-0.06, 0.08]. It neither supports nor contradicts the 4B's +0.08; a harder rule is needed.
+
+## 30 Dec, asked beforehand: does a village feed itself once the given bread is gone? (Claude Haiku)
+Written before any of these days was lived. A test, not an experiment.
+- **The pair again from the sunrise of day 8** (`haiku-two-d`, a copy of `haiku-two-c`), with a body breaking out of a tree grown round it and long
+  walks keeping out of caves. Does anyone still end up shut in or starving through a fault of ours, and does the pair feed itself after its bread?
+- **Three new villages** (`founders.json`, three loaves a person instead of eight: `--set wild.loaves=3`), seven days each. The bread should be gone by day 4.
+- **"Feeds itself" means**: over the last two days nobody dies of hunger, fewer than a third end the day very hungry, and what is eaten is not the given bread.
+  Two of three villages or more: a village can. None: the land or what they are told of it is looked at next, before any teacher or rule.
+- A day the world itself spoils (it stops by itself, `docs/wild.md`) is mended and lived again, and counts for nothing.
