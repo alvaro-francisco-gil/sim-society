@@ -71,7 +71,7 @@ for (const seed of (process.env.NOISE_SEEDS ?? "0,1").split(",").map(Number)) {
       loadEnv();
       told = await run("told", seed);
       guess = await run("no-teacher", seed);
-    }, 600_000);
+    });
 
     it("logs version 2, the rule, sand test pads and a 9-slot pattern", () => {
       const setup = told.events.find((e) => e.type === "world" && e.teach === "setup")!;

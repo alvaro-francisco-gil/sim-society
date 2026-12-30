@@ -68,7 +68,7 @@ describe("a person under the run's bank and rules", () => {
     dir = run.dir;
     events = readFileSync(join(dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
     await new Promise((r) => setTimeout(r, 1000)); // the client receives the fences coming down
-  }, 180_000);
+  });
   afterAll(() => guest?.quit());
 
   it("sees the hall fenced, red corners two high, and nothing of it left after the run", () => {

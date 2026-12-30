@@ -122,6 +122,8 @@ export interface VillageSide {
   asleep?(name: string): boolean;
   /** An action of its went well, and what came of it. */
   did?(name: string, a: Action, r: ActionResult): void;
+  /** How any action of its went, well or not, and when (ms). */
+  tried?(name: string, a: Action, r: ActionResult, t: number): void;
   /** Actions one cannot take just now, and is not offered. */
   heldBack?(name: string): readonly ActionName[];
 }
@@ -754,6 +756,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
               : action.action === "use_skill" ? await useSkill(a, action.name, until)
                 : o.village?.act(body.name, action, obs) ?? await act(body, action, until);
         if (a.last.ok) o.village?.did?.(body.name, action, a.last);
+        o.village?.tried?.(body.name, action, a.last, clock.now());
         // A model that fails to answer costs the night's thinking, not a village's day.
         if (a.last.ok && action.action === "sleep") try { await sleepOn(a); } catch (e) {
           if (e instanceof CallCapReached) throw e;

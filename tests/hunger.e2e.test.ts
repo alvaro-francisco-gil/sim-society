@@ -89,7 +89,7 @@ describe.skipIf(!present)("eating as Minecraft eats", () => {
     const run = await runInMinecraft({ scenario: scenario(), scenarioSha256: "e2e", backend: new ScriptedBackend("tomas", () => '{"action":"wait","seconds":10}'), label: "e2e", seed: 0, freshWorld: false });
     events = readFileSync(join(run.dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
     hunger = JSON.parse(readFileSync(join(run.dir, "hunger.json"), "utf8"));
-  }, 900_000);
+  });
   afterAll(() => { tester?.quit(); });
 
   it("puts the bought snack in the inventory, and eating it raises the bar by the vanilla value", () => {

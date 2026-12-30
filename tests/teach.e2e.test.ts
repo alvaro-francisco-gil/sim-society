@@ -62,7 +62,7 @@ for (const seed of [0, 1]) {
       loadEnv();
       told = await run("told", seed);
       guess = await run("no-teacher", seed);
-    }, 600_000);
+    });
 
     it("logs the pattern, then each student's pad after each test", () => {
       for (const { events } of [told, guess]) {

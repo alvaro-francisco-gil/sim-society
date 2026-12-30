@@ -49,7 +49,7 @@ describe("place_pattern in Minecraft", () => {
     const r = await runInMinecraft({ scenario, scenarioSha256: "e2e", backend, label: "e2e", seed: 0, freshWorld: false, snapshot: await baseSnapshot() });
     events = readFileSync(join(r.dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
     teaching = (JSON.parse(readFileSync(join(r.dir, "judge.json"), "utf8")) as { teaching: TeachingJudgement }).teaching;
-  }, 300_000);
+  });
 
   it("lays the whole pad in one action, graded exact", () => {
     const laid = events.filter((e) => e.type === "result" && String(e.message).startsWith("you laid 9 blocks"));

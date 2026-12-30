@@ -23,6 +23,8 @@ export interface Legs {
   tunnel(p: { x: number; y: number; z: number }, range: number, ms: number): Promise<boolean>;
   /** Walks until it is that many blocks nearer to a spot, by whatever ground leads there; whether it is. */
   nearer(p: { x: number; z: number }, by: number, ms: number): Promise<boolean>;
+  /** Whether next to no light of the sky reaches a spot: well inside a cave. */
+  dark(p: Vec3): boolean;
   scan(match: (name: string) => boolean, radius: number, dy: number): Vec3[];
   /** Whether a body can stand with its feet there. */
   standable(p: Vec3): boolean;
@@ -519,6 +521,24 @@ export class Wild {
   }
 
   /**
+   * Breaks away what grew or fell where one stands, and names it. The server puts back whoever jumps with their head in a block:
+   * a tree Rosa planted grew round Nuria, who starved two days on the spot, every walk "out of time" (haiku-two-c, days 8 and 9, 2026-12-30).
+   */
+  async breakFree(): Promise<string | undefined> {
+    const b = this.bot, broke = new Set<string>();
+    if (b.isSleeping) return undefined;
+    const p = b.entity.position, half = 0.3 - 1e-3, tall = 1.8 - 1e-3;
+    for (let y = Math.floor(p.y + 1e-3); y <= Math.floor(p.y + tall); y++) for (let x = Math.floor(p.x - half); x <= Math.floor(p.x + half); x++) for (let z = Math.floor(p.z - half); z <= Math.floor(p.z + half); z++) {
+      const block = b.blockAt(new Vec3(x, y, z));
+      if (!block || !(GROUND.test(block.name) || block.name.endsWith("_log"))) continue;
+      const within = (block.shapes as number[][]).some(([x0, y0, z0, x1, y1, z1]) => x + x0 < p.x + half && x + x1 > p.x - half && y + y0 < p.y + tall && y + y1 > p.y + 1e-3 && z + z0 < p.z + half && z + z1 > p.z - half);
+      if (!within) continue;
+      try { await b.dig(block, true); broke.add(block.name); } catch { /* the action says how far it came */ }
+    }
+    return broke.size ? [...broke].join(" and ") : undefined;
+  }
+
+  /**
    * Before an action that goes somewhere: out of a hole one cannot walk out of, by cutting steps up through natural ground.
    * The pathfinder could dig its own way, but over open land its search among everything it might dig did not end in 20 s
    * (2026-12-28). Whether it climbed; where there is no ground to cut, it stays for the action to say so.
@@ -708,7 +728,8 @@ export class Wild {
       tried.add(`${wall}`);
       await this.legs.walk(wall, 0, Math.min(this.left() - 1000, 10_000));
     }
-    this.climbing = this.shutIn(1) && this.bot.entity.position.y - from >= 1;
+    // With no time left to climb in, the next walk climbs, and does not go back down first.
+    this.climbing = this.shutIn(1) && (this.bot.entity.position.y - from >= 1 || this.left() <= 5000);
     if (!this.shutIn(1)) this.escaped = { cave: new Set(cave.filter((p) => this.depth(p)).map(String)), until: Date.now() + SHUN_MS };
     return Math.round(this.bot.entity.position.y - from);
   }
@@ -739,7 +760,8 @@ export class Wild {
    * through the whole hill when that spot cannot be reached, and eight bodies searching at once left none able to walk
    * (founders, 2026-12-28). Where a leg fails it goes to whatever ground it can walk to that lies nearest to the spot. Each
    * step of it ends nearer than the last, so it never goes to and fro; it ends within `near` blocks, when nothing leads on,
-   * or when the action's time is up.
+   * or when the action's time is up. From under the sky it keeps out of caves (Legs.nearer): Pau, out looking for Rosa, was
+   * led into one and shut in there until the end of the day (haiku-two-c, day 9, 2026-12-30).
    */
   async toward(to: { x: number; z: number }, near: number): Promise<void> {
     const b = this.bot, off = (p: { x: number; z: number } = b.entity.position) => Math.hypot(to.x - p.x, to.z - p.z);
@@ -756,7 +778,8 @@ export class Wild {
   /** The way on foot to the ground nearest to a spot, in stretches; none where that is no nearer than here. */
   private wayRound(off: (p?: { x: number; z: number }) => number): Vec3[] {
     const from = new Map<Vec3, Vec3>(), d = off();
-    let at: Vec3 | undefined = this.reachable(ROUND_CELLS, from).reduce((m, p) => (off(p) < off(m) ? p : m));
+    const under = this.legs.dark(this.bot.entity.position);
+    let at: Vec3 | undefined = this.reachable(ROUND_CELLS, from).filter((p, i) => !i || under || !this.legs.dark(p)).reduce((m, p) => (off(p) < off(m) ? p : m));
     if (off(at) > d - 4) return [];
     const way: Vec3[] = [];
     for (; at; at = from.get(at)) way.unshift(at);

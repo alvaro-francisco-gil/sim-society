@@ -80,7 +80,7 @@ for (const condition of ["told", "no-teacher"] as const) {
       mc = read(m.dir);
       text = read(t.dir);
       console.log(`twin ${condition}: minecraft ${JSON.stringify(mc.teaching.mean)} ${m.runId}; text ${JSON.stringify(text.teaching.mean)} ${t.runId}`);
-    }, 600_000);
+    });
 
     it("grades every student the same in both settings", () => {
       for (const s of STUDENTS) expect(text.teaching.students[s]).toEqual(mc.teaching.students[s]);

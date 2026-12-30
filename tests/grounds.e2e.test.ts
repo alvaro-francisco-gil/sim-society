@@ -53,7 +53,7 @@ describe.skipIf(!present)("the grounds within reach in Minecraft", () => {
     const wait = () => new ScriptedBackend("wait", () => '{"action":"wait","seconds":15}');
     const run = await runInMinecraft({ scenario: scenario(), scenarioSha256: "e2e", backend: wait(), label: "e2e", seed: 0, freshWorld: false, snapshot: await baseSnapshot() });
     events = readFileSync(join(run.dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
-  }, 900_000);
+  });
 
   it("stands every patch on a pad at the campus floor beside the main building", () => {
     const g = events.find((e) => e.type === "world" && Array.isArray(e.grounds))!.grounds as { name: string; pad: { y: number; z2: number }; blocks: Record<string, number> }[];

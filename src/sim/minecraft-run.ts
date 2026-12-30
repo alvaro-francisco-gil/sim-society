@@ -33,6 +33,7 @@ import { forServer, putBack, raiseBoxes, withLoaded } from "../world/minecraft/b
 import { routesFor } from "../world/minecraft/routes.js";
 import { watchHits } from "../world/minecraft/hits.js";
 import { outfitCommands } from "../world/minecraft/outfit.js";
+import { StuckError, StuckWatch } from "./stuck.js";
 import { appetiteSeconds, keepDays, setNature, welcomePeople } from "./wild.js";
 import { HOME_BLOCKS, VillageRules } from "./village-rules.js";
 import { type Village, WALKS_AT, ageOn, foundVillage } from "./village.js";
@@ -55,6 +56,8 @@ export interface MinecraftRunOptions {
   freshWorld: boolean;
   /** The village whose next chapter this run is (src/sim/village-run.ts); an open-world run without one founds its own. */
   village?: Village;
+  /** Go on when the world holds someone fast (src/sim/stuck.ts), and only log it. */
+  pastStuck?: boolean;
   /** Restore this world snapshot before the run, so every run from it starts identical. */
   snapshot?: string;
 }
@@ -207,6 +210,16 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       for (const n of [...bodies.map((b) => b.name).filter((n) => !control.removed.has(n)), ...humans?.online() ?? []]) rcon(`effect give ${n} hunger ${appetiteSeconds(appetite)} 0 true`);
     }, 60_000) : undefined;
     const died = new Promise<never>((_, reject) => { onLost = (e) => { for (const b of bodies) control.removed.add(b.name); reject(e); }; });
+    if (village) {
+      const watch = new StuckWatch(), told = new Set<string>();
+      village.tried = (name, action, r, t) => {
+        const fault = watch.saw({ agent: name, action, ok: r.ok, message: r.message, at: bodies.find((b) => b.name === name)!.bot.entity.position, t });
+        if (!fault || told.has(name)) return;
+        told.add(name);
+        log.event({ type: "world", wild: "stuck", agent: name, fault });
+        if (!o.pastStuck) onLost(new StuckError(fault));
+      };
+    }
     const summaries = await Promise.race([died, runScenario({ control,
       scenario, scenarioSha256: o.scenarioSha256, backend: o.backend, agentBackends: o.agentBackends, bodies, log, runId, seed: o.seed, t0,
       world: { kind: "minecraft", version, worldSeed: env("MINECRAFT_SEED", "sim-society-0"), freshWorld: o.freshWorld, snapshot: o.snapshot, snapshotHash,
@@ -301,7 +314,7 @@ async function settle(scenario: Scenario, center: { x: number; z: number }, bodi
     await sleep(3000);
     const near = bodies.find((b) => v.people.includes(b.name))!.bot;
     if (!v.shelter) continue;
-    const s = shelter(at, groundY(near, at.x, at.z), v.people.length, 8 * (v.people.length + scenario.humans.length));
+    const s = shelter(at, groundY(near, at.x, at.z), v.people.length, scenario.wild!.loaves * (v.people.length + scenario.humans.length));
     door ??= s.door;
     for (const c of s.commands) run(c);
     v.people.forEach((n, i) => run(`tp ${n} ${s.door.x + (i % 6) - 2.5} ${s.door.y} ${s.door.z + 0.5 - Math.floor(i / 6)}`));

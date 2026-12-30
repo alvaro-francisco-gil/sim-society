@@ -6,9 +6,12 @@ human life", and approved the picks below with "go, dont overwrite what has been
 the code or library that may be useful to standardize".
 **Next:** until 29 Dec every sunrise refilled the food bars, so what villages did about food, and how many days a run needs, is
 being learnt again with real hunger (`docs/test-log.md`, "a day and a half round a hole"). The village that had settled by day 5 broke down on day 8, hungry, on land
-where no animal was ever born. (1) `haiku-two-b` goes on with herds that have young, and a pair of villages founded anew
-(`haiku-two-c`) lives eight days or more on that land: does it feed itself, and does it settle? (2) Then copies from such a
-sunrise, three with a teacher and three without, three days each, once Álvaro has said yes. Thirty days wait for his yes.
+where no animal was ever born. On land with herds that have young, `haiku-two-b` has lived nine
+days and a new pair of villages, `haiku-two-c`, nine: neither feeds itself yet, and in the pair one person starved and one nearly did through faults of
+ours, since mended. Reviewed with Álvaro on 30 Dec; he approved, within the spending check on Haiku: (1) the pair again from the sunrise of
+day 8, as a copy (`haiku-two-d`), with the mending in; (2) three new villages with three loaves a person (`wild.loaves`), to see sooner whether
+a village feeds itself (the question, written down first: `docs/test-log.md`, end). A teacher or newcomer, in three copies each of a
+village that feeds itself, is asked of him again with its cost once there is one. Thirty days wait for his yes.
 
 ## The idea
 

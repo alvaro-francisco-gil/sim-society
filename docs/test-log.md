@@ -726,6 +726,18 @@ Asked beforehand: does Joan get out, and does the new pair feed itself? **No: Jo
 **Mended.** (1) `give`, `go_to_player` and `dig` cut through natural ground to what is within 12 blocks, by hand if need be. (2) Where that fails, the blocks between are named. (3) Whoever is close by behind rock is shown so, and is not "beside" one. (4) One in a hole is told so, and that setting off cuts steps out of it. (5) What is dropped down a shaft and stays on the edge is picked up and dropped again.
 **On how many days a run needs:** the loaves given at the start still feed them on day 5. Whether they feed themselves shows only after.
 
+## 30 Dec, a tree grows round Nuria, and the loaves run out (Claude Haiku; haiku-two-c days 6 to 9, runs 20261230-103343, 20261230-105517, 20261230-111318 and 20261230-113520; 374, 345, 423 and 266 calls to act)
+
+Asked beforehand: once the given loaves run out, does the pair feed itself, and does it settle? **Not by day 9.** Nobody died, but the seven ended it at 20, 16, 15, 9, 4, 4 and 0 food, with about four loaves left of the 64. They ate 25 loaves in the four days, and meat from ten cows, two pigs and a chicken. New words were down to 1 to 3 % a day while three went very hungry: no settling.
+
+**Nuria's hunger is ours.** On the morning of day 8 Nuria stood beside a sapling Rosa had planted, and its crown was round Nuria's head from then on. The server puts back whoever jumps with their head in a block (seen live on the saved village), so every walk out ran "out of time" where it began, and the jumping burnt some five food a try. Nuria ate six loaves and a piece of beef that day and ended it at 0; Rosa brought pork on day 9; Nuria ended at 5 health of 20. **Mended (#185):** before an action a body breaks away the leaves, logs or earth that fill the space it stands in, and says so. The saved village still holds Nuria as they were.
+
+**Not mended: Pau is shut in underground.** Looking for the others 150 blocks out on day 9, Pau ended in a cave under stone. Six walks home and a hunt ran out their minute there, and what they were told was at times that the way is blocked, at times that they could go on.
+
+**Theirs.** The count over two loaves nobody took lasted from day 4 to day 7, when Pau put their own two in the chest "so the count can close"; by that afternoon three others were missing. On day 9, with four loaves left, Marc proposed that everything goes in the chest, each takes what they need, and they count together after; Teo and Marc put their last loaves in. On day 8 Ines sowed the village's two seeds by water, the first sowing in it. Vera and Pau looked for wheat for two days to have more seeds; nobody looked in the grass. Pau looks for Rosa and Nuria, and they for Pau, 140 blocks apart.
+
+**On how many days a run needs:** the given loaves last about nine days here, not four or five, so whether a village feeds itself shows only after day 9. Both times somebody starved or nearly did in this pair (Joan, Nuria) the world was at fault, so nothing about survival is to be read from it.
+
 ## 30 Dec, the old guess: surprise, repeats and sources in the memory stream (Qwen3-4B and Qwen3-8B; probes/old-guess-4b.json, old-guess-8b.json, old-guess-lesson-4b.json, old-guess-lesson-8b.json)
 teach-skill@2 in the text twin, level 2, a memory stream of 250 tokens, two days with a night before the post-test, and a pre-test in which everyone guesses. 12 rules (seeds 0 to 11), 36 students a cell, chance 0.25. Difference from the stream as it was, 95 % over rules. "Guess first" counts students whose first pattern in the post-test was their own from the pre-test.
 **The rule only in the post-test's instructions** (`told`; 4B: 2026-12-30T03-41-38-270Z.json and, notebook wiped, 2026-12-30T04-58-42-754Z.json; 8B: 2026-12-30T06-24-49-998Z.json)
@@ -755,3 +767,12 @@ teach-skill@2 in the text twin, level 2, a memory stream of 250 tokens, two days
 **Both models lay what they remember doing over what the test's own instructions say.** The stream holds the guess and never the instructions, so surprise could not have helped in the first table: its zero there says nothing of surprise. Wiping the notebook leaves most of the old guess, so the stream carries it more than the notes do.
 The 4B cells of the first table ran before a refused note was marked as one's own idea too; all the others ran after. The lessons are not word for word the same between cells, so part of a difference may be the lesson's. Marking works through words: some students wrote "my own idea" in their notes and laid the guess all the same.
 **The night on Qwen3-8B has no room to show anything** (the grid of 29 Dec with the other model, no pre-test, 2026-12-30T05-18-55-425Z.json): nothing 0.95, rewritten 0.97, replay alone 0.97, sleep 0.96, told 1.00; sleep minus nothing +0.01 [-0.06, 0.08]. It neither supports nor contradicts the 4B's +0.08; a harder rule is needed.
+
+## 30 Dec, asked beforehand: does a village feed itself once the given bread is gone? (Claude Haiku)
+Written before any of these days was lived. A test, not an experiment.
+- **The pair again from the sunrise of day 8** (`haiku-two-d`, a copy of `haiku-two-c`), with a body breaking out of a tree grown round it and long
+  walks keeping out of caves. Does anyone still end up shut in or starving through a fault of ours, and does the pair feed itself after its bread?
+- **Three new villages** (`founders.json`, three loaves a person instead of eight: `--set wild.loaves=3`), seven days each. The bread should be gone by day 4.
+- **"Feeds itself" means**: over the last two days nobody dies of hunger, fewer than a third end the day very hungry, and what is eaten is not the given bread.
+  Two of three villages or more: a village can. None: the land or what they are told of it is looked at next, before any teacher or rule.
+- A day the world itself spoils (it stops by itself, `docs/wild.md`) is mended and lived again, and counts for nothing.

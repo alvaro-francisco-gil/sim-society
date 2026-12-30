@@ -54,7 +54,7 @@ describe("people playing in the open world", () => {
     })();
     const [{ dir }] = await Promise.all([run, play]);
     log = readFileSync(join(dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as RunEvent);
-  }, 600_000);
+  });
   afterAll(() => { for (const b of bots) b.quit(); });
 
   const door = () => { const m = /tp Later (-?\d+) (-?\d+) (-?\d+)/.exec(String(log.find((e) => e.type === "setup" && /^tp Later /.test(String(e.command)))!.command))!; return { x: Number(m[1]), z: Number(m[3]) }; };

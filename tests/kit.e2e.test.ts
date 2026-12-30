@@ -197,7 +197,7 @@ describe.skipIf(!present)("the student kit on the campus", () => {
     await sleep(2000);
     seen.kitAfter = kitIn(tester);
     seen.labelsAfter = labels(tester);
-  }, 900_000);
+  });
   afterAll(() => { tester?.quit(); onlooker?.quit(); });
 
   it("hands the person a book and a compass, and takes them back at the end", () => {
