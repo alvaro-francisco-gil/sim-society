@@ -167,9 +167,10 @@ export interface Staging { scenario: string; center?: { x: number; z: number } }
 /**
  * Saves the current world as a named snapshot. A plain snapshot drops every player's state;
  * a *staged* one keeps it (where each agent stands, with what), so agents rejoin exactly
- * there, and records the staging (`stagedFor`).
+ * there, and records the staging (`stagedFor`). The server comes back up afterwards, unless `leaveDown`: its memory is
+ * then free, and nothing that follows waits for it.
  */
-export async function snapshot(name: string, staged?: Staging): Promise<string> {
+export async function snapshot(name: string, staged?: Staging, leaveDown = false): Promise<string> {
   const dest = snapshotDir(name);
   if (existsSync(dest)) throw new Error(`snapshot ${name} exists; drop it first (pnpm mc:drop ${name})`);
   const wasUp = health() === "healthy";
@@ -180,7 +181,7 @@ export async function snapshot(name: string, staged?: Staging): Promise<string> 
   const mark = staged ? ` && printf %s "$2" > STAGED${staged.center ? ` && printf %s "$3" > CENTER` : ""}` : "";
   inContainer(`cp -a /data/world "/snapshots/$1" && cd "/snapshots/$1" && rm -rf session.lock ${drop}${mark}`,
     name, staged?.scenario ?? "", staged?.center ? `${staged.center.x} ${staged.center.z}` : "");
-  if (wasUp) await up();
+  if (wasUp && !leaveDown) await up();
   return snapshotHash(name);
 }
 

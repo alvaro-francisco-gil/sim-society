@@ -130,13 +130,14 @@ async function live(o: VillageRunOptions): Promise<{ village: Village; runs: Min
       // The world as it held them, to find the fault in; the village itself stays at its sunrise.
       const held = `${v.id}-stuck`;
       if (listSnapshots().includes(held)) dropSnapshot(held);
-      await snapshot(held, { scenario: scenario.id });
+      await snapshot(held, { scenario: scenario.id }, true);
       throw new Error(`stopped by itself: ${e.message}. ${v.id} stays at the sunrise of day ${day}; the world as it was is saved as ${held}. If it is no fault of the world, --past-stuck lives on`);
     });
     runs.push(run);
     const lasted = lastDay(run.dir);
     if (lasted === undefined && living(next).some((p) => walking(v, day).some((q) => q.name === p.name))) throw new Error(`the chapter ran out of time before its last sunrise (${run.dir}): the village stays at day ${day}`);
-    await snapshot(name, { scenario: scenario.id, center: run.center });
+    // Left down: a day lived whole was lost while its server waited for memory to start again, before the village was written (haiku-few-1, 2026-12-30).
+    await snapshot(name, { scenario: scenario.id, center: run.center }, true);
     next.chapters.push({ runId: run.runId, from: day, to: day + scenario.wild!.days - 1, snapshot: name, expecting: structuredClone(next.expecting), people: structuredClone(next.people) });
     saveVillage(next);
     v = next;
