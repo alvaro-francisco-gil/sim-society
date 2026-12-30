@@ -32,7 +32,7 @@ export const Wild = z.object({
 export type Wild = z.infer<typeof Wild>;
 
 /** Actions only the open world has, and what a body must be able to do to live in it. */
-export const WILD_ACTIONS: readonly ActionName[] = ["explore", "hunt", "plant", "build", "dig", "sleep", "breed", "hit", "combine", "raise_child"];
+export const WILD_ACTIONS: readonly ActionName[] = ["explore", "hunt", "plant", "build", "dig", "look", "sleep", "breed", "milk", "hit", "combine", "raise_child"];
 
 /** What an open-world scenario may not be combined with, and what it needs. */
 export function wildProblems(s: { wild?: Wild; actions?: readonly ActionName[]; spread?: unknown; agents: readonly { name: string }[]; humans: readonly string[] } & Record<string, unknown>): string[] {

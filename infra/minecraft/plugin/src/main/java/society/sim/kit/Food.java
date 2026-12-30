@@ -4,13 +4,18 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Bukkit;
 import org.bukkit.GameRule;
+import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.entity.Cow;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.persistence.PersistentDataType;
 
 /**
  * Food bars in a run with hunger (src/sim/hunger.ts), eaten as Minecraft eats. `/simkit food <name> <level>` puts a
@@ -23,7 +28,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
  * `/simkit starving <seconds>` sets how long an empty stomach takes to cost a point of health in the open world, where
  * bars are Minecraft's own (src/sim/wild.ts); `-` gives back Minecraft's four seconds. `/simkit mending <seconds>` sets
  * how long one who has eaten, though not their fill, takes to mend a point; `-` leaves mending to Minecraft, whose
- * players mend with 18 food or more and otherwise never.
+ * players mend with 18 food or more and otherwise never. With either set, a cow gives milk once a day, and milk feeds.
  */
 final class Food implements Listener {
   private final SimKit kit;
@@ -46,7 +51,7 @@ final class Food implements Listener {
   /** From here on Minecraft mends by itself. */
   static final int FULL = 18;
 
-  Food(SimKit kit) { this.kit = kit; }
+  Food(SimKit kit) { this.kit = kit; milked = new org.bukkit.NamespacedKey(kit, "milked"); }
 
   void mending(int seconds) {
     if (seconds < 0) throw new IllegalArgumentException("mending takes seconds of 0 or more, not " + seconds);
@@ -64,6 +69,32 @@ final class Food implements Listener {
       heal(p);
       mended.put(p.getName(), now);
     }
+  }
+
+  /** What drinking a bucket of milk is worth in the open world, where Minecraft gives nothing for it. */
+  static final int MILK = 6;
+  /** Ticks from one milking of a cow to the next: a day, or one cow would feed a village for ever. */
+  static final long MILK_AGAIN = 24_000;
+  private final org.bukkit.NamespacedKey milked;
+
+  private boolean openWorld() { return starvingMillis > 0 || mendingMillis > 0; }
+
+  static boolean givesMilk(Long last, long now) { return last == null || now - last >= MILK_AGAIN; }
+
+  @EventHandler(ignoreCancelled = true)
+  public void onMilk(PlayerInteractEntityEvent e) {
+    if (!openWorld() || !(e.getRightClicked() instanceof Cow cow) || !cow.isAdult()) return;
+    if (e.getPlayer().getInventory().getItem(e.getHand()).getType() != Material.BUCKET) return;
+    long now = cow.getWorld().getGameTime();
+    var kept = cow.getPersistentDataContainer();
+    if (givesMilk(kept.get(milked, PersistentDataType.LONG), now)) kept.set(milked, PersistentDataType.LONG, now);
+    else e.setCancelled(true);
+  }
+
+  @EventHandler(ignoreCancelled = true)
+  public void onDrink(PlayerItemConsumeEvent e) {
+    Player p = e.getPlayer();
+    if (openWorld() && e.getItem().getType() == Material.MILK_BUCKET && !held.containsKey(p.getName())) p.setFoodLevel(Math.min(20, p.getFoodLevel() + MILK));
   }
 
   void starving(int seconds) {

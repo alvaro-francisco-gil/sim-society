@@ -26,7 +26,7 @@
   "setup": ["time set 0", "weather clear"],
   "spread": { "biome": "minecraft:plains", "radius": 6 },
   "hearing": { "sayRadius": 16, "wallsBlock": false, "whisperRadius": 4 },
-  "actions": ["say", "whisper", "go_to_player", "go_to", "explore", "collect", "hunt", "breed", "craft", "smelt", "eat", "give", "store", "take", "look_in_chest", "plant", "place", "build", "dig", "combine", "sleep", "raise_child", "hit", "wait", "note"],
+  "actions": ["say", "whisper", "go_to_player", "go_to", "explore", "collect", "hunt", "breed", "milk", "craft", "smelt", "eat", "give", "store", "take", "look_in_chest", "plant", "place", "build", "dig", "look", "combine", "sleep", "raise_child", "hit", "wait", "note"],
   "mind": { "memorySteps": 6, "temperature": 0.7, "history": "changes", "notes": "action", "examples": "blank", "wastedTurns": "told", "stream": {}, "people": {} },
   "budget": { "seconds": 3700, "stepsPerAgent": 5000 }
 }

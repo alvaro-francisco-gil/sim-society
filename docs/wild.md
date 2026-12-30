@@ -37,12 +37,12 @@ server: Minecraft would wait for them to lie down before it skips a night.
 Besides what every body perceives (`src/agent/observation.ts`):
 
 - `You feel:` hunger, wounds and what has just caused them, want of air, tiredness and loneliness in words, never what to do about them;
-- `World:` the hour, the kind of land or how deep underground one is, the way home from far off, what is too hard to break with what one holds, the animals in sight, and the nearest of each landmark (water, trees, crops, a bed, a
+- `World:` the hour, the kind of land or how deep underground one is, what one stands on, the way home from far off, what is too hard to break with what one holds, the animals in sight, and the nearest of each landmark (water, trees, crops, a bed, a
   furnace) with how far and which way. Ore is seen only where a face of it is open, and so are stone, gravel and clay.
 
 People near are named with how far they are, and whether they lie asleep. What someone does with their hands is seen by whoever
 is awake within 12 blocks with nothing solid between ("Joan took 4 bread, out of the chest at 5 64 0"): taking, storing, giving,
-crafting, smelting, eating, planting, breeding and combining (`SHOWS`, `src/sim/village-rules.ts`). One can only take unseen
+crafting, smelting, eating, planting, breeding, milking and combining (`SHOWS`, `src/sim/village-rules.ts`). One can only take unseen
 alone, behind a wall or while the rest sleep. What a person playing the game does at a chest is not shown yet.
 
 ## Wants
@@ -62,10 +62,12 @@ took four loaves in the night and, asked in the morning, no longer knew it.
 
 ## What a person can do
 
-Offered only in an open-world scenario: `explore`, `hunt`, `breed`, `plant`, `build`, `dig`, `sleep`, `hit`, `combine`,
+Offered only in an open-world scenario: `explore`, `hunt`, `breed`, `milk`, `plant`, `build`, `dig`, `look`, `sleep`, `hit`, `combine`,
 `raise_child` (`src/agent/actions.ts`). The campus's own actions reach further here: `collect` takes any block, with the best
 tool held, leaves unripe crops alone, digs steps down for rock that lies only under the ground, and says which tool is missing; `smelt` also cooks, on coal, charcoal, logs or planks.
-A `hit` is felt, seen or heard by whoever is near and judged by nobody (`docs/institutions.md`, "Hits"); a chest opens to anyone.
+`look` names the block at a position within 32 blocks when nothing stands in the way, leaning over an edge if need be. A cow
+gives `milk` into a bucket once a day, and drinking it feeds as Minecraft's does not (6 food; the kit plugin's `Food.java`).
+`sleep` at dusk waits by the bed for the night. A `hit` is felt, seen or heard by whoever is near and judged by nobody (`docs/institutions.md`, "Hits"); a chest opens to anyone.
 
 In deep water a body with nowhere to go treads water by itself, and one out of breath drops what it is at and swims to the
 nearest air; paths keep off magma. `wait` ends when a monster comes in
@@ -132,7 +134,7 @@ What the villages on Claude Haiku have shown so far, to be corrected as more are
 |---|---|---|
 | Whether a change to the world works | 1 or 2 | faults of ours have shown within the first day or two |
 | How a village feeds itself | 6 or more | eight people burn some 20 loaves' worth a day and begin with 64: until day 4 or 5 they live on what they were given |
-| How a village settles | 4 or 5, seen once under real hunger | in `haiku-two-b` new words fell from 9 % on days 2 and 3 to 4 and 6 %, and on days 4 and 5 it lived by one round: count, hunt, store, tell, sleep. In `haiku-3`, fed every sunrise until day 12, it was 5 to 7 |
+| How a village settles | 4 or 5, seen once under real hunger, and it lasted to day 7 | in `haiku-two-b` new words fell from 9 % on days 2 and 3 to 4 and 6 %, then 3 and 3 %, and from day 4 to day 7 it lived by one round: count, hunt, store, tell, sleep. In `haiku-3`, fed every sunrise until day 12, it was 5 to 7 |
 | What a teacher, a rule or a newcomer changes | 3, from a copy at day 5 or later, at least three copies with it and three without | the one time a teacher was heeded, a pupil used it the same day, and the village tried it out the next; three is a guess until copies are compared |
 | What a childhood changes | 8 to 10 from the birth | a child walks at 5 |
 | What passes to the next generation | 20 or more from the birth | a child is grown at 16 |

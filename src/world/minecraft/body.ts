@@ -158,6 +158,9 @@ const claims = new Map<string, string>();
  *  memory for 30 s, the usual wait, ended a run people could still have been in (2026-12-29). */
 const PATIENCE_MS = 120_000;
 
+/** A walk that ran out of time no further than this from where it began got nowhere. */
+const STUCK_BLOCKS = 6;
+
 export class MinecraftBody {
   private inbox: ChatLine[] = [];
   private seen: string[] = [];
@@ -401,6 +404,7 @@ export class MinecraftBody {
     this.endsAt = Date.now() + this.walkMs;
     this.keepWalking = !!o.keepWalking;
     this.acting = a.action !== "wait";
+    const from = this.bot.entity.position.clone();
     const cramped = this.wild && a.action === "go_to" ? this.noRoom(a) : undefined;
     if (cramped) { this.acting = false; return { ok: false, message: cramped }; }
     const running = (this.wild ? this.wild.outOfHole(a).then((out) => this.run(a).then((r) => this.wild!.outOfCave(a, r)).then((r) => (out ? { ...r, message: `you climbed out of the hole; ${r.message}` } : r))) : this.run(a)).catch((e: Error): ActionResult => ({ ok: false, message: e.message }));
@@ -414,14 +418,14 @@ export class MinecraftBody {
     }
     this.acting = false;
     if (first !== "timeout") return first;
-    return { ok: false, message: `${a.action} took too long (over ${Math.round(timeoutMs / 1000)} s) and was stopped${this.wild ? this.gotTo(a) : ""}` };
+    return { ok: false, message: `${a.action} took too long (over ${Math.round(timeoutMs / 1000)} s) and was stopped${this.wild ? this.gotTo(a, from) : ""}` };
   }
 
   /** Where a walk that ran out of time has got to: told only that it took too long, people gave up the way home (haiku-4b, 2026-12-29). */
-  private gotTo(a: Action): string {
+  private gotTo(a: Action, from: Vec3): string {
     if (a.action !== "go_to" && a.action !== "explore" && a.action !== "go_to_player") return "";
     const me = this.bot.entity.position, off = a.action === "go_to" ? Math.round(Math.hypot(a.x - me.x, a.z - me.z)) : undefined;
-    return `; you are at ${Math.floor(me.x)} ${Math.round(me.y)} ${Math.floor(me.z)}${off === undefined ? "" : `, ${off} blocks from there`}: you can go on from here`;
+    return `; you are at ${Math.floor(me.x)} ${Math.round(me.y)} ${Math.floor(me.z)}${off === undefined ? "" : `, ${off} blocks from there`}: ${me.distanceTo(from) < STUCK_BLOCKS ? this.wild!.gaveUp() : "you can go on from here"}`;
   }
 
   /** Feet fit at (x, y, z): on a solid block, the feet's block clear (or a carpet) and the head's clear. */
@@ -639,8 +643,10 @@ export class MinecraftBody {
       case "plant":
       case "build":
       case "dig":
+      case "look":
       case "sleep":
       case "breed":
+      case "milk":
       case "hit": {
         const done = this.wild?.run(a);
         if (!done) throw new Error(`you cannot ${a.action} here`);
@@ -866,14 +872,14 @@ export class MinecraftBody {
       case "eat": {
         const item = this.mc.itemsByName[a.item];
         if (!item || this.count(a.item) < 1) throw new Error(`you have no ${a.item}`);
-        if (!this.mc.foodsByName[a.item]) throw new Error(`${a.item} cannot be eaten`);
+        if (!this.mc.foodsByName[a.item] && !(this.wild && a.item === "milk_bucket")) throw new Error(`${a.item} cannot be eaten`);
         if (b.food >= 20) throw new Error("you are not hungry");
         await b.equip(item.id, "hand");
         const before = b.food;
         await b.consume();
         // The server tells the new bar a moment after the eating ends.
         for (let i = 0; i < 20 && b.food === before; i++) await new Promise((r) => setTimeout(r, 50));
-        return { ok: true, message: `you ate ${a.item}; food is now ${b.food}/20` };
+        return { ok: true, message: `you ${a.item === "milk_bucket" ? "drank" : "ate"} ${a.item}; food is now ${b.food}/20` };
       }
       case "store":
       case "take":

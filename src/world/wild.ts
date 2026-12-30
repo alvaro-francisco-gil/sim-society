@@ -4,6 +4,7 @@
  * src/world/minecraft/wild.ts.
  */
 import { DIRECTIONS } from "../agent/actions.js";
+import { solidBlocksOnLine } from "./beacons.js";
 
 export type Direction = (typeof DIRECTIONS)[number];
 
@@ -90,4 +91,19 @@ export function sightsLine(all: readonly Sight[]): string {
     const near = ss.reduce((a, b) => (b.distance < a.distance ? b : a));
     return ss.length > 1 ? `${ss.length} ${name} (nearest ${Math.round(near.distance)} blocks ${near.direction})` : `${name} (${Math.round(near.distance)} blocks ${near.direction})`;
   }).join(", ");
+}
+
+/** How far one makes out what a block is. */
+export const LOOK_BLOCKS = 32;
+type Cell = { x: number; y: number; z: number };
+/**
+ * Whether one standing at `feet` sees the block in a cell: along a straight line to one of its faces, from one's own eyes or
+ * leaning over what is beside one. Four people stood round a shaft for a day and a half, unable to name the block at its bottom
+ * (haiku-4b, 2026-12-29).
+ */
+export function seesCell(feet: Cell, cell: Cell, solid: (x: number, y: number, z: number) => boolean): boolean {
+  const eye = { x: feet.x, y: feet.y + 1.62, z: feet.z }, [x, y, z] = [eye.x, eye.y, eye.z].map(Math.floor);
+  const lean = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dz]) => !solid(x + dx, y, z + dz)).map(([dx, dz]) => ({ x: x + dx + 0.5, y: eye.y, z: z + dz + 0.5 }));
+  const faces = [[0, 0.49, 0], [0, -0.49, 0], [0.49, 0, 0], [-0.49, 0, 0], [0, 0, 0.49], [0, 0, -0.49]];
+  return [eye, ...lean].some((from) => faces.some(([dx, dy, dz]) => solidBlocksOnLine(from, { x: cell.x + 0.5 + dx, y: cell.y + 0.5 + dy, z: cell.z + 0.5 + dz }, solid) === 0));
 }
