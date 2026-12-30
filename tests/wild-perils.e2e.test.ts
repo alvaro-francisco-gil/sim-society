@@ -131,8 +131,10 @@ describe("a body left to itself in the open world", () => {
     run(`fill ${x - 4} ${y - 6} ${z - 4} ${x + 4} ${y - 4} ${z + 4} air`, "clear PerilAna", "give PerilAna stone_pickaxe", `tp PerilAna ${x + 0.5} ${y - 6} ${z + 0.5}`);
     await wait(1500);
     expect(await body.execute({ action: "go_to", x: x + 60, y, z }, 4000)).toMatchObject({ ok: false });
-    await body.execute({ action: "go_to", x: x + 60, y, z }, 60_000);
-    expect(me().y).toBeGreaterThan(y - 1.5);
+    const r = await body.execute({ action: "go_to", x: x + 60, y, z }, 60_000);
+    // Past the levelled ground the land may lie lower, or be water: what counts is that no ground is overhead (it ended afloat on a lake, 2026-12-30).
+    const over = Array.from({ length: 30 }, (_, i) => body.bot.blockAt(me().offset(0, i + 1, 0))!).filter((b) => b.boundingBox === "block" && !/leaves|log/.test(b.name));
+    expect(over.map((b) => b.name), r.message).toEqual([]);
   }, 90_000);
 
   it("lies down at dusk and waits for the night", async () => {
