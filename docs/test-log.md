@@ -821,10 +821,10 @@ Expected before the runs: with stored instructions, leaving echoes out beats sto
 |---|---|---|---|---|---|---|---|---|
 | as it was | 0.37 | | 26 | 3.5 | 0.91 | | 2 | 2.1 |
 | echoes left out | 0.56 | +0.19 [0.05, 0.33] | 14 | 1.7 | 0.83 | -0.08 [-0.20, 0.05] | 2 | 1.7 |
-| stored | 0.39 | | 26 | 3.9 | 0.72 | | 7 | 2.7 |
-| stored, echoes left out | 0.45 | +0.06 [-0.03, 0.15] | 20 | 1.8 | 0.75 | +0.02 [-0.08, 0.13] | 6 | 2.8 |
+| stored | 0.39 | | 26 | 4.3 | 0.72 | | 7 | 2.9 |
+| stored, echoes left out | 0.45 | +0.06 [-0.03, 0.15] | 20 | 1.9 | 0.75 | +0.02 [-0.08, 0.13] | 6 | 2.8 |
 
 **Leaving echoes out showed a gain in one of eight comparisons**, the 4B after a lesson, and what was expected of it with stored instructions did not show. One in eight can be luck; it has not been repeated.
-**Where it helped, room for the rule may be why**: the taught rule was among the recalled memories of 19 of 36 students instead of 6; on the 8B it already was for 31, and 29 with echoes out. Looked at after the scores.
+**Where it helped, room for the rule may be why**: the taught rule was among the recalled memories of 19 of 36 students instead of 6; on the 8B it already was for 31, and 29 with echoes out. Over the eight lesson cells the score roughly follows how many recalled the rule (4B 6, 19, 2, 6; 8B 31, 29, 25, 28, in the table's order). Looked at after the scores.
 **How often the guess comes back is not what decides**: cut from seven copies to two, it still won where no memory held the rule. This weakens the account of crowding in the entry above.
 **Storing instructions can harm**: with 500 tokens after a lesson the 8B did worse for it, 0.72 against 0.91, -0.19 [-0.37, -0.04], where with 250 tokens it had gained +0.10. The post-test's instructions do not hold the rule there, so they take room and bring none.
