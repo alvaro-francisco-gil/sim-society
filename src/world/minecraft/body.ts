@@ -424,7 +424,7 @@ export class MinecraftBody {
     const from = this.bot.entity.position.clone();
     const cramped = this.wild && a.action === "go_to" ? this.noRoom(a) : undefined;
     if (cramped) { this.acting = false; return { ok: false, message: cramped }; }
-    const running = (this.wild ? this.wild.outOfHole(a).then((out) => this.run(a).then((r) => this.wild!.outOfCave(a, r)).then((r) => (out ? { ...r, message: `you climbed out of the hole; ${r.message}` } : r))) : this.run(a)).catch((e: Error): ActionResult => ({ ok: false, message: e.message }));
+    const running = (this.wild ? this.runWild(this.wild, a) : this.run(a)).catch((e: Error): ActionResult => ({ ok: false, message: e.message }));
     let timer: NodeJS.Timeout | undefined;
     const timedOut = new Promise<"timeout">((resolve) => { timer = setTimeout(() => resolve("timeout"), timeoutMs); });
     const first = await Promise.race([running, timedOut]);
@@ -650,6 +650,15 @@ export class MinecraftBody {
     }
     if (b.blockAt(at)?.name !== block) throw new Error(`the ${block} did not stay in slot ${slot}`);
     return `you put ${block} in slot ${slot}`;
+  }
+
+  /** An action in the open world, and before it whatever keeps one from moving: what grew round one, a hole. */
+  private async runWild(wild: Wild, a: Action): Promise<ActionResult> {
+    const still = a.action === "say" || a.action === "wait";
+    const broke = still ? undefined : await wild.breakFree(), out = await wild.outOfHole(a);
+    const r = await wild.outOfCave(a, await this.run(a));
+    const first = [broke && `you broke away the ${broke} that had closed round you`, out && "you climbed out of the hole"].filter(Boolean);
+    return first.length ? { ...r, message: `${first.join("; ")}; ${r.message}` } : r;
   }
 
   private async run(a: Action): Promise<ActionResult> {

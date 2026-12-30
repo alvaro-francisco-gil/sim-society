@@ -268,6 +268,17 @@ describe("a body left to itself in the open world", () => {
     expect(back.message).not.toContain("climbed");
   }, 100_000);
 
+  it("breaks out of a tree that grew round it", async () => {
+    level();
+    // As Nuria stood: head in the leaves, the only way on a step up.
+    run("clear PerilAna", `tp PerilAna ${x + 0.5} ${y} ${z + 0.7}`);
+    await wait(1500);
+    run(`fill ${x - 1} ${y} ${z - 1} ${x + 1} ${y} ${z + 1} cobblestone`, `setblock ${x} ${y} ${z} air`, `setblock ${x} ${y + 1} ${z} oak_leaves[persistent=true]`);
+    await wait(1000);
+    expect(await body.execute({ action: "go_to", x: x - 6, y, z }, 30_000)).toMatchObject({ ok: true, message: expect.stringMatching(/^you broke away the oak_leaves that had closed round you; .*you reached/) });
+    level();
+  }, 60_000);
+
   it("has eaten when it says so", async () => {
     level();
     run("clear PerilAna", "give PerilAna bread 3", `tp PerilAna ${x + 0.5} ${y} ${z + 0.5}`, "difficulty easy", "effect give PerilAna hunger 30 255");
