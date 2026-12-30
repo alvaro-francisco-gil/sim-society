@@ -80,6 +80,7 @@ public final class SimKit extends JavaPlugin {
   ChatBar chat;
   Commands commands;
   Food food;
+  private Herds herds;
   Grounds grounds;
   final Exams exams = new Exams(this);
   Pack pack;
@@ -127,6 +128,8 @@ public final class SimKit extends JavaPlugin {
     food = new Food(this);
     getServer().getPluginManager().registerEvents(food, this);
     getServer().getScheduler().runTaskTimer(this, food::tick, 1, 1);
+    herds = new Herds(this);
+    getServer().getScheduler().runTaskTimer(this, herds::tick, 100, 100);
     getServer().getScheduler().runTaskTimer(this, hud::tick, 20, 20);
     getServer().getScheduler().runTaskTimer(this, chat::tick, 20, 20);
     getServer().getScheduler().runTaskTimer(this, hud::drawTrails, 5, 5);
@@ -293,6 +296,9 @@ public final class SimKit extends JavaPlugin {
         }
         case "mending" -> {
           food.mending(args[1].equals("-") ? 0 : Integer.parseInt(args[1]));
+        }
+        case "herds" -> {
+          herds.every(args[1].equals("-") ? 0 : Long.parseLong(args[1]));
         }
         case "holding" -> {
           sender.sendMessage("holding=" + String.join(",", hud.holding()));

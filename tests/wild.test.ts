@@ -121,6 +121,14 @@ describe("nature", () => {
     expect(sent).toContain("simkit mending 120");
     expect(sent.at(-1)).toBe("simkit mending -");
   });
+  it("lets herds have young and what is planted grow at a scenario's pace", () => {
+    const sent: string[] = [];
+    setNature((c) => { sent.push(c); return /^gamerule \w+$/.test(c) ? "Gamerule x is currently set to: 3" : "ok"; }, fakeLog().log, { herds: 1, growth: 3 })();
+    expect(sent).toContain("simkit herds 24000");
+    expect(sent).toContain("gamerule randomTickSpeed 9");
+    expect(sent.at(-1)).toBe("simkit herds -");
+    expect(sent).toContain("gamerule randomTickSpeed 3");
+  });
   it("is put back as it was", () => {
     const sent: string[] = [];
     const on: string[] = [];

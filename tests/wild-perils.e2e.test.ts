@@ -77,6 +77,41 @@ describe("a body left to itself in the open world", () => {
     expect((await body.observe()).world).toContain("you stand on grass_block");
   });
 
+  it("makes out a far animal over open land, not behind a wall, and gets to it", async () => {
+    level();
+    // A road of grass long enough to see down, walled in, so no other animal is in sight on it.
+    run(`fill ${x} ${y} ${z - 1} ${x + 56} ${y + 4} ${z + 1} air`, `fill ${x} ${y - 1} ${z - 1} ${x + 56} ${y - 1} ${z + 1} grass_block`, "kill @e[type=!player]", "gamemode survival PerilAna", "clear PerilAna", `tp PerilAna ${x + 0.5} ${y} ${z + 0.5}`, `summon pig ${x + 50.5} ${y} ${z + 0.5} {NoAI:1b}`);
+    await wait(2500);
+    const sight = () => body.observe().world?.find((l) => l.startsWith("animals in sight"));
+    expect(sight()).toContain("pig");
+    run(`fill ${x + 20} ${y} ${z - 12} ${x + 20} ${y + 5} ${z + 12} stone`);
+    await wait(1500);
+    expect(sight()).toBe("animals in sight: none");
+    run(`fill ${x + 20} ${y} ${z - 12} ${x + 20} ${y + 5} ${z + 12} air`);
+    await wait(1500);
+    expect(await body.execute({ action: "hunt", animal: "pig" }, 60_000)).toMatchObject({ ok: true, message: expect.stringContaining("you killed a pig") });
+  }, 90_000);
+
+  it("finds a herd that has young by itself, until its land is full", async () => {
+    level();
+    run("kill @e[type=!player]", `tp PerilAna ${x + 0.5} ${y} ${z + 0.5}`, `summon cow ${x + 4} ${y} ${z} {NoAI:1b}`, `summon cow ${x + 6} ${y} ${z} {NoAI:1b}`, `summon sheep ${x - 4} ${y} ${z} {NoAI:1b}`);
+    expect(rcon("simkit herds 200").trim()).toBe("ok");
+    await wait(25_000);
+    run("simkit herds -");
+    const count = (kind: string) => Number(/(\d+)/.exec(rcon(`execute if entity @e[type=${kind}]`))?.[1] ?? 0);
+    expect(count("cow")).toBeGreaterThan(2);
+    expect(count("cow")).toBeLessThanOrEqual(10);
+    expect(count("sheep")).toBe(1);
+    run("kill @e[type=!player]");
+  }, 60_000);
+
+  it("sows several at once", async () => {
+    level();
+    run("clear PerilAna", "give PerilAna wheat_seeds 5", "give PerilAna wooden_hoe", `tp PerilAna ${x + 0.5} ${y} ${z + 0.5}`);
+    await wait(1500);
+    expect(await body.execute({ action: "plant", item: "wheat_seeds", count: 4 }, 60_000)).toMatchObject({ ok: true, message: expect.stringContaining("you planted 4 wheat_seeds") });
+  }, 70_000);
+
   it("milks a cow once a day, and the milk feeds", async () => {
     level();
     run("simkit starving 60", "gamemode survival PerilAna", "clear PerilAna", "give PerilAna bucket 1", `tp PerilAna ${x + 0.5} ${y} ${z + 0.5}`, `summon cow ${x + 4} ${y} ${z}`, "difficulty easy", "effect give PerilAna hunger 20 255 true");

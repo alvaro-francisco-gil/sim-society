@@ -17,6 +17,8 @@
     "appetite": 12,
     "starving": 20,
     "mending": 40,
+    "herds": 1,
+    "growth": 3,
     "villages": [
       { "name": "first", "people": ["Vera", "Marc", "Pau", "Teo", "Ines"] },
       { "name": "second", "x": 140, "z": 0, "people": ["Rosa", "Joan", "Nuria"] }
