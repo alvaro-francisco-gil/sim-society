@@ -139,8 +139,8 @@ What the villages on Claude Haiku have shown so far, to be corrected as more are
 | To learn | Days | Why |
 |---|---|---|
 | Whether a change to the world works | 1 or 2 | faults of ours have shown within the first day or two |
-| How a village feeds itself | 8 or more | eight people burn some 20 loaves' worth a day and begin with 64: until day 4 or 5 they live on what they were given, and in `haiku-two-b` the hunger came on day 8 |
-| How a village settles | not known: more than 8 | `haiku-two-b` lived by one round from day 4 to day 7 (count, hunt, store, tell, sleep; new words down to 3 %), and on day 8 it broke down over missing bread while five of eight went very hungry. Its herds could not grow back then (`herds`); with herds that do, five very hungry became two in one day (day 9). In `haiku-two-c`, with such herds from the start, none of the seven living was on day 5. It has to be seen again from the start |
+| How a village feeds itself | more than 9 | they begin with 64 loaves and eke them out with what they hunt: in `haiku-two-b` the hunger came on day 8, and in `haiku-two-c` four loaves were left at the end of day 9, with three of seven very hungry |
+| How a village settles | not known: more than 8 | `haiku-two-b` lived by one round from day 4 to day 7 (count, hunt, store, tell, sleep; new words down to 3 %), and on day 8 it broke down over missing bread while five of eight went very hungry. Its herds could not grow back then (`herds`); with herds that do, five very hungry became two in one day (day 9). In `haiku-two-c`, with such herds from the start, three of seven were on day 9, one of them through a fault of ours. It has to be seen again |
 | What a teacher, a rule or a newcomer changes | 3, from a copy of a village that feeds itself, at least three copies with it and three without | the one time a teacher was heeded, a pupil used it the same day, and the village tried it out the next; three is a guess until copies are compared |
 | What a childhood changes | 8 to 10 from the birth | a child walks at 5 |
 | What passes to the next generation | 20 or more from the birth | a child is grown at 16 |
