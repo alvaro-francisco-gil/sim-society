@@ -117,7 +117,7 @@ export class MemoryStream implements MindPart {
       const i = this.c.repeats === "once" ? ms.findIndex((x) => x.text === text && x.kind === kind) : -1;
       if (i >= 0) {
         m.times = (ms[i].times ?? 1) + 1;
-        if (!this.c.surprise) m.importance = Math.max(ms[i].importance, importance);
+        m.importance = Math.max(ms[i].importance, m.importance);
         this.toks.delete(ms[i].id);
         ms.splice(i, 1);
       }
@@ -132,10 +132,11 @@ export class MemoryStream implements MindPart {
     }
   }
 
-  /** How little of a moment's words any one remembered moment already had: 0 for one lived before, 1 for one like no other. */
+  /** How little of a moment any one remembered moment already had, 0 for one lived before and 1 for one like no other: by its
+   *  words two by two, so the same colours in another order are new. */
   private novelty(m: Memory): number {
-    const words = new Set(this.tokensOf(m));
-    return 1 - this.s.memories.reduce((most, x) => (isLived(x) ? Math.max(most, alike(words, new Set(this.tokensOf(x)))) : most), 0);
+    const own = pairs(this.tokensOf(m));
+    return 1 - this.s.memories.reduce((most, x) => (isLived(x) ? Math.max(most, alike(own, pairs(this.tokensOf(x)))) : most), 0);
   }
 
   /** How far a result was from the one expected of its kind of action, which it then moves. */
@@ -244,6 +245,7 @@ export class MemoryStream implements MindPart {
   }
 }
 
+const pairs = (ts: readonly string[]) => new Set(ts.map((t, i) => `${t} ${ts[i + 1] ?? ""}`));
 const HEADER = "What you remember from before (recalled for this moment; not everything you remember):";
 const line = (m: Memory, now: number) => `  - (${m.times ? `${m.times} times, the last ` : ""}${now - m.step} steps ago) ${m.text}`;
 const scale = (xs: number[]) => {

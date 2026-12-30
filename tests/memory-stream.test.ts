@@ -122,6 +122,21 @@ describe("surprise, repeats and sources in the memory stream", () => {
     expect(last(m).importance).toBeGreaterThan(IMPORTANCE.failed + 2); // what always worked did not
   });
 
+  it("takes the same blocks in another order for something new", () => {
+    const m = new MemoryStream(config({ surprise: 3 }));
+    const heard = (text: string) => m.recall(obs({ chat: [{ from: "Tomas", text, t: 0 }] }));
+    heard("repeat red_wool, blue_wool, green_wool, yellow_wool"); heard("repeat red_wool, blue_wool, green_wool, yellow_wool");
+    const again = last(m).importance;
+    heard("repeat yellow_wool, green_wool, red_wool, blue_wool");
+    expect(last(m).importance).toBeGreaterThan(again + 1);
+  });
+
+  it("does not weaken what is said again", () => {
+    const m = new MemoryStream(config({ surprise: 3, repeats: "once" }));
+    for (let i = 0; i < 3; i++) m.recall(obs({ chat: [{ from: "Tomas", text: "red then blue", t: 0 }] }));
+    expect(last(m)).toMatchObject({ times: 3, importance: IMPORTANCE.heard + 3 });
+  });
+
   it("keeps a moment lived again word for word as one memory that says how often", () => {
     const m = new MemoryStream(config({ repeats: "once" }));
     lay(m); lay(m); lay(m);
