@@ -151,10 +151,6 @@ const LEG_BLOCKS = 20;
 /** What is gathered from nearer than this is chosen by the walk to it. */
 const NEAR_BLOCKS = 24;
 
-/** Less light of the sky than this, of 15 and one less with each block from the open, is well inside a cave, by night as by day. */
-const CAVE_LIGHT = 4;
-const isDark = (b: { boundingBox: string; skyLight?: number }) => b.boundingBox === "empty" && (b.skyLight ?? 15) < CAVE_LIGHT;
-
 /** Block columns (x,z) an agent is felling right now, by its name. */
 const claims = new Map<string, string>();
 
@@ -210,11 +206,10 @@ export class MinecraftBody {
     this.mc = minecraftData(bot.version);
     if (wild) this.wild = new Wild(bot, {
       walk: (p, range, ms) => this.walk(new goals.GoalNear(p.x, p.y, p.z, range), Math.max(500, ms)),
-      nearer: async (p, by, ms) => {
-        this.underSky = !this.dark(bot.entity.position);
-        try { return await this.walk(new Nearer(p.x, p.z, Math.hypot(p.x - bot.entity.position.x, p.z - bot.entity.position.z) - by), Math.max(500, ms)); } finally { this.underSky = false; }
+      nearer: async (p, by, ms, caves) => {
+        this.openOnly = !caves;
+        try { return await this.walk(new Nearer(p.x, p.z, Math.hypot(p.x - bot.entity.position.x, p.z - bot.entity.position.z) - by), Math.max(500, ms)); } finally { this.openOnly = false; }
       },
-      dark: (p) => this.dark(p),
       sees: (p) => this.hasInSight(p), busy: () => this.acting,
       scan: (match, radius, dy) => this.scan(match, radius, dy), standable: (p) => this.standable(p.x, p.y, p.z), tunnel: (p, range, ms) => this.tunnel(new goals.GoalNear(p.x, p.y, p.z, range), ms), endsAt: () => this.endsAt,
     });
@@ -356,7 +351,7 @@ export class MinecraftBody {
         // walking at once starved one another's movement (a 28 s walk across the campus took over 60 s, 2026-12-19).
         bot.pathfinder.tickTimeout = PATH_MS_PER_TICK;
         const body = new MinecraftBody(bot, o.t0, o.wild);
-        if (o.wild) moves.exclusionAreasStep.push((b) => (body.wild!.shuns(b.position) || (body.underSky && isDark(b)) ? 200 : 0));
+        if (o.wild) moves.exclusionAreasStep.push((b) => (body.wild!.shuns(b.position) || (body.openOnly && b.boundingBox === "empty" && body.wild!.under(b.position)) ? 200 : 0));
         body.moves = moves;
         bot.pathfinder.setMovements(moves);
         resolve(body);
@@ -453,9 +448,8 @@ export class MinecraftBody {
     return `; you are at ${Math.floor(me.x)} ${Math.round(me.y)} ${Math.floor(me.z)}${off === undefined ? "" : `, ${off} blocks from there`}: ${me.distanceTo(from) < STUCK_BLOCKS ? this.wild!.gaveUp(Math.round(me.y - from.y)) : "you can go on from here"}`;
   }
 
-  /** A leg of a long walk that set out under the sky, and stays there. */
-  private underSky = false;
-  private dark(p: Vec3): boolean { const b = this.bot.blockAt(p.offset(0, 0.2, 0)); return !!b && isDark(b); }
+  /** A leg of a long walk that keeps out of caves. */
+  private openOnly = false;
 
   /** Feet fit at (x, y, z): on a solid block, the feet's block clear (or a carpet) and the head's clear. */
   private standable(x: number, y: number, z: number): boolean {

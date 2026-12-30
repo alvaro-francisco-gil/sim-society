@@ -178,7 +178,7 @@ stays up. Nobody can raise a child with them. Everyone is sent off when a chapte
 
 ## Limits
 
-- A long walk that sets out under the open sky keeps out of caves. A walk goes only where feet can go, and where no way leads straight on, to the ground within reach that lies nearest to where
+- A long walk that sets out under the open sky keeps out of caves where any other way leads on. A cave is told by the ground overhead, not by the light, which a body is often told wrong. A walk goes only where feet can go, and where no way leads straight on, to the ground within reach that lies nearest to where
   one is going. Shut in there, under the ground or in a pit, one cuts steps up toward the sky. In a hole, any action that goes somewhere first cuts steps up through natural ground;
   what people made is never broken for it, so someone walled in must `dig` out. With a pickaxe, `collect` also digs its way to
   ore in sight within 20 blocks, never beside water or lava, nor within 6 blocks of a bed, chest or workplace. Nothing is dug while swimming: it takes

@@ -137,6 +137,22 @@ describe("a body left to itself in the open world", () => {
     expect(over.map((b) => b.name), r.message).toEqual([]);
   }, 90_000);
 
+  it("cuts its way up from a place too wide for a hole and too open for a pit", async () => {
+    level();
+    run(`fill ${x - 4} ${y - 3} ${z - 4} ${x + 4} ${y - 1} ${z + 4} air`, "clear PerilAna", "give PerilAna stone_pickaxe", `tp PerilAna ${x + 0.5} ${y - 3} ${z + 0.5}`);
+    await wait(1500);
+    expect(await body.execute({ action: "go_to", x: x + 40, y, z }, 50_000)).toMatchObject({ ok: true, message: expect.stringContaining("can go on from here") });
+    expect(me().y).toBeGreaterThan(y - 1.5);
+  }, 70_000);
+
+  it("gets off a ledge with a lip at head height on every side", async () => {
+    level();
+    run(`fill ${x - 1} ${y - 3} ${z - 1} ${x + 1} ${y - 3} ${z + 1} air`, `fill ${x} ${y - 3} ${z} ${x} ${y - 1} ${z} air`, "clear PerilAna", "give PerilAna stone_pickaxe", `tp PerilAna ${x + 0.5} ${y - 3} ${z + 0.5}`);
+    await wait(1500);
+    expect(await body.execute({ action: "go_to", x: x + 10, y, z }, 50_000)).toMatchObject({ ok: true });
+    expect(me().y).toBeGreaterThan(y - 0.5);
+  }, 70_000);
+
   it("lies down at dusk and waits for the night", async () => {
     level();
     run("clear PerilAna", "time set 11500", `tp PerilAna ${x + 0.5} ${y} ${z + 0.5}`, `setblock ${x + 2} ${y} ${z} white_bed[part=foot,facing=east]`, `setblock ${x + 3} ${y} ${z} white_bed[part=head,facing=east]`);
@@ -287,17 +303,9 @@ describe("a body left to itself in the open world", () => {
     run("kill @e[type=item]", "clear PerilAna", `fill ${x + 6} ${y} ${z - 6} ${x + 50} ${y + 6} ${z + 6} stone`, `fill ${x + 6} ${y} ${z} ${x + 46} ${y + 1} ${z} air`);
     run(`fill ${x - 2} ${y} ${z - 12} ${x + 5} ${y + 6} ${z + 12} air`, `fill ${x} ${y - 1} ${z - 12} ${x + 60} ${y - 1} ${z + 12} grass_block`, `fill ${x + 6} ${y} ${z - 12} ${x + 60} ${y + 6} ${z - 7} air`, `fill ${x + 6} ${y} ${z + 7} ${x + 60} ${y + 6} ${z + 12} air`, `tp PerilAna ${x + 0.5} ${y} ${z + 0.5}`);
     await wait(2000);
-    // A body reads the light of the land as it comes to it: one that was there before the hill holds it to be open still.
-    const other = await MinecraftBody.connect({ username: "PerilBea", host: "127.0.0.1", port: here().port, version: "1.21.1", t0: Date.now(), wild: true });
-    try {
-      run("gamemode survival PerilBea", `tp PerilBea ${x + 0.5} ${y} ${z + 0.5}`);
-      await wait(4000);
-      const at = () => other.bot.entity.position.floored(), light = (east = 0) => other.bot.blockAt(at().offset(east, 0, 0))!.skyLight;
-      expect([light(), light(35)]).toEqual([15, 0]);
-      await other.execute({ action: "explore", direction: "east", blocks: 44 }, 60_000);
-      expect(light()).toBeGreaterThan(8);
-      expect(at().x).toBeGreaterThan(x + 20);
-    } finally { other.quit(); }
+    await body.execute({ action: "explore", direction: "east", blocks: 58 }, 60_000);
+    expect(me().x).toBeGreaterThan(x + 40);
+    expect(body.bot.blockAt(me().offset(0, 3, 0))!.boundingBox).toBe("empty");
     run(`fill ${x + 6} ${y} ${z - 6} ${x + 50} ${y + 6} ${z + 6} air`);
   }, 90_000);
 
