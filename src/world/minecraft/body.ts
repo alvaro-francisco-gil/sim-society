@@ -158,6 +158,12 @@ const claims = new Map<string, string>();
  *  memory for 30 s, the usual wait, ended a run people could still have been in (2026-12-29). */
 const PATIENCE_MS = 120_000;
 
+/** No further than this, one is told of the ground or wall between oneself and somebody. */
+const CLOSE_BLOCKS = 12;
+
+/** In the open world the last stretch up to somebody is given this long, and what is left goes to digging a way (Wild.cutTo). */
+const NEAR_WALK_MS = 25_000;
+
 /** A walk that ran out of time no further than this from where it began got nowhere. */
 const STUCK_BLOCKS = 6;
 
@@ -365,7 +371,10 @@ export class MinecraftBody {
     }
     const nearbyPlayers = Object.values(b.players)
       .filter((p) => p.username !== b.username && p.entity && p.gamemode !== SPECTATOR) // a person watching is not there
-      .map((p) => ({ name: p.username, distance: p.entity!.position.distanceTo(b.entity.position) }))
+      .map((p) => {
+        const at = p.entity!.position, distance = at.distanceTo(b.entity.position);
+        return { name: p.username, distance, ...(this.wild && distance <= CLOSE_BLOCKS && !this.wild.facing(at) ? { walled: true as const } : {}) };
+      })
       .filter((p) => !this.wild || p.distance <= SIGHT_BLOCKS)
       .sort((a, c) => a.distance - c.distance);
     const chat = this.inbox.splice(0);
@@ -387,6 +396,14 @@ export class MinecraftBody {
   private async face(name: string | undefined): Promise<void> {
     const p = name ? this.bot.players[name]?.entity : undefined;
     if (p) await this.bot.lookAt(p.position.offset(0, 1.6, 0)).catch(() => undefined);
+  }
+
+  /** Walks within reach of a player; in the open world with nothing solid between, digging through where no walk leads. */
+  private async walkUpTo(name: string): Promise<boolean> {
+    const p = this.player(name).position, near = new goals.GoalNear(p.x, p.y, p.z, 2);
+    if (!this.wild) return this.walk(near, this.walkMs);
+    if ((await this.walk(near, Math.min(this.walkMs, NEAR_WALK_MS))) && this.wild.facing(this.player(name).position)) return true;
+    return (await this.wild.cutTo(this.player(name).position, 1)) && this.wild.facing(this.player(name).position);
   }
 
   /** The other agents in sight, as addressee() reads them. */
@@ -688,8 +705,8 @@ export class MinecraftBody {
         const far = await this.legsTo(this.player(a.player).position);
         if (far) return { ok: false, message: `you have not reached ${a.player} yet, ${far} blocks from here: ${this.farWords()}` };
         const p = this.player(a.player).position;
-        if (!(await this.walk(new goals.GoalNear(p.x, p.y, p.z, 2), this.walkMs)))
-          return { ok: false, message: `you could not reach ${a.player}; you stopped ${Math.round(b.entity.position.distanceTo(this.player(a.player).position))} blocks away` };
+        if (!(await this.walkUpTo(a.player)))
+          return { ok: false, message: `you could not reach ${a.player}; you stopped ${Math.round(b.entity.position.distanceTo(this.player(a.player).position))} blocks away${this.wild?.between(this.player(a.player).position.offset(0, 1, 0)) ?? ""}` };
         await this.stepAside();
         await this.face(a.player);
         return { ok: true, message: `you are next to ${a.player}` };
@@ -801,8 +818,9 @@ export class MinecraftBody {
         if (have < a.count) throw new Error(`you have only ${have} ${a.item}`);
         const p = this.player(a.player).position;
         const dropped = this.wild && !this.wild.canWalkTo(a.player) ? await this.wild.dropTo(a.player, item.id, a.count) : undefined;
-        if (dropped) return { ok: true, message: `you dropped ${a.count} ${a.item} down to ${a.player}${dropped}` };
-        if (!(await this.walk(new goals.GoalNear(p.x, p.y, p.z, 2), this.walkMs))) throw new Error(`you could not get within reach of ${a.player}`);
+        if (dropped) return { ok: dropped.ok, message: `you dropped ${a.count} ${a.item} down to ${a.player}${dropped.how}` };
+        if (!(await this.walkUpTo(a.player)))
+          throw new Error(`you could not get within reach of ${a.player}${this.wild?.between(this.player(a.player).position.offset(0, 1, 0)) ?? ""}`);
         await this.stepAside();
         await b.lookAt(this.player(a.player).position.offset(0, 1.6, 0));
         if (this.handOver) {

@@ -140,7 +140,7 @@ What the villages on Claude Haiku have shown so far, to be corrected as more are
 |---|---|---|
 | Whether a change to the world works | 1 or 2 | faults of ours have shown within the first day or two |
 | How a village feeds itself | 8 or more | eight people burn some 20 loaves' worth a day and begin with 64: until day 4 or 5 they live on what they were given, and in `haiku-two-b` the hunger came on day 8 |
-| How a village settles | not known: more than 8 | `haiku-two-b` lived by one round from day 4 to day 7 (count, hunt, store, tell, sleep; new words down to 3 %), and on day 8 it broke down over missing bread while five of eight went very hungry. Its herds could not grow back then (`herds`); with herds that do, five very hungry became two in one day (day 9). It has to be seen again from the start |
+| How a village settles | not known: more than 8 | `haiku-two-b` lived by one round from day 4 to day 7 (count, hunt, store, tell, sleep; new words down to 3 %), and on day 8 it broke down over missing bread while five of eight went very hungry. Its herds could not grow back then (`herds`); with herds that do, five very hungry became two in one day (day 9). In `haiku-two-c`, with such herds from the start, none of the seven living was on day 5. It has to be seen again from the start |
 | What a teacher, a rule or a newcomer changes | 3, from a copy of a village that feeds itself, at least three copies with it and three without | the one time a teacher was heeded, a pupil used it the same day, and the village tried it out the next; three is a guess until copies are compared |
 | What a childhood changes | 8 to 10 from the birth | a child walks at 5 |
 | What passes to the next generation | 20 or more from the birth | a child is grown at 16 |
@@ -178,7 +178,9 @@ stays up. Nobody can raise a child with them. Everyone is sent off when a chapte
   ore in sight within 20 blocks, never beside water or lava, nor within 6 blocks of a bed, chest or workplace. Nothing is dug while swimming: it takes
   twenty-five times as long and what falls floats off.
 - Out of an open shaft, one without a pickaxe piles up the earth or stones one holds, when they reach; `place` puts a block under
-  one's own feet where no side is free. `give` drops things down to whoever stands in a shaft or pit below. `collect` digs down
+  one's own feet where no side is free. `give` drops things down to whoever stands in a shaft or pit
+  below. `give`, `go_to_player` and `dig` cut a way through natural ground to what is within 12 blocks where no walk leads, by hand if
+  need be, and otherwise name the blocks between. `collect` digs down
   only through what gives something to what one holds, and stops after four steps that gave none of what was sought.
 - `collect` reaches a tree's high logs from a pile of the earth or stones one holds, up to ten blocks, and takes the pile down.
 - Doors are walls to a walk, as in the campus: a house needs an opening.

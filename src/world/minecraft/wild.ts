@@ -112,6 +112,8 @@ const ARM = 4.6;
 const PILE_UP = 10;
 /** So many steps down that gave nothing of what one digs for, and one stops. */
 const VAIN_STEPS = 4;
+/** Through no more ground than this one digs to somebody or something close by. */
+const CUT_THROUGH = 12;
 /** From no further than this to the side one drops a thing down to somebody. */
 const DROP_ACROSS = 3;
 /** A monster this near is the one that struck. */
@@ -322,6 +324,7 @@ export class Wild {
     return [
       `it is ${hourWords(b.time.timeOfDay)}${b.isRaining ? ", and it rains" : ""}`,
       ...(under ? [`you are underground: the open sky is ${under} blocks above you`] : land ? [`you are in ${land.replaceAll("_", " ")} land`] : []),
+      ...(this.reachable().length < HOLE_CELLS ? [`you are in a hole with no way out on foot: setting off anywhere (go_to, explore) cuts steps up out of it${this.hasPick() ? "" : ", slowly with bare hands, some eight seconds a stone"}`] : []),
       ...(floor?.boundingBox === "block" ? [`you stand on ${floor.name}`] : []),
       ...(monsters.length ? [`danger: ${sightsLine(monsters)}`] : []),
       ...(this.home.at.distanceTo(me) > HOME_FAR ? [this.wayHome()] : []),
@@ -529,6 +532,8 @@ export class Wild {
       for (let i = 0; i < 120 && this.wet(HEAD); i++) await sleep(100);
     }
     if ((a.action === "give" || a.action === "go_to_player") && this.canWalkTo(a.player)) return false;
+    // Whoever is close by is dug to (cutTo), not climbed away from.
+    if ((a.action === "give" || a.action === "go_to_player") && this.closeBy(this.bot.players[a.player]?.entity?.position)) return false;
     if (this.climbing && this.shutIn(1)) { await this.climb(); return !this.shutIn(1); }
     if (this.reachable().length >= HOLE_CELLS) return false;
     let climbed = false;
@@ -543,7 +548,35 @@ export class Wild {
    *  starved four blocks away, climbed off toward the sky each time he gave it (haiku-4b, day 3, 2026-12-29). */
   canWalkTo(name: string): boolean {
     const p = this.bot.players[name]?.entity?.position;
-    return !!p && this.reachable(CAVE_CELLS).some((c) => c.offset(0.5, 0, 0.5).distanceTo(p) <= 2);
+    return !!p && this.reachable(CAVE_CELLS).some((c) => c.offset(0.5, 0, 0.5).distanceTo(p) <= 2 && this.facing(p, c.offset(0.5, 0, 0.5)));
+  }
+
+  /** Whether nothing solid stands between one's eyes and somebody's body: through a wall one hands nothing over. */
+  facing(p: Vec3, from = this.bot.entity.position): boolean {
+    return solidBlocksOnLine(from.offset(0, HEAD, 0), p.offset(0, 1, 0), (x, y, z) => this.bot.blockAt(new Vec3(x, y, z))?.boundingBox === "block") === 0;
+  }
+
+  private closeBy(p: Vec3 | undefined): boolean { return !!p && p.distanceTo(this.bot.entity.position) <= CUT_THROUGH; }
+
+  /**
+   * Where no walk leads to a spot close by, digs a way there through natural ground, by hand if need be, in the time left. Rosa
+   * and Nuria stood three blocks from Joan with bread and a pickaxe and were told 48 times that they could not get within reach,
+   * until Joan starved (haiku-two-c, days 3 and 4, 2026-12-30).
+   */
+  async cutTo(p: Vec3, range: number): Promise<boolean> {
+    return this.closeBy(p) && this.left() > 3000 && this.legs.tunnel(p.floored(), range, this.left() - 1000);
+  }
+
+  /** The solid blocks on the straight line from one's eyes to a spot, in words: what to dig to get there. */
+  between(p: Vec3): string {
+    if (!this.closeBy(p)) return "";
+    const b = this.bot, seen = new Map<string, string>();
+    solidBlocksOnLine(b.entity.position.offset(0, HEAD, 0), p, (x, y, z) => {
+      const at = b.blockAt(new Vec3(x, y, z)), solid = at?.boundingBox === "block";
+      if (solid) seen.set(`${x} ${y} ${z}`, at.name);
+      return solid;
+    });
+    return seen.size ? `; between you lie ${[...seen].slice(0, 6).map(([at, name]) => `${name} at ${at}`).join(", ")}` : "";
   }
 
   /** Cuts one step up on the side that takes the least digging, and stands on it; without a pick, out of an open shaft on a pile. */
@@ -835,7 +868,7 @@ export class Wild {
    * Drops things down to somebody one cannot walk to, from a spot beside and above them with nothing between: two people stood
    * a day at the rim of a shaft with bread for whoever was in it (haiku-two-c, day 2, 2026-12-30). Undefined where there is no such spot.
    */
-  async dropTo(name: string, item: number, count: number): Promise<string | undefined> {
+  async dropTo(name: string, item: number, count: number): Promise<{ ok: boolean; how: string } | undefined> {
     const b = this.bot, to = () => b.players[name]?.entity?.position, p = to();
     if (!p) return undefined;
     const across = (c: Vec3) => Math.hypot(c.x + 0.5 - p.x, c.z + 0.5 - p.z), solid = (x: number, y: number, z: number) => b.blockAt(new Vec3(x, y, z))?.boundingBox === "block";
@@ -847,17 +880,25 @@ export class Wild {
     const spots = this.reachable(NEARBY_CELLS).filter((c) => c.y > p.y && across(c) <= DROP_ACROSS).sort((m, n) => across(m) - across(n));
     const over = spots.find(shaft), from = over ?? spots.find((c) => clear(c, p.offset(0, 1, 0)));
     if (!from || !(await this.legs.walk(from, 0, Math.min(this.left() - 4000, 15_000)))) return undefined;
-    await this.centre(from);
-    await b.lookAt(over ? lip(from) : to()!.offset(0, 1, 0), true);
-    await sleep(SETTLE_MS); // it flies the way the server has one looking
-    const before = new Set(Object.keys(b.entities)), high = () => Object.values(b.entities).find((e) => e.name === "item" && e.isValid && !before.has(`${e.id}`) && e.position.distanceTo(b.entity.position) < 5 && e.position.y > p.y + 2);
-    await b.toss(item, null, count);
-    // Where a falling thing is, is told once a second.
-    await sleep(1500);
-    for (let i = 0; i < 20 && high(); i++) await sleep(100);
-    const caught = high();
-    if (caught) return `, but it lies at ${caught.position.floored().toArray().join(" ")}, out of their reach`;
-    return ` from ${Math.round(from.y - p.y)} blocks above`;
+    const had = b.inventory.count(item, null);
+    // A throw scatters: what stays on the edge is picked up and thrown again.
+    for (let tries = 1; ; tries++) {
+      await this.centre(from);
+      await b.lookAt(over ? lip(from) : to()!.offset(0, 1, 0), true);
+      await sleep(SETTLE_MS); // it flies the way the server has one looking
+      const before = new Set(Object.keys(b.entities)), caught = () => Object.values(b.entities).find((e) => e.name === "item" && e.isValid && !before.has(`${e.id}`) && e.position.distanceTo(b.entity.position) < 5 && e.position.y > p.y + 2 && b.blockAt(e.position.offset(0, -0.1, 0))?.boundingBox === "block");
+      await b.toss(item, null, count);
+      // Where a falling thing is, is told once a second: what hangs in the air is still on its way.
+      await sleep(1500);
+      for (let i = 0; i < 20 && caught(); i++) await sleep(100);
+      const lies = caught()?.position;
+      if (!lies && b.inventory.count(item, null) <= had - count) break;
+      if (lies) await this.pickUp(lies);
+      if (tries < 3 && this.left() > 8000 && b.inventory.count(item, null) >= had && (await this.legs.walk(from, 0, 5000))) continue;
+      const left = b.inventory.count(item, null) > had - count ? "you have it again" : `it lies at ${lies!.floored().toArray().join(" ")}`;
+      return { ok: false, how: `, but it did not get down to them: ${left}` };
+    }
+    return { ok: true, how: ` from ${Math.round(from.y - p.y)} blocks above` };
   }
 
   /** One block higher, on a block of earth or stone put under its feet in a jump. */
@@ -1033,7 +1074,7 @@ export class Wild {
 
   private async reach(p: Vec3): Promise<void> {
     if (this.bot.entity.position.offset(0, 1.6, 0).distanceTo(p.offset(0.5, 0.5, 0.5)) <= 4) return;
-    if (!(await this.legs.walk(p, 3, this.left()))) throw new Error(`you could not get within reach of ${p.x} ${p.y} ${p.z}`);
+    if (!(await this.legs.walk(p, 3, Math.min(this.left(), 20_000))) && !(await this.cutTo(p, 3))) throw new Error(`you could not get within reach of ${p.x} ${p.y} ${p.z}`);
   }
 
   /** A bed lies two blocks long, away from whoever puts it down: a side with both free, and nobody standing there. */
