@@ -1,0 +1,116 @@
+{
+ "scenario": "scenarios/teach-skill-v2.json",
+ "settings": [
+  "text"
+ ],
+ "seeds": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11
+ ],
+ "seedPaths": [
+  "teach.seed"
+ ],
+ "models": [
+  {
+   "label": "qwen3-4b",
+   "backend": "openai",
+   "env": {
+    "LLM_BASE_URL": "http://127.0.0.1:8000/v1",
+    "LLM_MODEL": "Qwen/Qwen3-4B-AWQ"
+   }
+  }
+ ],
+ "set": [
+  "teach.level=2",
+  "teach.placePattern=true",
+  "teach.testSeconds=20",
+  "teach.teachSeconds=60"
+ ],
+ "variants": {
+  "as it was": {
+   "days": {
+    "count": 2,
+    "reflection": false
+   },
+   "teach.condition": "told",
+   "teach.teacher": null,
+   "mind.stream": {
+    "promptTokens": 250,
+    "reflection": false
+   }
+  },
+  "surprise, sources": {
+   "days": {
+    "count": 2,
+    "reflection": false
+   },
+   "teach.condition": "told",
+   "teach.teacher": null,
+   "mind.stream": {
+    "promptTokens": 250,
+    "reflection": false,
+    "surprise": 3,
+    "sources": "told"
+   }
+  },
+  "stored": {
+   "days": {
+    "count": 2,
+    "reflection": false
+   },
+   "teach.condition": "told",
+   "teach.teacher": null,
+   "mind.stream": {
+    "promptTokens": 250,
+    "reflection": false,
+    "instructions": "stored"
+   }
+  },
+  "stored, surprise, sources": {
+   "days": {
+    "count": 2,
+    "reflection": false
+   },
+   "teach.condition": "told",
+   "teach.teacher": null,
+   "mind.stream": {
+    "promptTokens": 250,
+    "reflection": false,
+    "instructions": "stored",
+    "surprise": 3,
+    "sources": "told"
+   }
+  },
+  "after": {
+   "days": {
+    "count": 2,
+    "reflection": false
+   },
+   "teach.condition": "told",
+   "teach.teacher": null,
+   "mind.stream": {
+    "promptTokens": 250,
+    "reflection": false
+   },
+   "mind.briefs": "after"
+  },
+  "no stream": {
+   "days": {
+    "count": 2,
+    "reflection": false
+   },
+   "teach.condition": "told",
+   "teach.teacher": null
+  }
+ }
+}

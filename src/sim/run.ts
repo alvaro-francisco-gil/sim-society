@@ -445,7 +445,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     const stream = s.mind.stream && new MemoryStream(s.mind.stream, kept.stream as StreamState | undefined);
     const parts: MindPart[] = [...(stream ? [stream] : []), ...(skills ? [skills] : []), ...(known ? [known] : [])];
     const mind = new LlmMind(o.wrapBackend ? o.wrapBackend(body.name, own) : own, {
-      persona, world: s.world, memorySteps: s.mind.memorySteps, history: s.mind.history, notes: s.mind.notes, examples: s.mind.examples, heardChars: s.mind.heardChars, seenChars: s.mind.seenChars, promptChars: s.mind.promptChars, temperature: s.mind.temperature,
+      persona, world: s.world, memorySteps: s.mind.memorySteps, history: s.mind.history, notes: s.mind.notes, examples: s.mind.examples, briefs: s.mind.briefs, heardChars: s.mind.heardChars, seenChars: s.mind.seenChars, promptChars: s.mind.promptChars, temperature: s.mind.temperature,
       thinkTokens: s.mind.think && (s.mind.think.agents?.includes(body.name) ?? true) ? s.mind.think.tokens : undefined, seed: o.seed * 1000 + idx * 100, actions: offer(s.actions), notebook, parts,
     });
     const sum: AgentSummary = { name: body.name, steps: 0, actions: {}, failedActions: 0, noDecision: 0, llmErrors: 0, llmCalls: 0, llmMs: 0, inputTokens: 0, outputTokens: 0, finalInventory: {} };

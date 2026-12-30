@@ -4,6 +4,9 @@ import { ActionName, Decision, ExamplesMode, NotesMode, actionDocs, firstJsonObj
 import { Notebook } from "./notebook.js";
 import { HistoryMode, Observation, PromptCaps, observationChanges, renderObservation } from "./observation.js";
 
+export const BRIEFS = ["before", "after"] as const;
+export type BriefsMode = (typeof BRIEFS)[number];
+
 export interface Persona { name: string; description: string; temperament?: string }
 
 /** heardChars, seenChars: how much of what was heard and seen one observation shows (renderObservation). */
@@ -26,6 +29,8 @@ export interface MindConfig extends PromptCaps {
   seed?: number;
   /** The actions on offer; all when absent. */
   actions?: readonly ActionName[];
+  /** Where a phase's instructions stand in the prompt: before what the mind keeps, or after it. */
+  briefs?: BriefsMode;
   /** What the agent has written down, shown in every prompt when present. */
   notebook?: Notebook;
   /** What the mind keeps beyond its recent steps (docs/memory.md). */
@@ -41,6 +46,8 @@ export interface MindPart {
   readonly name: string;
   recall?(o: Observation): string | undefined;
   decided?(o: Observation, d: Decision): void;
+  /** The instructions of a phase that begins. */
+  briefed?(brief: string): void;
   due?(): OutOfTurn | undefined;
   state(): unknown;
 }
@@ -111,6 +118,7 @@ export class LlmMind {
     this.brief = p.brief;
     if (p.actions) this.c = { ...this.c, actions: p.actions };
     if (!p.keepMemory) this.history = [];
+    if (p.brief) for (const part of this.c.parts ?? []) part.briefed?.(p.brief);
   }
 
   /** What the mind holds, as plain data: a checkpoint's part (src/sim/branch.ts). */
@@ -159,14 +167,16 @@ export class LlmMind {
   }
 
   systemPrompt(): string {
+    const brief = this.brief ? [this.brief] : [], after = this.c.briefs === "after";
     return [
       `You are ${this.c.persona.name}, a person living in a Minecraft world with other people.`,
       this.c.persona.description,
       ...(this.c.persona.temperament ? [`Your temperament: ${this.c.persona.temperament}`] : []),
       `The situation: ${this.c.world}`,
-      ...(this.brief ? [this.brief] : []),
+      ...(after ? [] : brief),
       ...(this.c.notebook ? [this.c.notebook.render()] : []),
       ...this.recalled,
+      ...(after ? brief : []),
       `Each turn you see what you perceive and choose one action.`,
       actionDocs(this.actions(), this.c.notes, this.c.examples),
     ].join("\n\n");

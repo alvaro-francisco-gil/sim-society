@@ -160,6 +160,45 @@ describe("surprise, repeats and sources in the memory stream", () => {
   });
 });
 
+describe("instructions beside the memory stream", () => {
+  const brief = "TEST, ALONE. The rule: red, then blue. Nobody can help you now.";
+  const mind = (stream: Record<string, unknown>, over = {}) => new LlmMind(new ScriptedBackend("say", () => '{"action":"say","text":"hi"}'),
+    { persona: { name: "Ana", description: "" }, world: "w", memorySteps: 2, temperature: 0, parts: [new MemoryStream(config(stream))], ...over });
+  const texts = (m: LlmMind) => (m.parts().stream as StreamState).memories.map((x) => x.text);
+
+  it("remembers them sentence by sentence as told, in time for the first turn, and the same ones once", async () => {
+    const m = mind({ instructions: "stored" });
+    m.setPhase({ brief });
+    await m.decide(obs());
+    const told = ['I was told: "TEST, ALONE."', 'I was told: "The rule: red, then blue."', 'I was told: "Nobody can help you now."'];
+    expect(texts(m)).toEqual(told);
+    expect(m.systemPrompt()).toContain(told[1]);
+    m.setPhase({ brief });
+    await m.decide(obs());
+    expect(texts(m).filter((t) => t.startsWith("I was told"))).toEqual(told);
+  });
+
+  it("stores nothing of them by default", async () => {
+    const m = mind({});
+    m.setPhase({ brief });
+    await m.decide(obs());
+    expect(texts(m)).toEqual([]);
+  });
+
+  it("stand before what is remembered, or after it", async () => {
+    for (const briefs of ["before", "after"] as const) {
+      const m = mind({}, { briefs });
+      m.setPhase({ brief });
+      await m.decide(obs({ chat: [{ from: "Bob", text: "hello", t: 0 }] }));
+      await m.decide(obs());
+      const p = m.systemPrompt();
+      expect(p.indexOf(brief)).toBeGreaterThan(-1);
+      expect(p.indexOf(brief) < p.indexOf("What you remember")).toBe(briefs === "before");
+      expect(p.split(brief)).toHaveLength(2);
+    }
+  });
+});
+
 describe("the mind with a memory stream", () => {
   it("puts recalled memories in the system prompt; without one the prompt is as before", async () => {
     const reqs: CompletionRequest[] = [];
