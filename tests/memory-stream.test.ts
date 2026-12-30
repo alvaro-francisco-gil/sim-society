@@ -149,6 +149,11 @@ describe("surprise, repeats and sources in the memory stream", () => {
     const m = new MemoryStream(config({ sources: "told" }));
     lay(m);
     expect(last(m).text).toMatch(/nobody has told you it is right\)$/);
+    m.decided(obs(), { action: { action: "note", text: "red, then blue" } });
+    m.recall(obs({ lastResult: { ok: false, message: "already written" } }));
+    expect(last(m).text).toMatch(/already written \(your own idea: nobody has told you it is right\)$/);
+    lay(m, false);
+    expect(last(m).text).toMatch(/no block at hand$/);
     m.decided(obs(), { action: { action: "collect", block: "oak_log", count: 2 } });
     m.recall(obs({ lastResult: { ok: true, message: "you collected 2" } }));
     expect(last(m).text).toBe("I collected 2 oak_log: you collected 2");

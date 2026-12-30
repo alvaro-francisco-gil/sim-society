@@ -65,7 +65,8 @@ export const IMPORTANCE = { seen: 2, heard: 4, heardPrivately: 6, heardWorld: 6,
 /** How a memory says that what was done did not work. */
 export const FAILED = ", but it failed: ";
 
-/** Actions that put forward what one takes to be so: the world answers that they were done, never that they were right. */
+/** Actions that put forward what one takes to be so: the world answers that they were done, never that they were right. A note is
+ *  put forward even when the notebook refuses it. */
 const CLAIMS: ReadonlySet<Action["action"]> = new Set(["place_at", "place_pattern", "note", "say", "whisper"]);
 const UNCONFIRMED = " (your own idea: nobody has told you it is right)";
 
@@ -196,7 +197,7 @@ export class MemoryStream implements MindPart {
     const own = this.c.sources === "told" && CLAIMS.has(kind) ? UNCONFIRMED : "";
     if (!r) { this.add("did", text + own, IMPORTANCE.did); return; }
     const missed = this.missed(kind, r.ok);
-    if (!r.ok) { this.add("did", `${text}${FAILED}${r.message}`, IMPORTANCE.failed, missed); return; }
+    if (!r.ok) { this.add("did", `${text}${FAILED}${r.message}${kind === "note" ? own : ""}`, IMPORTANCE.failed, missed); return; }
     this.add("did", `${text}: ${r.message}${own}`, kind === "note" ? IMPORTANCE.note : CHANGES_WORLD.has(kind) ? IMPORTANCE.changedWorld : IMPORTANCE.did, missed);
   }
 
