@@ -2,7 +2,7 @@
 
 **Priority:** medium
 **Gate:** none
-**Next:** surprise: before acting an agent says what it expects, and a result that contradicts it weighs more in the stream and at night.
+**Next:** instructions in the stream: what an agent is told to do is stored as told, so that it can compete with what it remembers doing.
 
 Approved by Álvaro, 2026-12-29 ("go", to all the picks). What it is and the map: `docs/minds.md`. Tests only until a
 stronger model is in place (AGENTS.md, "Hard stops").
@@ -10,8 +10,9 @@ stronger model is in place (AGENTS.md, "Hard stops").
 ## Order
 
 1. **Sleep** (`mind.sleep`): built; its demonstration is in `docs/test-log.md`.
-2. **Surprise**: expectation against result. It also gives sleep a better sign of what to bring back. A test for it and for
-   forgetting: told students with a pre-test, who lay their own old guess instead of the rule (told 0.27, `docs/test-log.md`).
+2. **Surprise**, with `repeats` and `sources` (`mind.stream`): built; its demonstration is in `docs/test-log.md`. Next to it,
+   **instructions in the stream**: a rule given only in the test's instructions loses to one's own old guess on both models
+   (`probes/old-guess-4b.json`, `old-guess-8b.json`).
 3. **Forgetting**: moments fade with disuse by day too, not only at night.
 4. **Mind-wandering**: the same recombining in idle moments.
 5. **Emotion**: mood marks what is stored.
@@ -22,6 +23,8 @@ stronger model is in place (AGENTS.md, "Hard stops").
 
 ## Still to try with sleep
 
+- A harder rule for Qwen3-8B, which has 0.95 with nothing at night.
+- Surprise and sources together with sleep: replay goes by importance, which surprise changes.
 - Scenes from a stronger model: Qwen3-4B's mostly restate the day.
 - Many nights: zhang-2026 predicts a rise and then a decline. A village's chapters give them.
 - A changed task after the night, beside the same one: hoel-2021 predicts scenes help only there.

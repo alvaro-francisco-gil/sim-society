@@ -10,7 +10,7 @@
  */
 import { z } from "zod";
 import { Action, CHANGES_WORLD, Decision } from "./actions.js";
-import { approxTokens, bm25, tokens } from "./bm25.js";
+import { alike, approxTokens, bm25, tokens } from "./bm25.js";
 import type { MindPart, OutOfTurn } from "./mind.js";
 import type { Observation } from "./observation.js";
 
@@ -29,11 +29,20 @@ export const StreamConfig = z.object({
     .default({ recency: 1, importance: 1, relevance: 2 }),
   /** Past this many memories the least important, oldest first, are forgotten. */
   maxMemories: z.number().int().min(10).default(2000),
+  /** Importance a moment gains when nothing in memory foretold it, and loses when all of it was foreseen; 0: none
+   *  (docs/minds.md "Surprise"). */
+  surprise: z.number().min(0).max(5).default(0),
+  /** A moment lived again word for word: stored each time ("kept"), or one memory that says how many times ("once"). */
+  repeats: z.enum(["kept", "once"]).default("kept"),
+  /** What one laid, wrote or said oneself comes back as it is ("plain"), or saying that nobody has confirmed it ("told"). */
+  sources: z.enum(["plain", "told"]).default("plain"),
 });
 export type StreamConfig = z.infer<typeof StreamConfig>;
 
 export type MemoryKind = "heard" | "seen" | "did" | "insight" | "imagined";
-export interface Memory { id: number; step: number; kind: MemoryKind; text: string; importance: number; lastAccess: number }
+export interface Memory { id: number; step: number; kind: MemoryKind; text: string; importance: number; lastAccess: number;
+  /** How many times it was lived, when more than once (`repeats: "once"`). */
+  times?: number }
 
 export interface StreamState {
   /** Steps lived (across runs, when the stream is part of a life). */
@@ -46,6 +55,8 @@ export interface StreamState {
   /** Nights slept (src/agent/sleep.ts), and the first memory of the day since the last of them. */
   nights?: number;
   dayFrom?: number;
+  /** For each kind of action, how surely it is expected to work, 0 to 1 (`surprise`). */
+  expects?: Partial<Record<Action["action"], number>>;
   memories: Memory[];
 }
 
@@ -53,6 +64,17 @@ export interface StreamState {
 export const IMPORTANCE = { seen: 2, heard: 4, heardPrivately: 6, heardWorld: 6, did: 3, changedWorld: 4, failed: 5, note: 6, insight: 8, imagined: 1 } as const;
 /** How a memory says that what was done did not work. */
 export const FAILED = ", but it failed: ";
+
+/** Actions that put forward what one takes to be so: the world answers that they were done, never that they were right. A note is
+ *  put forward even when the notebook refuses it. */
+const CLAIMS: ReadonlySet<Action["action"]> = new Set(["place_at", "place_pattern", "note", "say", "whisper"]);
+const UNCONFIRMED = " (your own idea: nobody has told you it is right)";
+
+/** How far each result moves the expectation of its kind of action (Rescorla and Wagner's learning rate). */
+const EXPECT_RATE = 0.2;
+
+/** A moment lived, not one concluded or imagined. */
+export const isLived = (m: Pick<Memory, "kind">) => m.kind === "heard" || m.kind === "seen" || m.kind === "did";
 
 const REFLECT_ON = 20;
 const Insights = z.object({ insights: z.array(z.string().min(1).max(300)).max(3) });
@@ -88,15 +110,42 @@ export class MemoryStream implements MindPart {
 
   get memories(): readonly Memory[] { return this.s.memories; }
 
-  add(kind: MemoryKind, text: string, importance: number): void {
-    this.s.memories.push({ id: this.s.nextId++, step: this.s.step, kind, text, importance, lastAccess: this.s.step });
-    this.s.gathered += importance;
+  /** `missed`: how far an action's result was from the one expected, 0 to 1. */
+  add(kind: MemoryKind, text: string, importance: number, missed = 0): void {
+    const ms = this.s.memories, m: Memory = { id: this.s.nextId++, step: this.s.step, kind, text, importance, lastAccess: this.s.step };
+    if (isLived(m)) {
+      if (this.c.surprise) m.importance = Math.min(10, Math.max(1, importance + this.c.surprise * (2 * Math.max(missed, this.novelty(m)) - 1)));
+      const i = this.c.repeats === "once" ? ms.findIndex((x) => x.text === text && x.kind === kind) : -1;
+      if (i >= 0) {
+        m.times = (ms[i].times ?? 1) + 1;
+        m.importance = Math.max(ms[i].importance, m.importance);
+        this.toks.delete(ms[i].id);
+        ms.splice(i, 1);
+      }
+    }
+    ms.push(m);
+    this.s.gathered += m.importance;
     while (this.s.memories.length > this.c.maxMemories) {
       const least = Math.min(...this.s.memories.map((m) => m.importance));
       const i = this.s.memories.findIndex((m) => m.importance === least);
       this.toks.delete(this.s.memories[i].id);
       this.s.memories.splice(i, 1);
     }
+  }
+
+  /** How little of a moment any one remembered moment already had, 0 for one lived before and 1 for one like no other: by its
+   *  words two by two, so the same colours in another order are new. */
+  private novelty(m: Memory): number {
+    const own = pairs(this.tokensOf(m));
+    return 1 - this.s.memories.reduce((most, x) => (isLived(x) ? Math.max(most, alike(own, pairs(this.tokensOf(x)))) : most), 0);
+  }
+
+  /** How far a result was from the one expected of its kind of action, which it then moves. */
+  private missed(kind: Action["action"], ok: boolean): number {
+    if (!this.c.surprise) return 0;
+    const e = (this.s.expects ??= {}), was = e[kind] ?? 0.5, now = Number(ok);
+    e[kind] = was + EXPECT_RATE * (now - was);
+    return Math.abs(now - was);
   }
 
   /** The memories that score best for a query, within the token budget: recency, importance and
@@ -145,9 +194,11 @@ export class MemoryStream implements MindPart {
   private settle(r?: { ok: boolean; message: string }): void {
     const { text, action: kind } = this.s.pending!;
     this.s.pending = undefined;
-    if (!r) { this.add("did", text, IMPORTANCE.did); return; }
-    if (!r.ok) { this.add("did", `${text}${FAILED}${r.message}`, IMPORTANCE.failed); return; }
-    this.add("did", `${text}: ${r.message}`, kind === "note" ? IMPORTANCE.note : CHANGES_WORLD.has(kind) ? IMPORTANCE.changedWorld : IMPORTANCE.did);
+    const own = this.c.sources === "told" && CLAIMS.has(kind) ? UNCONFIRMED : "";
+    if (!r) { this.add("did", text + own, IMPORTANCE.did); return; }
+    const missed = this.missed(kind, r.ok);
+    if (!r.ok) { this.add("did", `${text}${FAILED}${r.message}${kind === "note" ? own : ""}`, IMPORTANCE.failed, missed); return; }
+    this.add("did", `${text}: ${r.message}${own}`, kind === "note" ? IMPORTANCE.note : CHANGES_WORLD.has(kind) ? IMPORTANCE.changedWorld : IMPORTANCE.did, missed);
   }
 
   get nights(): number { return this.s.nights ?? 0; }
@@ -195,8 +246,9 @@ export class MemoryStream implements MindPart {
   }
 }
 
+const pairs = (ts: readonly string[]) => new Set(ts.map((t, i) => `${t} ${ts[i + 1] ?? ""}`));
 const HEADER = "What you remember from before (recalled for this moment; not everything you remember):";
-const line = (m: Memory, now: number) => `  - (${now - m.step} steps ago) ${m.text}`;
+const line = (m: Memory, now: number) => `  - (${m.times ? `${m.times} times, the last ` : ""}${now - m.step} steps ago) ${m.text}`;
 const scale = (xs: number[]) => {
   const lo = Math.min(...xs), hi = Math.max(...xs);
   return xs.map((x) => (hi > lo ? (x - lo) / (hi - lo) : 0));

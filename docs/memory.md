@@ -118,6 +118,7 @@ Off by default. With it, the mind keeps a stream of memories and recalls some of
   around). The weighed sum (`weights`: relevance 2, the others 1) ranks them; the best go in the system prompt, in
   the order they happened, until `promptTokens` (250, at about four characters a token) is spent. A memory recalled
   counts as fresh again. What was heard this very step is in the observation, so it is stored after recalling.
+- **Surprise, repeats and sources**: three levers, off by default, on what weighs and how it comes back ([minds.md](minds.md)).
 - **Reflection.** When the importance gathered since the last reflection reaches `reflectAfter` (150), the agent
   is asked out of turn, before its next step, for at most three insights from its 20 latest memories; they are
   stored as memories of importance 8. Logged as a `memory` event (`kind: "reflection"`, the reply's cost, the

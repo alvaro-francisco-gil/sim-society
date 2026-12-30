@@ -20,7 +20,28 @@ can change only by training (`docs/generations.md`).
 | Replay in sleep | Brings the useful past back | `mind.sleep`: `replay`, `episodes`, `older` | [mattar-2018](knowledge/papers/mattar-2018-prioritized-replay.md) |
 | Dreaming | Recombines; what for is disputed | `mind.sleep`: `scenes`, `strangeness`, `keep` | [hoel-2021](knowledge/papers/hoel-2021-overfitted-brain.md), [lewis-2018](knowledge/papers/lewis-2018-replay-creativity.md), [wamsley-2010](knowledge/papers/wamsley-2010-dreaming-learning-task.md) |
 | Synaptic downscaling | Weakens what was not used | `mind.sleep`: `fade`, `strengthen` | [tononi-2014](knowledge/papers/tononi-2014-price-of-plasticity.md) |
-| Prediction error, reconsolidation, mind-wandering, emotion on memory | | not built | |
+| Prediction error | What was not foreseen is kept better | `mind.stream`: `surprise` | [rouhani-2018](knowledge/papers/rouhani-2018-surprising-rewards.md), [song-2026](knowledge/papers/song-2026-d-mem.md) |
+| Habituation | The same again counts for less | `mind.stream`: `repeats` | [xiong-2026](knowledge/papers/xiong-2026-experience-following.md) |
+| Source monitoring | Told, seen, or only my idea? | `mind.stream`: `sources` | [xiong-2026](knowledge/papers/xiong-2026-experience-following.md) |
+| Reconsolidation, mind-wandering, emotion on memory | | not built | |
+
+## Surprise, repeats and sources
+
+    "mind": { "stream": { "surprise": 3, "repeats": "once", "sources": "told" } }
+
+Three levers of the memory stream, each off by default and apart from the others; none costs a model call.
+
+| Lever | Default | |
+|---|---|---|
+| `surprise` | 0 | importance a moment gains when nothing foretold it, and loses when all of it was foreseen. Foretold by words: how like the likest moment remembered, its words two by two. Foretold by result: how far from how that kind of action has been ending (a Rescorla-Wagner expectation). The larger of the two counts |
+| `repeats` | `"kept"` | `"once"`: a moment lived again word for word is one memory that says how many times. It never weighs less for it: what is said again is not to be lost |
+| `sources` | `"plain"` | `"told"`: what one laid, wrote or said oneself comes back saying that nobody has confirmed it |
+
+Shown working in `docs/test-log.md` (30 Dec, the old guess): surprise with sources did best on both models, repeats did
+nothing. What an agent is told in its instructions never enters the stream, so what it remembers doing can win over it.
+
+Code: `src/agent/memory-stream.ts`; tests: `tests/memory-stream.test.ts`. Surprise is worked out, not asked for: an agent that
+says what it expects before each act would cost tokens every turn. Sleep brings back by importance, so what surprised comes back first.
 
 ## Sleep
 

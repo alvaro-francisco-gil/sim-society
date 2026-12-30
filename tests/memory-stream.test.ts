@@ -105,6 +105,61 @@ describe("the memory stream", () => {
   });
 });
 
+describe("surprise, repeats and sources in the memory stream", () => {
+  const lay = (m: MemoryStream, ok = true) => {
+    m.decided(obs(), { action: { action: "place_pattern", blocks: ["red_wool", "blue_wool"] } });
+    m.recall(obs({ lastResult: { ok, message: ok ? "you laid 2 blocks" : "no block at hand" } }));
+  };
+  const last = (m: MemoryStream) => m.memories.at(-1)!;
+
+  it("weighs a moment by how little of it was foretold, from most to least", () => {
+    const m = new MemoryStream(config({ surprise: 3 }));
+    lay(m);
+    expect(last(m).importance).toBe(IMPORTANCE.changedWorld + 3); // like nothing before it
+    for (let i = 0; i < 12; i++) lay(m);
+    expect(last(m).importance).toBeLessThan(1.5); // the same again, and it was expected to work
+    lay(m, false);
+    expect(last(m).importance).toBeGreaterThan(IMPORTANCE.failed + 2); // what always worked did not
+  });
+
+  it("takes the same blocks in another order for something new", () => {
+    const m = new MemoryStream(config({ surprise: 3 }));
+    const heard = (text: string) => m.recall(obs({ chat: [{ from: "Tomas", text, t: 0 }] }));
+    heard("repeat red_wool, blue_wool, green_wool, yellow_wool"); heard("repeat red_wool, blue_wool, green_wool, yellow_wool");
+    const again = last(m).importance;
+    heard("repeat yellow_wool, green_wool, red_wool, blue_wool");
+    expect(last(m).importance).toBeGreaterThan(again + 1);
+  });
+
+  it("does not weaken what is said again", () => {
+    const m = new MemoryStream(config({ surprise: 3, repeats: "once" }));
+    for (let i = 0; i < 3; i++) m.recall(obs({ chat: [{ from: "Tomas", text: "red then blue", t: 0 }] }));
+    expect(last(m)).toMatchObject({ times: 3, importance: IMPORTANCE.heard + 3 });
+  });
+
+  it("keeps a moment lived again word for word as one memory that says how often", () => {
+    const m = new MemoryStream(config({ repeats: "once" }));
+    lay(m); lay(m); lay(m);
+    expect(m.memories).toHaveLength(1);
+    expect(m.recall(obs())).toContain("(3 times, the last 1 steps ago) I laid the pattern");
+    expect(new MemoryStream(config(), m.state()).memories[0].times).toBe(3);
+  });
+
+  it("says of one's own idea that nobody confirmed it, and not of what the world settles", () => {
+    const m = new MemoryStream(config({ sources: "told" }));
+    lay(m);
+    expect(last(m).text).toMatch(/nobody has told you it is right\)$/);
+    m.decided(obs(), { action: { action: "note", text: "red, then blue" } });
+    m.recall(obs({ lastResult: { ok: false, message: "already written" } }));
+    expect(last(m).text).toMatch(/already written \(your own idea: nobody has told you it is right\)$/);
+    lay(m, false);
+    expect(last(m).text).toMatch(/no block at hand$/);
+    m.decided(obs(), { action: { action: "collect", block: "oak_log", count: 2 } });
+    m.recall(obs({ lastResult: { ok: true, message: "you collected 2" } }));
+    expect(last(m).text).toBe("I collected 2 oak_log: you collected 2");
+  });
+});
+
 describe("the mind with a memory stream", () => {
   it("puts recalled memories in the system prompt; without one the prompt is as before", async () => {
     const reqs: CompletionRequest[] = [];
