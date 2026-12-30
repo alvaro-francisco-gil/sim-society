@@ -8,9 +8,10 @@ the code or library that may be useful to standardize".
 being learnt again with real hunger (`docs/test-log.md`, "a day and a half round a hole"). The village that had settled by day 5 broke down on day 8, hungry, on land
 where no animal was ever born. On land with herds that have young, `haiku-two-b` has lived nine
 days and a new pair of villages, `haiku-two-c`, nine: neither feeds itself yet, and in the pair one person starved and one nearly did through faults of
-ours, since mended. **No experiment runs until the review with Álvaro (asked 30 Dec).** Proposed for after it: (1) the pair again from the
-sunrise of day 8, as a copy, with the mending in; (2) once a village feeds itself, copies from such a sunrise, three with a teacher and
-three without, three days each, if Álvaro says yes. Thirty days wait for his yes.
+ours, since mended. Reviewed with Álvaro on 30 Dec; he approved, within the spending check on Haiku: (1) the pair again from the sunrise of
+day 8, as a copy (`haiku-two-d`), with the mending in; (2) three new villages with three loaves a person (`wild.loaves`), to see sooner whether
+a village feeds itself (the question, written down first: `docs/test-log.md`, end). A teacher or newcomer, in three copies each of a
+village that feeds itself, is asked of him again with its cost once there is one. Thirty days wait for his yes.
 
 ## The idea
 
