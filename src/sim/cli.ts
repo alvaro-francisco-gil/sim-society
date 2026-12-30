@@ -53,9 +53,10 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
                     [--set path=value]... [--repeat N] [--no-control] [--backend ...] [--agent-model ...]
                                         a text run continued from a virtual time with one change (docs/branches.md)
        pnpm sim village <scenario.json> --id <name> [--days N] [--chapter N] [--world base] [--seed N] [--backend ...]
-                    [--copy <new name> --from <day>] [--add <person.json>]...
+                    [--copy <new name> --from <day>] [--add <person.json>]... [--past-stuck]
                                         a village founded, or gone on with, for N more days, saved every --chapter days (3);
                                         --copy: a copy as it stood at a day's sunrise, to change (--add) and go on with;
+                                        a day in which the world holds someone fast stops, unsaved, unless --past-stuck;
                                         without --days: who lives there, and what each day brought (docs/wild.md)
        pnpm sim run <scenario.json> [--backend openai|claude|scripted] [--seed N] [--reset]
                     [--setting minecraft|text] [--set path=value]... [--agent-model Name=model@baseUrl]...
@@ -154,7 +155,7 @@ async function main(): Promise<void> {
     allowPositionals: true,
     options: { backend: { type: "string", default: "openai" }, seed: { type: "string", default: "0" }, reset: { type: "boolean", default: false }, world: { type: "string" }, help: { type: "boolean" },
       set: { type: "string", multiple: true, default: [] }, at: { type: "string" }, remove: { type: "string", multiple: true, default: [] },
-      say: { type: "string", multiple: true, default: [] }, adapter: { type: "string" }, "agent-adapter": { type: "string", multiple: true, default: [] }, repeat: { type: "string", default: "1" }, id: { type: "string" }, days: { type: "string" }, chapter: { type: "string", default: "3" }, copy: { type: "string" }, from: { type: "string" }, add: { type: "string", multiple: true, default: [] }, "no-control": { type: "boolean", default: false }, setting: { type: "string", default: "minecraft" }, "agent-model": { type: "string", multiple: true, default: [] }, "stand-in": { type: "string", multiple: true, default: [] } },
+      say: { type: "string", multiple: true, default: [] }, adapter: { type: "string" }, "agent-adapter": { type: "string", multiple: true, default: [] }, repeat: { type: "string", default: "1" }, id: { type: "string" }, days: { type: "string" }, chapter: { type: "string", default: "3" }, copy: { type: "string" }, from: { type: "string" }, add: { type: "string", multiple: true, default: [] }, "past-stuck": { type: "boolean", default: false }, "no-control": { type: "boolean", default: false }, setting: { type: "string", default: "minecraft" }, "agent-model": { type: "string", multiple: true, default: [] }, "stand-in": { type: "string", multiple: true, default: [] } },
   });
   const seed = wholeNumber("--seed", values.seed!), repeat = wholeNumber("--repeat", values.repeat!, 1);
   // A run against a model server that is down still ends and is graded, all zeros (2026-12-09):
@@ -273,7 +274,7 @@ async function main(): Promise<void> {
       const backend = backendFor(values.backend!, values.adapter);
       peopleFirst(base, [backend]);
       if (backend instanceof OpenAiCompatibleBackend) await checkContext(backend.baseUrl, base.mind.promptChars, base.mind.think?.tokens);
-      await liveOn({ base, id, days: wholeNumber("--days", values.days, 1), chapterDays: wholeNumber("--chapter", values.chapter!, 1), seed, world: values.world ?? "base", backend, label: values.backend! });
+      await liveOn({ base, id, days: wholeNumber("--days", values.days, 1), chapterDays: wholeNumber("--chapter", values.chapter!, 1), seed, world: values.world ?? "base", backend, label: values.backend!, pastStuck: values["past-stuck"] });
     }
     const v = readVillage(id);
     console.log(v ? [...villageLines(v), ...daysLines(villageDays(v))].join("\n") : `there is no village ${id} yet: --days <n> founds it`);

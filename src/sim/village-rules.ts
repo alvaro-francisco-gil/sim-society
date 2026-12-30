@@ -79,6 +79,8 @@ export const scaleAt = (age: number): number => Math.round(Math.min(1, 0.6 + (0.
 
 export class VillageRules implements VillageSide {
   day = 1;
+  /** Set by who watches for people the world holds fast (src/sim/stuck.ts). */
+  tried?: VillageSide["tried"];
   /** Who chose to raise a child with whom today, and the name they would give it. */
   private wishes = new Map<string, { with: string; name?: string }>();
   private endsToday = new Set<string>();

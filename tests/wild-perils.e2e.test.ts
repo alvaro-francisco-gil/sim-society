@@ -279,6 +279,26 @@ describe("a body left to itself in the open world", () => {
     level();
   }, 60_000);
 
+  it("walks round the mouth of a cave that lies straight on its way", async () => {
+    level();
+    // A hill with a dead-end cave in it, forty blocks deep, open toward where one comes from.
+    run("kill @e[type=item]", "clear PerilAna", `fill ${x + 6} ${y} ${z - 6} ${x + 50} ${y + 6} ${z + 6} stone`, `fill ${x + 6} ${y} ${z} ${x + 46} ${y + 1} ${z} air`);
+    run(`fill ${x - 2} ${y} ${z - 12} ${x + 5} ${y + 6} ${z + 12} air`, `fill ${x} ${y - 1} ${z - 12} ${x + 60} ${y - 1} ${z + 12} grass_block`, `fill ${x + 6} ${y} ${z - 12} ${x + 60} ${y + 6} ${z - 7} air`, `fill ${x + 6} ${y} ${z + 7} ${x + 60} ${y + 6} ${z + 12} air`, `tp PerilAna ${x + 0.5} ${y} ${z + 0.5}`);
+    await wait(2000);
+    // A body reads the light of the land as it comes to it: one that was there before the hill holds it to be open still.
+    const other = await MinecraftBody.connect({ username: "PerilBea", host: "127.0.0.1", port: here().port, version: "1.21.1", t0: Date.now(), wild: true });
+    try {
+      run("gamemode survival PerilBea", `tp PerilBea ${x + 0.5} ${y} ${z + 0.5}`);
+      await wait(4000);
+      const at = () => other.bot.entity.position.floored(), light = (east = 0) => other.bot.blockAt(at().offset(east, 0, 0))!.skyLight;
+      expect([light(), light(35)]).toEqual([15, 0]);
+      await other.execute({ action: "explore", direction: "east", blocks: 44 }, 60_000);
+      expect(light()).toBeGreaterThan(8);
+      expect(at().x).toBeGreaterThan(x + 20);
+    } finally { other.quit(); }
+    run(`fill ${x + 6} ${y} ${z - 6} ${x + 50} ${y + 6} ${z + 6} air`);
+  }, 90_000);
+
   it("has eaten when it says so", async () => {
     level();
     run("clear PerilAna", "give PerilAna bread 3", `tp PerilAna ${x + 0.5} ${y} ${z + 0.5}`, "difficulty easy", "effect give PerilAna hunger 30 255");

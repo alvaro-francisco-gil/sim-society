@@ -30,6 +30,9 @@ export const Wild = z.object({
   /** Where people settle: each group arrives around its spot (blocks from the placement centre), beside a shelter with beds
    *  and food when `shelter`. Without groups, everyone arrives at the centre, with nothing built. */
   villages: z.array(z.object({ name: z.string().regex(/^[a-z0-9-]+$/), x: z.number().int().default(0), z: z.number().int().default(0), people: z.array(z.string()).min(1).max(16), shelter: z.boolean().default(true) })).default([]),
+  /** Loaves in a shelter's chest for each who settles there. Eight kept a pair of villages for nine days, and hid all that time
+   *  whether they could feed themselves (haiku-two-c, 2026-12-30). */
+  loaves: z.number().int().min(0).max(64).default(8),
   /** Invented facts to be found out or taught (src/world/secrets.ts): how many, drawn from the run's seed; and who knows which
    *  as the world begins, by name. */
   secrets: z.object({ count: z.number().int().min(1).max(6), seed: z.number().int().default(0), known: z.record(z.string(), z.number().int().min(1)).default({}) }).optional(),

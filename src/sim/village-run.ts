@@ -9,11 +9,12 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, r
 import { join } from "node:path";
 import { simHome } from "../env.js";
 import type { LlmBackend } from "../llm/backend.js";
-import { listSnapshots, snapshot } from "../world/minecraft/server.js";
+import { dropSnapshot, listSnapshots, snapshot } from "../world/minecraft/server.js";
 import type { LifeFile } from "./lives.js";
 import { type MinecraftRunResult, runInMinecraft } from "./minecraft-run.js";
 import { Scenario } from "./scenario.js";
 import { type DaysLived, daysLived } from "./village-days.js";
+import { StuckError } from "./stuck.js";
 import type { WantName } from "./wants.js";
 import { type Villager, type Village, ageOn, copyVillage, foundVillage, living, nextToWalk, today, villageProblems, walking } from "./village.js";
 
@@ -83,6 +84,8 @@ export interface VillageRunOptions {
   /** The saved world the village is founded on. */
   world: string;
   backend: LlmBackend; label: string;
+  /** Live on when the world holds someone fast, once it is known to be no fault of ours. */
+  pastStuck?: boolean;
   say?: (line: string) => void;
 }
 
@@ -121,7 +124,14 @@ async function live(o: VillageRunOptions): Promise<{ village: Village; runs: Min
     say(`${v.id}, day ${day} to ${day + scenario.wild!.days - 1}: ${walking(v, day).map((p) => `${p.name} (${ageOn(p, day)})`).join(", ")}`);
     const run = await runInMinecraft({
       scenario, scenarioSha256: createHash("sha256").update(JSON.stringify(scenario)).digest("hex"), backend: o.backend, label: o.label, seed: o.seed, freshWorld: false,
-      snapshot: v.chapters.at(-1)?.snapshot ?? o.world, village: next,
+      snapshot: v.chapters.at(-1)?.snapshot ?? o.world, village: next, pastStuck: o.pastStuck,
+    }).catch(async (e: Error) => {
+      if (!(e instanceof StuckError)) throw e;
+      // The world as it held them, to find the fault in; the village itself stays at its sunrise.
+      const held = `${v.id}-stuck`;
+      if (listSnapshots().includes(held)) dropSnapshot(held);
+      await snapshot(held, { scenario: scenario.id });
+      throw new Error(`stopped by itself: ${e.message}. ${v.id} stays at the sunrise of day ${day}; the world as it was is saved as ${held}. If it is no fault of the world, --past-stuck lives on`);
     });
     runs.push(run);
     const lasted = lastDay(run.dir);
