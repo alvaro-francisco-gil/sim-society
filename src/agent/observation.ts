@@ -24,7 +24,7 @@ export interface Observation {
   inventory: Record<string, number>;
   nearbyBlocks: Record<string, number>;   // notable blocks within range, by count
   /** look: how the player looks from its last mood report, when mood is visible (src/sim/mood.ts). */
-  nearbyPlayers: { name: string; distance: number; look?: string }[];
+  nearbyPlayers: { name: string; distance: number; look?: string; /** Close by, with ground or a wall between. */ walled?: true }[];
   chat: ChatLine[];                // heard since the last step
   seen?: string[];                 // what others did nearby since the last step
   /** Hits felt, seen or heard since the last step (src/world/hits.ts): they head the prompt as "Just now:" lines. */
@@ -86,7 +86,7 @@ export function renderObservation(o: Observation, caps: PromptCaps = {}): string
   const inv = Object.entries(o.inventory).map(([k, v]) => `${k} x${v}`).join(", ") || "empty";
   const blocks = Object.entries(o.nearbyBlocks).map(([k, v]) => `${k} x${v}`).join(", ") || "nothing notable";
   const shown = o.nearbyPlayers.slice(0, PLAYERS_SHOWN), more = o.nearbyPlayers.length - shown.length;
-  const players = (shown.map((p) => `${p.name} (${r(p.distance)} m${p.look ? `, ${p.look}` : ""})`).join(", ") || "nobody in sight") + (more > 0 ? `, and ${more} more further away` : "");
+  const players = (shown.map((p) => `${p.name} (${r(p.distance)} m${p.walled ? ", behind the ground or a wall" : ""}${p.look ? `, ${p.look}` : ""})`).join(", ") || "nobody in sight") + (more > 0 ? `, and ${more} more further away` : "");
   const heard = heardLines(o.chat, caps.heardChars);
   const chat = heard.shown.length ? [...earlier(heard.dropped, "message"), ...heard.shown].join("\n") : "  (silence)";
   const seen = seenLines(o.seen ?? [], caps.seenChars);

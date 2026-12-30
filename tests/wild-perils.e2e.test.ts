@@ -281,4 +281,20 @@ describe("a body left to itself in the open world", () => {
     }
     run("difficulty peaceful");
   }, 60_000);
+
+  it("digs through to who is shut in close by, with bare hands, and hands over a loaf", async () => {
+    level();
+    const other = await MinecraftBody.connect({ username: "PerilBea", host: "127.0.0.1", port: here().port, version: "1.21.1", t0: Date.now(), wild: true });
+    try {
+      // Two pockets in the rock with two blocks of stone between them, as Rosa and Joan stood.
+      run(`fill ${x} ${y - 6} ${z} ${x} ${y - 1} ${z} air`, `fill ${x + 3} ${y - 6} ${z} ${x + 3} ${y - 5} ${z} air`, "gamemode survival PerilBea", "clear PerilAna", "clear PerilBea", "give PerilAna bread 1", `tp PerilAna ${x + 0.5} ${y - 6} ${z + 0.5}`, `tp PerilBea ${x + 3 + 0.5} ${y - 6} ${z + 0.5}`);
+      await wait(2000);
+      const seen = body.observe();
+      expect(seen.nearbyPlayers).toMatchObject([{ name: "PerilBea", walled: true }]);
+      expect(seen.world!.join("; ")).toContain("cuts steps up out of it, slowly with bare hands");
+      expect(await body.execute({ action: "give", player: "PerilBea", item: "bread", count: 1 }, 60_000)).toMatchObject({ ok: true });
+      await wait(3000);
+      expect(other.held()).toMatchObject({ bread: 1 });
+    } finally { other.quit(); }
+  }, 90_000);
 });

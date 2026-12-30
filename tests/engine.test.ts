@@ -54,6 +54,9 @@ describe("parseDecision", () => {
 });
 
 describe("renderObservation", () => {
+  it("says who is close by with ground between", () => {
+    expect(renderObservation(obs({ nearbyPlayers: [{ name: "Bruno", distance: 3, walled: true }] }))).toContain("Bruno (3 m, behind the ground or a wall)");
+  });
   it("states what the agent perceives, including the last result and chat", () => {
     const text = renderObservation(obs({ chat: [{ from: "Bruno", text: "hola", t: 5 }], lastResult: { ok: false, message: "no oak_log within 32 blocks" } }));
     expect(text).toContain("Your last action failed: no oak_log within 32 blocks");

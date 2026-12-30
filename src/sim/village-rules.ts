@@ -250,7 +250,7 @@ export class VillageRules implements VillageSide {
   act(name: string, a: Action, o: Observation): ActionResult | undefined {
     if (a.action === "say") return this.talk.say(name, a.text, o.nearbyPlayers.filter((p) => p.distance <= this.sayRadius).map((p) => p.name));
     if (a.action === "whisper" && o.nearbyPlayers.some((p) => p.name === a.player && p.distance <= this.whisperRadius)) return this.talk.say(name, a.text, [a.player]);
-    if (a.action === "go_to_player" && o.nearbyPlayers.some((p) => p.name === a.player && p.distance <= BESIDE)) return { ok: false, wasted: "already there", message: `you are already beside ${a.player}` };
+    if (a.action === "go_to_player" && o.nearbyPlayers.some((p) => p.name === a.player && p.distance <= BESIDE && !p.walled)) return { ok: false, wasted: "already there", message: `you are already beside ${a.player}` };
     if (a.action === "combine") return this.combine(name, a.items);
     if (a.action === "raise_child") return this.raise(name, a.player, a.name);
     return undefined;
