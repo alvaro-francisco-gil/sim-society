@@ -32,7 +32,7 @@ that reads runs or makes minds, switched on by its own command.
 | Attention, rhythm and how a population develops | measures | - | docs/plans/ongoing/engine.md | tests/analysis.test.ts |
 | Counterfactual branches of a run | measures | - | docs/branches.md | tests/branch.test.ts |
 | Every run of a series on one page | measures | - | docs/watching.md | tests/runs.test.ts |
-| A memory stream: memories stored, weighed and recalled | minds | `mind.stream` | docs/memory.md | tests/memory-stream.test.ts |
+| A memory stream: memories stored, weighed (also by surprise) and recalled, one's own ideas marked | minds | `mind.stream` | docs/memory.md | tests/memory-stream.test.ts |
 | Sleep: the day replayed, recombined and kept as insights | minds | `mind.sleep` | docs/minds.md | tests/sleep.test.ts |
 | A skill library: what worked, saved and reused | minds | `mind.skills` | docs/memory.md | tests/skills.test.ts |
 | Memories of people | minds | `mind.people` | docs/memory.md | tests/people-memory.test.ts |

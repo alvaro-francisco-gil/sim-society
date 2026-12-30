@@ -37,6 +37,9 @@ Three levers of the memory stream, each off by default and apart from the others
 | `repeats` | `"kept"` | `"once"`: a moment lived again word for word is one memory that says how many times. It never weighs less for it: what is said again is not to be lost |
 | `sources` | `"plain"` | `"told"`: what one laid, wrote or said oneself comes back saying that nobody has confirmed it |
 
+Shown working in `docs/test-log.md` (30 Dec, the old guess): surprise with sources did best on both models, repeats did
+nothing. What an agent is told in its instructions never enters the stream, so what it remembers doing can win over it.
+
 Code: `src/agent/memory-stream.ts`; tests: `tests/memory-stream.test.ts`. Surprise is worked out, not asked for: an agent that
 says what it expects before each act would cost tokens every turn. Sleep brings back by importance, so what surprised comes back first.
 

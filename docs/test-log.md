@@ -707,3 +707,33 @@ Asked beforehand: does the matter of the block end, does Ines's bread pass to ot
 **The fault is ours: no animal was ever born.** Without monsters Minecraft bears no animals either, and its herds breed only when fed by hand, which nobody has done. In the saved sunrises, cows within 128 blocks of the first village fell from 9 to 2 between days 2 and 8, and not one animal within 100 blocks was young. One wheat plant sown on day 5 was still green on day 8. So every village so far has lived on a store that could only shrink. **What this puts in doubt:** that a village settles in five days, said here yesterday. It had settled into eating what was left.
 **Mended.** (1) `herds`: two grown animals of a kind near each other have a young one a day, until the land is full. (2) `growth`: what is planted grows three times as fast. (3) `plant` sows up to 16 at a time, not one. (4) Animals are seen to 64 blocks where nothing stands between, not 32. (5) One woken by hunger is told that it was hunger; Rosa was woken four times by "something". (6) The table of days shows how many ended very hungry, and calls no village settled while a third are: it had said of this day 8 that more days would show little.
 **On how many days a run needs:** more than eight before a village can be called settled, and it has to be seen on land that lives.
+
+## 30 Dec, the old guess: surprise, repeats and sources in the memory stream (Qwen3-4B and Qwen3-8B; probes/old-guess-4b.json, old-guess-8b.json, old-guess-lesson-4b.json, old-guess-lesson-8b.json)
+teach-skill@2 in the text twin, level 2, a memory stream of 250 tokens, two days with a night before the post-test, and a pre-test in which everyone guesses. 12 rules (seeds 0 to 11), 36 students a cell, chance 0.25. Difference from the stream as it was, 95 % over rules. "Guess first" counts students whose first pattern in the post-test was their own from the pre-test.
+**The rule only in the post-test's instructions** (`told`; 4B: 2026-12-30T03-41-38-270Z.json and, notebook wiped, 2026-12-30T04-58-42-754Z.json; 8B: 2026-12-30T06-24-49-998Z.json)
+| Stream | 4B post | Minus as it was | Guess first | 8B post | Minus as it was | Guess first |
+|---|---|---|---|---|---|---|
+| as it was | 0.27 | | 34 | 0.31 | | 27 |
+| `repeats` once | 0.27 | 0.00 [-0.01, 0.01] | 34 | | | |
+| `surprise` 3 | 0.25 | -0.02 [-0.06, 0.01] | 35 | | | |
+| surprise, repeats | 0.27 | 0.00 [-0.01, 0.01] | 34 | | | |
+| `sources` told | 0.43 | +0.15 [0.07, 0.24] | 24 | 0.39 | +0.09 [0.03, 0.16] | 22 |
+| all three | 0.33 | +0.06 [0.01, 0.13] | 28 | | | |
+| as it was, notebook wiped at night | 0.35 | +0.07 [0.01, 0.16] | 31 | | | |
+| sources told, notebook wiped at night | 0.50 | +0.23 [0.13, 0.33] | 16 | | | |
+| no stream | 0.90 | +0.64 [0.48, 0.78] | 0 | 1.00 | +0.70 [0.62, 0.78] | 0 |
+
+**The rule taught in a 60 s lesson after the guess** (4B: 2026-12-30T06-45-32-690Z.json; 8B: 2026-12-30T05-46-40-672Z.json)
+| Stream | 4B post | Minus as it was | Guess first | 8B post | Minus as it was | Guess first |
+|---|---|---|---|---|---|---|
+| as it was | 0.32 | | 33 | 0.78 | | 3 |
+| `repeats` once | 0.27 | -0.04 [-0.16, 0.03] | 28 | 0.80 | +0.02 [-0.11, 0.14] | 5 |
+| `surprise` 3 | 0.41 | +0.09 [-0.04, 0.25] | 20 | 0.84 | +0.06 [-0.12, 0.25] | 5 |
+| `sources` told | 0.37 | +0.05 [-0.10, 0.16] | 25 | 0.75 | -0.02 [-0.22, 0.16] | 5 |
+| surprise, sources | 0.54 | +0.22 [0.08, 0.37] | 18 | 0.90 | +0.13 [-0.02, 0.28] | 0 |
+| no stream | 0.46 | +0.15 [-0.02, 0.28] | 12 | 0.88 | +0.10 [-0.11, 0.31] | 0 |
+
+**Surprise and sources together were the best stream on both models**: over the two, +0.18 [0.08, 0.27] on the same 12 rules. It was the best of five cells on the 8B, run first, and came out best again on the 4B. Neither alone is separated from nothing there. `repeats` showed nothing anywhere.
+**Both models lay what they remember doing over what the test's own instructions say.** The stream holds the guess and never the instructions, so surprise could not have helped in the first table: its zero there says nothing of surprise. Wiping the notebook leaves most of the old guess, so the stream carries it more than the notes do.
+The 4B cells of the first table ran before a refused note was marked as one's own idea too; all the others ran after. The lessons are not word for word the same between cells, so part of a difference may be the lesson's. Marking works through words: some students wrote "my own idea" in their notes and laid the guess all the same.
+**The night on Qwen3-8B has no room to show anything** (the grid of 29 Dec with the other model, no pre-test, 2026-12-30T05-18-55-425Z.json): nothing 0.95, rewritten 0.97, replay alone 0.97, sleep 0.96, told 1.00; sleep minus nothing +0.01 [-0.06, 0.08]. It neither supports nor contradicts the 4B's +0.08; a harder rule is needed.
