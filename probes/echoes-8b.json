@@ -1,0 +1,93 @@
+{
+ "scenario": "scenarios/teach-skill-v2.json",
+ "settings": [
+  "text"
+ ],
+ "seeds": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11
+ ],
+ "seedPaths": [
+  "teach.seed"
+ ],
+ "models": [
+  {
+   "label": "qwen3-8b",
+   "backend": "openai",
+   "env": {
+    "LLM_BASE_URL": "http://127.0.0.1:8000/v1",
+    "LLM_MODEL": "Qwen/Qwen3-8B-AWQ"
+   }
+  }
+ ],
+ "set": [
+  "teach.level=2",
+  "teach.placePattern=true",
+  "teach.testSeconds=20",
+  "teach.teachSeconds=60"
+ ],
+ "variants": {
+  "as it was, 500 tokens": {
+   "days": {
+    "count": 2,
+    "reflection": false
+   },
+   "teach.condition": "told",
+   "teach.teacher": null,
+   "mind.stream": {
+    "promptTokens": 500,
+    "reflection": false
+   }
+  },
+  "echoes left out, 500 tokens": {
+   "days": {
+    "count": 2,
+    "reflection": false
+   },
+   "teach.condition": "told",
+   "teach.teacher": null,
+   "mind.stream": {
+    "promptTokens": 500,
+    "reflection": false,
+    "echoes": 0.5
+   }
+  },
+  "stored, 500 tokens": {
+   "days": {
+    "count": 2,
+    "reflection": false
+   },
+   "teach.condition": "told",
+   "teach.teacher": null,
+   "mind.stream": {
+    "promptTokens": 500,
+    "reflection": false,
+    "instructions": "stored"
+   }
+  },
+  "stored, echoes left out, 500 tokens": {
+   "days": {
+    "count": 2,
+    "reflection": false
+   },
+   "teach.condition": "told",
+   "teach.teacher": null,
+   "mind.stream": {
+    "promptTokens": 500,
+    "reflection": false,
+    "instructions": "stored",
+    "echoes": 0.5
+   }
+  }
+ }
+}

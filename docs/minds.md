@@ -23,6 +23,7 @@ can change only by training (`docs/generations.md`).
 | Prediction error | What was not foreseen is kept better | `mind.stream`: `surprise` | [rouhani-2018](knowledge/papers/rouhani-2018-surprising-rewards.md), [song-2026](knowledge/papers/song-2026-d-mem.md) |
 | Habituation | The same again counts for less | `mind.stream`: `repeats` | [xiong-2026](knowledge/papers/xiong-2026-experience-following.md) |
 | Source monitoring | Told, seen, or only my idea? | `mind.stream`: `sources` | [xiong-2026](knowledge/papers/xiong-2026-experience-following.md) |
+| Gist | What several moments share is brought back once, not each of them | `mind.stream`: `echoes` | |
 | Holding a goal in mind | What one is to do now wins over what one usually does | `mind.stream`: `instructions`; `mind.briefs` | |
 | Reconsolidation, mind-wandering, emotion on memory | | not built | |
 
@@ -59,6 +60,21 @@ Shown working in `docs/test-log.md` (30 Dec, instructions remembered as told): s
 on Qwen3-8B only. Part of what storing does is to take the room of old memories, so its worth depends on `promptTokens`.
 
 Code: `src/agent/memory-stream.ts`, `src/agent/mind.ts`; tests: `tests/memory-stream.test.ts`.
+
+## Echoes
+
+    "mind": { "stream": { "echoes": 0.5 } }
+
+`echoes` (1 by default: nothing is left out; down to 0.2): a memory stays behind when more than this share of it, by what was
+said or done and three words at a time, is in one that already comes back. The room goes to the next memory. Nothing is merged
+or lost: in real streams two *different* patterns are 0.7 to 0.8 alike by their words and the same one in other words about
+0.4, so merging what looks alike would mix a corrected rule into the wrong one. Words in order, so the same colours in another
+order are something new; the same thought in quite other words still comes back twice.
+
+Shown working in `docs/test-log.md` (30 Dec, echoes): it does thin the old guess out, but the score rose clearly in one case only,
+Qwen3-4B after a lesson, where the taught rule had seldom come back.
+
+Code: `src/agent/memory-stream.ts`; tests: `tests/memory-stream.test.ts`.
 
 ## Sleep
 

@@ -160,6 +160,40 @@ describe("surprise, repeats and sources in the memory stream", () => {
   });
 });
 
+describe("echoes in what the memory stream brings back", () => {
+  const laid = (m: MemoryStream, ...blocks: string[]) => {
+    m.decided(obs(), { action: { action: "place_pattern", blocks: blocks.map((b) => `${b}_wool`) } });
+    m.recall(obs({ lastResult: { ok: true, message: `you laid ${blocks.length} blocks on slots 1 to ${blocks.length}` } }));
+  };
+  const noted = (m: MemoryStream, text: string, ok = true) => {
+    m.decided(obs(), { action: { action: "note", text } });
+    m.recall(obs({ lastResult: { ok, message: ok ? "you wrote in your notebook (1 notes)" : "already written: that is in your notebook" } }));
+  };
+  const guess = ["red", "blue", "yellow", "green", "red", "blue", "yellow", "green", "red"], rule = ["green", "red", "blue", "green", "red", "blue", "green", "red", "yellow"];
+  const live = (echoes: number) => {
+    const m = new MemoryStream(config({ echoes, promptTokens: 1000 }));
+    for (let i = 0; i < 3; i++) laid(m, ...guess);
+    noted(m, `Pattern: ${guess.map((b) => `${b}_wool`).join(", ")}`); noted(m, `Pattern: ${guess.map((b) => `${b}_wool`).join(", ")}`, false);
+    laid(m, ...rule);
+    return m;
+  };
+  const back = (m: MemoryStream) => m.retrieve("pattern").map((x) => x.text);
+
+  it("says once what several memories say, and keeps them all", () => {
+    expect(back(live(1))).toHaveLength(6);
+    const m = live(0.5), texts = back(m);
+    expect(texts.filter((t) => t.includes("red_wool, blue_wool, yellow_wool, green_wool"))).toHaveLength(1);
+    expect(m.memories).toHaveLength(6);
+  });
+
+  it("does not take another order, or another day, for the same thing", () => {
+    expect(back(live(0.5)).filter((t) => t.includes("green_wool, red_wool, blue_wool, green_wool"))).toHaveLength(1);
+    const m = new MemoryStream(config({ echoes: 0.5 }));
+    m.recall(obs({ chat: [{ from: "World", text: "Day 1 of 2 begins.", t: 0 }, { from: "World", text: "Day 2 of 2 begins.", t: 0 }] }));
+    expect(back(m)).toHaveLength(2);
+  });
+});
+
 describe("instructions beside the memory stream", () => {
   const brief = "TEST, ALONE. The rule: red, then blue. Nobody can help you now.";
   const mind = (stream: Record<string, unknown>, over = {}) => new LlmMind(new ScriptedBackend("say", () => '{"action":"say","text":"hi"}'),

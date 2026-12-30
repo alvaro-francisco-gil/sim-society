@@ -34,6 +34,9 @@ export const StreamConfig = z.object({
   surprise: z.number().min(0).max(5).default(0),
   /** A moment lived again word for word: stored each time ("kept"), or one memory that says how many times ("once"). */
   repeats: z.enum(["kept", "once"]).default("kept"),
+  /** A memory stays behind when more than this share of it is in one that already comes back, by what was said or done, three words at a time;
+   *  1: none does. It is not lost, only not said again (docs/minds.md "Echoes"). */
+  echoes: z.number().min(0.2).max(1).default(1),
   /** What one laid, wrote or said oneself comes back as it is ("plain"), or saying that nobody has confirmed it ("told"). */
   sources: z.enum(["plain", "told"]).default("plain"),
   /** What one is told to do for now (a phase's instructions) stands in the prompt alone ("apart"), or is also remembered,
@@ -165,11 +168,16 @@ export class MemoryStream implements MindPart {
     const w = this.c.weights;
     const order = ms.map((m, i) => ({ m, score: w.recency * r1[i] + w.importance * r2[i] + w.relevance * r3[i] }))
       .sort((x, y) => y.score - x.score || y.m.id - x.m.id);
-    const out: Memory[] = [];
+    const out: Memory[] = [], said: Set<string>[] = [];
     let used = approxTokens(HEADER);
     for (const { m } of order) {
       const cost = approxTokens(line(m, this.s.step)) + 1;
       if (used + cost > this.c.promptTokens) continue;
+      if (this.c.echoes < 1) {
+        const own = triples(gist(m));
+        if (said.some((by) => share(own, by) > this.c.echoes)) continue;
+        said.push(own);
+      }
       used += cost;
       out.push(m);
     }
@@ -265,6 +273,14 @@ export class MemoryStream implements MindPart {
 }
 
 const pairs = (ts: readonly string[]) => new Set(ts.map((t, i) => `${t} ${ts[i + 1] ?? ""}`));
+/** What a memory is about, in order: the words said or written, or the act, without the world's answer to it. Every number counts. */
+const gist = (m: Memory): string[] => {
+  const about = m.text.match(/"(.*)"/s)?.[1] ?? (m.kind === "did" ? m.text.split(FAILED)[0].split(": ")[0] : m.text);
+  return about.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? [];
+};
+const triples = (ts: readonly string[]) => new Set(ts.map((t, i) => `${t} ${ts[i + 1] ?? ""} ${ts[i + 2] ?? ""}`));
+/** The share of `own` that `by` has too. */
+const share = (own: ReadonlySet<string>, by: ReadonlySet<string>) => [...own].filter((x) => by.has(x)).length / (own.size || 1);
 const HEADER = "What you remember from before (recalled for this moment; not everything you remember):";
 const line = (m: Memory, now: number) => `  - (${m.times ? `${m.times} times, the last ` : ""}${now - m.step} steps ago) ${m.text}`;
 const scale = (xs: number[]) => {
