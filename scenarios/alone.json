@@ -9,7 +9,7 @@
   "setup": ["time set 0", "weather clear"],
   "spread": { "biome": "minecraft:plains", "radius": 4 },
   "afterPlacement": ["give Vera minecraft:bread 3"],
-  "actions": ["go_to", "explore", "collect", "hunt", "craft", "smelt", "eat", "plant", "place", "build", "dig", "store", "take", "look_in_chest", "sleep", "wait", "note"],
+  "actions": ["go_to", "explore", "collect", "hunt", "craft", "smelt", "eat", "plant", "place", "build", "dig", "look", "store", "take", "look_in_chest", "sleep", "wait", "note"],
   "mind": { "memorySteps": 8, "temperature": 0.7, "history": "changes", "notes": "beside", "examples": "blank", "wastedTurns": "told", "stream": {} },
   "budget": { "seconds": 3600, "stepsPerAgent": 2000 }
 }

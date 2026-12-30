@@ -17,7 +17,7 @@ interface Want {
 export const WANTS = {
   making: { by: ["craft", "smelt"], after: [3000, 12000], words: ["your hands feel idle", "you miss making things: your hands have been idle for far too long"] },
   building: { by: ["build", "place"], after: [4000, 16000], words: ["you keep picturing something you built yourself standing here", "it gnaws at you that nothing here is your own work"] },
-  growing: { by: ["plant", "breed"], after: [4000, 16000], words: ["you miss tending something that grows", "you ache for soil and animals of your own to look after"] },
+  growing: { by: ["plant", "breed", "milk"], after: [4000, 16000], words: ["you miss tending something that grows", "you ache for soil and animals of your own to look after"] },
   roaming: { by: ["explore"], after: [3000, 9000], words: ["you are restless", "you feel shut in: you have seen nothing new for far too long"] },
   finding: { by: ["combine"], after: [5000, 16000], words: ["you wonder what there is to find out about this land", "it nags at you that this land keeps its secrets"] },
   /** Met by telling somebody what only one knows. */
@@ -31,7 +31,7 @@ export type WantName = keyof typeof WANTS;
 export const WANT_NAMES = Object.keys(WANTS) as [WantName, ...WantName[]];
 
 /** What takes one's mind off talk: something done with the hands or the feet. */
-export const DOING: ReadonlySet<ActionName> = new Set(["collect", "hunt", "breed", "craft", "smelt", "plant", "place", "build", "dig", "combine", "explore", "sleep"]);
+export const DOING: ReadonlySet<ActionName> = new Set(["collect", "hunt", "breed", "milk", "craft", "smelt", "plant", "place", "build", "dig", "combine", "explore", "sleep"]);
 /** How it feels to have said so many things since one last did any, as anyone would feel it. */
 export const talkedOut = (said: number): string | undefined => said >= 14 ? "you are sick of talk that goes round and round" : said >= 6 ? "all this talk is wearing on you" : undefined;
 

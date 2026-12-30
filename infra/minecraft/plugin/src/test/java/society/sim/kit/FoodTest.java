@@ -19,6 +19,13 @@ class FoodTest {
   }
 
   @Test
+  void aCowGivesMilkOnceADay() {
+    org.junit.jupiter.api.Assertions.assertTrue(Food.givesMilk(null, 5));
+    org.junit.jupiter.api.Assertions.assertFalse(Food.givesMilk(1000L, 24_999));
+    org.junit.jupiter.api.Assertions.assertTrue(Food.givesMilk(1000L, 25_000));
+  }
+
+  @Test
   void theFedMendAndTheHungryDoNot() {
     org.junit.jupiter.api.Assertions.assertFalse(Food.mends(6));
     org.junit.jupiter.api.Assertions.assertTrue(Food.mends(7));

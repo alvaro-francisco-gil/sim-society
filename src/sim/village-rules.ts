@@ -33,7 +33,7 @@ export const CHILD_FOOD = 20;
 export const HOME_BLOCKS = 24;
 
 /** What is done with the hands and changes who has what: whoever is there sees it. Blocks and hits are seen by the bodies. */
-const SHOWS: ReadonlySet<ActionName> = new Set(["take", "store", "give", "craft", "smelt", "eat", "plant", "breed", "combine"]);
+const SHOWS: ReadonlySet<ActionName> = new Set(["take", "store", "give", "craft", "smelt", "eat", "plant", "breed", "milk", "combine"]);
 
 /** What one remembers having done, besides that. */
 const DEEDS: ReadonlySet<ActionName> = new Set([...SHOWS, "collect", "hunt"]);

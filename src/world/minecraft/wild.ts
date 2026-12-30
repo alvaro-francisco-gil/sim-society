@@ -8,7 +8,7 @@ import type { Bot } from "mineflayer";
 import { Vec3 } from "vec3";
 import type { Action } from "../../agent/actions.js";
 import type { ActionResult } from "../../sim/run.js";
-import { COOKING, CROPS, FEED, LUCKY_DROPS, type Sight, burns, directionTo, feelings, hourWords, sightsLine, step } from "../wild.js";
+import { COOKING, CROPS, FEED, LOOK_BLOCKS, LUCKY_DROPS, type Sight, burns, directionTo, feelings, hourWords, seesCell, sightsLine, step } from "../wild.js";
 import { groundY } from "./grove.js";
 
 type Block = NonNullable<ReturnType<Bot["blockAt"]>>;
@@ -71,6 +71,8 @@ const STRETCH = 12;
 const HOLE_CELLS = 40;
 /** How much of a cave is looked over for a wall to climb. */
 const CAVE_CELLS = 600;
+/** When Minecraft lets one sleep, in ticks of the day; from dusk on one waits for it by the bed. */
+const NIGHT = 12_541, NIGHT_IN_RAIN = 12_010, DUSK = 11_000;
 /** How much ground is looked over for a way to what one gathers. */
 const REACH_CELLS = 2500;
 /** And to what has fallen near. */
@@ -310,9 +312,11 @@ export class Wild {
     const hard = near.filter((n) => { try { this.canGather([n]); return false; } catch { return true; } });
     this.home ??= { at: me.clone(), slept: false };
     const under = this.depth(), biome = b.blockAt(me)?.biome?.id, land = biome === undefined ? undefined : this.mc.biomes[biome]?.name;
+    const floor = b.blockAt(me.offset(0, -0.5, 0));
     return [
       `it is ${hourWords(b.time.timeOfDay)}${b.isRaining ? ", and it rains" : ""}`,
       ...(under ? [`you are underground: the open sky is ${under} blocks above you`] : land ? [`you are in ${land.replaceAll("_", " ")} land`] : []),
+      ...(floor?.boundingBox === "block" ? [`you stand on ${floor.name}`] : []),
       ...(monsters.length ? [`danger: ${sightsLine(monsters)}`] : []),
       ...(this.home.at.distanceTo(me) > HOME_FAR ? [this.wayHome()] : []),
       `animals in sight: ${sightsLine(animals) || "none"}`,
@@ -619,6 +623,13 @@ export class Wild {
 
   /** On the way up out of a cave, and not out yet: the next walk goes on up first, not back down. */
   private climbing = false;
+  /** After a walk that used up its time and got nowhere: shut in, the next one climbs first. Pau set out for home from one cave
+   *  five times and never had the time left to climb (haiku-two-b, day 7, 2026-12-30). In words, for the walker. */
+  gaveUp(): string {
+    if (!this.shutIn()) return "you got no further, so the way does not lead on from here";
+    this.climbing = true;
+    return "you got no further, for there is ground all round and above you; the way out is up";
+  }
 
   /** Cuts steps up from the highest walls of a cave it can walk to, until the open sky or the end of its time; how far up it got. */
   private async climb(): Promise<number> {
@@ -647,8 +658,10 @@ export class Wild {
       case "plant": return this.plant(a.item);
       case "build": return this.build(a.block, new Vec3(a.x, a.y, a.z));
       case "dig": return this.digAt(new Vec3(a.x, a.y, a.z));
+      case "look": return this.look(new Vec3(a.x, a.y, a.z).floored());
       case "sleep": return this.sleep();
       case "breed": return this.breed(a.animal);
+      case "milk": return this.milk();
       case "hit": return this.hit(a.player);
       default: return undefined;
     }
@@ -873,6 +886,20 @@ export class Wild {
     return fed === 2 ? { ok: true, message: `you fed two ${kind}: they will have young` } : { ok: false, message: `you fed ${fed} ${kind}: the others would not eat now (they have young again after five minutes)` };
   }
 
+  private async milk(): Promise<ActionResult> {
+    const b = this.bot, cow = this.animals("cow").find((e) => !(e.metadata as unknown[])[16]);
+    if (!cow) throw new Error("there is no grown cow in sight");
+    const bucket = b.inventory.items().find((i) => i.name === "bucket");
+    if (!bucket) throw new Error("you need an empty bucket to milk a cow (3 iron_ingot make one)");
+    if (!(await this.legs.walk(cow.position, 2, this.left() - 3000))) return { ok: false, message: "you could not get to the cow" };
+    const milk = () => this.held().milk_bucket ?? 0, before = milk();
+    await b.equip(bucket, "hand");
+    await b.lookAt(cow.position.offset(0, cow.height / 2, 0), true);
+    await b.activateEntity(cow);
+    for (let i = 0; i < 20 && milk() === before; i++) await sleep(50);
+    return milk() > before ? { ok: true, message: "you milked a cow: you hold 1 milk_bucket more" } : { ok: false, message: "the cow gave no milk: each gives it once a day" };
+  }
+
   /** One blow at a person; who feels, sees or hears it is src/world/minecraft/hits.ts's. */
   private async hit(name: string): Promise<ActionResult> {
     const b = this.bot, other = b.players[name]?.entity;
@@ -980,11 +1007,28 @@ export class Wild {
     return { ok: true, message: `you dug out ${block.name} at ${p.x} ${p.y} ${p.z} and got ${this.gained(before) || "nothing"}` };
   }
 
+  /** What stands at a position, for one who can see it; in the air, also what lies below. */
+  private async look(p: Vec3): Promise<ActionResult> {
+    const b = this.bot, at = (q: Vec3) => `${q.x} ${q.y} ${q.z}`, far = Math.round(p.distanceTo(b.entity.position));
+    if (far > LOOK_BLOCKS) throw new Error(`${at(p)} is ${far} blocks away, too far to make out: go closer`);
+    const sees = (q: Vec3) => seesCell(b.entity.position, q, (x, y, z) => b.blockAt(new Vec3(x, y, z))?.boundingBox === "block");
+    const block = b.blockAt(p);
+    if (!block || !sees(p)) throw new Error(`you cannot see ${at(p)} from here: something stands in the way`);
+    await b.lookAt(p.offset(0.5, 0.5, 0.5), true);
+    if (!/(^|_)air$/.test(block.name)) return { ok: true, message: `at ${at(p)} there is ${block.name}` };
+    const under = p.clone();
+    while (/(^|_)air$/.test(b.blockAt(under)?.name ?? "") && p.y - under.y < LOOK_BLOCKS) under.y--;
+    const ground = b.blockAt(under);
+    return { ok: true, message: `at ${at(p)} there is nothing but air${ground && sees(under) ? `; below it, at ${at(under)}, there is ${ground.name}` : ""}` };
+  }
+
   /** Sleeps until morning; Minecraft skips the night once everyone sleeps. */
   private async sleep(): Promise<ActionResult> {
     const b = this.bot, beds = () => this.legs.scan((n) => n.endsWith("_bed"), 24, 6);
     if (!beds().length) throw new Error(`there is no bed within 24 blocks${this.home && this.home.at.distanceTo(b.entity.position) > HOME_FAR ? `; ${this.wayHome()}` : ""} (a bed is crafted from 3 wool and 3 planks)`);
-    if (b.time.timeOfDay < 12541 && !b.isRaining) throw new Error("it is not night: nobody can sleep now");
+    const night = () => b.time.timeOfDay >= NIGHT || b.isRaining && b.time.timeOfDay >= NIGHT_IN_RAIN;
+    if (b.time.timeOfDay < DUSK) throw new Error("it is not night: nobody can sleep now");
+    while (!night() && this.left() > 5000) await sleep(250); // at dusk one goes to bed and lies awake a while
     // A bed is two blocks, and the client hears of its head a moment after its foot: just placed, it is half a bed.
     for (let i = 0; i < 10 && !beds().some((p) => bedHead(b.blockAt(p)!)); i++) await sleep(100);
     // The nearest nobody lies in; two may set out for the same one, so the next is tried when it turns out taken.

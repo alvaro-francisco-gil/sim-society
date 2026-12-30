@@ -67,6 +67,53 @@ describe("a body left to itself in the open world", () => {
     run(`fill ${x + 1} ${y - 4} ${z - 12} ${x + 11} ${y - 1} ${z - 4} dirt`);
   }, 70_000);
 
+  it("names the block at the bottom of a shaft from its rim, and the one it stands on", async () => {
+    level();
+    run(`fill ${x + 3} ${y - 5} ${z} ${x + 3} ${y - 1} ${z} air`, `setblock ${x + 3} ${y - 6} ${z} coal_ore`, `tp PerilAna ${x + 2 + 0.5} ${y} ${z + 0.5}`);
+    await wait(1500);
+    expect(await body.execute({ action: "look", x: x + 3, y: y - 6, z })).toMatchObject({ ok: true, message: `at ${x + 3} ${y - 6} ${z} there is coal_ore` });
+    expect(await body.execute({ action: "look", x: x + 3, y: y - 2, z })).toMatchObject({ ok: true, message: expect.stringContaining("there is coal_ore") });
+    expect(await body.execute({ action: "look", x: x + 6, y: y - 4, z })).toMatchObject({ ok: false, message: expect.stringContaining("cannot see") });
+    expect((await body.observe()).world).toContain("you stand on grass_block");
+  });
+
+  it("milks a cow once a day, and the milk feeds", async () => {
+    level();
+    run("simkit starving 60", "gamemode survival PerilAna", "clear PerilAna", "give PerilAna bucket 1", `tp PerilAna ${x + 0.5} ${y} ${z + 0.5}`, `summon cow ${x + 4} ${y} ${z}`, "difficulty easy", "effect give PerilAna hunger 20 255 true");
+    for (let i = 0; i < 40 && body.food() > 8; i++) await wait(500);
+    run("effect clear PerilAna");
+    await wait(500);
+    expect(await body.execute({ action: "milk" }, 20_000)).toMatchObject({ ok: true });
+    const before = body.food();
+    expect(await body.execute({ action: "eat", item: "milk_bucket" }, 20_000)).toMatchObject({ ok: true, message: expect.stringContaining("you drank") });
+    expect(body.food()).toBe(Math.min(20, before + 6));
+    expect(await body.execute({ action: "milk" }, 20_000)).toMatchObject({ ok: false, message: expect.stringContaining("once a day") });
+    run("simkit starving -", "kill @e[type=cow]");
+  }, 90_000);
+
+  it("goes up first after a walk that got nowhere under the ground", async () => {
+    level();
+    run(`fill ${x - 4} ${y - 6} ${z - 4} ${x + 4} ${y - 4} ${z + 4} air`, "clear PerilAna", "give PerilAna stone_pickaxe", `tp PerilAna ${x + 0.5} ${y - 6} ${z + 0.5}`);
+    await wait(1500);
+    expect(await body.execute({ action: "go_to", x: x + 60, y, z }, 4000)).toMatchObject({ ok: false });
+    await body.execute({ action: "go_to", x: x + 60, y, z }, 60_000);
+    expect(me().y).toBeGreaterThan(y - 1.5);
+  }, 90_000);
+
+  it("lies down at dusk and waits for the night", async () => {
+    level();
+    run("clear PerilAna", "time set 11500", `tp PerilAna ${x + 0.5} ${y} ${z + 0.5}`, `setblock ${x + 2} ${y} ${z} white_bed[part=foot,facing=east]`, `setblock ${x + 3} ${y} ${z} white_bed[part=head,facing=east]`);
+    await wait(1500);
+    setTimeout(() => run("time set 12600"), 4000);
+    const slept = body.execute({ action: "sleep" }, 25_000);
+    await wait(2000);
+    expect(body.bot.isSleeping).toBe(false);
+    for (let i = 0; i < 40 && !body.bot.isSleeping; i++) await wait(250);
+    expect(body.bot.isSleeping).toBe(true);
+    await slept;
+    run("time set 15000");
+  }, 40_000);
+
   it("climbs out of a wide pit it can walk about in", async () => {
     level();
     run(`fill ${x - 4} ${y - 5} ${z - 4} ${x + 4} ${y - 1} ${z + 4} air`, "clear PerilAna", "give PerilAna stone_pickaxe", `tp PerilAna ${x + 0.5} ${y - 5} ${z + 0.5}`);

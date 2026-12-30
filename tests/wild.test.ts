@@ -8,7 +8,7 @@ import { loadScenario, Scenario } from "../src/sim/scenario.js";
 import { runInText } from "../src/sim/text-run.js";
 import { ScriptedBackend } from "../src/llm/scripted.js";
 import { ARRIVED, type Living, keepDays, setNature, sleepingShare, welcomePeople, WILD_ACTIONS } from "../src/sim/wild.js";
-import { DAY_TICKS, burns, directionTo, feelings, hourWords, sightsLine, step } from "../src/world/wild.js";
+import { DAY_TICKS, burns, directionTo, feelings, hourWords, sightsLine, step, seesCell } from "../src/world/wild.js";
 
 const { scenario } = loadScenario("scenarios/alone.json");
 const raw = JSON.parse(JSON.stringify(scenario)) as Record<string, unknown>;
@@ -75,6 +75,14 @@ describe("the land in words", () => {
   it("groups what is seen by kind, with the nearest", () => {
     expect(sightsLine([{ name: "sheep", distance: 20, direction: "east" }, { name: "sheep", distance: 11.6, direction: "north" }, { name: "water", distance: 5, direction: "west" }]))
       .toBe("2 sheep (nearest 12 blocks north), water (5 blocks west)");
+  });
+  it("sees the bottom of a shaft from its rim, and nothing through the ground", () => {
+    // Flat ground whose top blocks are at y 63, with a shaft five deep at 1 0.
+    const solid = (x: number, y: number, z: number) => y <= 63 && !(x === 1 && z === 0 && y > 58), feet = { x: 0.5, y: 64, z: 0.5 };
+    expect(seesCell(feet, { x: 1, y: 58, z: 0 }, solid)).toBe(true);
+    expect(seesCell(feet, { x: 0, y: 63, z: 0 }, solid)).toBe(true); // underfoot
+    expect(seesCell(feet, { x: -2, y: 60, z: 0 }, solid)).toBe(false);
+    expect(seesCell({ x: -4.5, y: 64, z: 0.5 }, { x: 1, y: 58, z: 0 }, solid)).toBe(false);
   });
   it("tells the hour, and what burns", () => {
     expect(hourWords(0)).toBe("early morning");
