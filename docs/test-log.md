@@ -725,6 +725,7 @@ Asked beforehand: does Joan get out, and does the new pair feed itself? **No: Jo
 **Nothing was sown**: two seeds and three hoes, and planting waits until all have looked at the soil together.
 **Mended.** (1) `give`, `go_to_player` and `dig` cut through natural ground to what is within 12 blocks, by hand if need be. (2) Where that fails, the blocks between are named. (3) Whoever is close by behind rock is shown so, and is not "beside" one. (4) One in a hole is told so, and that setting off cuts steps out of it. (5) What is dropped down a shaft and stays on the edge is picked up and dropped again.
 **On how many days a run needs:** the loaves given at the start still feed them on day 5. Whether they feed themselves shows only after.
+
 ## 30 Dec, the old guess: surprise, repeats and sources in the memory stream (Qwen3-4B and Qwen3-8B; probes/old-guess-4b.json, old-guess-8b.json, old-guess-lesson-4b.json, old-guess-lesson-8b.json)
 teach-skill@2 in the text twin, level 2, a memory stream of 250 tokens, two days with a night before the post-test, and a pre-test in which everyone guesses. 12 rules (seeds 0 to 11), 36 students a cell, chance 0.25. Difference from the stream as it was, 95 % over rules. "Guess first" counts students whose first pattern in the post-test was their own from the pre-test.
 **The rule only in the post-test's instructions** (`told`; 4B: 2026-12-30T03-41-38-270Z.json and, notebook wiped, 2026-12-30T04-58-42-754Z.json; 8B: 2026-12-30T06-24-49-998Z.json)
