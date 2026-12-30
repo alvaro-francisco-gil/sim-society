@@ -804,3 +804,27 @@ The task of "the old guess" above: teach-skill@2 in the text twin, level 2, a pr
 **On the 8B moving the instructions after the memories does as well as storing them**, and costs nothing; on the 4B it does not. Showing them in both places does worse than after alone on the 8B, which nothing above explains: how often the guess is seen is not the whole account.
 Surprise with sources helped again where the rule is taught, on the same 12 rules as before, so this is no independent repeat; added to stored instructions it shows nothing.
 Not tried: a prompt with many instructions (the campus), Minecraft, or `after` with a lesson.
+
+## 30 Dec, echoes left out of what comes back: one case of four helped (Qwen3-4B and Qwen3-8B; probes/echoes-*.json)
+The task of the two entries on the old guess above, with a memory stream of 500 tokens, where the guess had crowded in most. "Echoes left out": `echoes` 0.5. "Stored": `instructions` stored. 12 rules (seeds 0 to 11), 36 students a cell, chance 0.25; differences at 95 % over rules. "Held": recalled memories that hold the student's own guess at the first turn of the post-test, per student, replayed from each cell's own logs without a model.
+Expected before the runs: with stored instructions, leaving echoes out beats storing alone, and stays under the 0.93 that 250 tokens gave the 4B.
+**The rule only in the post-test's instructions** (4B: 2026-12-30T18-27-53-499Z.json; 8B: 2026-12-30T20-14-40-996Z.json)
+| Stream | 4B post | Echoes out minus in | Guess first | Held | 8B post | Echoes out minus in | Guess first | Held |
+|---|---|---|---|---|---|---|---|---|
+| as it was | 0.28 | | 33 | 7.5 | 0.33 | | 25 | 6.6 |
+| echoes left out | 0.28 | 0.00 [-0.02, 0.02] | 34 | 2.1 | 0.35 | +0.02 [-0.02, 0.07] | 22 | 2.5 |
+| stored | 0.47 | | 22 | 4.6 | 0.50 | | 13 | 4.7 |
+| stored, echoes left out | 0.57 | +0.10 [-0.01, 0.22] | 15 | 2.1 | 0.45 | -0.05 [-0.17, 0.07] | 18 | 3.4 |
+
+**The rule taught in a 60 s lesson after the guess** (4B: 2026-12-30T19-21-37-291Z.json; 8B: 2026-12-30T20-14-46-006Z.json)
+| Stream | 4B post | Echoes out minus in | Guess first | Held | 8B post | Echoes out minus in | Guess first | Held |
+|---|---|---|---|---|---|---|---|---|
+| as it was | 0.37 | | 26 | 3.5 | 0.91 | | 2 | 2.1 |
+| echoes left out | 0.56 | +0.19 [0.05, 0.33] | 14 | 1.7 | 0.83 | -0.08 [-0.20, 0.05] | 2 | 1.7 |
+| stored | 0.39 | | 26 | 3.9 | 0.72 | | 7 | 2.7 |
+| stored, echoes left out | 0.45 | +0.06 [-0.03, 0.15] | 20 | 1.8 | 0.75 | +0.02 [-0.08, 0.13] | 6 | 2.8 |
+
+**Leaving echoes out showed a gain in one of eight comparisons**, the 4B after a lesson, and what was expected of it with stored instructions did not show. One in eight can be luck; it has not been repeated.
+**Where it helped, room for the rule may be why**: the taught rule was among the recalled memories of 19 of 36 students instead of 6; on the 8B it already was for 31, and 29 with echoes out. Looked at after the scores.
+**How often the guess comes back is not what decides**: cut from seven copies to two, it still won where no memory held the rule. This weakens the account of crowding in the entry above.
+**Storing instructions can harm**: with 500 tokens after a lesson the 8B did worse for it, 0.72 against 0.91, -0.19 [-0.37, -0.04], where with 250 tokens it had gained +0.10. The post-test's instructions do not hold the rule there, so they take room and bring none.
