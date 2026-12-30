@@ -110,6 +110,10 @@ const PILE = /^(dirt|cobblestone|cobbled_deepslate|andesite|diorite|granite|tuff
 const ARM = 4.6;
 /** The highest one piles up to. */
 const PILE_UP = 10;
+/** So many steps down that gave nothing of what one digs for, and one stops. */
+const VAIN_STEPS = 4;
+/** From no further than this to the side one drops a thing down to somebody. */
+const DROP_ACROSS = 3;
 /** A monster this near is the one that struck. */
 const STRUCK_BLOCKS = 5;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -323,7 +327,7 @@ export class Wild {
       ...(this.home.at.distanceTo(me) > HOME_FAR ? [this.wayHome()] : []),
       `animals in sight: ${sightsLine(animals) || "none"}`,
       `you can also see: ${sightsLine([...nearest.values()].sort((x, y) => x.distance - y.distance)) || "nothing of note"}`,
-      ...(hard.length ? [`too hard to break with what you hold: ${hard.join(", ")}`] : []),
+      ...(hard.length ? [`slow to break with what you hold, and giving nothing: ${hard.join(", ")}`] : []),
     ];
   }
 
@@ -398,15 +402,19 @@ export class Wild {
   underfoot(kinds: readonly string[]): boolean { return kinds.some((k) => GROUND.test(k) && !/_(ore|leaves)$/.test(k)); }
 
   /**
-   * Digs steps down, away from beds and chests, until it holds n more of what these blocks give or its time is up; how many
-   * it got. The way back up is the steps.
+   * Digs steps down, away from beds and chests, until it holds n more of what these blocks give, its time is up or a few steps
+   * gave none; how many it got. The way back up is the steps. Not on down a cave, nor through what gives nothing to what it
+   * holds: after a little gravel Joan was taken eighteen blocks down through stone with bare hands, and sat there for two
+   * days (haiku-two-c, 2026-12-30).
    */
   async digDown(kinds: readonly string[], n: number): Promise<number> {
     const b = this.bot, drops = kinds.flatMap((k) => this.drops(k)), count = () => Object.entries(this.held()).reduce((s, [i, c]) => s + (drops.includes(i) ? c : 0), 0);
     const before = count(), homes = this.legs.scan((x) => /_bed$|^(chest|furnace|crafting_table)$/.test(x), 24, 6);
-    const start = this.reachable(REACH_CELLS).find((p) => homes.every((h) => h.distanceTo(p) >= 7) && this.stepsFrom(p, -1).length);
+    const gives = (q: Vec3) => { try { this.canGather([b.blockAt(q)!.name]); return true; } catch { return false; } };
+    const down = (p: Vec3) => this.stepsFrom(p, -1).find((s) => s.digs > 0 && s.cut.every((q) => b.blockAt(q)?.boundingBox !== "block" || gives(q)));
+    const start = this.reachable(REACH_CELLS).find((p) => homes.every((h) => h.distanceTo(p) >= 7) && down(p));
     if (!start || !(await this.legs.walk(start, 0, Math.min(this.left() - 5000, 15_000)))) return 0;
-    while (count() - before < n && this.left() > 5000 && (await this.stepOnto(this.stepsFrom(b.entity.position.offset(0, 0.2, 0).floored(), -1)[0]))) await sleep(300);
+    for (let vain = 0, had = before; count() - before < n && vain < VAIN_STEPS && this.left() > 5000 && (await this.stepOnto(down(b.entity.position.offset(0, 0.2, 0).floored()))); vain = count() > had ? 0 : vain + 1, had = count()) await sleep(300);
     return count() - before;
   }
 
@@ -533,14 +541,29 @@ export class Wild {
 
   /** Whether one can walk to someone from where one stands, a hole or a cave as it may be: Marc, a loaf in hand for Vera who
    *  starved four blocks away, climbed off toward the sky each time he gave it (haiku-4b, day 3, 2026-12-29). */
-  private canWalkTo(name: string): boolean {
+  canWalkTo(name: string): boolean {
     const p = this.bot.players[name]?.entity?.position;
     return !!p && this.reachable(CAVE_CELLS).some((c) => c.offset(0.5, 0, 0.5).distanceTo(p) <= 2);
   }
 
-  /** Cuts one step up on the side that takes the least digging, and stands on it. */
+  /** Cuts one step up on the side that takes the least digging, and stands on it; without a pick, out of an open shaft on a pile. */
   private async stepUp(): Promise<boolean> {
+    if (!this.hasPick() && (await this.pileOut())) return true;
     return this.stepOnto(this.stepsFrom(this.bot.entity.position.offset(0, 0.2, 0).floored(), 1)[0]);
+  }
+
+  /** Out of a shaft open over one's head, on a pile of what one holds, where that is enough to reach a way out at its side. */
+  private async pileOut(): Promise<boolean> {
+    const b = this.bot, feet = b.entity.position.offset(0, 0.2, 0).floored(), empty = (q: Vec3) => b.blockAt(q)?.boundingBox === "empty";
+    const stock = b.inventory.items().filter((i) => PILE.test(i.name)).reduce((s, i) => s + i.count, 0);
+    for (let up = 1; up <= Math.min(stock, PILE_UP) && empty(feet.offset(0, up + 1, 0)); up++) {
+      const out = SIDES.map(([x, z]) => feet.offset(x, up, z)).find((q) => this.legs.standable(q));
+      if (!out) continue;
+      await this.centre(feet);
+      for (let i = 0; i < up; i++) if (this.left() < 2000 || !(await this.pileUp())) return i > 0;
+      return this.legs.walk(out, 0, 4000);
+    }
+    return false;
   }
 
   /** Cuts a step free and stands on it. */
@@ -632,9 +655,11 @@ export class Wild {
   private climbing = false;
   /** After a walk that used up its time and got nowhere: shut in, the next one climbs first. Pau set out for home from one cave
    *  five times and never had the time left to climb (haiku-two-b, day 7, 2026-12-30). In words, for the walker. */
-  gaveUp(): string {
+  gaveUp(risen: number): string {
     if (!this.shutIn()) return "you got no further, so the way does not lead on from here";
     this.climbing = true;
+    const under = this.depth();
+    if (risen >= 1) return `you cut your way ${risen} block${risen > 1 ? "s" : ""} up through the ground, and can go on up the same way${under ? `: the open sky is ${under} blocks above you` : ""}`;
     return "you got no further, for there is ground all round and above you; the way out is up";
   }
 
@@ -795,9 +820,49 @@ export class Wild {
     b.clearControlStates();
   }
 
+  /** Puts a block under its own feet, where no side is free: in a shaft one has nowhere else for it. */
+  async placeUnder(what: string): Promise<ActionResult> {
+    const b = this.bot, feet = b.entity.position.offset(0, 0.2, 0).floored(), up = (n: number) => b.blockAt(feet.offset(0, n, 0));
+    const over = [1, 2].map(up).find((q) => q?.boundingBox !== "empty");
+    if (!PILE.test(what)) throw new Error("there is no free spot next to you to place it");
+    if (over) throw new Error(`there is no free spot next to you to place it, nor under your feet: ${over.name} is over your head at ${feet.x} ${over.position.y} ${feet.z}`);
+    await this.centre(feet);
+    if (!(await this.pileUp(what))) throw new Error("there is no free spot next to you to place it, and you could not get it under your feet");
+    return { ok: true, message: `you put ${what} under your feet, and stand one block higher, at ${feet.x} ${feet.y + 1} ${feet.z}` };
+  }
+
+  /**
+   * Drops things down to somebody one cannot walk to, from a spot beside and above them with nothing between: two people stood
+   * a day at the rim of a shaft with bread for whoever was in it (haiku-two-c, day 2, 2026-12-30). Undefined where there is no such spot.
+   */
+  async dropTo(name: string, item: number, count: number): Promise<string | undefined> {
+    const b = this.bot, to = () => b.players[name]?.entity?.position, p = to();
+    if (!p) return undefined;
+    const across = (c: Vec3) => Math.hypot(c.x + 0.5 - p.x, c.z + 0.5 - p.z), solid = (x: number, y: number, z: number) => b.blockAt(new Vec3(x, y, z))?.boundingBox === "block";
+    const clear = (c: Vec3, q: Vec3) => solidBlocksOnLine(c.offset(0.5, HEAD, 0.5), q, solid) === 0;
+    const column = p.offset(0, 0.2, 0).floored();
+    // Straight to them, or over the edge of the shaft they stand in, where it is open all the way.
+    const lip = (c: Vec3) => new Vec3(column.x + 0.5, c.y + 0.8, column.z + 0.5);
+    const shaft = (c: Vec3) => Math.abs(c.x - column.x) + Math.abs(c.z - column.z) === 1 && clear(c, lip(c)) && Array.from({ length: c.y - column.y + 1 }, (_, i) => i).every((i) => !solid(column.x, column.y + i, column.z));
+    const spots = this.reachable(NEARBY_CELLS).filter((c) => c.y > p.y && across(c) <= DROP_ACROSS).sort((m, n) => across(m) - across(n));
+    const over = spots.find(shaft), from = over ?? spots.find((c) => clear(c, p.offset(0, 1, 0)));
+    if (!from || !(await this.legs.walk(from, 0, Math.min(this.left() - 4000, 15_000)))) return undefined;
+    await this.centre(from);
+    await b.lookAt(over ? lip(from) : to()!.offset(0, 1, 0), true);
+    await sleep(SETTLE_MS); // it flies the way the server has one looking
+    const before = new Set(Object.keys(b.entities)), high = () => Object.values(b.entities).find((e) => e.name === "item" && e.isValid && !before.has(`${e.id}`) && e.position.distanceTo(b.entity.position) < 5 && e.position.y > p.y + 2);
+    await b.toss(item, null, count);
+    // Where a falling thing is, is told once a second.
+    await sleep(1500);
+    for (let i = 0; i < 20 && high(); i++) await sleep(100);
+    const caught = high();
+    if (caught) return `, but it lies at ${caught.position.floored().toArray().join(" ")}, out of their reach`;
+    return ` from ${Math.round(from.y - p.y)} blocks above`;
+  }
+
   /** One block higher, on a block of earth or stone put under its feet in a jump. */
-  private async pileUp(): Promise<boolean> {
-    const b = this.bot, from = b.entity.position.y, under = b.blockAt(b.entity.position.offset(0, -0.5, 0)), item = b.inventory.items().find((i) => PILE.test(i.name));
+  private async pileUp(what?: string): Promise<boolean> {
+    const b = this.bot, from = b.entity.position.y, under = b.blockAt(b.entity.position.offset(0, -0.5, 0)), item = b.inventory.items().find((i) => (what ? i.name === what : PILE.test(i.name)));
     if (!under || !item || b.blockAt(b.entity.position.offset(0, 2.2, 0))?.boundingBox !== "empty") return false;
     await b.equip(item, "hand");
     await b.lookAt(under.position.offset(0.5, 1, 0.5), true);

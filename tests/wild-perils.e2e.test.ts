@@ -232,4 +232,53 @@ describe("a body left to itself in the open world", () => {
       expect(me().y).toBeLessThan(y - 5);
     } finally { other.quit(); }
   }, 50_000);
+
+  it("drops a loaf down a shaft to who is at its foot", async () => {
+    level();
+    const other = await MinecraftBody.connect({ username: "PerilBea", host: "127.0.0.1", port: here().port, version: "1.21.1", t0: Date.now(), wild: true });
+    try {
+      run(`fill ${x + 3} ${y - 6} ${z} ${x + 3} ${y - 1} ${z} air`, "gamemode survival PerilBea", "clear PerilAna", "clear PerilBea", "give PerilAna bread 2", `tp PerilAna ${x - 3 + 0.5} ${y} ${z + 0.5}`, `tp PerilBea ${x + 3 + 0.5} ${y - 6} ${z + 0.5}`);
+      await wait(2000);
+      expect(await body.execute({ action: "give", player: "PerilBea", item: "bread", count: 2 }, 30_000)).toMatchObject({ ok: true, message: expect.stringMatching(/down to PerilBea from \d blocks above$/) });
+      await wait(3000);
+      expect(other.held()).toMatchObject({ bread: 2 });
+      expect(me().y).toBeGreaterThan(y - 1);
+    } finally { other.quit(); }
+  }, 50_000);
+
+  it("piles up out of a shaft with bare hands and some earth, by itself or block by block", async () => {
+    level();
+    const down = () => run(`fill ${x + 3} ${y - 6} ${z} ${x + 3} ${y - 1} ${z} air`, "clear PerilAna", "give PerilAna dirt 8", `tp PerilAna ${x + 3 + 0.5} ${y - 6} ${z + 0.5}`);
+    down();
+    await wait(1500);
+    expect(await body.execute({ action: "place", block: "dirt" }, 20_000)).toMatchObject({ ok: true, message: expect.stringContaining("under your feet") });
+    expect(Math.round(me().y)).toBe(y - 5);
+    down();
+    await wait(1500);
+    expect(await body.execute({ action: "go_to", x: x - 4, y, z }, 40_000)).toMatchObject({ ok: true, message: expect.stringContaining("climbed out") });
+  }, 80_000);
+
+  it("digs for what lies too deep no further down than it can walk back up", async () => {
+    level();
+    run(`fill ${x - 1} ${y - 6} ${z - 1} ${x + 1} ${y - 6} ${z + 1} gravel`, "clear PerilAna", `tp PerilAna ${x + 0.5} ${y} ${z + 0.5}`);
+    await wait(1500);
+    await body.execute({ action: "collect", block: "gravel", count: 4 }, 60_000);
+    const back = await body.execute({ action: "go_to", x, y, z }, 30_000);
+    expect(back).toMatchObject({ ok: true });
+    expect(back.message).not.toContain("climbed");
+  }, 100_000);
+
+  it("has eaten when it says so", async () => {
+    level();
+    run("clear PerilAna", "give PerilAna bread 3", `tp PerilAna ${x + 0.5} ${y} ${z + 0.5}`, "difficulty easy", "effect give PerilAna hunger 30 255");
+    for (let i = 0; i < 60 && body.food() > 8; i++) await wait(250);
+    run("effect clear PerilAna");
+    await wait(500);
+    for (const left of [2, 1]) {
+      const food = body.food();
+      expect(await body.execute({ action: "eat", item: "bread" }, 20_000)).toMatchObject({ ok: true, message: expect.stringContaining(`food is now ${food + 5}/20`) });
+      expect(body.held()).toMatchObject({ bread: left });
+    }
+    run("difficulty peaceful");
+  }, 60_000);
 });

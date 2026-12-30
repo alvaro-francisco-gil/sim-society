@@ -425,7 +425,7 @@ export class MinecraftBody {
   private gotTo(a: Action, from: Vec3): string {
     if (a.action !== "go_to" && a.action !== "explore" && a.action !== "go_to_player") return "";
     const me = this.bot.entity.position, off = a.action === "go_to" ? Math.round(Math.hypot(a.x - me.x, a.z - me.z)) : undefined;
-    return `; you are at ${Math.floor(me.x)} ${Math.round(me.y)} ${Math.floor(me.z)}${off === undefined ? "" : `, ${off} blocks from there`}: ${me.distanceTo(from) < STUCK_BLOCKS ? this.wild!.gaveUp() : "you can go on from here"}`;
+    return `; you are at ${Math.floor(me.x)} ${Math.round(me.y)} ${Math.floor(me.z)}${off === undefined ? "" : `, ${off} blocks from there`}: ${me.distanceTo(from) < STUCK_BLOCKS ? this.wild!.gaveUp(Math.round(me.y - from.y)) : "you can go on from here"}`;
   }
 
   /** Feet fit at (x, y, z): on a solid block, the feet's block clear (or a carpet) and the head's clear. */
@@ -800,6 +800,8 @@ export class MinecraftBody {
         const have = this.count(a.item);
         if (have < a.count) throw new Error(`you have only ${have} ${a.item}`);
         const p = this.player(a.player).position;
+        const dropped = this.wild && !this.wild.canWalkTo(a.player) ? await this.wild.dropTo(a.player, item.id, a.count) : undefined;
+        if (dropped) return { ok: true, message: `you dropped ${a.count} ${a.item} down to ${a.player}${dropped}` };
         if (!(await this.walk(new goals.GoalNear(p.x, p.y, p.z, 2), this.walkMs))) throw new Error(`you could not get within reach of ${a.player}`);
         await this.stepAside();
         await b.lookAt(this.player(a.player).position.offset(0, 1.6, 0));
@@ -824,6 +826,7 @@ export class MinecraftBody {
         if (!item || this.count(a.block) < 1) throw new Error(`you have no ${a.block}`);
         if (this.wild && a.block.endsWith("_bed")) return this.wild.placeBed(a.block);
         const ref = this.placeSpot((p) => !this.wild?.standing(p));
+        if (!ref && this.wild) return this.wild.placeUnder(a.block);
         if (!ref) throw new Error("there is no free spot next to you to place it");
         await b.equip(item.id, "hand");
         await b.placeBlock(ref, new Vec3(0, 1, 0));
@@ -875,10 +878,11 @@ export class MinecraftBody {
         if (!this.mc.foodsByName[a.item] && !(this.wild && a.item === "milk_bucket")) throw new Error(`${a.item} cannot be eaten`);
         if (b.food >= 20) throw new Error("you are not hungry");
         await b.equip(item.id, "hand");
-        const before = b.food;
+        const before = b.food, had = this.count(a.item);
         await b.consume();
-        // The server tells the new bar a moment after the eating ends.
-        for (let i = 0; i < 20 && b.food === before; i++) await new Promise((r) => setTimeout(r, 50));
+        // consume() can end before the bite does, and the server tells the new bar a moment later still: told "food is now
+        // 3/20" with the mutton in hand, Rosa took the eating for undone (haiku-two-b, day 9, 2026-12-30).
+        for (let i = 0; i < 80 && (b.food <= before || this.count(a.item) >= had); i++) await new Promise((r) => setTimeout(r, 50));
         return { ok: true, message: `you ${a.item === "milk_bucket" ? "drank" : "ate"} ${a.item}; food is now ${b.food}/20` };
       }
       case "store":
