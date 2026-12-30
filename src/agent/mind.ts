@@ -4,7 +4,7 @@ import { ActionName, Decision, ExamplesMode, NotesMode, actionDocs, firstJsonObj
 import { Notebook } from "./notebook.js";
 import { HistoryMode, Observation, PromptCaps, observationChanges, renderObservation } from "./observation.js";
 
-export const BRIEFS = ["before", "after"] as const;
+export const BRIEFS = ["before", "after", "both"] as const;
 export type BriefsMode = (typeof BRIEFS)[number];
 
 export interface Persona { name: string; description: string; temperament?: string }
@@ -29,7 +29,7 @@ export interface MindConfig extends PromptCaps {
   seed?: number;
   /** The actions on offer; all when absent. */
   actions?: readonly ActionName[];
-  /** Where a phase's instructions stand in the prompt: before what the mind keeps, or after it. */
+  /** Where a phase's instructions stand in the prompt: before what the mind keeps, after it, or both. */
   briefs?: BriefsMode;
   /** What the agent has written down, shown in every prompt when present. */
   notebook?: Notebook;
@@ -167,16 +167,16 @@ export class LlmMind {
   }
 
   systemPrompt(): string {
-    const brief = this.brief ? [this.brief] : [], after = this.c.briefs === "after";
+    const brief = this.brief ? [this.brief] : [], at = this.c.briefs ?? "before";
     return [
       `You are ${this.c.persona.name}, a person living in a Minecraft world with other people.`,
       this.c.persona.description,
       ...(this.c.persona.temperament ? [`Your temperament: ${this.c.persona.temperament}`] : []),
       `The situation: ${this.c.world}`,
-      ...(after ? [] : brief),
+      ...(at === "after" ? [] : brief),
       ...(this.c.notebook ? [this.c.notebook.render()] : []),
       ...this.recalled,
-      ...(after ? brief : []),
+      ...(at === "before" ? [] : brief),
       `Each turn you see what you perceive and choose one action.`,
       actionDocs(this.actions(), this.c.notes, this.c.examples),
     ].join("\n\n");

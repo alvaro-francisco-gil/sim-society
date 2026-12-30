@@ -185,16 +185,17 @@ describe("instructions beside the memory stream", () => {
     expect(texts(m)).toEqual([]);
   });
 
-  it("stand before what is remembered, or after it", async () => {
-    for (const briefs of ["before", "after"] as const) {
+  it("stand before what is remembered, after it, or both", async () => {
+    for (const briefs of ["before", "after", "both"] as const) {
       const m = mind({}, { briefs });
       m.setPhase({ brief });
       await m.decide(obs({ chat: [{ from: "Bob", text: "hello", t: 0 }] }));
       await m.decide(obs());
       const p = m.systemPrompt();
       expect(p.indexOf(brief)).toBeGreaterThan(-1);
-      expect(p.indexOf(brief) < p.indexOf("What you remember")).toBe(briefs === "before");
-      expect(p.split(brief)).toHaveLength(2);
+      const memories = p.indexOf("What you remember");
+      expect([p.indexOf(brief) < memories, p.lastIndexOf(brief) > memories]).toEqual([briefs !== "after", briefs !== "before"]);
+      expect(p.split(brief)).toHaveLength(briefs === "both" ? 3 : 2);
     }
   });
 });

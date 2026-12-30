@@ -146,8 +146,8 @@ export const Scenario = z.object({
     notes: z.enum(["action", "beside"]).default("action"),
     /** Whether the actions' examples carry values ("given") or name what goes there ("blank"; docs/memory.md). */
     examples: z.enum(["given", "blank"]).default("given"),
-    /** Where a phase's instructions stand in the prompt: "before" the notebook and what is remembered, or "after" them,
-     *  the last thing read before the actions (docs/minds.md). */
+    /** Where a phase's instructions stand in the prompt: "before" the notebook and what is remembered, "after" them,
+     *  the last thing read before the actions, or "both" (docs/minds.md). */
     briefs: z.enum(BRIEFS).default("before"),
     /** A turn that changed nothing (ActionResult.wasted): its result alone, "plain"; or "told", with how many such turns
      *  in a row that makes and to do something else (docs/memory.md). */
