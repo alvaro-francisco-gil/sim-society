@@ -20,6 +20,8 @@ describe("what each day of a village brought", () => {
     expect(since(first, same(2))).toBeUndefined();
     expect(since(first, same(2), same(3))).toBe(2);
     expect(since(first, same(2), same(3), chapter(4, holds("stick", "torch")))).toBeUndefined();
+    const starving = chapter(3, ...same(3).events, { type: "observation", agent: "Vera", observation: { inventory: {}, food: 2 } });
+    expect(since(first, same(2), starving)).toBeUndefined(); // the same words on empty stomachs are not the same life
     expect(daysLines(daysLived([first, same(2), same(3)], names)).at(-1)).toContain("since day 2");
   });
 });

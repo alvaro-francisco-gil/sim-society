@@ -8,6 +8,7 @@ import type { Bot } from "mineflayer";
 import { Vec3 } from "vec3";
 import type { Action } from "../../agent/actions.js";
 import type { ActionResult } from "../../sim/run.js";
+import { solidBlocksOnLine } from "../beacons.js";
 import { COOKING, CROPS, FEED, LOOK_BLOCKS, LUCKY_DROPS, type Sight, burns, directionTo, feelings, hourWords, seesCell, sightsLine, step } from "../wild.js";
 import { groundY } from "./grove.js";
 
@@ -33,8 +34,9 @@ export interface Legs {
   endsAt(): number;
 }
 
-/** How far one sees animals, and how far landmarks. */
-const ANIMAL_BLOCKS = 32;
+/** How far one makes out a creature: so near whatever stands between, and an animal so far over open land. Three went
+ *  hungry with four pigs 52 blocks off, when 32 was all anyone saw (haiku-two-b, day 8, 2026-12-30). */
+const NEAR_BLOCKS = 32, FAR_BLOCKS = 64;
 /** How far above the feet one breathes. */
 const HEAD = 1.6;
 /** Home is worth mentioning from this far off. */
@@ -338,10 +340,15 @@ export class Wild {
 
   private animals(kind?: string): Entity[] { return this.creatures(["Passive mobs"], kind); }
 
+  private makesOut(e: Entity): boolean {
+    const b = this.bot, eye = b.entity.position.offset(0, HEAD, 0), far = e.position.distanceTo(b.entity.position);
+    return far <= NEAR_BLOCKS || (e.kind === "Passive mobs" && far <= FAR_BLOCKS && solidBlocksOnLine(eye, e.position.offset(0, e.height, 0), (x, y, z) => b.blockAt(new Vec3(x, y, z))?.boundingBox === "block") === 0);
+  }
+
   private creatures(kinds: readonly string[], kind?: string): Entity[] {
     const me = this.bot.entity.position;
     return Object.values(this.bot.entities)
-      .filter((e) => kinds.includes(e.kind ?? "") && e.name !== "villager" && e.name !== "bat" && (kind ? e.name === kind : true) && e.position.distanceTo(me) <= ANIMAL_BLOCKS)
+      .filter((e) => kinds.includes(e.kind ?? "") && e.name !== "villager" && e.name !== "bat" && (kind ? e.name === kind : true) && this.makesOut(e))
       .sort((x, y) => x.position.distanceTo(me) - y.position.distanceTo(me));
   }
 
@@ -655,7 +662,7 @@ export class Wild {
     switch (a.action) {
       case "explore": return this.explore(a.direction, a.blocks);
       case "hunt": return this.hunt(a.animal);
-      case "plant": return this.plant(a.item);
+      case "plant": return this.sow(a.item, a.count);
       case "build": return this.build(a.block, new Vec3(a.x, a.y, a.z));
       case "dig": return this.digAt(new Vec3(a.x, a.y, a.z));
       case "look": return this.look(new Vec3(a.x, a.y, a.z).floored());
@@ -842,6 +849,7 @@ export class Wild {
     const died = (e: Entity) => { if (e === prey) dead = true; };
     b.on("entityDead", died);
     try {
+      if (last.distanceTo(b.entity.position) > NEAR_BLOCKS) await this.toward(last, HOP);
       while (!dead && prey.isValid && this.left() > 4000) {
         if (prey.kind === "Hostile mobs" && b.health <= FAINT) return { ok: false, message: `the ${kind} hurt you badly, and you broke off the fight` };
         last = prey.position.clone();
@@ -913,7 +921,22 @@ export class Wild {
 
   private clear(p: Vec3): boolean { return this.bot.blockAt(p.offset(0, 1, 0))?.name === "air"; }
 
-  private async plant(what: string): Promise<ActionResult> {
+  /** Plants as many as asked, held and there is time for; says where, and why no more. */
+  private async sow(what: string, count: number): Promise<ActionResult> {
+    const at: string[] = [];
+    let why = "";
+    while (at.length < count && (!at.length || this.left() > 8000)) {
+      try { at.push(await this.plant(what)); } catch (e) {
+        if (!at.length) throw e;
+        why = `; then ${(e as Error).message}`;
+        break;
+      }
+    }
+    return { ok: true, message: `you planted ${at.length > 1 ? `${at.length} ` : ""}${what} at ${at.join(", ")}${CROPS[what] ? "; it takes time to ripen, longer away from water" : ""}${why}` };
+  }
+
+  /** Plants one, and says where it stands. */
+  private async plant(what: string): Promise<string> {
     const b = this.bot, seed = this.mc.itemsByName[what], crop = CROPS[what];
     if (!seed || (!crop && !what.endsWith("_sapling"))) throw new Error(`${what} cannot be planted (you can plant ${Object.keys(CROPS).join(", ")} and saplings)`);
     if (!b.inventory.items().some((i) => i.name === what)) throw new Error(`you have no ${what}`);
@@ -940,7 +963,7 @@ export class Wild {
     await b.equip(seed.id, "hand");
     await b.placeBlock(b.blockAt(bed)!, new Vec3(0, 1, 0));
     await sleep(SETTLE_MS);
-    return { ok: true, message: `you planted ${what} at ${bed.x} ${bed.y + 1} ${bed.z}${crop ? "; it takes days to ripen" : ""}` };
+    return `${bed.x} ${bed.y + 1} ${bed.z}`;
   }
 
   private async reach(p: Vec3): Promise<void> {
@@ -1044,7 +1067,7 @@ export class Wild {
     if (b.isSleeping) { await b.wake(); return { ok: false, message: "you lay in bed, but the night did not end" }; }
     const morning = () => b.time.timeOfDay < 12000 || b.time.timeOfDay >= 23_450; // the sun wakes sleepers a little before the day turns
     for (let i = 0; i < 15 && !morning(); i++) await sleep(200); // the hour is told once a second
-    if (!morning()) return { ok: false, message: "something woke you before morning" };
+    if (!morning()) return { ok: false, message: `${b.food ? "something" : "hunger"} woke you before morning` };
     return { ok: true, message: "you slept until morning" };
   }
 }

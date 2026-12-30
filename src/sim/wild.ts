@@ -22,6 +22,11 @@ export const Wild = z.object({
   /** Minutes one who has eaten, though not their fill, takes to mend from near death to full health. Minecraft mends only those
    *  with 18 food or more, which the appetite leaves nobody: Ines lived days at 4 health of 20 (haiku-3). Kept by the kit plugin. */
   mending: z.number().int().min(2).max(400).optional(),
+  /** Days between two young of a pair of cows, sheep, pigs or chickens left to themselves. Minecraft's breed only when fed by hand,
+   *  and without monsters none is born wild: what two villages hunted in eight days never came back (2026-12-30). Kept by the kit plugin (Herds.java). */
+  herds: z.number().min(0.1).max(30).optional(),
+  /** How many times as fast as in Minecraft what is planted grows. A day is a year here, and one watered wheat plant took three. */
+  growth: z.number().int().min(1).max(20).default(1),
   /** Where people settle: each group arrives around its spot (blocks from the placement centre), beside a shelter with beds
    *  and food when `shelter`. Without groups, everyone arrives at the centre, with nothing built. */
   villages: z.array(z.object({ name: z.string().regex(/^[a-z0-9-]+$/), x: z.number().int().default(0), z: z.number().int().default(0), people: z.array(z.string()).min(1).max(16), shelter: z.boolean().default(true) })).default([]),
@@ -53,7 +58,7 @@ export function wildProblems(s: { wild?: Wild; actions?: readonly ActionName[]; 
 }
 
 /** Nature's settings: hunger that can kill (it stops short of it below hard), days and weather that pass, and no monsters but
- *  where a scenario wants them. Without them no animal is born wild either: a herd lasts only if it is bred. */
+ *  where a scenario wants them. Without them Minecraft lets no animal be born wild either: `herds` does. */
 const NATURE: Readonly<Record<string, string>> = {
   doMobSpawning: "false", doDaylightCycle: "true", doWeatherCycle: "true", doInsomnia: "false", doPatrolSpawning: "false", doTraderSpawning: "false",
   naturalRegeneration: "true", keepInventory: "false", playersSleepingPercentage: "100", showDeathMessages: "true",
@@ -63,10 +68,10 @@ const NATURE: Readonly<Record<string, string>> = {
  * Sets nature going; returns what puts the server back as it was. A world that goes on is not made peaceful first, not for a
  * moment: that fills every food bar, and in haiku-3 each sunrise fed those a night had left hungry, for twelve days (2026-12-29).
  */
-export function setNature(rcon: (c: string) => string, log: RunLog, { monsters = false, starving, mending, goesOn = false }: { monsters?: boolean; starving?: number; mending?: number; goesOn?: boolean } = {}): () => void {
+export function setNature(rcon: (c: string) => string, log: RunLog, { monsters = false, starving, mending, herds, growth = 1, goesOn = false }: Partial<Pick<Wild, "monsters" | "starving" | "mending" | "herds" | "growth">> & { goesOn?: boolean } = {}): () => void {
   const back: string[] = ["difficulty peaceful"];
   const run = (c: string) => log.event({ type: "setup", command: c, output: rcon(c) });
-  for (const [rule, value] of Object.entries({ ...NATURE, doMobSpawning: String(monsters) })) {
+  for (const [rule, value] of Object.entries({ ...NATURE, doMobSpawning: String(monsters), randomTickSpeed: String(RANDOM_TICKS * growth) })) {
     const was = /: (\S+)\s*$/.exec(rcon(`gamerule ${rule}`))?.[1];
     if (was !== undefined && was !== value) back.push(`gamerule ${rule} ${was}`);
     run(`gamerule ${rule} ${value}`);
@@ -74,15 +79,19 @@ export function setNature(rcon: (c: string) => string, log: RunLog, { monsters =
   // The monsters of an easier hour: none is left by peaceful, and none spawns after it.
   if (!goesOn) run("difficulty peaceful");
   run("difficulty hard");
-  for (const [what, minutes] of Object.entries({ starving, mending })) {
-    if (!minutes) continue;
-    const c = `simkit ${what} ${secondsAPoint(minutes)}`, out = rcon(c).trim();
+  const paces = { starving: starving && secondsAPoint(starving), mending: mending && secondsAPoint(mending), herds: herds && Math.round(herds * DAY_TICKS) };
+  for (const [what, pace] of Object.entries(paces)) {
+    if (!pace) continue;
+    const c = `simkit ${what} ${pace}`, out = rcon(c).trim();
     log.event({ type: "setup", command: c, output: out });
     back.push(`simkit ${what} -`);
     if (out !== "ok") { for (const b of back) rcon(b); throw new Error(`${what} at a scenario's pace needs the kit plugin (pnpm mc:up builds it): ${out}`); }
   }
   return () => { for (const c of back) rcon(c); };
 }
+
+/** Minecraft's own pace of growing things (the gamerule randomTickSpeed). */
+const RANDOM_TICKS = 3;
 
 /** How many seconds each of the 20 points of health takes, of so many minutes for them all. */
 const secondsAPoint = (minutes: number): number => minutes * 3;

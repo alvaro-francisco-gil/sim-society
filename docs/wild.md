@@ -16,11 +16,16 @@ lasts 20 minutes, about 11 when everyone sleeps through the night.
 ## Nature
 
 `src/sim/wild.ts` sets it when the run starts and puts the server back when it ends, however it ends: difficulty hard, because
-hunger kills only there; days and weather that pass; monsters only with `"monsters": true`. Without them no animal is born
-wild either, so a herd lasts only if it is bred. Any other run finding the server not peaceful makes it so.
+hunger kills only there; days and weather that pass; monsters only with `"monsters": true`. Without them Minecraft lets no animal be
+born wild either (`herds`, below). Any other run finding the server not peaceful makes it so.
 
 **Sitting still makes one hungry too**, with `"appetite": 12` (food points a day, of a bar of 20; a loaf gives 5). Minecraft spends
 food on effort alone, so people who only talked were as full at sunset as at dawn.
+
+**Herds have young by themselves**, with `"herds": 1`: two grown cows, sheep, pigs or chickens within 16 blocks of each other have one
+young that many days apart, until ten of the kind live within 32 blocks (`Herds.java`). A kind hunted down to one is gone from
+there. Only land with somebody near lives, as everything in Minecraft. **Crops grow faster**, with `"growth": 3`: a watered plant
+ripens in about a day by Minecraft's odds, not three, as a day is a year here; saplings and grass too.
 
 **Starving takes as long as the scenario says**: `"starving": 20`, the minutes from an empty stomach to death in full health, so a
 day. Minecraft's own 80 seconds are about four turns of a mind, too few to ask for a loaf and be answered. The kit plugin keeps it
@@ -37,7 +42,7 @@ server: Minecraft would wait for them to lie down before it skips a night.
 Besides what every body perceives (`src/agent/observation.ts`):
 
 - `You feel:` hunger, wounds and what has just caused them, want of air, tiredness and loneliness in words, never what to do about them;
-- `World:` the hour, the kind of land or how deep underground one is, what one stands on, the way home from far off, what is too hard to break with what one holds, the animals in sight, and the nearest of each landmark (water, trees, crops, a bed, a
+- `World:` the hour, the kind of land or how deep underground one is, what one stands on, the way home from far off, what is too hard to break with what one holds, the animals in sight (within 32 blocks, and to 64 where nothing stands between), and the nearest of each landmark (water, trees, crops, a bed, a
   furnace) with how far and which way. Ore is seen only where a face of it is open, and so are stone, gravel and clay.
 
 People near are named with how far they are, and whether they lie asleep. What someone does with their hands is seen by whoever
@@ -64,7 +69,7 @@ took four loaves in the night and, asked in the morning, no longer knew it.
 
 Offered only in an open-world scenario: `explore`, `hunt`, `breed`, `milk`, `plant`, `build`, `dig`, `look`, `sleep`, `hit`, `combine`,
 `raise_child` (`src/agent/actions.ts`). The campus's own actions reach further here: `collect` takes any block, with the best
-tool held, leaves unripe crops alone, digs steps down for rock that lies only under the ground, and says which tool is missing; `smelt` also cooks, on coal, charcoal, logs or planks.
+tool held, leaves unripe crops alone, digs steps down for rock that lies only under the ground, and says which tool is missing; `plant` sows up to 16 at a time; `smelt` also cooks, on coal, charcoal, logs or planks.
 `look` names the block at a position within 32 blocks when nothing stands in the way, leaning over an edge if need be. A cow
 gives `milk` into a bucket once a day, and drinking it feeds as Minecraft's does not (6 food; the kit plugin's `Food.java`).
 `sleep` at dusk waits by the bed for the night. A `hit` is felt, seen or heard by whoever is near and judged by nobody (`docs/institutions.md`, "Hits"); a chest opens to anyone.
@@ -125,17 +130,18 @@ those villages can be copied from their last sunrise alone.
 ### How many days
 
 `pnpm sim village <scenario> --id <name>` without `--days` shows what each day brought that the village had not had before: things
-held for the first time, and the share of words never said there. Two days in a row with next to nothing, and it says since when
-(`src/sim/village-days.ts`). It counts novelty, not whether the days were good ones, and a village can be stuck and look settled.
+held for the first time, the share of words never said there, and how many ended the day very hungry. Two days in a row with next
+to nothing new and fewer than a third so hungry, and it says since when (`src/sim/village-days.ts`). It counts novelty, not
+whether the days were good ones, and a village can be stuck and look settled.
 New words mislead when somebody speaks another language: a child who took up Catalan made day 16 of `haiku-3` look new.
 What the villages on Claude Haiku have shown so far, to be corrected as more are lived:
 
 | To learn | Days | Why |
 |---|---|---|
 | Whether a change to the world works | 1 or 2 | faults of ours have shown within the first day or two |
-| How a village feeds itself | 6 or more | eight people burn some 20 loaves' worth a day and begin with 64: until day 4 or 5 they live on what they were given |
-| How a village settles | 4 or 5, seen once under real hunger, and it lasted to day 7 | in `haiku-two-b` new words fell from 9 % on days 2 and 3 to 4 and 6 %, then 3 and 3 %, and from day 4 to day 7 it lived by one round: count, hunt, store, tell, sleep. In `haiku-3`, fed every sunrise until day 12, it was 5 to 7 |
-| What a teacher, a rule or a newcomer changes | 3, from a copy at day 5 or later, at least three copies with it and three without | the one time a teacher was heeded, a pupil used it the same day, and the village tried it out the next; three is a guess until copies are compared |
+| How a village feeds itself | 8 or more | eight people burn some 20 loaves' worth a day and begin with 64: until day 4 or 5 they live on what they were given, and in `haiku-two-b` the hunger came on day 8 |
+| How a village settles | not known: more than 8 | `haiku-two-b` lived by one round from day 4 to day 7 (count, hunt, store, tell, sleep; new words down to 3 %), and on day 8 it broke down over missing bread while five of eight went very hungry. Its herds could not grow back then (`herds`), so it has to be seen again |
+| What a teacher, a rule or a newcomer changes | 3, from a copy of a village that feeds itself, at least three copies with it and three without | the one time a teacher was heeded, a pupil used it the same day, and the village tried it out the next; three is a guess until copies are compared |
 | What a childhood changes | 8 to 10 from the birth | a child walks at 5 |
 | What passes to the next generation | 20 or more from the birth | a child is grown at 16 |
 

@@ -5,10 +5,10 @@
 human life", and approved the picks below with "go, dont overwrite what has been done in the repo so far. and reuse some of
 the code or library that may be useful to standardize".
 **Next:** until 29 Dec every sunrise refilled the food bars, so what villages did about food, and how many days a run needs, is
-being learnt again with real hunger (`docs/test-log.md`, "a day and a half round a hole"). One village settled by day 5 and stayed
-so to day 7. (1) `haiku-4b` two days from its tenth and `haiku-two-b` one from its eighth, with `look` and `milk`: does the
-matter of the block end, and does Ines's bread pass to others? (2) Then copies from a settled sunrise, three with a teacher and
-three without, three days each, once Álvaro has seen the cost. Thirty days wait for his yes.
+being learnt again with real hunger (`docs/test-log.md`, "a day and a half round a hole"). The village that had settled by day 5 broke down on day 8, hungry, on land
+where no animal was ever born. (1) `haiku-two-b` goes on with herds that have young, and a pair of villages founded anew
+(`haiku-two-c`) lives eight days or more on that land: does it feed itself, and does it settle? (2) Then copies from such a
+sunrise, three with a teacher and three without, three days each, once Álvaro has said yes. Thirty days wait for his yes.
 
 ## The idea
 
