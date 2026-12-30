@@ -39,3 +39,6 @@ only, never a paper's text or tables. What the field knows per task is in [../so
 | wamsley-2010-dreaming-learning-task | Dreaming of a Learning Task is Associated with Enhanced Sleep-Dependent Memory Consolidation | minds | [digest](wamsley-2010-dreaming-learning-task.md) |
 | zou-2026-can-an-llm-dream | Can an LLM dream? Testing the overfitted brain hypothesis on an agent with text memory | minds | [digest](zou-2026-can-an-llm-dream.md) |
 | zhang-2026-faulty-memories | Useful Memories Become Faulty When Continuously Updated by LLMs | minds | [digest](zhang-2026-faulty-memories.md) |
+| xiong-2026-experience-following | How Memory Management Impacts LLM Agents: An Empirical Study of Experience-Following Behavior | minds | [digest](xiong-2026-experience-following.md) |
+| rouhani-2018-surprising-rewards | Dissociable effects of surprising rewards on learning and memory | minds | [digest](rouhani-2018-surprising-rewards.md) |
+| song-2026-d-mem | D-MEM: Dopamine-Gated Agentic Memory via Reward Prediction Error Routing | minds | [digest](song-2026-d-mem.md) |
