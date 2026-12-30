@@ -21,10 +21,8 @@ export interface Legs {
   walk(p: { x: number; y: number; z: number }, range: number, ms: number): Promise<boolean>;
   /** The same, cutting a way through natural ground where there is none. */
   tunnel(p: { x: number; y: number; z: number }, range: number, ms: number): Promise<boolean>;
-  /** Walks until it is that many blocks nearer to a spot, by whatever ground leads there; whether it is. */
-  nearer(p: { x: number; z: number }, by: number, ms: number): Promise<boolean>;
-  /** Whether next to no light of the sky reaches a spot: well inside a cave. */
-  dark(p: Vec3): boolean;
+  /** Walks until it is that many blocks nearer to a spot, by whatever ground leads there, in the open or through caves too; whether it is. */
+  nearer(p: { x: number; z: number }, by: number, ms: number, caves: boolean): Promise<boolean>;
   scan(match: (name: string) => boolean, radius: number, dy: number): Vec3[];
   /** Whether a body can stand with its feet there. */
   standable(p: Vec3): boolean;
@@ -91,6 +89,8 @@ const PIT_ACROSS = 12;
 export const GROUND = /^(grass_block|dirt|coarse_dirt|podzol|mud|sand|red_sand|gravel|clay|stone|andesite|diorite|granite|calcite|sandstone|tuff|deepslate|dripstone_block|snow|snow_block|farmland)$|_(leaves|ore)$/;
 /** This much ground over one's head, and one is underground rather than under a ledge. */
 const UNDERGROUND = 4;
+/** How far up a walk looks for ground over a spot, for each step it weighs. */
+const ROOF_BLOCKS = 16;
 /** Running takes a food point every ten seconds and walking next to none: with no more than this left, one walks. */
 const SPARING = 12;
 /** Hurt less than this is not told: hunger and healing nibble all the time. */
@@ -184,7 +184,7 @@ export class Wild {
     if (!this.running) {
       const d = Math.max(0.1, Math.hypot(me.x - foe.position.x, me.z - foe.position.z)), away = { x: me.x + ((me.x - foe.position.x) / d) * 16, z: me.z + ((me.z - foe.position.z) / d) * 16 };
       this.running = true;
-      void this.legs.nearer(away, 12, 5000).finally(() => { this.running = false; });
+      void this.legs.nearer(away, 12, 5000, true).finally(() => { this.running = false; });
     }
     return `by a ${foe.name}, and you ran from it before you could think`;
   }
@@ -558,7 +558,7 @@ export class Wild {
     if (this.reachable().length >= HOLE_CELLS) return false;
     let climbed = false;
     while (this.left() > 5000 && this.reachable().length < HOLE_CELLS) {
-      if (!(await this.stepUp())) break;
+      if (!(await this.stepUp() || await this.stepAside())) break;
       climbed = true;
     }
     return climbed && this.reachable().length >= HOLE_CELLS;
@@ -605,6 +605,11 @@ export class Wild {
     return this.stepOnto(this.stepsFrom(this.bot.entity.position.offset(0, 0.2, 0).floored(), 1)[0]);
   }
 
+  /** Where the sides have room for the feet and a block at the head, no step up can be cut: clears one such block and stands
+   *  there. Rosa and Nuria sat a night on such a ledge of a ravine, every walk home ending at once (haiku-two-d, day 12, 2026-12-30). */
+  private async stepAside(): Promise<boolean> { return this.stepOnto(this.lowSides(this.bot.entity.position.offset(0, 0.2, 0).floored())[0]); }
+  private lowSides(p: Vec3): { to: Vec3; cut: Vec3[] }[] { return this.stepsFrom(p, 0).filter((s) => s.digs === 1 && this.bot.blockAt(s.to)?.boundingBox === "empty"); }
+
   /** Out of a shaft open over one's head, on a pile of what one holds, where that is enough to reach a way out at its side. */
   private async pileOut(): Promise<boolean> {
     const b = this.bot, feet = b.entity.position.offset(0, 0.2, 0).floored(), empty = (q: Vec3) => b.blockAt(q)?.boundingBox === "empty";
@@ -645,25 +650,25 @@ export class Wild {
     return on();
   }
 
-  /** The steps up (1) or down (-1) that can be cut from a cell, the least digging first. */
-  private stepsFrom(p: Vec3, up: 1 | -1): { to: Vec3; cut: Vec3[]; digs: number }[] {
+  /** The steps up (1), on the level (0) or down (-1) that can be cut from a cell, the least digging first. */
+  private stepsFrom(p: Vec3, up: 1 | 0 | -1): { to: Vec3; cut: Vec3[]; digs: number }[] {
     const b = this.bot;
     const solid = (q: Vec3) => b.blockAt(q)?.boundingBox === "block";
     // Water let into a dry hole drowns whoever is in it; one already standing in it loses nothing.
     const wet = (q: Vec3) => AROUND.some(([x, y, z]) => { const n = q.offset(x, y, z); return b.blockAt(n)?.name === "lava" || (this.watery(n) && !this.watery(p)); });
     return SIDES.flatMap(([x, z]) => {
-      const cut = up > 0 ? [p.offset(0, 2, 0), p.offset(x, 2, z), p.offset(x, 1, z)] : [p.offset(x, 1, z), p.offset(x, 0, z), p.offset(x, -1, z)], todo = cut.filter(solid);
-      if (!solid(p.offset(x, up > 0 ? 0 : -2, z)) || todo.some((q) => !GROUND.test(b.blockAt(q)!.name) || wet(q))) return [];
+      const cut = up > 0 ? [p.offset(0, 2, 0), p.offset(x, 2, z), p.offset(x, 1, z)] : [p.offset(x, 1, z), p.offset(x, 0, z), ...(up < 0 ? [p.offset(x, -1, z)] : [])], todo = cut.filter(solid);
+      if (!solid(p.offset(x, up - 1, z)) || todo.some((q) => !GROUND.test(b.blockAt(q)!.name) || wet(q))) return [];
       return [{ to: p.offset(x, up, z), cut, digs: todo.length }];
     // Of steps up that cost the same, the one with the least hill over it: Ines climbed 17 blocks inside a slope that rose with them.
     }).map((s) => ({ ...s, over: up > 0 ? this.depth(s.to) : 0 })).sort((m, n) => m.digs - n.digs || m.over - n.over);
   }
 
   /** How much ground lies between one's head and the open sky; 0 in the open, under a tree, a roof or a ledge. */
-  private depth(feet = this.bot.entity.position.offset(0, 0.2, 0).floored()): number {
+  private depth(feet = this.bot.entity.position.offset(0, 0.2, 0).floored(), high = 120): number {
     const b = this.bot;
     let first: string | undefined, top = 0;
-    for (let up = 2; up <= 120; up++) {
+    for (let up = 2; up <= high; up++) {
       const at = b.blockAt(feet.offset(0, up, 0));
       if (at?.boundingBox !== "block" || /_(leaves|log)$/.test(at.name)) continue;
       first ??= at.name;
@@ -671,6 +676,10 @@ export class Wild {
     }
     return first && GROUND.test(first) && top >= UNDERGROUND ? top : 0;
   }
+
+  /** Whether a spot lies under the ground, as in a cave. Read off the blocks: the light a body is told of is often 0 in the open,
+   *  as it was on half of a plain by a ravine (haiku-two-d, day 12, 2026-12-30). */
+  under(p: Vec3): boolean { return this.depth(p, ROOF_BLOCKS) > 0; }
 
   /** Whether one is shut in by the ground: under it, or in a pit open to the sky, ground rising over one's head close by on
    *  every side. The mouth of a cave under a hill was one, with a lake to walk back to and no way on (haiku-4b, 2026-12-29).
@@ -698,10 +707,30 @@ export class Wild {
    */
   async outOfCave(a: Action, r: ActionResult): Promise<ActionResult> {
     const blocked = !r.ok || r.message.includes("the way was blocked");
-    if (!["go_to", "go_to_player", "explore"].includes(a.action) || !blocked || !this.shutIn()) return r;
+    if (!["go_to", "go_to_player", "explore"].includes(a.action) || !blocked) return r;
+    if (!this.shutIn()) {
+      const up = await this.offLedge();
+      return up < 1 ? r : { ok: true, message: `${r.message}; you cut steps up through the ground, ${up} blocks${this.penned() ? "" : ", and can go on from here"}` };
+    }
     const up = await this.climb(), under = this.depth();
     if (up < 1) return { ...r, message: `${r.message}; there is ground all round and above you` };
     return { ok: true, message: `${r.message}; you cut steps up through the ground, ${up} blocks${under ? `: the open sky is ${under} blocks above you` : this.shutIn(1) ? ", and are not out of the pit yet" : ", and came out under the open sky"}` };
+  }
+
+  /** Whether what one can walk over is small, and ends on every side in a wall or a drop. */
+  private penned(): boolean { return this.reachable(CAVE_CELLS).length < CAVE_CELLS; }
+
+  /** Cuts steps up out of a place too wide for a hole and too open for a pit, such as a ledge in a ravine; how far up it got. */
+  private async offLedge(): Promise<number> {
+    const from = this.bot.entity.position.y, tried = new Set<string>();
+    while (this.left() > 5000 && this.penned()) {
+      if (await this.stepUp() || await this.stepAside()) continue;
+      const wall = this.reachable(CAVE_CELLS).find((p) => !tried.has(`${p}`) && (this.stepsFrom(p, 1).length || this.lowSides(p).length));
+      if (!wall) break;
+      tried.add(`${wall}`);
+      await this.legs.walk(wall, 0, Math.min(this.left() - 1000, 10_000));
+    }
+    return Math.round(this.bot.entity.position.y - from);
   }
 
   /** On the way up out of a cave, and not out yet: the next walk goes on up first, not back down. */
@@ -760,26 +789,29 @@ export class Wild {
    * through the whole hill when that spot cannot be reached, and eight bodies searching at once left none able to walk
    * (founders, 2026-12-28). Where a leg fails it goes to whatever ground it can walk to that lies nearest to the spot. Each
    * step of it ends nearer than the last, so it never goes to and fro; it ends within `near` blocks, when nothing leads on,
-   * or when the action's time is up. From under the sky it keeps out of caves (Legs.nearer): Pau, out looking for Rosa, was
+   * or when the action's time is up. From under the sky it goes through a cave only where nothing else leads on: Pau, out looking for Rosa, was
    * led into one and shut in there until the end of the day (haiku-two-c, day 9, 2026-12-30).
    */
   async toward(to: { x: number; z: number }, near: number): Promise<void> {
     const b = this.bot, off = (p: { x: number; z: number } = b.entity.position) => Math.hypot(to.x - p.x, to.z - p.z);
     const more = () => off() > near && this.left() > (this.shutIn() ? CLIMB_MS : 2500);
     while (more()) {
-      const d = off();
-      await this.legs.nearer(to, Math.min(HOP, d - near + 1), Math.min(this.left() - 1500, LEG_MS));
-      if (off() <= d - 4) continue;
-      for (const p of this.wayRound(off)) if (!more() || !(await this.legs.walk(p, 1, Math.min(this.left() - 1500, LEG_MS)))) break;
-      if (off() > d - 4) return;
+      const d = off(), gone = () => off() <= d - 4;
+      for (const caves of this.under(b.entity.position.offset(0, 0.2, 0).floored()) ? [true] : [false, true]) {
+        if (!more()) return;
+        await this.legs.nearer(to, Math.min(HOP, d - near + 1), Math.min(this.left() - 1500, LEG_MS), caves);
+        if (gone()) break;
+        for (const p of this.wayRound(off, caves)) if (!more() || !(await this.legs.walk(p, 1, Math.min(this.left() - 1500, LEG_MS)))) break;
+        if (gone()) break;
+      }
+      if (!gone()) return;
     }
   }
 
   /** The way on foot to the ground nearest to a spot, in stretches; none where that is no nearer than here. */
-  private wayRound(off: (p?: { x: number; z: number }) => number): Vec3[] {
+  private wayRound(off: (p?: { x: number; z: number }) => number, caves: boolean): Vec3[] {
     const from = new Map<Vec3, Vec3>(), d = off();
-    const under = this.legs.dark(this.bot.entity.position);
-    let at: Vec3 | undefined = this.reachable(ROUND_CELLS, from).filter((p, i) => !i || under || !this.legs.dark(p)).reduce((m, p) => (off(p) < off(m) ? p : m));
+    let at: Vec3 | undefined = this.reachable(ROUND_CELLS, from).filter((p, i) => !i || caves || !this.under(p)).reduce((m, p) => (off(p) < off(m) ? p : m));
     if (off(at) > d - 4) return [];
     const way: Vec3[] = [];
     for (; at; at = from.get(at)) way.unshift(at);
