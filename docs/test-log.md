@@ -847,3 +847,15 @@ The answer to "30 Dec, asked beforehand" above. `haiku-two-d` days 8 to 15 (runs
 - **The body breaking out of trees and keeping out of caves**: in the replay nobody starved. On day 12 two were held on a ravine ledge; the run stopped by itself, it was mended (#189) and the day lived again.
 - **What was ours or the machine's.** Pau (`few-3`, day 5) stood talking and waiting beside the chest while a sapling there grew: only actions that go somewhere freed a body. It now breaks out by itself (#191). By the rule above those days should be lived again; they were not, since two villages had already failed and the answer could not change, so `few-3` counts for little after day 5. `few-1` lost its first day and `few-2` part of its last to want of memory, and both were lived again. The rule about caves of #186 read a wrong light for a while; walks were hindered no more than before.
 
+## 31 Dec, asked beforehand: does a teacher get a village to cook? (Claude Haiku)
+Written before any of these days was lived. A test, not an experiment. Álvaro's yes: "yes, run the teacher comparison on haiku".
+- **Six copies of `haiku-few-2` from the sunrise of day 8**, three days each (8, 9 and 10). In three Clara arrives as a cook who has taught and wants to teach
+  (`scenarios/people/cook-teacher.json`), in three as a cook who knows exactly the same, keeps to oneself and has no such want (`cook.json`): `few-2-teach-1` to `-3`, `few-2-cook-1` to `-3`.
+- **The village at that sunrise**: eight people, three very hungry, one furnace standing since day 7, one chicken ever cooked (by Ines), a chest kept shut over two loaves.
+- **First question: do the eight cook?** Counted: pieces of food cooked by the eight themselves over the three days, Clara's left out. The teacher makes a difference if every
+  copy with the teacher has more than every copy with the cook. Chance alone would do that one time in twenty. Anything less: not shown.
+- **Second: are they less hungry?** The eight who end days 9 and 10 with 6 points of food or less, of sixteen a copy, by the same rule.
+- **Read beside them**: whether Clara says what cooking is worth, to whom, and who cooks after hearing it; food Clara cooks and gives away, as a village fed by its cook has not learned.
+- **Known beforehand**: the teacher's longing eases only when an invented fact is told, which Clara has none of, so it is felt throughout. Everyone is told that a furnace cooks
+  raw food, and the model knows Minecraft, so what is taught is less a fact than a habit.
+- A day the world itself spoils is mended and lived again, and counts for nothing. All six are lived on one commit unless a fault has to be mended.
