@@ -859,3 +859,22 @@ Written before any of these days was lived. A test, not an experiment. Álvaro's
 - **Known beforehand**: the teacher's longing eases only when an invented fact is told, which Clara has none of, so it is felt throughout. Everyone is told that a furnace cooks
   raw food, and the model knows Minecraft, so what is taught is less a fact than a habit.
 - A day the world itself spoils is mended and lived again, and counts for nothing. All six are lived on one commit unless a fault has to be mended.
+
+## 31 Dec, does a teacher get a village to cook? Wanting to teach was not shown to matter; all six cook more than before (Claude Haiku)
+The answer to "31 Dec, asked beforehand: does a teacher get a village to cook?" above. Copies of `haiku-few-2` from day 8, 16 of the 18 days lived, 6366 calls to act (runs 20261231-122407 to 20261231-203325), all on commit 6910767. A test, not an experiment.
+
+| Village | Cooked by the eight, days 8, 9, 10 | By Clara | Of the eight, very hungry at the end of days 8, 9, 10 | Clara says what cooking is worth |
+|---|---|---|---|---|
+| few-2-teach-1 | 3 5 10 = 18 | 4 | 6 3 3 | 18 times |
+| few-2-teach-2 | 7 2 1 = 10 | 11 | 2 5 2 | 8 |
+| few-2-teach-3 | 7 6 – = 13 | 7 | 5 0 – | 11 |
+| few-2-cook-1 | 10 5 2 = 17 | 3 | 0 1 3 | 3 |
+| few-2-cook-2 | 7 0 2 = 9 | 3 | 2 5 6 | 2 |
+| few-2-cook-3 | 5 5 – = 10 | 7 | 1 2 – | 1 |
+
+- **Do the eight cook: not shown.** The rule asked for every teacher's village above every cook's, and `teach-2` (10) is below `cook-1` (17). **Less hungry: not shown** either: `teach-1` (6 over days 9 and 10) is above `cook-1` (4).
+- **Two days were not lived.** The last day of `teach-3` and `cook-3` was stopped when the server was wanted for playing. Neither could change either answer, which two finished pairs had settled.
+- **The two Claras did differ, in words.** The teacher said that cooked meat fills more 8 to 18 times, the cook 1 to 3 (counted afterwards by a word search, not asked beforehand). But all six said it within the first four minutes of day 8, so every village had heard it: what was compared is saying it often against saying it once or twice.
+- **All six cooked far more than before**: one piece in the first seven days, 9 to 18 by the eight in two or three. Whether that is Clara cannot be told: the furnace went up only on day 7, and no copy was lived without a newcomer. That copy is the one missing.
+- **Cooking did not end the hunger.** In `teach-2` on day 9 five of eight were very hungry while Clara held five pieces of cooked mutton and Ines two of other meat, and Clara of `teach-1` offered to cook and waited for Ines's count. That food is held back rather than lacking is a reading of a few moments, not a count.
+- **What was the machine's.** Memory ran out twice: day 8 of `cook-2`, `teach-2` and `teach-3` was begun, lost and lived again.

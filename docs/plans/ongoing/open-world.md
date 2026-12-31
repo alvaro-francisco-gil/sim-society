@@ -6,9 +6,10 @@ human life", and approved the picks below with "go, dont overwrite what has been
 the code or library that may be useful to standardize".
 **Next:** what Álvaro approved on 30 Dec has been lived (`docs/test-log.md`, "31 Dec, does a village feed itself?"). The older pair
 (`haiku-two-d`, fifteen days) feeds itself; of three new villages with three loaves a person none does, for eating their meat raw, and in every
-one something missing kept the food chest shut for days. Proposed to him, waiting for his yes: a teacher in copies of a village that does not cook
-(`haiku-few-2` from day 8), who can cook and wants to teach it, against a newcomer who can cook and does not want to teach: three copies
-each, three days, about 7,000 calls on Haiku. Thirty days wait for his yes too.
+one something missing kept the food chest shut for days. The teacher comparison he accepted on 31 Dec
+is lived too: wanting to teach was not shown to matter, and all six villages cooked far more than before (`docs/test-log.md`, "31 Dec, does a teacher get a village
+to cook?"). Not proposed to him yet: the same village with nobody arriving, three copies, which would tell whether a newcomer who knows is what made them cook.
+Thirty days wait for his yes.
 
 ## The idea
 
