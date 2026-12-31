@@ -33,6 +33,12 @@ describe("the variants of the founders", () => {
     const { notes } = JSON.parse(readFileSync("scenarios/people/teacher.json", "utf8")) as { notes: string[] };
     for (const n of notes) expect(true_).toContain(n);
   });
+  it("have two cooks to arrive who know the same, of whom one wants to teach it", () => {
+    const read = (id: string) => JSON.parse(readFileSync(`scenarios/people/${id}.json`, "utf8")) as { name: string; age: number; wants: string[]; notes: string[] };
+    const [teacher, cook] = [read("cook-teacher"), read("cook")];
+    expect([teacher.name, teacher.age, teacher.notes]).toEqual([cook.name, cook.age, cook.notes]);
+    expect(teacher.wants).toEqual([...cook.wants, "teaching"]);
+  });
 });
 
 describe("invented facts", () => {
