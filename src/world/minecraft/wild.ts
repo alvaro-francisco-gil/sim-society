@@ -170,8 +170,18 @@ export class Wild {
     const why = at(-0.5) === "magma_block" ? "the ground under your feet is burning hot"
       : at(0) === "lava" || at(1) === "lava" ? "you were in lava"
       : this.wet(HEAD) ? "you could not breathe"
-      : b.food <= 0 ? undefined : this.recoil() ?? "by a blow or a fall";
+      : this.stifled() ?? (b.food <= 0 ? undefined : this.recoil() ?? "by a blow or a fall");
     if (why) this.harm.set(why, (this.harm.get(why) ?? 0) + by);
+  }
+  /**
+   * With its head in a block it breaks out, as anyone would without deciding to: a tree grew round Pau, who stood talking beside the
+   * chest, felt "something" hit them and was dead in ten seconds (haiku-few-3, day 5, 2026-12-31). What stifled it, in words.
+   */
+  private stifled(): string | undefined {
+    const b = this.bot, round = b.blockAt(b.entity.position.offset(0, HEAD, 0));
+    if (round?.boundingBox !== "block" || b.isSleeping) return undefined;
+    if (!this.legs.busy() && !b.targetDigBlock) void this.breakFree();
+    return `by ${round.name} that closed round your head and stifled you`;
   }
   /**
    * Struck by a monster with nothing in hand to do, it runs, as anyone would without deciding to: Marc kept the watch, and
@@ -524,11 +534,16 @@ export class Wild {
    * Breaks away what grew or fell where one stands, and names it. The server puts back whoever jumps with their head in a block:
    * a tree Rosa planted grew round Nuria, who starved two days on the spot, every walk "out of time" (haiku-two-c, days 8 and 9, 2026-12-30).
    */
-  async breakFree(): Promise<string | undefined> {
+  breakFree(): Promise<string | undefined> {
+    return this.freeing ??= this.breakAway().finally(() => { this.freeing = undefined; });
+  }
+  private freeing?: Promise<string | undefined>;
+  private async breakAway(): Promise<string | undefined> {
     const b = this.bot, broke = new Set<string>();
     if (b.isSleeping) return undefined;
     const p = b.entity.position, half = 0.3 - 1e-3, tall = 1.8 - 1e-3;
-    for (let y = Math.floor(p.y + 1e-3); y <= Math.floor(p.y + tall); y++) for (let x = Math.floor(p.x - half); x <= Math.floor(p.x + half); x++) for (let z = Math.floor(p.z - half); z <= Math.floor(p.z + half); z++) {
+    // The head first: it is what stifles.
+    for (let y = Math.floor(p.y + tall); y >= Math.floor(p.y + 1e-3); y--) for (let x = Math.floor(p.x - half); x <= Math.floor(p.x + half); x++) for (let z = Math.floor(p.z - half); z <= Math.floor(p.z + half); z++) {
       const block = b.blockAt(new Vec3(x, y, z));
       if (!block || !(GROUND.test(block.name) || block.name.endsWith("_log"))) continue;
       const within = (block.shapes as number[][]).some(([x0, y0, z0, x1, y1, z1]) => x + x0 < p.x + half && x + x1 > p.x - half && y + y0 < p.y + tall && y + y1 > p.y + 1e-3 && z + z0 < p.z + half && z + z1 > p.z - half);

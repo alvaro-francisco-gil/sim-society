@@ -14,8 +14,8 @@ describe("a body left to itself in the open world", () => {
   let body: MinecraftBody, x: number, y: number, z: number;
   const me = () => body.bot.entity.position;
   const run = (...commands: string[]) => { for (const c of commands) rcon(c); };
-  /** Grass on solid stone, with nothing of an earlier test left in it. */
-  const level = () => run(`fill ${x - 12} ${y} ${z - 12} ${x + 12} ${y + 5} ${z + 12} air`, `fill ${x - 12} ${y - 1} ${z - 12} ${x + 12} ${y - 1} ${z + 12} grass_block`, `fill ${x - 12} ${y - 7} ${z - 12} ${x + 12} ${y - 2} ${z + 12} stone`);
+  /** Grass on solid stone, with nothing of an earlier test left in it, and nobody closed into the ground by it. */
+  const level = () => run(`tp PerilAna ${x + 0.5} ${y} ${z + 0.5}`, `fill ${x - 12} ${y} ${z - 12} ${x + 12} ${y + 5} ${z + 12} air`, `fill ${x - 12} ${y - 1} ${z - 12} ${x + 12} ${y - 1} ${z + 12} grass_block`, `fill ${x - 12} ${y - 7} ${z - 12} ${x + 12} ${y - 2} ${z + 12} stone`);
 
   beforeAll(async () => {
     loadEnv();
@@ -98,11 +98,13 @@ describe("a body left to itself in the open world", () => {
     expect(rcon("simkit herds 200").trim()).toBe("ok");
     await wait(25_000);
     run("simkit herds -");
-    const count = (kind: string) => Number(/(\d+)/.exec(rcon(`execute if entity @e[type=${kind}]`))?.[1] ?? 0);
-    expect(count("cow")).toBeGreaterThan(2);
-    expect(count("cow")).toBeLessThanOrEqual(10);
-    expect(count("sheep")).toBe(1);
+    // Of this land only: other herds live beyond it.
+    const count = (kind: string) => Number(/(\d+)/.exec(rcon(`execute positioned ${x} ${y} ${z} if entity @e[type=${kind},distance=..24]`))?.[1] ?? 0);
+    const cows = count("cow"), sheep = count("sheep");
     run("kill @e[type=!player]");
+    expect(cows).toBeGreaterThan(2);
+    expect(cows).toBeLessThanOrEqual(10);
+    expect(sheep).toBe(1);
   }, 60_000);
 
   it("sows several at once", async () => {
@@ -294,6 +296,19 @@ describe("a body left to itself in the open world", () => {
     run(`fill ${x - 1} ${y} ${z - 1} ${x + 1} ${y} ${z + 1} cobblestone`, `setblock ${x} ${y} ${z} air`, `setblock ${x} ${y + 1} ${z} oak_leaves[persistent=true]`);
     await wait(1000);
     expect(await body.execute({ action: "go_to", x: x - 6, y, z }, 30_000)).toMatchObject({ ok: true, message: expect.stringMatching(/^you broke away the oak_leaves that had closed round you; .*you reached/) });
+    level();
+  }, 60_000);
+
+  it("breaks out of a trunk that grew round it while it stood there", async () => {
+    level();
+    // As Pau stood: talking and waiting beside a sapling, with nothing to do that goes anywhere.
+    run("clear PerilAna", "effect give PerilAna instant_health 1 5", `tp PerilAna ${x + 0.5} ${y} ${z + 0.5}`);
+    await wait(1500);
+    run(`fill ${x} ${y} ${z} ${x} ${y + 3} ${z} oak_log`);
+    await body.execute({ action: "wait", seconds: 15 }, 30_000);
+    await wait(8000);
+    expect(body.bot.health).toBeGreaterThan(8);
+    expect(body.bot.blockAt(me().offset(0, 1.62, 0))!.name).toBe("air");
     level();
   }, 60_000);
 
