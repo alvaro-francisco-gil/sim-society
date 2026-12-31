@@ -828,3 +828,22 @@ Expected before the runs: with stored instructions, leaving echoes out beats sto
 **Where it helped, room for the rule may be why**: the taught rule was among the recalled memories of 19 of 36 students instead of 6; on the 8B it already was for 31, and 29 with echoes out. Over the eight lesson cells the score roughly follows how many recalled the rule (4B 6, 19, 2, 6; 8B 31, 29, 25, 28, in the table's order). Looked at after the scores.
 **How often the guess comes back is not what decides**: cut from seven copies to two, it still won where no memory held the rule. This weakens the account of crowding in the entry above.
 **Storing instructions can harm**: with 500 tokens after a lesson the 8B did worse for it, 0.72 against 0.91, -0.19 [-0.37, -0.04], where with 250 tokens it had gained +0.10. The post-test's instructions do not hold the rule there, so they take room and bring none.
+
+## 31 Dec, does a village feed itself? The older pair yes; three new villages no, because they eat their meat raw (Claude Haiku)
+The answer to "30 Dec, asked beforehand" above. `haiku-two-d` days 8 to 15 (runs 20261230-162712 to 20261230-223048, 3130 calls) and `haiku-few-1`, `-2`, `-3`, seven days each from three loaves a person (runs 20261230-174046 to 20261231-095256, 8348 calls). A test, not an experiment.
+
+| Village | Very hungry at the end of each day | Last two days | Died | Feeds itself |
+|---|---|---|---|---|
+| haiku-two-d (7 people) | 0 0 0 1 0 2 0 0 | mostly meat, 5 loaves of 27 things eaten | Ines, of old age at 66 | yes |
+| haiku-few-1 (8) | 0 0 0 0 4 1 3 | 5 loaves of 25 | nobody | no, by one person |
+| haiku-few-2 (8) | 1 0 1 2 1 2 3 | 1 loaf of 25 | nobody | no, by one person |
+| haiku-few-3 (8, then 7) | 0 2 3 4 7 2 7 | 2 loaves of 34 | Pau, stifled by a tree that grew round them (ours) | no |
+
+- **How the rule was read.** "Fewer than a third end the day very hungry" is taken of each of the last two days. Taken over both together, `few-1` (4 of 16) and `few-2` (5 of 16) would pass. The wording left that open; the stricter reading is kept because hunger was rising in both.
+- **What they lack is a fire, not animals.** A body used up 3 to 10 points of food a day. In the last two days the three new villages ate 20, 24 and 32 pieces of meat, all but one of them raw (2 or 3 points a piece, cooked 6 or 8). The same meat cooked would have given more than they used on each of those days: on day 7 of `few-3`, 14.6 points a person instead of 4.9, against 8.4 used. In 21 village days they cooked three times, in `few-3` never, and its first furnace was made on day 7. The pair cooked fourteen times in fifteen days. That cooking is what sets the pair apart is a guess: it is also older, and began with eight loaves a person.
+- **A missing thing shuts the chest.** In `few-1` nobody was to take from it until four planks were explained (days 6 and 7), in `few-2` until a gap of two loaves of day 3 was (still on day 7), in the pair until Pau paid two loaves (days 12 to 15). Food lay in it, and in packs "for the count", while people went hungry. Nobody proposed it in our words or was told of ledgers.
+- **A child wanted, and put off.** In `few-1` the longing for a child, which we made one of the felt needs, was spoken of from day 2 (Vera to Marc), and Marc said yes aloud on day 7, "nothing promised until the 4 planks are settled". Nobody was born in any of the four.
+- **Two halves that look for each other.** In the pair Rosa and Nuria called for Pau along a shore, by their count fourteen days unheard, and kept a bed for him; Pau, alive with the others, went out looking for them.
+- **The body breaking out of trees and keeping out of caves**: in the replay nobody starved. On day 12 two were held on a ravine ledge; the run stopped by itself, it was mended (#189) and the day lived again.
+- **What was ours or the machine's.** Pau (`few-3`, day 5) stood talking and waiting beside the chest while a sapling there grew: only actions that go somewhere freed a body. It now breaks out by itself (#191). By the rule above those days should be lived again; they were not, since two villages had already failed and the answer could not change, so `few-3` counts for little after day 5. `few-1` lost its first day and `few-2` part of its last to want of memory, and both were lived again. The rule about caves of #186 read a wrong light for a while; walks were hindered no more than before.
+

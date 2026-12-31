@@ -75,7 +75,7 @@ gives `milk` into a bucket once a day, and drinking it feeds as Minecraft's does
 `sleep` at dusk waits by the bed for the night. A `hit` is felt, seen or heard by whoever is near and judged by nobody (`docs/institutions.md`, "Hits"); a chest opens to anyone.
 
 In deep water a body with nowhere to go treads water by itself, and one out of breath drops what it is at and swims to the
-nearest air; paths keep off magma. `wait` ends when a monster comes in
+nearest air; paths keep off magma. One whose head a tree or a fall of ground closes in breaks out at once. `wait` ends when a monster comes in
 sight; one struck by a monster while its mind is still thinking runs from it, and is told so. Whoever is by when someone dies
 sees it and remembers it. It runs while it has more than 12 food,
 and walks below that. Where a cave has no way on, a walk cuts steps up toward the sky.
@@ -145,8 +145,8 @@ What the villages on Claude Haiku have shown so far, to be corrected as more are
 | To learn | Days | Why |
 |---|---|---|
 | Whether a change to the world works | 1 or 2 | faults of ours have shown within the first day or two |
-| How a village feeds itself | more than 9 | they begin with 64 loaves and eke them out with what they hunt: in `haiku-two-b` the hunger came on day 8, and in `haiku-two-c` four loaves were left at the end of day 9, with three of seven very hungry |
-| How a village settles | not known: more than 8 | `haiku-two-b` lived by one round from day 4 to day 7 (count, hunt, store, tell, sleep; new words down to 3 %), and on day 8 it broke down over missing bread while five of eight went very hungry. Its herds could not grow back then (`herds`); with herds that do, five very hungry became two in one day (day 9). In `haiku-two-c`, with such herds from the start, three of seven were on day 9, one of them through a fault of ours. It has to be seen again |
+| How a village feeds itself | 7 with three loaves a person (`--set wild.loaves=3`), 15 with eight | with three the bread is gone by day 6 or 7 and the hunger shows from day 4 or 5; with eight it lasted to about day 11. Of three such villages none fed itself, for eating meat raw; the pair begun with eight did on days 14 and 15 (`docs/test-log.md`, 31 Dec) |
+| How a village settles | about 13 in the one that lived 15 (`haiku-two-d`: little new since day 13) | `haiku-two-b` lived by one round from day 4 to day 7 (count, hunt, store, tell, sleep; new words down to 3 %), and on day 8 it broke down over missing bread while five of eight went very hungry. Its herds could not grow back then (`herds`); with herds that do, five very hungry became two in one day (day 9). In `haiku-two-c`, with such herds from the start, three of seven were on day 9, one of them through a fault of ours. It has to be seen again |
 | What a teacher, a rule or a newcomer changes | 3, from a copy of a village that feeds itself, at least three copies with it and three without | the one time a teacher was heeded, a pupil used it the same day, and the village tried it out the next; three is a guess until copies are compared |
 | What a childhood changes | 8 to 10 from the birth | a child walks at 5 |
 | What passes to the next generation | 20 or more from the birth | a child is grown at 16 |

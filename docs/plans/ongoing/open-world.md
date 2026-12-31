@@ -4,14 +4,11 @@
 **Status:** ongoing. He asked for "a real minecraft setup in which the agents are left fully on their own", then "as close as
 human life", and approved the picks below with "go, dont overwrite what has been done in the repo so far. and reuse some of
 the code or library that may be useful to standardize".
-**Next:** until 29 Dec every sunrise refilled the food bars, so what villages did about food, and how many days a run needs, is
-being learnt again with real hunger (`docs/test-log.md`, "a day and a half round a hole"). The village that had settled by day 5 broke down on day 8, hungry, on land
-where no animal was ever born. On land with herds that have young, `haiku-two-b` has lived nine
-days and a new pair of villages, `haiku-two-c`, nine: neither feeds itself yet, and in the pair one person starved and one nearly did through faults of
-ours, since mended. Reviewed with Álvaro on 30 Dec; he approved, within the spending check on Haiku: (1) the pair again from the sunrise of
-day 8, as a copy (`haiku-two-d`), with the mending in; (2) three new villages with three loaves a person (`wild.loaves`), to see sooner whether
-a village feeds itself (the question, written down first: `docs/test-log.md`, end). A teacher or newcomer, in three copies each of a
-village that feeds itself, is asked of him again with its cost once there is one. Thirty days wait for his yes.
+**Next:** what Álvaro approved on 30 Dec has been lived (`docs/test-log.md`, "31 Dec, does a village feed itself?"). The older pair
+(`haiku-two-d`, fifteen days) feeds itself; of three new villages with three loaves a person none does, for eating their meat raw, and in every
+one something missing kept the food chest shut for days. Proposed to him, waiting for his yes: a teacher in copies of a village that does not cook
+(`haiku-few-2` from day 8), who can cook and wants to teach it, against a newcomer who can cook and does not want to teach: three copies
+each, three days, about 7,000 calls on Haiku. Thirty days wait for his yes too.
 
 ## The idea
 
