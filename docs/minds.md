@@ -94,7 +94,7 @@ lasted until morning. Code: `src/agent/sleep.ts`; tests: `tests/sleep.test.ts`. 
 | Lever | Default | |
 |---|---|---|
 | `replay` | `"salient"` | or `"recent"`, `"random"` (the control) |
-| `episodes`, `older` | 12, 3 | how many come back |
+| `episodes`, `older` | 12, 3 | how many come back; 0 of both: none |
 | `scenes` | 2 | 0: replay alone |
 | `strangeness` | 0.5 | how likely a further fragment is any moment ever lived, rather than the one most like the first |
 | `keep` | `"faint"` | a scene stays as the weakest memory, saying it never happened; or `"nothing"` |
@@ -102,7 +102,9 @@ lasted until morning. Code: `src/agent/sleep.ts`; tests: `tests/sleep.test.ts`. 
 | `strengthen`, `fade` | 1, 0.5 | importance, which runs from 1 to 10 |
 
 - **The questions carry no word of the theory** (no "dream", no "memory"): models have read it. A test holds this.
-- **Its control** is `days.reflectionPasses: 3`, the notebook rewritten with as many calls as a default night.
+- **Its controls**: `days.reflectionPasses: 3`, the notebook rewritten with as many calls as a default night; and
+  `episodes: 0, older: 0, scenes: 0`, the morning's insights asked for with nothing brought back, which parts what replay does from
+  what a few short insights do. Use the second where little can be recalled (`promptTokens`): there, being short is a help by itself.
 - `days.reflection` is separate and on by default: set it to `false` to have sleep alone.
 - **Logged** as `memory` events with `part: "sleep"`: each `scene`, the `morning`, and the `night` (what came back, how
   many memories got stronger and fainter). The replay page shows them.
