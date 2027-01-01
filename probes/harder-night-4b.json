@@ -1,0 +1,119 @@
+{
+ "scenario": "scenarios/teach-skill-v2.json",
+ "settings": [
+  "text"
+ ],
+ "seeds": [
+  12,
+  13,
+  14,
+  15,
+  16,
+  17
+ ],
+ "seedPaths": [
+  "teach.seed"
+ ],
+ "models": [
+  {
+   "label": "qwen3-4b",
+   "backend": "openai",
+   "env": {
+    "LLM_BASE_URL": "http://127.0.0.1:8000/v1",
+    "LLM_MODEL": "Qwen/Qwen3-4B-AWQ"
+   }
+  }
+ ],
+ "set": [
+  "teach.level=2",
+  "teach.placePattern=true",
+  "teach.testSeconds=20",
+  "teach.teachSeconds=60",
+  "teach.preTest=false"
+ ],
+ "variants": {
+  "as before": {
+   "mind.stream": {
+    "promptTokens": 250,
+    "reflection": false
+   },
+   "days": {
+    "count": 2,
+    "reflection": false
+   }
+  },
+  "no notebook": {
+   "mind.stream": {
+    "promptTokens": 250,
+    "reflection": false
+   },
+   "days": {
+    "count": 2,
+    "reflection": false,
+    "wipeNotebooks": true
+   }
+  },
+  "no notebook, 120 tokens": {
+   "mind.stream": {
+    "promptTokens": 120,
+    "reflection": false
+   },
+   "days": {
+    "count": 2,
+    "reflection": false,
+    "wipeNotebooks": true
+   }
+  },
+  "no notebook, 8 colours": {
+   "mind.stream": {
+    "promptTokens": 250,
+    "reflection": false
+   },
+   "days": {
+    "count": 2,
+    "reflection": false,
+    "wipeNotebooks": true
+   },
+   "teach.kinds": 8
+  },
+  "no notebook, 30 s lesson": {
+   "mind.stream": {
+    "promptTokens": 250,
+    "reflection": false
+   },
+   "days": {
+    "count": 2,
+    "reflection": false,
+    "wipeNotebooks": true
+   },
+   "teach.teachSeconds": 30
+  },
+  "told": {
+   "mind.stream": {
+    "promptTokens": 250,
+    "reflection": false
+   },
+   "days": {
+    "count": 2,
+    "reflection": false,
+    "wipeNotebooks": true
+   },
+   "teach.condition": "told",
+   "teach.teacher": null
+  },
+  "told, 8 colours": {
+   "mind.stream": {
+    "promptTokens": 250,
+    "reflection": false
+   },
+   "days": {
+    "count": 2,
+    "reflection": false,
+    "wipeNotebooks": true
+   },
+   "teach.condition": "told",
+   "teach.teacher": null,
+   "teach.kinds": 8
+  }
+ }
+}
