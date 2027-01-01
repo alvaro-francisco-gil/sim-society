@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { CompletionRequest } from "../src/llm/backend.js";
 import { ScriptedBackend } from "../src/llm/scripted.js";
 import { runBranches } from "../src/sim/branch-run.js";
-import { LifeFile, LifeStart, LifeState, readLives, stateSha } from "../src/sim/lives.js";
+import { Lives, RunLives, type LifeFile, type LifeStart, type LifeState, readLives, stateSha } from "../src/sim/lives.js";
 import type { RunEvent } from "../src/sim/log.js";
 import { Scenario } from "../src/sim/scenario.js";
 import { runInText } from "../src/sim/text-run.js";
@@ -105,5 +105,14 @@ describe("lives across runs", () => {
     expect(b.checkpointSha256).toBe(parent.checkpointSha256);
     expect(manifestLives(b.dir)).toMatchObject({ start: parent.runId, saves: false, agents: manifestLives(parent.dir).agents });
     expect(json<LifeFile>(join(livesDir, "village-1", "Ana", "life.json")).head).toBe(head);
+  });
+  it("saved again in the same run, keep the later state as one run lived", () => {
+    const { runsDir, livesDir } = home(), lives = new RunLives(Lives.parse({ id: "v" }), ["Ana"], livesDir, runsDir);
+    const r = { runId: "r1", scenarioId: "s", setting: "minecraft", startedAt: "a", endedAt: "b" }, state = (n: string): Record<string, LifeState> => ({ Ana: { notebook: { notes: [n], lost: 0 } } });
+    lives.save(r, state("one"));
+    expect(lives.save(r, state("two"))[0].saved).toBe(true);
+    const [ana] = readLives(livesDir, "v");
+    expect(ana.runs).toHaveLength(1);
+    expect([ana.runs[0].start, ana.head]).toEqual([null, stateSha(state("two").Ana)]);
   });
 });

@@ -105,7 +105,8 @@ export class RunLives {
   }
 
   /** Writes each agent's end state, and moves its life's head there when this run started from the
-   *  head and nobody moved it meanwhile. Returns what happened per agent, for the log. */
+   *  head and nobody moved it meanwhile. Saved again later in the same run, the later state takes its place.
+   *  Returns what happened per agent, for the log. */
   save(run: Omit<LifeRun, "start" | "end">, ends: Record<string, LifeState>): { agent: string; end: string; saved: boolean; why?: string }[] {
     return Object.entries(ends).filter(([a]) => this.has(a)).map(([agent, state]) => {
       const end = stateSha(state);
@@ -114,7 +115,8 @@ export class RunLives {
       mkdirSync(join(dir, "states"), { recursive: true });
       writeAtomic(join(dir, "states", `${end}.json`), JSON.stringify(state, null, 2) + "\n");
       const file: LifeFile = this.read(agent) ?? { life: this.starts[agent].life, lives: this.config.id, agent, head: null, runs: [] };
-      const start = this.starts[agent].startSha;
+      const start = this.starts[agent].startSha, last = file.runs.at(-1);
+      if (last?.runId === run.runId && file.head === last.end) { file.runs.pop(); file.head = start; }
       if (file.head !== start) return { agent, end, saved: false, why: `another run moved the life to ${file.head} meanwhile; this end state is kept in states/ but is not the head` };
       file.runs.push({ ...run, start, end });
       file.head = end;

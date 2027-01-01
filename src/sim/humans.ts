@@ -54,7 +54,7 @@ export interface HumanRecorderOptions {
   sayRadius?: number;
   observeMs?: number;
   statusMs?: number;
-  /** What a person said aloud, and to whom near them (the open world's talk). */
+  /** What a person said, aloud or to one alone, and who heard it, nearest first (the open world's talk). */
   onSaid?: (from: string, text: string, heard: string[]) => void;
   /** The run's bank and rules for people: speech checked, "!" commands handled. */
   rules?: PeopleRules;
@@ -147,7 +147,9 @@ export class HumanRecorder {
       const onWhisper = (from: string, text: string) => {
         if (!this.isHuman(from)) return;
         const action = { action: "whisper" as const, player: b.username, text };
-        this.record(from, action, rules?.spoke(from, action) ?? { ok: true, message: `whispered to ${b.username}: "${text}"` });
+        const result = rules?.spoke(from, action) ?? { ok: true, message: `whispered to ${b.username}: "${text}"` };
+        this.record(from, action, result);
+        if (result.ok) this.o.onSaid?.(from, text, [b.username]);
       };
       const onCollect = (collector: { username?: string; id: number }, collected: { id: number }) => {
         if (!this.isHuman(collector.username) || this.seenDrops.has(collected.id)) return;

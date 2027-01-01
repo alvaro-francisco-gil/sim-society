@@ -116,11 +116,15 @@ export const ARRIVED = "sim-arrived";
 export function welcomePeople(o: {
   online: () => string[]; agentsAlive: () => number; door: () => { x: number; y: number; z: number };
   rcon: (c: string) => string; log: RunLog; every: (ms: number, f: () => void) => () => void;
+  came?: (name: string) => void; left?: (name: string) => void; looked?: (online: string[]) => void;
 }): () => void {
   let share: number | undefined, here = new Set<string>();
   const look = () => {
     const online = o.online();
+    o.looked?.(online);
+    for (const p of here) if (!online.includes(p)) o.left?.(p);
     for (const p of online.filter((n) => !here.has(n))) {
+      o.came?.(p);
       const known = o.rcon(`tag ${p} list`).includes(ARRIVED);
       if (!known) {
         const { x, y, z } = o.door(), at = `${Math.floor(x)} ${Math.floor(y)} ${Math.floor(z)}`;
@@ -146,11 +150,14 @@ export interface Living { name: string; health(): number; food(): number; onDeat
  * Each sunrise is logged with who is alive and how they fare, and `morning` does what it brings. One who dies is logged with
  * the cause, leaves the run (`removed`) for good, and leaves the server: it would wait for them to lie down before it skips
  * a night. When the days are over, or nobody is left, everyone stops.
+ * Where people play too, `fell` takes a death that is not final: nobody is removed. `sunrise` comes before all else a new day
+ * brings, the last one included; `enough` ends the days at a sunrise before the last; `save` keeps what was lived so far.
  * time: Minecraft's ticks since its first sunrise, which jump when a night is slept through.
  */
 export function keepDays(w: Pick<Wild, "days">, o: {
   people: readonly Living[]; removed: Set<string>; time: () => number; log: RunLog; every: (ms: number, f: () => void) => () => void;
   morning?: (day: number) => void; died?: (name: string, day: number, cause: string) => string | void;
+  fell?: (name: string, day: number, cause: string) => void; sunrise?: () => void; enough?: () => boolean; save?: (day: number) => void;
 }): { stop(): void; day(): number } {
   const alive = new Map(o.people.map((p) => [p.name, p]));
   const today = () => Math.floor(o.time() / DAY_TICKS) + 1;
@@ -158,6 +165,7 @@ export function keepDays(w: Pick<Wild, "days">, o: {
   let day = first, over = false;
   const state = () => Object.fromEntries([...alive].map(([n, p]) => [n, { health: Math.round(p.health()), food: p.food() }]));
   for (const p of o.people) p.onDeath((said) => {
+    if (o.fell) { if (!over) { o.log.event({ type: "world", wild: "fell", agent: p.name, day, cause: said }); o.fell(p.name, day, said); } return; }
     if (!alive.delete(p.name)) return;
     o.removed.add(p.name);
     const cause = o.died?.(p.name, day, said) || said;
@@ -169,9 +177,10 @@ export function keepDays(w: Pick<Wild, "days">, o: {
   const stop = o.every(1000, () => {
     if (over || today() <= day) return;
     day = today();
-    if (day <= last) { o.log.event({ type: "world", wild: "day", day, people: state() }); o.morning?.(day); return; }
+    o.sunrise?.();
+    if (day <= last && !o.enough?.()) { o.log.event({ type: "world", wild: "day", day, people: state() }); o.save?.(day); o.morning?.(day); return; }
     over = true;
-    o.log.event({ type: "world", wild: "over", day: day - 1, days: w.days, people: state() });
+    o.log.event({ type: "world", wild: "over", day: day - 1, days: day - first, people: state() });
     for (const n of alive.keys()) o.removed.add(n);
   });
   return { stop, day: () => day };

@@ -13,7 +13,7 @@ import { RunLog } from "./log.js";
 import { type Taping, startTape } from "../filming/tape.js";
 import { judgeRun } from "../judge/metrics.js";
 import { analyzeRun } from "../analysis/index.js";
-import { AgentSummary, Phase, runScenario } from "./run.js";
+import { AgentSummary, Phase, type RunControl, runScenario } from "./run.js";
 import { Scenario } from "./scenario.js";
 import { Pad, WOOL } from "../world/minecraft/pad.js";
 import { MinecraftExamRoom } from "../world/minecraft/exam-room.js";
@@ -39,6 +39,9 @@ import { HOME_BLOCKS, VillageRules } from "./village-rules.js";
 import { type Village, WALKS_AT, ageOn, foundVillage } from "./village.js";
 import { drawSecrets, secretWords } from "../world/secrets.js";
 import { shelter } from "../world/shelter.js";
+import { CallCapReached } from "../llm/call-cap.js";
+import { Company } from "./company.js";
+import { Guests } from "./guests.js";
 import { onStop } from "./on-stop.js";
 import { here } from "../world/minecraft/which.js";
 import { watchSmoothness } from "./smoothness.js";
@@ -56,13 +59,17 @@ export interface MinecraftRunOptions {
   freshWorld: boolean;
   /** The village whose next chapter this run is (src/sim/village-run.ts); an open-world run without one founds its own. */
   village?: Village;
-  /** Go on when the world holds someone fast (src/sim/stuck.ts), and only log it. */
+  /** Where people play: saves the village as it is at a sunrise, the run going on (src/sim/village-run.ts). */
+  save?: (day: number, run: { runId: string; center?: { x: number; z: number }; saveLives: () => void }) => Promise<void>;
+  /** Go on when the world holds someone fast (src/sim/stuck.ts), and only log it. Where people play it always does. */
   pastStuck?: boolean;
   /** Restore this world snapshot before the run, so every run from it starts identical. */
   snapshot?: string;
 }
 
-export interface MinecraftRunResult { runId: string; dir: string; summaries: AgentSummary[]; center?: { x: number; z: number } }
+export interface MinecraftRunResult { runId: string; dir: string; summaries: AgentSummary[]; center?: { x: number; z: number };
+  /** People played, and it ended before its last day: they had left, or the calls were spent. */
+  closed?: boolean }
 
 /** One run in the Minecraft world: join, set up, place, run every agent, leave. */
 export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftRunResult> {
@@ -98,7 +105,10 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
   let exam: Awaited<ReturnType<typeof raiseExamRoom>> | undefined;
   let tape: Taping | undefined;
   let calm = () => {}, calmStop = () => {};
-  const control = { removed: new Set<string>() };
+  const control: RunControl = { removed: new Set<string>() };
+  // A world people play in mends itself and goes on; one of agents alone stops at a fault, and its deaths are final (docs/wild.md, "Playing in it").
+  const playing = !!scenario.wild && scenario.humans.length > 0;
+  let saving: Promise<void> = Promise.resolve();
   const switchPeople = scenario.humans.filter(isBedrock);
   if (scenario.record && switchPeople.length) throw new Error("a run with a Switch player is not recorded: its allow-list holds the run's own names alone");
   const dressed = new Set<string>();
@@ -112,7 +122,7 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     // Before anyone is back in it: the server rests peaceful, which feeds whoever joins.
     if (scenario.wild && staged) { calm = setNature(rcon, log, { ...scenario.wild, goesOn: true }); calmStop = onStop(calm); }
     for (const a of scenario.agents) {
-      bodies.push(await MinecraftBody.connect({ username: a.name, host: "127.0.0.1", port: here().port, version, t0, wild: !!scenario.wild }));
+      bodies.push(await MinecraftBody.connect({ username: a.name, host: "127.0.0.1", port: here().port, version, t0, wild: !!scenario.wild, returns: playing }));
       bodies.at(-1)!.hearing = scenario.hearing;
       bodies.at(-1)!.bot.once("end", (reason) => {
         if (leaving || lost || control.removed.has(a.name)) return;
@@ -154,7 +164,9 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     if (scenario.wild && !staged) { calm = setNature(rcon, log, scenario.wild); calmStop = onStop(calm); }
     else if (!scenario.wild && !/peaceful/i.test(rcon("difficulty"))) rcon("difficulty peaceful");
     const center = staged ? staged.center : await place(scenario, log);
-    const door = scenario.wild && center ? await settle(scenario, center, bodies, !staged, o.village, log) : undefined;
+    const built = scenario.wild && center ? await settle(scenario, center, bodies, !staged, o.village, log) : undefined;
+    if (built && o.village) o.village.door ??= built;
+    const door = built ?? o.village?.door;
     buildings = scenario.buildings ? await raise(scenario, center, bodies, log, version) : undefined;
     grounds = scenario.grounds ? await raiseGrounds(scenario, center, bodies, buildings?.placed ?? [], log) : undefined;
     const routes = buildings && routesFor(buildings.placed, version, (line) => log.event({ type: "setup", command: "routes", output: line }));
@@ -193,15 +205,44 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     // Hits between players are seen, heard or felt by the bodies near them, and judged by no rule (src/world/hits.ts).
     const stopHits = watchHits(bodies, log);
     const beacons = scenario.beacons ? startBeacons(scenario, zones, bodies, log, o.seed, t0) : undefined;
-    village = scenario.wild ? villageRules(o.village ?? foundVillage(scenario, o.seed), scenario, bodies, hand, log) : undefined;
+    const guests = playing ? new Guests(Date.now, scenario.hearing?.sayRadius ?? 16) : undefined, company = new Company(Date.now);
+    village = scenario.wild ? villageRules(o.village ?? foundVillage(scenario, o.seed), scenario, bodies, hand, log, guests) : undefined;
+    const upAndAbout = () => bodies.filter((b) => !control.removed.has(b.name) && !village!.away(b.name));
+    /** Puts a villager on free ground by the shelter's door, or beside another when no door is known. */
+    const bring = (b: MinecraftBody) => {
+      b.halt();
+      const to = door ?? upAndAbout().find((x) => x !== b)?.where();
+      if (!to) return;
+      const c = `spreadplayers ${Math.floor(to.x)} ${Math.floor(to.z)} 0 3 under ${Math.floor(to.y) + 1} false ${b.name}`, output = rcon(c);
+      log.event({ type: "setup", command: c, output });
+      if (!/^Spread/i.test(output)) rcon(`tp ${b.name} ${to.x} ${to.y} ${to.z}`);
+    };
+    const sunrise = () => {
+      for (const name of village!.rise()) {
+        const b = bodies.find((x) => x.name === name)!;
+        rcon(`gamemode survival ${name}`);
+        bring(b);
+        b.forget();
+        rcon(`effect give ${name} hunger ${WAKES_HUNGRY}`);
+        log.event({ type: "world", wild: "returned", agent: name });
+      }
+    };
+    const save = (day: number) => {
+      if (!o.save) return;
+      keepRest(o.village, bodies);
+      saving = o.save(day, { runId, center, saveLives: () => control.saveLives?.() })
+        .then(() => log.event({ type: "world", wild: "saved", day }), (e: Error) => { console.error(`the sunrise of day ${day} was not saved: ${e.message}`); log.event({ type: "error", where: "save", message: e.message }); });
+    };
     const stopDays = scenario.wild ? keepDays(scenario.wild, {
       morning: (day) => village!.morning(day), died: (name, day, said) => village!.died(name, day, said),
+      ...(playing ? { fell: (name: string, day: number, said: string) => { rcon(`gamemode spectator ${name}`); village!.fell(name, day, said); }, sunrise, save, enough: () => company.gone() || village!.spent } : {}),
       people: bodies, removed: control.removed, log,
       time: () => Math.max(...bodies.filter((b) => !control.removed.has(b.name)).map((b) => b.bot.time.time), 0),
       every: (ms, f) => { const timer = setInterval(f, ms); return () => clearInterval(timer); },
     }).stop : () => {};
     const stopWelcome = scenario.wild && humans ? welcomePeople({
-      online: () => humans!.online(), agentsAlive: () => bodies.filter((b) => !control.removed.has(b.name)).length,
+      online: () => humans!.online(), agentsAlive: () => bodies.filter((b) => !control.removed.has(b.name) && (village!.spent || !village!.away(b.name))).length,
+      came: (n) => guests?.came(n), left: (n) => guests?.left(n), looked: (online) => company.seen(online),
       door: () => door ?? bodies.find((b) => !control.removed.has(b.name))?.where() ?? bodies[0].where(),
       rcon, log, every: (ms, f) => { const timer = setInterval(f, ms); return () => clearInterval(timer); },
     }) : () => {};
@@ -214,10 +255,14 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       const watch = new StuckWatch(), told = new Set<string>();
       village.tried = (name, action, r, t) => {
         const fault = watch.saw({ agent: name, action, ok: r.ok, message: r.message, at: bodies.find((b) => b.name === name)!.bot.entity.position, t });
-        if (!fault || told.has(name)) return;
+        if (!fault || (!playing && told.has(name))) return;
         told.add(name);
-        log.event({ type: "world", wild: "stuck", agent: name, fault });
-        if (!o.pastStuck) onLost(new StuckError(fault));
+        log.event({ type: "world", wild: "stuck", agent: name, fault: fault.fault });
+        if (playing) {
+          watch.freed(fault.who);
+          const held = upAndAbout().find((b) => b.name === fault.who); // a person finds their own way
+          if (held) { bring(held); held.sees("you were stuck, and found your way back to the shelter's door"); log.event({ type: "world", wild: "freed", agent: held.name }); }
+        } else if (!o.pastStuck) onLost(new StuckError(fault.fault));
       };
     }
     const summaries = await Promise.race([died, runScenario({ control,
@@ -225,6 +270,16 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       world: { kind: "minecraft", version, worldSeed: env("MINECRAFT_SEED", "sim-society-0"), freshWorld: o.freshWorld, snapshot: o.snapshot, snapshotHash,
         ...(buildings ? { buildings: buildings.records } : {}) },
       phases, people, village,
+      // With its calls spent a run of agents alone ends in an error; people are told, and have until the sunrise.
+      ...(playing ? { wrapBackend: (_: string, b: LlmBackend): LlmBackend => ({ id: b.id, complete: (req) => b.complete(req).catch((e: unknown) => {
+        if (!(e instanceof CallCapReached)) throw e;
+        if (!village!.spent) {
+          village!.spent = true;
+          log.event({ type: "world", wild: "spent", why: e.message });
+          rcon(`tellraw @a ${JSON.stringify({ text: "[World] The villagers are worn out and rest from now on. This world is saved and closes at the next sunrise.", color: "gold" })}`);
+        }
+        throw new Error(e.message);
+      }) }) } : {}),
       // The schedule's lines reach everyone but people who see it on the kit's panels (Álvaro, 2026-12-21).
       announce: (text, kind) => { if (!(kind === "schedule" && people?.announceSchedule(worldText(text)))) announce(text); },
       dress: (name, outfit) => { for (const c of outfitCommands(name, outfit)) rcon(c); dressed.add(name); },
@@ -257,10 +312,8 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
       },
     })]);
     stopDays();
-    for (const p of o.village?.people ?? []) {
-      const kept = p.died ? undefined : bodies.find((b) => b.name === p.name)?.rest();
-      if (kept) p.rest = kept;
-    }
+    keepRest(o.village, bodies);
+    await saving;
     stopWelcome();
     for (const line of smooth?.() ?? []) console.log(line);
     clearInterval(hungers);
@@ -277,9 +330,10 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     }
     log.writeJson("judge.json", judgeRun(log.dir));
     log.writeJson("analysis.json", analyzeRun(log.dir));
-    return { runId, dir: log.dir, summaries, center };
+    return { runId, dir: log.dir, summaries, center, closed: playing && (company.gone() || village!.spent) };
   } finally {
     leaving = true;
+    await saving;
     if (tape) { await tape.stop(); log.event({ type: "setup", command: "recording", output: `${tape.packets()} packets` }); }
     // First, as what comes next takes back things a person has with them: the kit, an outfit.
     try { exam?.room.close(); } catch { /* the server is gone */ }
@@ -295,6 +349,17 @@ export async function runInMinecraft(o: MinecraftRunOptions): Promise<MinecraftR
     stopHandled();
     if (switchPeople.length) closeGateway(log);
     if (scenario.humans.length) keepWorld();
+  }
+}
+
+/** The hunger one wakes with after a death: seconds and strength of Minecraft's effect, about half a food bar. */
+const WAKES_HUNGRY = "6 100 true";
+
+/** What each body keeps for the village's next chapter. */
+function keepRest(village: Village | undefined, bodies: MinecraftBody[]): void {
+  for (const p of village?.people ?? []) {
+    const kept = p.died ? undefined : bodies.find((b) => b.name === p.name)?.rest();
+    if (kept) p.rest = kept;
   }
 }
 
@@ -340,7 +405,7 @@ async function settle(scenario: Scenario, center: { x: number; z: number }, bodi
 }
 
 /** The rules of a village for this run's bodies, with its secrets drawn. */
-function villageRules(village: Village, scenario: Scenario, bodies: MinecraftBody[], hand: Hand, log: RunLog): VillageRules {
+function villageRules(village: Village, scenario: Scenario, bodies: MinecraftBody[], hand: Hand, log: RunLog, guests?: Guests): VillageRules {
   const secrets = scenario.wild!.secrets ? drawSecrets(scenario.wild!.secrets.seed, scenario.wild!.secrets.count) : [];
   if (secrets.length) log.event({ type: "world", village: "secrets", secrets: secrets.map((s) => ({ ...s, words: secretWords(s) })) });
   const body = (n: string) => bodies.find((b) => b.name === n);
@@ -353,12 +418,12 @@ function villageRules(village: Village, scenario: Scenario, bodies: MinecraftBod
     asleep: (n) => body(n)?.bot.isSleeping ?? false,
     where: (n) => body(n)?.where(),
     show: (n, what) => {
-      const doer = body(n), saw = doer ? bodies.filter((b) => b !== doer && b.bot.health > 0 && !b.bot.isSleeping && b.hasInSight(doer.where())) : [];
+      const doer = body(n), saw = doer ? bodies.filter((b) => b !== doer && b.bot.health > 0 && b.bot.game.gameMode !== "spectator" && !b.bot.isSleeping && b.hasInSight(doer.where())) : [];
       for (const b of saw) b.sees(what);
       return saw.map((b) => b.name);
     },
     now: () => Math.max(...bodies.map((b) => b.bot.time.time)),
-  }, log, secrets, scenario.hearing?.sayRadius, scenario.hearing?.whisperRadius);
+  }, log, secrets, scenario.hearing?.sayRadius, scenario.hearing?.whisperRadius, guests);
 }
 
 /** The recorder stands over the middle of the scene; one that breaks off later is told, and the run goes on. */

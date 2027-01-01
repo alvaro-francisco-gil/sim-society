@@ -9,9 +9,9 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, r
 import { join } from "node:path";
 import { simHome } from "../env.js";
 import type { LlmBackend } from "../llm/backend.js";
-import { dropSnapshot, listSnapshots, snapshot } from "../world/minecraft/server.js";
+import { dropSnapshot, listSnapshots, snapshot, snapshotLive } from "../world/minecraft/server.js";
 import type { LifeFile } from "./lives.js";
-import { type MinecraftRunResult, runInMinecraft } from "./minecraft-run.js";
+import { type MinecraftRunOptions, type MinecraftRunResult, runInMinecraft } from "./minecraft-run.js";
 import { Scenario } from "./scenario.js";
 import { type DaysLived, daysLived } from "./village-days.js";
 import { StuckError } from "./stuck.js";
@@ -80,6 +80,7 @@ export function chapterScenario(base: Scenario, v: Village, days: number): Scena
 }
 
 export interface VillageRunOptions {
+  /** With people in it, `days` is the most it lasts: it goes on in one chapter, saved at every sunrise, while they play. */
   base: Scenario; id: string; days: number; chapterDays: number; seed: number;
   /** The saved world the village is founded on. */
   world: string;
@@ -114,18 +115,37 @@ async function live(o: VillageRunOptions): Promise<{ village: Village; runs: Min
   const say = o.say ?? console.log, runs: MinecraftRunResult[] = [];
   let v = readVillage(o.id) ?? foundVillage(o.base, o.seed, o.id);
   if (v.scenario !== o.base.id) throw new Error(`the village ${o.id} was founded from ${v.scenario}, not ${o.base.id}`);
-  const until = today(v) + o.days - 1;
+  const until = today(v) + o.days - 1, playing = o.base.humans.length > 0;
   while (today(v) <= until && living(v).length) {
     if (!walking(v, today(v)).length) { say("only small children are left: the village ends here"); break; }
-    const next = structuredClone(v), day = today(v), scenario = chapterScenario(o.base, v, Math.min(o.chapterDays, until - day + 1));
-    const name = `${v.id}-day-${day + scenario.wild!.days}`;
-    if (listSnapshots().includes(name)) throw new Error(`a world ${name} is already saved, though the village has not reached it: look at it, then pnpm mc:drop ${name}`);
+    const next = structuredClone(v), day = today(v), scenario = chapterScenario(o.base, v, playing ? until - day + 1 : Math.min(o.chapterDays, until - day + 1));
+    const last = day + scenario.wild!.days - 1, savedAs = (d: number) => `${v.id}-day-${d}`;
+    // A chapter people play in may end at any sunrise.
+    const name = Array.from({ length: playing ? last - day + 1 : 1 }, (_, i) => savedAs(last + 1 - i)).find((n) => listSnapshots().includes(n));
+    if (name) throw new Error(`a world ${name} is already saved, though the village has not reached it: look at it, then pnpm mc:drop ${name}`);
     rewindLives(join(simHome(), "lives"), v);
-    say(`${v.id}, day ${day} to ${day + scenario.wild!.days - 1}: ${walking(v, day).map((p) => `${p.name} (${ageOn(p, day)})`).join(", ")}`);
+    say(`${v.id}, day ${day} to ${last}${playing ? " at most, while people play" : ""}: ${walking(v, day).map((p) => `${p.name} (${ageOn(p, day)})`).join(", ")}`);
+    /** The village as it is at the sunrise after `to`, with the chapter that led there. */
+    const reached = (to: number, runId: string): Village => {
+      const r = structuredClone(next);
+      r.chapters.push({ runId, from: day, to, snapshot: savedAs(to + 1), expecting: structuredClone(next.expecting), people: structuredClone(next.people) });
+      return r;
+    };
+    let kept: string | undefined;
+    /** Nothing but the newest sunrise of a chapter still going on is kept: the village is written before the one before it goes. */
+    const save: MinecraftRunOptions["save"] = async (d, run) => {
+      const now = reached(d - 1, run.runId), before = kept;
+      await snapshotLive(savedAs(d), { scenario: scenario.id, center: run.center });
+      run.saveLives();
+      saveVillage(now);
+      kept = savedAs(d);
+      if (before) dropSnapshot(before);
+    };
     const run = await runInMinecraft({
       scenario, scenarioSha256: createHash("sha256").update(JSON.stringify(scenario)).digest("hex"), backend: o.backend, label: o.label, seed: o.seed, freshWorld: false,
-      snapshot: v.chapters.at(-1)?.snapshot ?? o.world, village: next, pastStuck: o.pastStuck,
+      snapshot: v.chapters.at(-1)?.snapshot ?? o.world, village: next, pastStuck: o.pastStuck, ...(playing ? { save } : {}),
     }).catch(async (e: Error) => {
+      if (kept) say(`${v.id} is kept as it was at the last sunrise (${kept})`);
       if (!(e instanceof StuckError)) throw e;
       // The world as it held them, to find the fault in; the village itself stays at its sunrise.
       const held = `${v.id}-stuck`;
@@ -137,10 +157,11 @@ async function live(o: VillageRunOptions): Promise<{ village: Village; runs: Min
     const lasted = lastDay(run.dir);
     if (lasted === undefined && living(next).some((p) => walking(v, day).some((q) => q.name === p.name))) throw new Error(`the chapter ran out of time before its last sunrise (${run.dir}): the village stays at day ${day}`);
     // Left down: a day lived whole was lost while its server waited for memory to start again, before the village was written (haiku-few-1, 2026-12-30).
-    await snapshot(name, { scenario: scenario.id, center: run.center }, true);
-    next.chapters.push({ runId: run.runId, from: day, to: day + scenario.wild!.days - 1, snapshot: name, expecting: structuredClone(next.expecting), people: structuredClone(next.people) });
-    saveVillage(next);
-    v = next;
+    v = reached(lasted ?? last, run.runId);
+    await snapshot(v.chapters.at(-1)!.snapshot, { scenario: scenario.id, center: run.center }, true);
+    saveVillage(v);
+    if (kept) dropSnapshot(kept);
+    if (run.closed) { say(`the game is over: ${v.id} is saved at the sunrise of day ${today(v)}`); break; }
   }
   if (!living(v).length) say(`nobody is left in ${v.id}`);
   return { village: v, runs };

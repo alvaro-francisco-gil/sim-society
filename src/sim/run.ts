@@ -113,7 +113,9 @@ export interface Phase {
 /** The open world's people (src/sim/village-rules.ts): what each knows of itself, and the actions the world answers. */
 export interface VillageSide {
   /** World lines only this one is told. */
-  lines(name: string): string[];
+  lines(name: string, o?: Observation): string[];
+  /** One who is not in the world just now: it neither sees nor acts until it is back. */
+  away?(name: string): boolean;
   /** The answer to an action the body cannot do alone; undefined when it is the body's. */
   act(name: string, a: Action, o: Observation): ActionResult | undefined;
   /** What it wants and goes without, as it feels it. */
@@ -197,6 +199,8 @@ export interface RunControl {
   removed: Set<string>;
   /** Filled by runScenario: every agent's mind, notebook and tally, as plain data. */
   agentsState?: () => unknown[];
+  /** Filled by runScenario: saves every life as it is now, before the run ends (a game with people, at each sunrise). */
+  saveLives?: () => void;
 }
 
 export interface AgentSummary {
@@ -466,6 +470,13 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
       skills: (st?.mind?.skills as SkillsState | undefined)?.skills ?? [] } });
   }
   const removed = o.control?.removed ?? new Set<string>();
+  const saveLives = () => {
+    if (!lives) return [];
+    const mind = (a: Agent) => (s.mind.stream || s.mind.skills ? { mind: a.mind.parts() } : {});
+    const ends = Object.fromEntries(agents.map((a): [string, LifeState] => [a.body.name, { ...(a.notebook ? { notebook: a.notebook.state() } : {}), ...mind(a) }]));
+    return lives.save({ runId: o.runId, scenarioId: s.id, setting: String(o.world.kind ?? "minecraft"), startedAt: manifest.startedAt, endedAt: new Date(clock.now()).toISOString() }, ends);
+  };
+  if (o.control) o.control.saveLives = saveLives;
   if (o.control) o.control.agentsState = () => agents.map((a) => ({
     name: a.body.name, removed: removed.has(a.body.name), mind: a.mind.state(), notebook: a.notebook?.state(),
     notes: { ...a.notes }, steps: a.sum.steps, actions: { ...a.sum.actions }, failedActions: a.sum.failedActions,
@@ -676,6 +687,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     clock.enter();
     try {
       while (turnsLeft() && clock.now() < until && !removed.has(body.name)) {
+        if (o.village?.away?.(body.name)) { a.last = undefined; await clock.sleep(1000); continue; }
         await askDue(a);
         await tend(a);
         sum.steps++;
@@ -698,10 +710,10 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
           const line = project.line(body.name, peopleFirst);
           if (line) obs.project = line;
         }
-        mind.heldBack = o.village?.heldBack?.(body.name) ?? [];
         if (o.village) {
-          obs.world = [...o.village.lines(body.name), ...(obs.world ?? [])];
+          obs.world = [...o.village.lines(body.name, obs), ...(obs.world ?? [])];
           for (const p of obs.nearbyPlayers) if (o.village.asleep?.(p.name)) p.look = "asleep";
+          mind.heldBack = o.village.heldBack?.(body.name) ?? [];
           const wants = o.village.feels?.(body.name, obs) ?? [];
           if (wants.length) obs.feel = [...(obs.feel && obs.feel !== WELL ? [obs.feel] : []), ...wants].join("; ");
         }
@@ -732,6 +744,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
           continue;
         }
         if (clock.now() >= until || removed.has(body.name)) break;
+        if (o.village?.away?.(body.name)) continue; // it died while it thought
         const { action, thought, note } = decided.decision;
         sum.actions[action.action] = (sum.actions[action.action] ?? 0) + 1;
         log.event({ type: "action", agent: body.name, step: sum.steps, action, thought, ...(note ? { note } : {}) });
@@ -900,12 +913,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
     a.sum.finalInventory = a.body.observe(a.last).inventory;
     log.event({ type: "agent_end", agent: a.body.name, steps: a.sum.steps });
   }
-  if (lives) {
-    const mind = (a: Agent) => (s.mind.stream || s.mind.skills ? { mind: a.mind.parts() } : {});
-    const ends = Object.fromEntries(agents.map((a): [string, LifeState] => [a.body.name, { ...(a.notebook ? { notebook: a.notebook.state() } : {}), ...mind(a) }]));
-    const run = { runId: o.runId, scenarioId: s.id, setting: String(o.world.kind ?? "minecraft"), startedAt: manifest.startedAt, endedAt: new Date(clock.now()).toISOString() };
-    for (const r of lives.save(run, ends)) log.event({ type: "life", kind: "end", life: lives.starts[r.agent].life, ...r });
-  }
+  for (const r of saveLives()) log.event({ type: "life", kind: "end", life: lives!.starts[r.agent].life, ...r });
   const summaries = agents.map((a) => a.sum);
   log.writeJson("summary.json", { runId: o.runId, endedAt: new Date(clock.now()).toISOString(), seconds: (clock.now() - o.t0) / 1000, agents: summaries });
   log.event({ type: "run_end" });

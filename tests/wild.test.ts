@@ -145,12 +145,12 @@ describe("nature", () => {
 });
 
 /** Two people, a clock moved by hand, and the means to kill one. */
-function world(days: number) {
+function world(days: number, more: Partial<Parameters<typeof keepDays>[1]> = {}) {
   let time = 5, tick = () => {};
   const { events, log } = fakeLog(), removed = new Set<string>(), left: string[] = [], kill: Record<string, (c: string) => void> = {};
   const mornings: number[] = [];
   const person = (name: string): Living => ({ name, health: () => 20, food: () => 15, onDeath: (f) => { kill[name] = f; }, quit: () => left.push(name) });
-  keepDays({ days }, { people: [person("Ana"), person("Bea")], removed, time: () => time, log, every: (_, f) => { tick = f; return () => {}; }, morning: (d) => { mornings.push(d); } });
+  keepDays({ days }, { people: [person("Ana"), person("Bea")], removed, time: () => time, log, every: (_, f) => { tick = f; return () => {}; }, morning: (d) => { mornings.push(d); }, ...more });
   return { mornings, events, removed, left, kill, to: (day: number) => { time = day * DAY_TICKS + 10; tick(); } };
 }
 
@@ -174,6 +174,21 @@ describe("the days", () => {
     w.to(1);
     expect(w.events.filter((e) => e.wild === "death")).toEqual([{ type: "world", wild: "death", agent: "Ana", day: 1, cause: "Ana starved to death" }]);
     expect(Object.keys(w.events.at(-1)!.people as object)).toEqual(["Bea"]);
+  });
+  it("where people play, take nobody for good, are kept at each sunrise, and end at the first after they left", () => {
+    const fell: string[] = [], did: string[] = [];
+    let enough = false;
+    const w = world(30, { fell: (n) => { fell.push(n); }, sunrise: () => { did.push("sunrise"); }, save: (d) => { did.push(`save ${d}`); }, enough: () => enough });
+    w.kill.Ana("Ana starved to death");
+    expect([fell, [...w.removed], w.left]).toEqual([["Ana"], [], []]);
+    w.to(1);
+    w.kill.Ana("Ana drowned");
+    expect(fell).toEqual(["Ana", "Ana"]);
+    enough = true;
+    w.to(2);
+    expect(did).toEqual(["sunrise", "save 2", "sunrise"]);
+    expect(w.events.at(-1)).toMatchObject({ wild: "over", day: 2, days: 2 });
+    expect([...w.removed]).toEqual(["Ana", "Bea"]);
   });
 });
 

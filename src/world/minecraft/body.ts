@@ -67,6 +67,8 @@ export interface ConnectOptions {
   t0: number;
   /** In the open world (docs/wild.md): the body can do what living there takes, and a death is final. */
   wild?: boolean;
+  /** A death is not final, as people play here too: the body stands up again, and the run says where and when. */
+  returns?: boolean;
 }
 
 /** One agent's body in the Minecraft world: it perceives and acts, and knows nothing of minds. */
@@ -267,11 +269,11 @@ export class MinecraftBody {
     return this.scan((n) => n.endsWith("_bed"), blocks, 8).filter((p) => bedHead(this.bot.blockAt(p)!)).length;
   }
   health(): number { return this.bot.health; }
-  /** Calls f once if the body dies, with the cause in the server's words ("Eva starved to death"). */
+  /** Calls f whenever the body dies, with the cause in the server's words ("Eva starved to death"). */
   onDeath(f: (cause: string) => void): void {
     let said = "";
     this.bot.on("messagestr", (text) => { if (text.startsWith(`${this.name} `)) said = text; });
-    this.bot.once("death", () => { this.halt(); setTimeout(() => f(said || `${this.name} died`), 300); }); // the words come just after
+    this.bot.on("death", () => { this.halt(); setTimeout(() => { f(said || `${this.name} died`); said = ""; }, 300); }); // the words come just after
   }
   walkingTo(): { x: number; y: number; z: number } | undefined {
     const g = this.bot.pathfinder.goal as { x?: number; y?: number; z?: number } | null;
@@ -322,7 +324,7 @@ export class MinecraftBody {
     return new Promise((resolve, reject) => {
       // Mineflayer prints every protocol error by default. Some 1.21.1 packets fail to parse in
       // part (PartialReadError) and are harmless, so those are dropped; every other error is printed.
-      const bot = mineflayer.createBot({ host: o.host, port: o.port, username: o.username, version: o.version, auth: "offline", logErrors: false, respawn: !o.wild, checkTimeoutInterval: PATIENCE_MS });
+      const bot = mineflayer.createBot({ host: o.host, port: o.port, username: o.username, version: o.version, auth: "offline", logErrors: false, respawn: !o.wild || !!o.returns, checkTimeoutInterval: PATIENCE_MS });
       bot.on("error", (err) => { if (!isPartialRead(err)) console.error(err); });
       stateIdPerWindow(bot._client as unknown as PacketClient);
       // The packet parser prints partial reads itself, outside any event; its parser is rebuilt

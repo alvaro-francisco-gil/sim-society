@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, statSync, statfsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { env, simHome } from "../../env.js";
@@ -37,11 +37,13 @@ const IMAGE = "itzg/minecraft-server:java21";
 /** World files belong to the container's user (Docker remaps uids on this machine), so they
  *  are copied and deleted from inside a throwaway container, never from the host. */
 function inContainer(script: string, ...args: string[]): string {
-  mkdirSync(snapshotsDir(), { recursive: true });
-  const r = spawnSync("docker", ["run", "--rm", "--entrypoint", "sh",
-    "-v", `${made(here().live)}:/data`, "-v", `${made(here().data)}:/disk`, "-v", `${snapshotsDir()}:/snapshots`, IMAGE, "-c", script, "sh", ...args], { stdio: ["ignore", "pipe", "inherit"], encoding: "utf8" });
+  const r = spawnSync("docker", containerRun(script, args), { stdio: ["ignore", "pipe", "inherit"], encoding: "utf8" });
   if (r.status !== 0) throw new Error(`world file operation failed: ${script}`);
   return r.stdout.trim();
+}
+
+function containerRun(script: string, args: string[]): string[] {
+  return ["run", "--rm", "--entrypoint", "sh", "-v", `${made(here().live)}:/data`, "-v", `${made(here().data)}:/disk`, "-v", `${made(snapshotsDir())}:/snapshots`, IMAGE, "-c", script, "sh", ...args];
 }
 
 const loaded = () => existsSync(join(here().live, ".loaded"));
@@ -177,12 +179,32 @@ export async function snapshot(name: string, staged?: Staging, leaveDown = false
   if (wasUp) rcon("save-all flush");
   stop();
   load();
-  const drop = staged ? "" : PLAYER_STATE.join(" ");
-  const mark = staged ? ` && printf %s "$2" > STAGED${staged.center ? ` && printf %s "$3" > CENTER` : ""}` : "";
-  inContainer(`cp -a /data/world "/snapshots/$1" && cd "/snapshots/$1" && rm -rf session.lock ${drop}${mark}`,
-    name, staged?.scenario ?? "", staged?.center ? `${staged.center.x} ${staged.center.z}` : "");
+  inContainer(...copyWorld(name, staged));
   if (wasUp && !leaveDown) await up();
   return snapshotHash(name);
+}
+
+/** The script that copies the world into a snapshot, and its arguments. */
+function copyWorld(name: string, staged?: Staging): [string, ...string[]] {
+  const drop = staged ? "" : PLAYER_STATE.join(" ");
+  const mark = staged ? ` && printf %s "$2" > STAGED${staged.center ? ` && printf %s "$3" > CENTER` : ""}` : "";
+  return [`cp -a /data/world "/snapshots/$1" && cd "/snapshots/$1" && rm -rf session.lock ${drop}${mark}`,
+    name, staged?.scenario ?? "", staged?.center ? `${staged.center.x} ${staged.center.z}` : ""];
+}
+
+/** A staged snapshot of the world while people play in it: nobody is sent off, and the copying holds nobody up. */
+export async function snapshotLive(name: string, staged: Staging): Promise<void> {
+  if (existsSync(snapshotDir(name))) throw new Error(`snapshot ${name} exists; drop it first (pnpm mc:drop ${name})`);
+  const [script, ...args] = copyWorld(name, staged);
+  rcon("save-off");
+  try {
+    rcon("save-all flush");
+    await new Promise<void>((ok, no) => {
+      const p = spawn("docker", containerRun(script, args), { stdio: ["ignore", "ignore", "inherit"] });
+      p.once("error", no);
+      p.once("exit", (code) => (code === 0 ? ok() : no(new Error(`the world was not copied to ${name}`))));
+    });
+  } finally { rcon("save-on"); }
 }
 
 /** What a snapshot was staged for, or undefined for a plain snapshot. */
