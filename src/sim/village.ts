@@ -40,6 +40,8 @@ export interface Villager {
   /** And where, for whoever comes by. */
   /** `taken`: what remains of it has been taken up; `laid`: and laid down, where. */
   died?: { day: number; cause: string; at?: { x: number; y: number; z: number }; taken?: true; laid?: string };
+  /** It died on this day, where people play too, and is back at the next sunrise. */
+  fell?: { day: number; cause: string };
   /** The day it came from elsewhere (a founder of day 1 has none): an intervention. */
   arrived?: number;
 }
@@ -56,6 +58,8 @@ export interface Village {
   chapters: Chapter[];
   /** Children two people have chosen to raise, born at the next sunrise. */
   expecting: Expected[];
+  /** Before the first shelter's door, where whoever comes for the first time or comes back stands. */
+  door?: { x: number; y: number; z: number };
   /** The village and day this one was copied from. */
   copyOf?: { id: string; day: number };
   /** Everything done to it from outside, and when. */

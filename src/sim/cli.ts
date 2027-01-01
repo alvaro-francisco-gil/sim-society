@@ -57,6 +57,7 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
                                         a village founded, or gone on with, for N more days, saved every --chapter days (3);
                                         --copy: a copy as it stood at a day's sunrise, to change (--add) and go on with;
                                         a day in which the world holds someone fast stops, unsaved, unless --past-stuck;
+                                        with people (--set humans), N days at most: it goes on, saved each sunrise, while they play;
                                         without --days: who lives there, and what each day brought (docs/wild.md)
        pnpm sim run <scenario.json> [--backend openai|claude|scripted] [--seed N] [--reset]
                     [--setting minecraft|text] [--set path=value]... [--agent-model Name=model@baseUrl]...

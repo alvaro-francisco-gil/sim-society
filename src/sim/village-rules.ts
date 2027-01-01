@@ -7,6 +7,7 @@ import type { Action, ActionName } from "../agent/actions.js";
 import type { Observation } from "../agent/observation.js";
 import { FOOD_POINTS } from "../world/food.js";
 import { type Secret, secretWords, toldIn, tryTogether } from "../world/secrets.js";
+import type { Guests } from "./guests.js";
 import type { RunLog } from "./log.js";
 import type { ActionResult, VillageSide } from "./run.js";
 import { Talk } from "./talk.js";
@@ -21,6 +22,8 @@ const MISSED = 24000;
 const FOUND_BLOCKS = 12;
 /** The dead lie unfound for at most this many sunrises. */
 const UNFOUND_DAYS = 2;
+/** For so many days a death that was not final is spoken of. */
+const FELL_DAYS = 2;
 /** What is left of the dead, to be carried, given or laid down: a block of the game. */
 const REMAINS = "skeleton_skull";
 /** Words that tell a death, beside the name of who died. */
@@ -84,13 +87,19 @@ export class VillageRules implements VillageSide {
   /** Who chose to raise a child with whom today, and the name they would give it. */
   private wishes = new Map<string, { with: string; name?: string }>();
   private endsToday = new Set<string>();
+  /** Who died today where people play, until the next sunrise. */
+  private down = new Set<string>();
+  /** Nobody can think any more (the run's calls are spent): all stand still until it ends. */
+  spent = false;
   private talk = new Talk();
   /** Since when each has had nobody near. */
   private alone = new Map<string, number>();
   /** How many things each has said since it last did any. */
   private said = new Map<string, number>();
 
-  constructor(readonly village: Village, private world: VillageWorld, private log: RunLog, private secrets: readonly Secret[] = [], private sayRadius = Infinity, private whisperRadius = Infinity) {}
+  constructor(readonly village: Village, private world: VillageWorld, private log: RunLog, private secrets: readonly Secret[] = [], private sayRadius = Infinity, private whisperRadius = Infinity,
+    /** The people who play here. With them nobody's death is final, and nobody dies of age: the village never empties. */
+    private guests?: Guests) {}
 
   private event(kind: string, more: Record<string, unknown>): void { this.log.event({ type: "world", village: kind, day: this.day, ...more }); }
   private person(name: string) { return living(this.village).find((p) => p.name === name); }
@@ -107,7 +116,7 @@ export class VillageRules implements VillageSide {
     }
     for (const p of walking(this.village, day)) this.world.size(p.name, scaleAt(ageOn(p, day)));
     for (const q of this.village.people) if (q.died && day - q.died.day >= UNFOUND_DAYS && !living(this.village).some((p) => this.knowsOf(p, q))) this.comesToLight(q, day);
-    for (const p of dyingToday(this.village, day)) { this.endsToday.add(p.name); this.world.end(p.name); }
+    if (!this.guests) for (const p of dyingToday(this.village, day)) { this.endsToday.add(p.name); this.world.end(p.name); }
   }
 
   /** One died: the village remembers when and of what. Returns the cause, in the village's words when age was it. */
@@ -123,7 +132,20 @@ export class VillageRules implements VillageSide {
     return cause;
   }
 
-  lines(name: string): string[] {
+  /** One died where people play: it is gone until the next sunrise, and remembers it. */
+  fell(name: string, day: number, cause: string): void {
+    const p = this.person(name);
+    if (p) p.fell = { day, cause };
+    this.down.add(name);
+    this.world.show(name, cause);
+  }
+
+  /** Who died since the last sunrise, now back. */
+  rise(): string[] { const back = [...this.down]; this.down.clear(); return back; }
+
+  away(name: string): boolean { return this.spent || this.down.has(name); }
+
+  lines(name: string, o?: Observation): string[] {
     const p = this.person(name);
     if (!p) return [];
     const age = ageOn(p, this.day), out = [`it is day ${this.day}, and a day is a year here: you are ${age}${age >= OLD_AT ? ", and you feel your age" : age < ADULT_AT ? ", still a child" : ""}`];
@@ -131,7 +153,10 @@ export class VillageRules implements VillageSide {
       const did = (p.deeds ?? []).filter((d) => d.day === day).map((d) => d.what);
       if (did.length) out.push(`you remember what you did ${when}: ${did.join("; ")}`);
     }
+    out.push(...this.guests?.lines(name, o?.nearbyPlayers ?? []) ?? []);
     const ago = (day: number) => (day === this.day ? "today" : day === this.day - 1 ? "yesterday" : `${this.day - day} days ago`);
+    for (const q of living(this.village)) if (q.fell && this.day - q.fell.day <= FELL_DAYS) out.push(q === p ? `you died ${ago(q.fell.day)}: ${q.fell.cause}; at the next sunrise you woke before the shelter's door, hungry and with empty hands`
+      : `${q.fell.cause}, ${ago(q.fell.day)}; ${this.down.has(q.name) ? "the dead of this land wake before the shelter's door at the next sunrise" : `${q.name} woke before the shelter's door at the next sunrise`}`);
     if ((this.world.held(name)[REMAINS] ?? 0) > 0) {
       const whose = this.village.people.filter((q) => q.died?.taken && !q.died.laid).map((q) => q.name);
       if (whose.length) out.push(`the ${REMAINS} you hold is what remains of ${whose.join(" or ")}: it can be carried, and laid down (place) where you choose`);
@@ -259,10 +284,13 @@ export class VillageRules implements VillageSide {
   }
 
   /** A person playing said this to those near: it is something new to answer, or an echo, as anyone's words are. */
-  heard(from: string, text: string, near: readonly string[]): void { this.talk.say(from, text, near); }
+  heard(from: string, text: string, near: readonly string[]): void {
+    this.talk.say(from, text, near);
+    this.guests?.heard(from, text, near.filter((n) => this.person(n) && !this.away(n) && !this.asleep(n)));
+  }
 
   /** With nothing new to say one does not go up to people either: Qwen3-8B walked round the circle instead (2026-12-29). */
-  heldBack(name: string): readonly ActionName[] { return this.talk.quiet(name) ? ["say", "whisper", "go_to_player"] : []; }
+  heldBack(name: string): readonly ActionName[] { return this.talk.quiet(name) && !this.guests?.owes(name) ? ["say", "whisper", "go_to_player"] : []; }
 
   /** What it wants and has long gone without, as it feels it; the strongest two, for nobody feels everything at once. */
   feels(name: string, o: Observation): string[] {
@@ -286,7 +314,7 @@ export class VillageRules implements VillageSide {
   did(name: string, a: Action, r: ActionResult): void {
     const seen = sight(name, a, r.message), done = deed(a, r.message);
     if (seen) this.world.show(name, seen);
-    if (a.action === "say" || a.action === "whisper") { const to = a.action === "whisper" ? [a.player] : r.heard ?? []; this.told(name, a.text, to); this.tellsDeath(name, a.text, to); }
+    if (a.action === "say" || a.action === "whisper") { const to = a.action === "whisper" ? [a.player] : r.heard ?? []; this.guests?.spoke(name, to); this.told(name, a.text, to); this.tellsDeath(name, a.text, to); }
     if (a.action === "say" || a.action === "whisper") this.said.set(name, (this.said.get(name) ?? 0) + 1);
     else if (DOING.has(a.action)) this.said.delete(name);
     if ((a.action === "place" || a.action === "build") && a.block === REMAINS) this.laysDown(name, r.message);

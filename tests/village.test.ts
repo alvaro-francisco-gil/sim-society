@@ -8,6 +8,8 @@ import { loadScenario } from "../src/sim/scenario.js";
 import { type Village, ageOn, cannotRaise, child, childName, copyVillage, dyingChance, dyingToday, foundVillage, kin, living, nextToWalk, today, villageProblems, walking } from "../src/sim/village.js";
 import { VillageRules, scaleAt } from "../src/sim/village-rules.js";
 import { WANTS } from "../src/sim/wants.js";
+import { COME_BACK_MS, Company } from "../src/sim/company.js";
+import { ASKED_MS, FIRST_ASKED_MS, Guests } from "../src/sim/guests.js";
 import { arrive, chapterScenario, makeCopy, readVillage, rewindLives, saveVillage, villageLines } from "../src/sim/village-run.js";
 import { STUFF, drawSecrets, secretWords, tryTogether } from "../src/world/secrets.js";
 import { SHELTER_BEDS, shelter } from "../src/world/shelter.js";
@@ -117,13 +119,13 @@ describe("a village's people", () => {
 });
 
 /** The rules over a world of plain inventories. */
-function rules(v = found(), beds = 9) {
+function rules(v = found(), beds = 9, guests?: Guests) {
   const clock = { now: 0 }, shown: [string, string][] = [], witnesses: string[] = [];
   const bags: Record<string, Record<string, number>> = {}, events: RunEvent[] = [], ended: string[] = [];
   const r = new VillageRules(v, {
     held: (n) => bags[n] ?? {}, bedsNear: () => beds, peopleNear: () => 8, end: (n) => { ended.push(n); }, size: () => {}, asleep: () => false, where: () => ({ x: 40, y: 60, z: 0 }), show: (n, what) => { shown.push([n, what]); return witnesses; }, now: () => clock.now,
     hand: (n, give, take) => { const b = (bags[n] ??= {}); for (const [i, k] of Object.entries(take)) b[i] -= k; for (const [i, k] of Object.entries(give)) b[i] = (b[i] ?? 0) + k; },
-  }, { event: (e: RunEvent) => events.push(e) } as unknown as RunLog, drawSecrets(11, 4));
+  }, { event: (e: RunEvent) => events.push(e) } as unknown as RunLog, drawSecrets(11, 4), 16, 4, guests);
   r.morning(1);
   return { v, r, clock, shown, witnesses, bags, events, ended, raise: (a: string, b: string, name?: string) => r.act(a, { action: "raise_child", player: b, name }, {} as Observation)! };
 }
@@ -362,6 +364,74 @@ describe("the world's answers", () => {
     expect(living(v)).toHaveLength(6);
   });
   it("make a child small and a grown one whole", () => { expect([scaleAt(5), scaleAt(16), scaleAt(40)]).toEqual([0.6, 1, 1]); });
+});
+
+describe("a village people play in", () => {
+  const near = (...names: string[]) => ({ nearbyPlayers: names.map((name) => ({ name, distance: 5 })) }) as Observation;
+  it("loses nobody: one who dies is away until the sunrise, and both it and the rest remember", () => {
+    const { v, r, ended } = rules(found(), 9, new Guests(() => 0, 16));
+    r.fell("Marc", 1, "Marc drowned");
+    expect([r.away("Marc"), r.away("Vera"), living(v).some((p) => p.name === "Marc")]).toEqual([true, false, true]);
+    expect(r.rise()).toEqual(["Marc"]);
+    r.morning(2);
+    expect(r.away("Marc")).toBe(false);
+    expect(r.lines("Marc").join()).toMatch(/you died yesterday: Marc drowned/);
+    expect(r.lines("Vera").join()).toMatch(/Marc drowned, yesterday; Marc woke/);
+    r.morning(4);
+    expect(r.lines("Marc").join()).not.toMatch(/died/);
+    for (let d = 5; d < 120; d++) r.morning(d);
+    expect(ended).toEqual([]);
+  });
+  it("has an answer owed given first, by one villager, who may speak again for it", () => {
+    const { r } = rules(found(), 9, new Guests(() => 0, 16)), o = near("Ana");
+    for (let i = 0; i < 3; i++) r.act("Marc", { action: "say", text: "Let us divide the beds and the chests fairly." }, near("Vera"));
+    r.heard("Ana", "where is the wheat?", ["Marc", "Vera"]);
+    expect(r.heldBack("Marc")).toEqual([]);
+    expect(r.lines("Marc", o).join()).toMatch(/Ana has said to you: "where is the wheat\?"/);
+    expect(r.lines("Vera", o).join()).not.toMatch(/wheat/);
+    r.did("Marc", { action: "say", text: "By the water, Ana." }, { ok: true, message: "you said it", heard: ["Ana", "Vera"] });
+    expect(r.lines("Marc", o).join()).not.toMatch(/wheat/);
+  });
+});
+
+describe("guests", () => {
+  const at = (...names: string[]) => names.map((name) => ({ name, distance: 5 }));
+  it("are greeted by the first to see them, and asked along by one at a time, now and then", () => {
+    let t = 0;
+    const g = new Guests(() => t, 16);
+    g.came("Ana");
+    expect(g.lines("Marc", [{ name: "Ana", distance: 30 }])).toEqual([]);
+    expect(g.lines("Marc", at("Ana")).join()).toMatch(/greet them/);
+    expect(g.lines("Vera", at("Ana"))).toEqual([]);
+    g.spoke("Marc", ["Ana"]);
+    expect(g.lines("Marc", at("Ana"))).toEqual([]);
+    t = FIRST_ASKED_MS;
+    expect(g.lines("Vera", at("Ana")).join()).toMatch(/ask them along/);
+    expect(g.lines("Marc", at("Ana"))).toEqual([]);
+    g.spoke("Vera", ["Ana"]);
+    expect(g.lines("Marc", at("Ana"))).toEqual([]);
+    t += ASKED_MS;
+    expect(g.lines("Marc", at("Ana")).join()).toMatch(/ask them along/);
+  });
+  it("are answered by whom they name, and no longer waited on once gone", () => {
+    const g = new Guests(() => 0, 16);
+    g.heard("Ana", "Vera, come and see", ["Marc", "Vera"]);
+    expect([g.owes("Marc"), g.owes("Vera")]).toEqual([false, true]);
+    g.left("Ana");
+    expect(g.owes("Vera")).toBe(false);
+  });
+  it("have time to come back before the game closes", () => {
+    let t = 0;
+    const c = new Company(() => t);
+    c.seen(["Ana"]); c.seen([]);
+    t = COME_BACK_MS - 1;
+    expect(c.gone()).toBe(false);
+    c.seen(["Ana"]); c.seen([]);
+    t += COME_BACK_MS - 1;
+    expect(c.gone()).toBe(false);
+    t += 1;
+    expect(c.gone()).toBe(true);
+  });
 });
 
 describe("chapters", () => {

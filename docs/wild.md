@@ -34,7 +34,7 @@ day. Minecraft's own 80 seconds are about four turns of a mind, too few to ask f
 **Whoever eats mends**: `"mending": 40`, the minutes from near death to full health with 7 food or more, so two days. Minecraft mends
 only those with 18 food or more, which this appetite leaves almost nobody, and a wound lasted for good. The plugin keeps it too.
 
-**A death is final.** It is logged with the server's own words (`"wild": "death"`, "Vera starved to death"), and the dead leave the
+**A death is final**, but where people play ("Playing in it"). It is logged with the server's own words (`"wild": "death"`, "Vera starved to death"), and the dead leave the
 server: Minecraft would wait for them to lie down before it skips a night.
 
 ## What a person perceives
@@ -113,7 +113,7 @@ its last sunrise.
 **Stopped by itself.** A chapter ends at once, unsaved, when somebody fails to get anywhere six times in four minutes, or when ten
 tries in a row to reach one person fail (`src/sim/stuck.ts`; log: `stuck`): twice such a fault of ours starved people while the
 day went on. The world as it held them is saved as `<id>-stuck`. Once the fault is mended, the day is lived again from its
-sunrise; where the world is not at fault, `--past-stuck` lives on and only logs it. Read over the 57 village days lived until
+sunrise; where the world is not at fault, `--past-stuck` lives on and only logs it. With people in it a village never stops so ("Playing in it"). Read over the 57 village days lived until
 30 Dec it stops nine, each of them one in which somebody was in a hole, a cave or a tree.
 
 **Talk.** A message that says what everyone near has just heard, from the speaker or from another, is not said, and the
@@ -159,22 +159,34 @@ So a long run is worth its calls once somebody is born, not before.
 | `src/sim/wants.ts` | What people want, how long before it is felt, and what meets it |
 | `src/world/wild.ts` | Words and tables: feelings, hours, directions, what cooks, burns and grows |
 | `src/world/minecraft/wild.ts` | The acting, on Mineflayer and its pathfinder: paths, digging, choice of tool, beds |
+| `src/sim/guests.ts`, `src/sim/company.ts` | Where people play: how agents treat them, and when they have all left |
 | `src/sim/village.ts`, `village-rules.ts`, `village-run.ts` | Who lives, ages, is born; what the world answers while a run lasts; chapters and copies |
 | `src/world/secrets.ts`, `src/world/shelter.ts` | The invented facts; the one building people find |
 | `src/analysis/wild.ts` | Each life in numbers (`analysis.json`, `wild`; printed after the run) |
 
 ## Playing in it
 
-    pnpm sim village scenarios/village-with-people.json --id ours --days 3 --set 'humans=[".YourGamertag","YourJavaName"]'
+    pnpm sim village scenarios/village-with-people.json --id ours --days 30 --set 'humans=[".YourGamertag","YourJavaName"]'
 
 People join with their own Minecraft (`docs/watching.md`; from a Switch, `docs/playing-the-features.md`), and play it plain: no
 kit, book or rules of ours. The world starts when the first of those named is in (within `humanJoinSeconds`); the others arrive
 whenever they like, and anyone may leave and come back. Who comes for the first time appears at the shelter's door with nothing.
 Agents hear what they type when near, and remember them.
 
-A person gets hungry as agents do, but comes back at the door after a death. A night passes once every agent sleeps, whoever
-stays up. Nobody can raise a child with them. Everyone is sent off when a chapter ends, so play with `--chapter` as long as
-`--days`; run the command again and the village goes on, each person where they stood. It is never research data.
+A person gets hungry as agents do. A night passes once every agent sleeps, whoever stays up. Nobody can raise a child with them.
+It is never research data, so it is run to be enjoyed: naming people in `humans` changes five things, and a world of agents
+alone keeps its rules (Álvaro, 2027-01-01).
+
+| | Agents alone | With people |
+|---|---|---|
+| The world holds somebody fast | the chapter stops, unsaved | they are taken to the shelter's door, and it goes on (log: `stuck`, `freed`) |
+| An agent dies | for good; age kills too | away until the next sunrise, then at the door, hungry and with empty hands; they and the rest remember (`fell`, `returned`). Nobody dies of age |
+| It ends | after `--days`, in chapters of `--chapter` | at the first sunrise after nobody has been in it for ten minutes, or the calls to Claude are spent, or a child starts walking; `--days` is the most it lasts |
+| It is saved | when a chapter ends | at every sunrise, with everyone in it (`saved`): a crash costs the day it was in |
+| How agents treat people | as any neighbour | one agent at a time is told to greet who comes, to answer who speaks to it before all else, and now and then to ask them along (`src/sim/guests.ts`) |
+
+Run the command again and the village goes on, each person where they stood. The door is kept in the village's file (`door`); a
+village founded before 2027-01-01 has none there, and whoever comes back appears beside another villager.
 
 ## Limits
 
