@@ -32,16 +32,6 @@
   "teach.preTest=false"
  ],
  "variants": {
-  "as before": {
-   "mind.stream": {
-    "promptTokens": 250,
-    "reflection": false
-   },
-   "days": {
-    "count": 2,
-    "reflection": false
-   }
-  },
   "no notebook": {
    "mind.stream": {
     "promptTokens": 250,
@@ -64,33 +54,31 @@
     "wipeNotebooks": true
    }
   },
-  "no notebook, 8 colours": {
+  "no notebook, 90 tokens": {
    "mind.stream": {
-    "promptTokens": 250,
+    "promptTokens": 90,
     "reflection": false
    },
    "days": {
     "count": 2,
     "reflection": false,
     "wipeNotebooks": true
-   },
-   "teach.kinds": 8
+   }
   },
-  "no notebook, 30 s lesson": {
+  "no notebook, 60 tokens": {
    "mind.stream": {
-    "promptTokens": 250,
+    "promptTokens": 60,
     "reflection": false
    },
    "days": {
     "count": 2,
     "reflection": false,
     "wipeNotebooks": true
-   },
-   "teach.teachSeconds": 30
+   }
   },
-  "told": {
+  "told, 60 tokens": {
    "mind.stream": {
-    "promptTokens": 250,
+    "promptTokens": 60,
     "reflection": false
    },
    "days": {
@@ -100,20 +88,6 @@
    },
    "teach.condition": "told",
    "teach.teacher": null
-  },
-  "told, 8 colours": {
-   "mind.stream": {
-    "promptTokens": 250,
-    "reflection": false
-   },
-   "days": {
-    "count": 2,
-    "reflection": false,
-    "wipeNotebooks": true
-   },
-   "teach.condition": "told",
-   "teach.teacher": null,
-   "teach.kinds": 8
   }
  }
 }
