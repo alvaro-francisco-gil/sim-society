@@ -1131,3 +1131,22 @@ From the Delphi method: the first few pick without seeing anyone's pick, all kno
 (p 0.003) while Rosa, Vera and Nuria gave on 6 to 8 (p 0.004), and Pau gave on one. In `haiku-3` Vera, Rosa and Ines did most of the storing (p < 0.001).
 **Cooking rests on nobody in particular** in 14 of 15 villages; in the other, two days long, the same four cooked on both.
 **Limits**: four acts in the same villages are not separate evidence, many of the villages are copies of a few, and most add two to five days, where trades are seldom seen.
+
+## 2 Jan, memories that fade with disuse: `mind.stream.forget` in `streets` (Qwen3-8B; probes/streets-forget-8b.json)
+A memory not used for a while is gone, and one that comes back after being away lasts twice as long. Practice street by street (`blocked`) or streets in turn (`mixed`), seeds 0 to 11, 48 last walls a row.
+2027-01-02T11-33-28-641Z.json; the first row is from "what the mind had in front of it" above. "There": the street's own rule was among the memories at that wall.
+| | Score | Against keeping all | There | Of those, laid whole | Not there | Of those, laid whole |
+|---|---|---|---|---|---|---|
+| blocked, keeps all | 0.77 | | 36 | 30 | 12 | 0 |
+| blocked, forget 60 | 0.72 | -0.05 [-0.12, 0.00] | 34 | 28 | 14 | 0 |
+| blocked, forget 25 | 0.64 | -0.13 [-0.21, -0.05] | 27 | 22 | 21 | 0 |
+| mixed, keeps all | 0.81 | | 43 | 30 | 5 | 0 |
+| mixed, forget 60 | 0.73 | -0.09 [-0.15, -0.03] | 37 | 26 | 11 | 0 |
+| mixed, forget 25 | 0.62 | -0.19 [-0.27, -0.12] | 30 | 19 | 18 | 0 |
+| ceiling (blocked), forget 25 | 0.81 | | 27 | 23 | 21 | 7 |
+
+**Forgetting works as a setting**: the sooner memories go, the less often the rule is there and the lower the score, mostly for the streets learned first (at 25, blocked: there on 5, 3, 7 and 12 of 12 walls, first
+learned to last).
+**It did not make spaced practice pay**, which is what the doubling was for. Mixed practice did bring rules back after a gap (0.73 times a street before the last walls, against 0.06 in blocked), yet with forgetting
+it scored the same as blocked: -0.02 [-0.11, 0.07] at 25, 0.00 [-0.12, 0.11] at 60. Fewer than one return a street is little to build on; more rounds of practice would give the rule more to work with.
+**Limits**: one model; "blocked, keeps all" was played in an earlier run; the intervals are wide enough to hide a small gain from mixing.

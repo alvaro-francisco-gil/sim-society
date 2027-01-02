@@ -2,7 +2,7 @@
 
 **Priority:** medium
 **Gate:** none
-**Next:** in `streets`, a stream that weighs less how lately a memory was recalled (`mind.stream.weights.recency`), with and without sleep: is sleep only undoing that weight? Then Qwen3-4B, and forgetting.
+**Next:** in `streets`, a stream that weighs less how lately a memory was recalled (`mind.stream.weights.recency`), with and without sleep: is sleep only undoing that weight? Then Qwen3-4B.
 
 Approved by Álvaro, 2026-12-29 ("go", to all the picks). What it is and the map: `docs/minds.md`. Tests only until a
 stronger model is in place (AGENTS.md, "Hard stops").
@@ -13,7 +13,8 @@ stronger model is in place (AGENTS.md, "Hard stops").
 2. **Surprise**, with `repeats` and `sources` (`mind.stream`): built; its demonstration is in `docs/test-log.md`. **Instructions against
    habit** (`mind.stream.instructions`, `mind.briefs`): built, shown there too.
 3. **Echoes** (`mind.stream.echoes`), what is left of gist: built, shown there too; near-repeats are left out of what comes back,
-   not merged, as merging mixed different rules. Then **forgetting**: moments fade with disuse by day too, not only at night.
+   not merged, as merging mixed different rules. **Forgetting** (`mind.stream.forget`): built, shown there too; spaced practice
+   gained nothing from it with two rounds of practice, so it is worth trying with more.
 4. **Mind-wandering**: the same recombining in idle moments.
 5. **Emotion**: mood marks what is stored.
 6. **Reconsolidation**: a recalled memory can be rewritten. Last, as rewriting is what harms most in zhang-2026.
