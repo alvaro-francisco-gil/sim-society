@@ -66,7 +66,7 @@ listed with their defaults by `pnpm battery`. One it does not use is refused, ne
 | `lesson` | `streets`: the mason says the `rule`, shows an `example` (a wall laid by it, shorter or longer than the visitor's and never as long as the last), or `both`. They differ in length, so give `mind.stream.promptTokens` room for all |
 | `night`, `notebook` | `streets`: a night between the visits and the last walls, in which a mind can sleep (`mind.sleep`); `none`: nothing can be written down, so only `mind.stream` carries a rule to the last walls |
 | `voices`, `cue`, `against` | `voices`: how many neighbours speak; what tells the right one, its `record` (9 of its last 10 walls right, the others 2 to 4), `many` (more than half say the same), `fame` (almost everybody asks it for advice) or `often` (one says it as many times as `many` would, the control for reading a colour often); and which of these, or `none`, speaks for a wrong one |
-| `opening`, `passes` | `queue`: the first two signs are `wrong`, `right` or `any`; and those after see what each picked (`choice`) or its sign too (`reason`) |
+| `opening`, `passes` | `queue`: the first two signs are `wrong`, `right` or `any`; and those after see what each picked (`choice`) its sign too (`reason`), or whatever it chose to tell them in a sentence (`words`) |
 
 ## What a runner must know
 

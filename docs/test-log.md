@@ -1092,3 +1092,18 @@ was so with more room too, so there is no sign that the example itself gets in t
 **Sleep brought the older rules back**: without it the first two streets learned had their rule there on 13 of 24 walls and the last two on 23 of 24; with it, on all 48.
 **It did something more**: with sleep a rule that was there was always followed, without it on 29 of 36 walls. Why is not known.
 **Limits**: one model, the same 12 sets of rules in every row.
+
+## 2 Jan, do people pass on their reasons? `queue` with words of their own (Claude Haiku; probes/queue-words-haiku.json)
+The same queue with its two wrong signs in front, and now each tells those after them one sentence of its own, read beside its pick (`passes=words`). They are asked for a sentence, not for a reason. Seeds 0 to 3,
+28 queues, 196 picks, 562 calls. 2027-01-02T10-31-54-327Z.json. The other rows are from "a wrong start spreads" above, seeds 0 and 1.
+| What those after are given | Right | By place, first to seventh | Queues whose last three were all wrong |
+|---|---|---|---|
+| the picks | 0.00 | all 0 | 14 of 14 |
+| the picks and the signs, by the test | 0.43 | 0, 0, 0, 0, 1, 1, 1 | 0 of 14 |
+| the picks and a sentence by each | 0.58 [0.57, 0.59] | 0, 0, 0.07, 1, 1, 1, 1 | 0 of 28 |
+
+**The setting works**: `toldSign` and the picks read what people chose to say, and it moved them.
+**Given one sentence, nearly everyone passed on its evidence** (99 % of sentences spoke of the sign and named its colour), also those who picked against it: "My sign says red, but Bruno and Carla both say
+blue". That was enough to end every wrong start, one place sooner than when the test showed the signs: with two signs against two, the fourth went with its own, often to those words "weigh your own sign".
+**Limits**: one model, and an unusually candid one; the instructions speak of signs, so what to say was close at hand; nobody gains by being followed or loses by being wrong. In a few sentences the signs were
+counted wrong. Whether people who talk freely, with other things to say, pass on why they think so is not tested here.

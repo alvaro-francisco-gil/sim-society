@@ -227,6 +227,11 @@ describe("what passes between people", () => {
     expect(herd.prompts.some((r) => r.system.includes("(sign: "))).toBe(false);
     const reasons = await play(load("queue", "battery.passes=reason"), (r) => lay(r, sign(r)));
     expect(reasons.prompts.find((r) => r.system.includes("PLACE 7"))!.system.match(/\(sign: /g)).toHaveLength(6);
+    const speak = (r: CompletionRequest) => (/slot 1 empty/.test(r.messages.at(-1)!.content) || !r.system.includes("then use say once") || r.messages.some((m) => m.content.includes("you said")) ? lay(r, sign(r)) : JSON.stringify({ action: "say", text: `my sign is ${sign(r)}` }));
+    const words = await play(load("queue", "battery.passes=words"), speak);
+    expect(words.battery.parts).toMatchObject({ spoke: 1, toldSign: 1 });
+    expect(words.battery.messages).toBe(42);
+    expect(words.prompts.find((r) => r.system.includes("PLACE 7"))!.system.match(/ and said: "my sign is \w+_wool"/g)).toHaveLength(6);
     const floor = await play(load("queue", "battery.arm=floor"), (r) => lay(r, sign(r)));
     expect(floor.prompts.some((r) => picked(r).length)).toBe(false);
   });

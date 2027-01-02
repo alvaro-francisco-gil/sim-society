@@ -1,0 +1,8 @@
+{
+ "scenario": "scenarios/battery.json",
+ "seeds": [0, 1, 2, 3],
+ "models": [{"label": "haiku", "backend": "claude", "env": {"CLAUDE_MODEL": "haiku"}}],
+ "variants": {
+  "wrong start, words": {"battery": {"test": "queue", "passes": "words"}}
+ }
+}
