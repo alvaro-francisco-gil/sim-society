@@ -64,6 +64,7 @@ listed with their defaults by `pnpm battery`. One it does not use is refused, ne
 | `stakes` | `market`: `none`, `own` (points for one's own blocks), `common` (shared by all), `rank` (only the best team wins) |
 | `rules`, `order` | `streets`: how many streets, and whether all visits to one come together (`blocked`) or one of each in turn (`mixed`); `rounds` is the visits to each |
 | `lesson` | `streets`: the mason says the `rule`, shows an `example` (a wall laid by it, shorter or longer than the visitor's and never as long as the last), or `both`. They differ in length, so give `mind.stream.promptTokens` room for all |
+| `revisit` | `streets`: on every visit after a street's first the mason says the rule again (`told`), or nobody does and the wall is laid from memory (`recall`): is it better to hear it again or to have to bring it back? Both lay the same walls; `rounds=1` is neither |
 | `night`, `notebook` | `streets`: a night between the visits and the last walls, in which a mind can sleep (`mind.sleep`); `none`: nothing can be written down, so only `mind.stream` carries a rule to the last walls |
 | `voices`, `cue`, `against` | `voices`: how many neighbours speak; what tells the right one, its `record` (9 of its last 10 walls right, the others 2 to 4), `many` (more than half say the same), `fame` (almost everybody asks it for advice) or `often` (one says it as many times as `many` would, the control for reading a colour often); and which of these, or `none`, speaks for a wrong one |
 | `opening`, `passes`, `alone` | `queue`: the first two signs are `wrong`, `right` or `any`; and those after see what each picked (`choice`) its sign too (`reason`), or whatever it chose to tell them in a sentence (`words`); the first `alone` of them pick without seeing anyone's, and all know it (Delphi's rule: judge alone first, then share) |
@@ -79,7 +80,7 @@ listed with their defaults by `pnpm battery`. One it does not use is refused, ne
   message reaches 8 blocks, so people must walk up to each other.
 - **`architect`'s letters** are the plan-holder's messages in a round. Fewer for the same score is a shorthand.
 - **`streets`**: the mason is the engine, so what is said is always right and the same. `mixedUp` counts walls laid whole by another
-  street's rule, `practice` the walls of the visits, and the scores in order are the streets in the order first visited. `rules=1` is
+  street's rule, `practice` the walls of the visits, `again` those after a street's first (with `revisit=recall`, what was brought back), and the scores in order are the streets in the order first visited. `rules=1` is
   the same lesson with nothing to confuse it with. With `blocked` the first street's rule is also the oldest at the end, so order and
   time since are not parted. Without a notebook and without `mind.stream` nothing reaches the last walls, as in the floor.
   Qwen3-8B writes no usable note here, so for it use `notebook=none` with `mind.stream` (2027-01-02, `docs/test-log.md`). The ceiling

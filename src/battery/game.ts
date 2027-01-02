@@ -26,6 +26,7 @@ export const ORDERS = ["blocked", "mixed"] as const;
 export type Order = (typeof ORDERS)[number];
 /** How a rule is taught: said in words, shown as a wall laid by it, or both. */
 export const LESSONS = ["rule", "example", "both"] as const;
+export const REVISITS = ["told", "recall"] as const;
 /** Without a notebook only the mind's own memory (mind.stream) carries from one stage to the next. */
 export const NOTEBOOK_USES = ["kept", "none"] as const;
 export type NotebookUse = (typeof NOTEBOOK_USES)[number];
@@ -42,7 +43,7 @@ export const PASSES = ["choice", "reason", "words"] as const;
 export interface Knobs {
   people: number; size: number; slots: number; kinds: number; rounds: number; level: number;
   talkSeconds: number; laySeconds: number; stakes: Stakes;
-  rules: number; order: Order; night: boolean; notebook: NotebookUse; lesson: (typeof LESSONS)[number];
+  rules: number; order: Order; night: boolean; notebook: NotebookUse; lesson: (typeof LESSONS)[number]; revisit: (typeof REVISITS)[number];
   voices: number; cue: Cue; against: Cue | "none";
   opening: (typeof OPENINGS)[number]; passes: (typeof PASSES)[number]; alone: number;
 }

@@ -1159,3 +1159,22 @@ that both speak of the same moment.
 **To whom it leans, a hint at most**: 3 of 22 villages lean to some people with p under 0.05, where chance gives one: `haiku-two-d` (Teo, p < 0.001), `haiku-3` (Nuria) and `haiku-3-clara5` (Pau).
 **Clara, the cook or teacher who arrives in some of them**, is the one person to look at beforehand, and shows no steady sign: echoed more in one village (`few-2-cook-1`, p 0.010), less in two (`few-2-teach-1`, 0.972; `haiku-3-clara5`, 0.996).
 **Limits**: one model speaks for everybody; many villages are copies of a few.
+
+## 2 Jan, told again, or brought back from memory? `streets` with `revisit` (Qwen3-8B; probes/streets-revisit-8b.json)
+People remember what they had to bring back better than what they were told again. Each street is visited three times, streets in turn: the mason says the rule each time (`told`), or only the first time and the
+other walls are laid from memory (`recall`). Seeds 0 to 11, 48 last walls a row. 2027-01-02T12-10-37-323Z.json. "There": the street's rule was among the memories at that last wall.
+| | Score | Later visits | Last walls laid by another street's rule | There | Of those, laid whole | Not there | Of those, laid whole |
+|---|---|---|---|---|---|---|---|
+| one visit | 0.81 [0.72, 0.90] | | 0.02 | 46 | 33 | 2 | 0 |
+| told again | 0.77 [0.66, 0.87] | 1.00 | 0.25 | 36 | 30 | 12 | 0 |
+| from memory | 0.84 [0.75, 0.93] | 0.81 | 0.08 | 44 | 35 | 4 | 0 |
+| told again, forget 25 | 0.60 [0.52, 0.67] | 1.00 | 0.46 | 25 | 20 | 23 | 0 |
+| from memory, forget 25 | 0.68 [0.54, 0.81] | 0.71 | 0.17 | 37 | 27 | 11 | 0 |
+| rule never told (floor) | 0.23 [0.19, 0.27] | 0.24 | 0.00 | | | | |
+
+**The setting works**, and the later visits now say something: told again they are laid right whatever is remembered; from memory they show what is. Of the streets whose two later walls were whole, 25 of 26 last walls
+were whole; of those with none, 4 of 13.
+**No gain shown from bringing it back**: 0.08 [-0.06, 0.22] over being told again, 0.08 [-0.09, 0.24] with forgetting. Both lean the way they do in people, and both could be chance.
+**Nor from hearing it three times rather than once**: -0.05 [-0.16, 0.05]. Told again, the last walls more often had another street's rule in front of them and not their own: the same sentence kept three times may take
+the room of other rules. That is a guess from the counts.
+**Limits**: one model; to tell a gain of this size from chance would take about ninety sets of rules, at the spread seen here. The floor was played in two goes, as the model server was stopped too early the first time.

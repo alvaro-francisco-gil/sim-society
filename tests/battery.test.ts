@@ -167,6 +167,20 @@ describe("what passes between people", () => {
     expect(floor).toContain("I may not tell it");
   });
 
+  it("streets: a street seen again can be left to memory, with the rule told on the first visit alone", async () => {
+    const r = await play(load("streets", "battery.revisit=recall", "battery.order=mixed", "battery.rounds=3"), () => undefined);
+    const told = r.events.filter((e) => e.battery === "told").map((e) => e.stage), { rules } = (r.events.find((e) => e.battery === "setup") as unknown as { truth: { rules: Record<string, string> } }).truth;
+    expect(told).toEqual(["visit-1", "visit-2", "visit-3", "visit-4"]);
+    const later = r.prompts.filter((p) => p.system.includes("from what you remember"));
+    expect(later.length).toBeGreaterThan(0);
+    for (const p of later) for (const rule of Object.values(rules)) expect(JSON.stringify(p)).not.toContain(rule);
+    expect(r.battery.parts.again).toBe(1);
+    expect(r.prompts.filter((p) => p.system.includes("A VISIT TO")).some((p) => p.system.includes("speaks to you as you arrive"))).toBe(true);
+    expect(() => load("streets", "battery.revisit=recall", "battery.rounds=1")).toThrow(/needs 2 rounds or more/);
+    const s = gameOf({ test: "streets", arm: "main", seed: 1, rounds: 3 }, names).stages;
+    expect(s.filter((x) => x.tells)).toHaveLength(12);
+  });
+
   it("streets: a wall laid by another street's rule is counted as mixed up", () => {
     const g = gameOf({ test: "streets", arm: "main", seed: 1 }, names), { walls } = g.truth as { walls: { stage: string; right: string[] }[] };
     const laid = walls.map((w, i): Laid => ({ stage: w.stage, wall: w.stage, who: ["Ana"], pad: walls[(i + 1) % walls.length].right }));
