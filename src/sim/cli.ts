@@ -28,6 +28,7 @@ import { writeView } from "./view.js";
 import { writeRunsIndex } from "./runs.js";
 import { readdirSync, writeFileSync } from "node:fs";
 import { analyzeRun, readEvents } from "../analysis/index.js";
+import { daysOf, habitLines, onlyNew } from "../analysis/habit.js";
 import { ACTS, spreadLines, spreadOf } from "../analysis/spread.js";
 import { basename, join } from "node:path";
 import { readFileSync } from "node:fs";
@@ -49,6 +50,9 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
        pnpm sim spread <act> <village|run-id>...
                                         who began an act (cook, plant, store, give), and whether those who had seen it or been
                                         told of it began sooner than the others (docs/watching.md, "How an act spreads")
+       pnpm sim habit <act> <village|run-id>...
+                                        who did it each day, and whether doing it one day makes the next likelier
+                                        (docs/watching.md, "Whether an act lasts")
        pnpm sim unbuild <run-id|last>   put back the blocks a killed run's buildings and zone fences changed (docs/buildings.md)
        pnpm sim arrivals <run-id|last>  who reached each period's room, and when (a wayfinding check, not the judge); meals and hunger
        pnpm sim rooms <file.schem>      the rooms map of a schematic, <file>.rooms.json beside it (docs/buildings.md)
@@ -201,11 +205,13 @@ async function main(): Promise<void> {
     console.log(JSON.stringify(a, null, 2));
     return;
   }
-  if (positionals[0] === "spread" && positionals[2]) {
+  if ((positionals[0] === "spread" || positionals[0] === "habit") && positionals[2]) {
     const act = ACTS[positionals[1]];
     if (!act) throw new Error(`the acts are ${Object.keys(ACTS).join(", ")}, not ${positionals[1]}`);
-    const villages = positionals.slice(2).map((id) => ({ id, spread: spreadOf((readVillage(id)?.chapters.map((c) => c.runId) ?? [id]).map((r) => { const dir = runDir(r); return { runId: basename(dir), events: readEvents(dir) }; }), act) }));
-    console.log(spreadLines(act, villages).join("\n"));
+    const villages = positionals.slice(2).map((id) => ({ id, runs: (readVillage(id)?.chapters.map((c) => c.runId) ?? [id]).map((r) => { const dir = runDir(r); return { runId: basename(dir), dir }; }) }));
+    const read = (runs: { runId: string; dir: string }[]) => runs.map(({ runId, dir }) => ({ runId, events: readEvents(dir) }));
+    console.log((positionals[0] === "spread" ? spreadLines(act, villages.map(({ id, runs }) => ({ id, spread: spreadOf(read(runs), act) })))
+      : habitLines(act, onlyNew(villages).map(({ id, runs }) => ({ id, days: daysOf(read(runs), act) })))).join("\n"));
     return;
   }
   if (positionals[0] === "unbuild" && positionals[1]) {
