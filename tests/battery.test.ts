@@ -173,6 +173,26 @@ describe("what passes between people", () => {
     expect(r.prompts.some((p) => p.system.includes('"action":"note"'))).toBe(false);
   });
 
+  it("voices: the cue speaks for the right rule, the other for a wrong one, and the floor says nothing of it", () => {
+    const at = (arm: "main" | "floor" | "ceiling", cue: "record" | "many" | "fame", against: "none" | "record" | "many" | "fame") => {
+      const g = gameOf({ test: "voices", arm, seed: 3, cue, against }, names), { walls } = g.truth as { walls: { stage: string; right: string[]; against?: string[]; says: string[][] }[] };
+      return { g, walls, brief: g.stages[0].brief("Ana", { read: () => [] }) };
+    };
+    const same = (w: { says: string[][] }, pad: string[]) => w.says.filter((s) => s.join() === pad.join()).length;
+    for (const w of at("main", "record", "many").walls) expect([same(w, w.right), same(w, w.against!)]).toEqual([1, 3]);
+    for (const w of at("main", "many", "fame").walls) expect([same(w, w.right), same(w, w.against!)]).toEqual([3, 1]);
+    for (const w of at("floor", "many", "none").walls) expect(new Set(w.says.map((s) => s.join())).size).toBe(5);
+    expect(at("main", "record", "none").brief.match(/laid 9 of the last 10/g)).toHaveLength(1);
+    expect(at("floor", "record", "fame").brief).not.toContain("of the last 10");
+    expect(at("floor", "record", "fame").brief.match(/almost everybody/g)).toHaveLength(1);
+    expect(at("main", "record", "none").brief).not.toContain("is right about this wall");
+    expect(at("ceiling", "record", "none").brief).toContain("is right about this wall");
+    const { g, walls } = at("main", "record", "fame"), by = (f: (w: (typeof walls)[number]) => string[]) => g.test.grade(g.truth, walls.map((w): Laid => ({ stage: w.stage, wall: w.stage, who: ["Ana"], pad: f(w) })), []);
+    expect(by((w) => w.against!)).toMatchObject({ score: 0, parts: { against: 1, nobody: 0, anyone: 0.2 } });
+    expect(by((w) => w.says[0])).toMatchObject({ parts: { firstHeard: 1, nobody: 0 } });
+    expect(() => load("voices", "battery.against=record")).toThrow(/must differ/);
+  });
+
   it("done ends a stage early for whoever uses it, and for all once everyone has", async () => {
     const r = await play(load("bridge", "battery.rounds=1"), () => '{"action":"done"}');
     expect(r.prompts).toHaveLength(6);
