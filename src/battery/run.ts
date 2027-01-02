@@ -15,7 +15,8 @@ export function batteryPhases(b: SeededBattery, world: TextWorld, bodies: TextBo
   /** Still in the world: a branch may have removed an agent (src/sim/branch.ts). */
   const here = (n: string) => !!world.body(n);
   const pads = new Map<string, TextPad>();
-  const live: Live = { read: (id) => pads.get(id)?.read() ?? [] };
+  const said = new Map<string, string>();
+  const live: Live = { read: (id) => pads.get(id)?.read() ?? [], said: (stage, who) => said.get(`${stage} ${who}`) };
 
   log.event({ type: "world", battery: "setup", test: test.id, step: test.step, arm: b.arm, seed: b.seed, knobs, people: names, truth, stages: stages.map((s) => ({ name: s.name, seconds: s.seconds, agents: s.agents })) });
 
@@ -80,7 +81,7 @@ export function batteryPhases(b: SeededBattery, world: TextWorld, bodies: TextBo
           if (w || s.shows) me.worldStatus = () => [...tried.get(n)!, ...(s.shows?.(n, live) ?? []), ...own()];
         });
         written = undefined;
-        if (s.leaves) world.onSay = (from, text) => { if (from === s.leaves!.by) written ??= text; };
+        world.onSay = (from, text) => { said.set(`${s.name} ${from}`, text); if (from === s.leaves?.by) written ??= text; };
       },
       after: async () => {
         world.onSay = undefined;

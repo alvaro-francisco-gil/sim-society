@@ -34,9 +34,9 @@ export type NotebookUse = (typeof NOTEBOOK_USES)[number];
 export const CUES = ["record", "many", "fame", "often"] as const;
 export type Cue = (typeof CUES)[number];
 
-/** In a queue, whose signs come first, and what each passes on to those after: what it laid, or its sign too. */
+/** In a queue, whose signs come first, and what each passes on to those after: what it laid, its sign too, or what it chooses to say of it. */
 export const OPENINGS = ["wrong", "right", "any"] as const;
-export const PASSES = ["choice", "reason"] as const;
+export const PASSES = ["choice", "reason", "words"] as const;
 
 /** The settings a test may use. Each test names its own, with their defaults; one it does not use is refused. */
 export interface Knobs {
@@ -53,6 +53,8 @@ export interface Live {
   read(wall: string): string[];
   /** The note left by the last people asked for one, if any. */
   left?: string;
+  /** The last thing someone said in public in a stage, whoever heard it. */
+  said?: (stage: string, who: string) => string | undefined;
 }
 
 export interface Wall {
