@@ -32,6 +32,7 @@ that reads runs or makes minds, switched on by its own command.
 | Whether an act lasts: who did it each day, and whether one day makes the next likelier | measures | - | docs/watching.md | tests/habit.test.ts |
 | Who is followed: whose doing others take up in the minutes after | measures | - | docs/watching.md | tests/lead.test.ts |
 | What came back: the memories each mind had in front of it at each decision | measures | `mind.stream` | docs/memory.md | tests/recalled.test.ts |
+| On whom an act rests: how few people make up half of it, and whether by chance | measures | - | docs/watching.md | tests/keepers.test.ts |
 | Transmission chains | measures | `chain` | docs/chains.md | tests/chain-mood.test.ts |
 | Attention, rhythm and how a population develops | measures | - | docs/plans/ongoing/engine.md | tests/analysis.test.ts |
 | Counterfactual branches of a run | measures | - | docs/branches.md | tests/branch.test.ts |
