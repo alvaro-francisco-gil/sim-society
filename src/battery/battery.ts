@@ -3,7 +3,7 @@ import { z } from "zod";
 import { SEALED_FROM } from "../sim/teach.js";
 import { WOOL } from "../world/minecraft/pad.js";
 import { bet, detective, mistake, streets, voices } from "./alone.js";
-import { ARMS, type BatteryTest, CUES, type Knobs, NOTEBOOK_USES, OPENINGS, ORDERS, PASSES, STAKES, STEPS, type Step } from "./game.js";
+import { ARMS, type BatteryTest, CUES, type Knobs, LESSONS, NOTEBOOK_USES, OPENINGS, ORDERS, PASSES, STAKES, STEPS, type Step } from "./game.js";
 import { architect, doctor } from "./pairs.js";
 import { bridge, market, turnover } from "./society.js";
 import { council, liar, nightShift, queue, seams } from "./teams.js";
@@ -31,6 +31,7 @@ export const Battery = z.strictObject({
   order: z.enum(ORDERS).optional(),
   night: z.boolean().optional(),
   notebook: z.enum(NOTEBOOK_USES).optional(),
+  lesson: z.enum(LESSONS).optional(),
   voices: z.number().int().min(3).max(7).optional(),
   cue: z.enum(CUES).optional(),
   against: z.enum(["none", ...CUES]).optional(),
