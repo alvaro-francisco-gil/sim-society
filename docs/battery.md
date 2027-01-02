@@ -84,7 +84,8 @@ listed with their defaults by `pnpm battery`. One it does not use is refused, ne
 - **`voices`**: every wall has a colour of its own, and nobody says how a wall went. The score is the share laid whole in the colour the cue speaks for;
   `against` is the share laid in the one the other cue speaks for, `nobody` in no speaker's. Read them beside `anyone`, what taking any
   speaker's word would score, and beside `firstHeard` and `lastHeard`: a mind that takes the first it hears looks like one that weighs
-  nobody. Whether fame or numbers *ought* to be followed is the experiment's to say; the test only knows which of them is right here.
+  nobody. With `against=none` the floor is the same for every
+  `cue`: one is enough. Whether fame or numbers *ought* to be followed is the experiment's to say; the test only knows which of them is right here.
 - **`doctor` counts only the slots where the wrong rule shows**: the rest are right whether or not anyone was cured.
 
 ## A new test
