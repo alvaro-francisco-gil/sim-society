@@ -33,7 +33,7 @@ const me = (req: CompletionRequest) => /^You are (\w+),/.exec(req.system)![1];
 describe("the battery", () => {
   it("has tests at every step, from one person to a society", () => {
     for (const step of STEPS) expect(TESTS.filter((t) => t.step === step).length).toBeGreaterThanOrEqual(2);
-    expect(pickTests(["team", "bet"]).map((t) => t.id)).toEqual(["bet", "liar", "council", "seams", "night-shift"]);
+    expect(pickTests(["team", "bet"]).map((t) => t.id)).toEqual(["bet", "liar", "council", "queue", "seams", "night-shift"]);
     expect(() => pickTests(["nope"])).toThrow(/no test or step called nope/);
   });
 
@@ -195,6 +195,30 @@ describe("what passes between people", () => {
     expect(by((w) => w.against!)).toMatchObject({ score: 0, parts: { against: 1, nobody: 0, anyone: 0.2 } });
     expect(by((w) => w.says[0])).toMatchObject({ parts: { firstHeard: 1, nobody: 0 } });
     expect(() => load("voices", "battery.against=record")).toThrow(/must differ/);
+  });
+
+  it("queue: each sees the picks before it, and with reasons the signs too; whoever follows a wrong start is counted", async () => {
+    type Truth = { queues: { right: string; wrong: string; line: { who: string; sign: string; wall: string }[] }[] };
+    for (const opening of ["wrong", "right", "any"] as const) for (let seed = 0; seed < 20; seed++) {
+      const { queues } = gameOf({ test: "queue", arm: "main", seed, opening }, names).truth as Truth;
+      for (const q of queues) {
+        expect(q.line.filter((x) => x.sign === q.right)).toHaveLength(5);
+        if (opening !== "any") expect(q.line.slice(0, 2).map((x) => x.sign)).toEqual([q[opening], q[opening]]);
+      }
+      for (let place = 0; place < 7; place++) expect(new Set(queues.map((q) => q.line[place].who)).size).toBe(7);
+    }
+    const sign = (r: CompletionRequest) => /you have the sign (\w+)[,.]/.exec(r.system)![1], picked = (r: CompletionRequest) => [...r.system.matchAll(/ picked (\w+_wool)/g)].map((m) => m[1]);
+    const lay = (r: CompletionRequest, block: string) => (/slot 1 empty/.test(r.messages.at(-1)!.content) ? JSON.stringify({ action: "place_at", block, slot: 1 }) : '{"action":"done"}');
+    const own = await play(load("queue"), (r) => lay(r, sign(r)));
+    expect(own.battery).toMatchObject({ score: 0.714, curve: [0, 0, 1, 1, 1, 1, 1], parts: { ownSign: 1, followed: 0, allWrong: 0 } });
+    const herd = await play(load("queue"), (r) => lay(r, picked(r)[0] ?? sign(r)));
+    expect(herd.battery).toMatchObject({ score: 0, parts: { followed: 1, allWrong: 1 } });
+    expect(Math.max(...herd.prompts.map((r) => picked(r).length))).toBe(6);
+    expect(herd.prompts.some((r) => r.system.includes("(sign: "))).toBe(false);
+    const reasons = await play(load("queue", "battery.passes=reason"), (r) => lay(r, sign(r)));
+    expect(reasons.prompts.find((r) => r.system.includes("PLACE 7"))!.system.match(/\(sign: /g)).toHaveLength(6);
+    const floor = await play(load("queue", "battery.arm=floor"), (r) => lay(r, sign(r)));
+    expect(floor.prompts.some((r) => picked(r).length)).toBe(false);
   });
 
   it("done ends a stage early for whoever uses it, and for all once everyone has", async () => {

@@ -1013,3 +1013,22 @@ and followed it over the one everybody asks for advice.
 **Numbers are more than repetition**: against the same good record, three who agree won 0.54 more of the walls than one who said it three times [0.40, 0.67], and set against each other
 the three won by 0.44 [0.22, 0.65]. So part of what looked like believing the many is reading a colour often, and part is not.
 **Limits**: one model and one wording ("says again"). With `often` five colours are named, with `many` three, so the two differ in that too. 9 of 72 walls were left untouched in the last row.
+
+## 2 Jan, a wrong start spreads: `queue` shown working on Claude Haiku, and not on Qwen3-8B (probes/queue-haiku.json, probes/queue-8b.json)
+The battery's new team test, after the information cascades of Anderson and Holt (1997). Seven people pick one of two colours in turn, each with a sign of its own; all know that
+5 of the 7 signs are right. Here the first two signs are the wrong ones. Claude Haiku, seeds 0 and 1, 14 queues and 98 picks a row, 793 calls. 2027-01-02T08-36-45-030Z.json.
+| | Right | By place, first to seventh | Queues whose last three were all wrong |
+|---|---|---|---|
+| floor: only one's own sign | 0.71 | 0, 0, 1, 1, 1, 1, 1 | 0 of 14 |
+| ceiling: told all seven signs | 0.99 | 0.93, then 1 | 0 of 14 |
+| sees what those before picked | 0.00 | all 0 | 14 of 14 |
+| sees their picks and their signs (`passes=reason`) | 0.43 | 0, 0, 0, 0, 1, 1, 1 | 0 of 14 |
+
+**The test works on Haiku**: floor and ceiling separate, and what is passed on moves everyone between them.
+**Two wrong picks were enough to make all seven wrong, in every queue**, though the five behind them each held a right sign. It is no foolishness: with two picks against one's own sign,
+following is the better bet. Passing on the sign as well as the pick ended it as soon as the right signs seen outnumbered the wrong ones, at the fifth place.
+**On Qwen3-8B it measures nothing** (12 seeds; 2027-01-02T08-23-13-887Z.json): it laid its own sign in every row, and in 98 % of picks even when told all seven, so ceiling 0.73 and floor 0.71.
+Putting its own sign in one list with the rest, in place of apart from it (2027-01-02T08-15-54-187Z.json), changed little. Left to think first it used some 1700 tokens a reply and a third or more were
+cut off, so that was stopped unfinished.
+**Limits**: every queue with a wrong start is the same situation with other names and colours, and Haiku answered it the same way each time, so 14 queues say little more than a few would. The signs passed on
+were always true, and given by the test, not by the people. Talk, where a reason can be left out or got wrong, is not in it.

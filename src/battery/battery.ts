@@ -3,13 +3,13 @@ import { z } from "zod";
 import { SEALED_FROM } from "../sim/teach.js";
 import { WOOL } from "../world/minecraft/pad.js";
 import { bet, detective, mistake, streets, voices } from "./alone.js";
-import { ARMS, type BatteryTest, CUES, type Knobs, NOTEBOOK_USES, ORDERS, STAKES, STEPS, type Step } from "./game.js";
+import { ARMS, type BatteryTest, CUES, type Knobs, NOTEBOOK_USES, OPENINGS, ORDERS, PASSES, STAKES, STEPS, type Step } from "./game.js";
 import { architect, doctor } from "./pairs.js";
 import { bridge, market, turnover } from "./society.js";
-import { council, liar, nightShift, seams } from "./teams.js";
+import { council, liar, nightShift, queue, seams } from "./teams.js";
 
 /** In order, from one person alone to a society. */
-export const TESTS: readonly BatteryTest[] = [detective, mistake, bet, streets, voices, architect, doctor, liar, council, seams, nightShift, market, turnover, bridge];
+export const TESTS: readonly BatteryTest[] = [detective, mistake, bet, streets, voices, architect, doctor, liar, council, queue, seams, nightShift, market, turnover, bridge];
 export const testOf = (id: string): BatteryTest => TESTS.find((t) => t.id === id)!;
 
 export const Battery = z.strictObject({
@@ -34,6 +34,8 @@ export const Battery = z.strictObject({
   voices: z.number().int().min(3).max(7).optional(),
   cue: z.enum(CUES).optional(),
   against: z.enum(["none", ...CUES]).optional(),
+  opening: z.enum(OPENINGS).optional(),
+  passes: z.enum(PASSES).optional(),
 });
 export type Battery = z.infer<typeof Battery>;
 export type SeededBattery = Battery & { seed: number };

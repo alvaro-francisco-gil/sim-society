@@ -32,12 +32,17 @@ export type NotebookUse = (typeof NOTEBOOK_USES)[number];
 export const CUES = ["record", "many", "fame", "often"] as const;
 export type Cue = (typeof CUES)[number];
 
+/** In a queue, whose signs come first, and what each passes on to those after: what it laid, or its sign too. */
+export const OPENINGS = ["wrong", "right", "any"] as const;
+export const PASSES = ["choice", "reason"] as const;
+
 /** The settings a test may use. Each test names its own, with their defaults; one it does not use is refused. */
 export interface Knobs {
   people: number; size: number; slots: number; kinds: number; rounds: number; level: number;
   talkSeconds: number; laySeconds: number; stakes: Stakes;
   rules: number; order: Order; night: boolean; notebook: NotebookUse;
   voices: number; cue: Cue; against: Cue | "none";
+  opening: (typeof OPENINGS)[number]; passes: (typeof PASSES)[number];
 }
 
 /** What the players have done so far, as a stage's words may need it. */
