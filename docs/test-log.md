@@ -1177,4 +1177,4 @@ were whole; of those with none, 4 of 13.
 **No gain shown from bringing it back**: 0.08 [-0.06, 0.22] over being told again, 0.08 [-0.09, 0.24] with forgetting. Both lean the way they do in people, and both could be chance.
 **Nor from hearing it three times rather than once**: -0.05 [-0.16, 0.05]. Told again, the last walls more often had another street's rule in front of them and not their own: the same sentence kept three times may take
 the room of other rules. That is a guess from the counts.
-**Limits**: one model; no count of tries would part a gain of this size from chance short of about forty sets of rules. The floor was played in two goes, as the model server was stopped too early the first time.
+**Limits**: one model; to tell a gain of this size from chance would take about ninety sets of rules, at the spread seen here. The floor was played in two goes, as the model server was stopped too early the first time.
