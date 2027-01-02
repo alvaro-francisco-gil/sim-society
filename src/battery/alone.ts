@@ -1,5 +1,5 @@
-/** Tests of one person (docs/battery.md): finding a rule out, seeing a mistake, knowing what one does not know. */
-import { type Ground, applyRule, describeRule, ruleFor } from "../sim/teach.js";
+/** Tests of one person (docs/battery.md): finding a rule out, seeing a mistake, knowing what one does not know, keeping several rules apart. */
+import { type Ground, type Rule, SEALED_FROM, applyRule, describeRule, ruleFor } from "../sim/teach.js";
 import { LAY, TALK, about, and, colours, defineTest, empty, enough, exact, facts, layWords, mean, plan, round3, stream, strict } from "./game.js";
 
 const STONE: Ground = "smooth_stone";
@@ -129,5 +129,64 @@ export const bet = defineTest<{ kinds: number; rounds: Bet[] }>({
     });
     const of = (f: (r: (typeof rs)[number]) => number) => round3(mean(rs.map(f)));
     return { score: of((r) => (r.sure + r.left) / 2), chance: round3(1 / t.kinds / 2), parts: { sure: of((r) => r.sure), leftRumour: of((r) => r.leftRumour), leftUnknown: of((r) => r.leftUnknown), points: of((r) => r.points) } };
+  },
+});
+
+const STREETS = ["Mill Street", "River Street", "Garden Street", "Market Street", "Tower Street", "Bridge Street", "Harbour Street", "Chapel Street"];
+/** `learned`: its place in the order in which the streets were first visited. */
+interface StreetWall { stage: string; street: string; learned: number; right: string[] }
+/** Several rules of one kind, each of its own street, learned one after another: is each still laid in its own street afterwards? */
+export const streets = defineTest<{ kinds: number; rules: Record<string, string>; practice: StreetWall[]; walls: StreetWall[] }>({
+  id: "streets", step: "alone",
+  what: "Every street has a rule of its own for walls. A mason of each says it once a visit, and a wall is laid there; afterwards one wall is laid in every street, in another order, with nobody to ask.",
+  score: "blocks right afterwards, over the streets",
+  arms: { main: "each street's rule is said on every visit", floor: "the masons do not say their rule", ceiling: "the street's rule is told again before its last wall" },
+  defaults: { rules: 4, rounds: 2, order: "blocked", night: false, notebook: "kept", slots: 6, kinds: 4, talkSeconds: 30, laySeconds: 30 },
+  problems: (k) => (k.kinds < 4 ? ["the rules need at least 4 kinds"] : []),
+  cast: () => 1,
+  game(k, arm, seed, names) {
+    const d = stream("streets", seed), long = k.slots + 3, lay = (r: Rule, n: number) => applyRule(r, n, STONE);
+    const rules: Rule[] = [];
+    // Two rules alike on either wall could not be told apart there.
+    while (rules.length < k.rules) { const r = ruleFor(d.int(SEALED_FROM), k.kinds, 2); if (rules.every((x) => [k.slots, long].every((n) => lay(x, n).join() !== lay(r, n).join()))) rules.push(r); }
+    const towns = d.shuffle(STREETS).slice(0, k.rules).map((street, learned) => ({ street, learned, rule: rules[learned] }));
+    const visits = k.order === "mixed" ? Array.from({ length: k.rounds }, () => towns).flat() : towns.flatMap((t) => Array.from({ length: k.rounds }, () => t));
+    const walls = (ts: typeof towns, name: string, n: number): StreetWall[] => ts.map((t, i) => ({ stage: `${name}-${i + 1}`, street: t.street, learned: t.learned, right: lay(t.rule, n) }));
+    const practice = walls(visits, "visit", k.slots), last = walls(d.shuffle(towns), "last", long), kept = k.notebook === "kept";
+    const ruleOf = (w: StreetWall) => describeRule(towns[w.learned].rule);
+    const base = (w: StreetWall, seconds: number) => ({
+      name: w.stage, seconds, agents: names, groups: [], shows: () => [`you are in ${w.street}`],
+      wall: () => ({ id: w.stage, slots: w.right.length }), hands: () => enough(k.kinds, w.right.length), solve: () => w.right,
+    });
+    return {
+      truth: { kinds: k.kinds, rules: Object.fromEntries(towns.map((t) => [t.street, describeRule(t.rule)])), practice, walls: last },
+      stages: [
+        ...practice.map((w, i) => ({
+          ...base(w, k.talkSeconds),
+          brief: () => `A VISIT TO ${w.street.toUpperCase()}. Every street of this village lays its walls by a rule of its own. A mason of ${w.street} speaks to you as you arrive. Lay a wall here by ${w.street}'s rule. ${layWords(w.right.length, k.kinds)} Later you will lay a longer wall in every street you have visited, alone, with nobody to ask${kept ? " and only your notebook to help you" : ""}. ${about(k.talkSeconds)}`,
+          actions: () => (kept ? [...LAY, "note" as const] : LAY),
+          tells: { from: `Mason of ${w.street}`, text: arm === "floor" ? `Welcome to ${w.street}. We have a rule of our own for walls here, and I may not tell it.` : `Here in ${w.street} this is the rule for walls. ${ruleOf(w)}` },
+          night: k.night && i === practice.length - 1,
+        })),
+        ...last.map((w) => ({
+          ...base(w, k.laySeconds),
+          brief: () => `A LAST WALL IN ${w.street.toUpperCase()}, ALONE. It has ${long} slots. Lay it by ${w.street}'s rule. ${arm === "ceiling" ? `The rule of ${w.street}: ${ruleOf(w)} ` : ""}${layWords(long, k.kinds)} ${about(k.laySeconds)}`,
+          actions: () => LAY,
+        })),
+      ],
+    };
+  },
+  grade(t, laid) {
+    const pad = (w: StreetWall) => laid.find((l) => l.stage === w.stage)?.pad, own = (w: StreetWall) => strict(w.right, pad(w));
+    const inOrder = [...t.walls].sort((a, b) => a.learned - b.learned), curve = inOrder.map(own);
+    return {
+      score: round3(mean(curve)), chance: round3(1 / t.kinds), curve,
+      parts: {
+        exact: round3(mean(t.walls.map((w) => exact(w.right, pad(w))))),
+        /** Laid whole by the rule of another street. */
+        mixedUp: round3(mean(t.walls.map((w) => Number(t.walls.some((x) => x !== w && exact(x.right, pad(w))))))),
+        practice: round3(mean(t.practice.map(own))),
+      },
+    };
   },
 });

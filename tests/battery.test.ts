@@ -140,6 +140,39 @@ describe("what passes between people", () => {
     expect(r.battery.parts).toMatchObject({ tries: 2, solved: 1 });
   });
 
+  it("streets: a mason's rule is heard in its own street, and not by the one asked for the last walls", async () => {
+    const r = await play(load("streets"), () => undefined), { rules } = (r.events.find((e) => e.battery === "setup") as unknown as { truth: { rules: Record<string, string> } }).truth;
+    expect(new Set(Object.values(rules)).size).toBe(4);
+    for (const p of r.prompts) {
+      const street = /you are in (\w+ Street)/.exec(p.messages.at(-1)!.content)![1], all = JSON.stringify(p), last = p.system.includes("A LAST WALL");
+      for (const [where, rule] of Object.entries(rules)) expect(all.includes(rule), `${where} while in ${street}`).toBe(!last && where === street);
+    }
+    const floor = await play(load("streets", "battery.arm=floor"), () => undefined);
+    expect(JSON.stringify(floor.prompts)).not.toContain("repeat the sequence");
+  });
+
+  it("streets: visits come together or in turn, and a street is asked for once at the end", () => {
+    const visited = (order: "blocked" | "mixed") => (gameOf({ test: "streets", arm: "main", seed: 1, order, rules: 3 }, names).truth as { practice: { learned: number }[] }).practice.map((w) => w.learned);
+    expect(visited("blocked")).toEqual([0, 0, 1, 1, 2, 2]);
+    expect(visited("mixed")).toEqual([0, 1, 2, 0, 1, 2]);
+  });
+
+  it("streets: a wall laid by another street's rule is counted as mixed up", () => {
+    const g = gameOf({ test: "streets", arm: "main", seed: 1 }, names), { walls } = g.truth as { walls: { stage: string; right: string[] }[] };
+    const laid = walls.map((w, i): Laid => ({ stage: w.stage, wall: w.stage, who: ["Ana"], pad: walls[(i + 1) % walls.length].right }));
+    expect(g.test.grade(g.truth, laid, [])).toMatchObject({ parts: { mixedUp: 1, exact: 0 } });
+  });
+
+  it("streets: with a night a mind can sleep on it, and without a notebook nothing is written", async () => {
+    expect(() => load("streets", "mind.stream={}", "mind.sleep={}")).toThrow(/nobody sleeps here/);
+    const r = await play(load("streets", "battery.night=true", "battery.notebook=none", "mind.stream={}", "mind.sleep={}"), () => undefined);
+    const at = (f: (e: RunEvent) => boolean) => r.events.findIndex(f);
+    const night = at((e) => e.type === "memory" && e.part === "sleep");
+    expect(night).toBeGreaterThan(at((e) => e.type === "phase" && e.name === "visit-8"));
+    expect(night).toBeLessThan(at((e) => e.type === "phase" && e.name === "last-1"));
+    expect(r.prompts.some((p) => p.system.includes('"action":"note"'))).toBe(false);
+  });
+
   it("done ends a stage early for whoever uses it, and for all once everyone has", async () => {
     const r = await play(load("bridge", "battery.rounds=1"), () => '{"action":"done"}');
     expect(r.prompts).toHaveLength(6);

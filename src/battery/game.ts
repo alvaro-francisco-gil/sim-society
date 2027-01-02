@@ -21,10 +21,18 @@ export type Arm = (typeof ARMS)[number];
 export const STAKES = ["none", "own", "common", "rank"] as const;
 export type Stakes = (typeof STAKES)[number];
 
+/** What is learned in several visits: all those to one thing together, or one of each in turn. */
+export const ORDERS = ["blocked", "mixed"] as const;
+export type Order = (typeof ORDERS)[number];
+/** Without a notebook only the mind's own memory (mind.stream) carries from one stage to the next. */
+export const NOTEBOOK_USES = ["kept", "none"] as const;
+export type NotebookUse = (typeof NOTEBOOK_USES)[number];
+
 /** The settings a test may use. Each test names its own, with their defaults; one it does not use is refused. */
 export interface Knobs {
   people: number; size: number; slots: number; kinds: number; rounds: number; level: number;
   talkSeconds: number; laySeconds: number; stakes: Stakes;
+  rules: number; order: Order; night: boolean; notebook: NotebookUse;
 }
 
 /** What the players have done so far, as a stage's words may need it. */
@@ -63,6 +71,10 @@ export interface Stage {
   keepMemory?: boolean;
   /** Each filled wall is taken away and a fresh one put in its place, `max` in all; `tell` is said of each and stays in sight. */
   tries?: { max: number; tell: (pad: string[], nth: number) => string };
+  /** Said once as the stage starts, by someone who is no agent: everyone in the stage hears it, word for word. */
+  tells?: { from: string; text: string };
+  /** A night falls after the stage (src/sim/days.ts): minds that sleep do so (mind.sleep). */
+  night?: boolean;
   /** One agent is asked for one message as the stage starts; it is left for those who come later. */
   leaves?: { by: string; question: string };
   /** A public message reaches this many blocks; every one of the group when absent. */

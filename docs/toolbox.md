@@ -42,7 +42,7 @@ that reads runs or makes minds, switched on by its own command.
 | Claude as a mind, on spare use only | minds | - | docs/model-check.md | tests/claude-account.test.ts |
 | Teach-skill: a hidden rule, a solo test before and after | tasks | `teach` | docs/model-check.md | tests/teach-stats.test.ts |
 | Exams: each student alone on an invented rule | tasks | `exam` | docs/exam.md | tests/exam.test.ts |
-| The battery: twelve tests, alone to a society | tasks | `battery` | docs/battery.md | tests/battery.test.ts |
+| The battery: tests from one person alone to a society | tasks | `battery` | docs/battery.md | tests/battery.test.ts |
 | A commons that regrows | tasks | `commons` | docs/plans/ongoing/engine.md | tests/grove.e2e.test.ts |
 | The text twin | - | `twin` | docs/text-twin.md | tests/twin.e2e.test.ts |
 | Hearing by distance | - | `hearing` | docs/text-twin.md | tests/hearing.test.ts |
