@@ -1,0 +1,11 @@
+{
+ "scenario": "scenarios/battery.json",
+ "seeds": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+ "models": [{"label": "qwen3-8b", "backend": "openai", "env": {"LLM_BASE_URL": "http://127.0.0.1:8000/v1", "LLM_MODEL": "Qwen/Qwen3-8B-AWQ"}}],
+ "variants": {
+  "fresh alone": {"battery": {"test": "streets", "night": true, "notebook": "none"}, "mind.stream": {"reflection": false}, "mind.sleep": {"scenes": 0, "insights": 0, "strengthen": 0, "fade": 0}},
+  "fresh alone, others at random": {"battery": {"test": "streets", "night": true, "notebook": "none"}, "mind.stream": {"reflection": false}, "mind.sleep": {"scenes": 0, "insights": 0, "strengthen": 0, "fade": 0, "freshen": "random"}},
+  "importance alone": {"battery": {"test": "streets", "night": true, "notebook": "none"}, "mind.stream": {"reflection": false}, "mind.sleep": {"scenes": 0, "insights": 0, "freshen": "none"}},
+  "sleep without fresh": {"battery": {"test": "streets", "night": true, "notebook": "none"}, "mind.stream": {"reflection": false}, "mind.sleep": {"freshen": "none"}}
+ }
+}

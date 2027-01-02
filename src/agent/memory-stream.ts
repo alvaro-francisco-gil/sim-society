@@ -232,12 +232,12 @@ export class MemoryStream implements MindPart {
   /** What was stored since the last night slept. */
   sinceSlept(): Memory[] { return this.s.memories.filter((m) => m.id >= (this.s.dayFrom ?? 1)); }
 
-  /** What came back in the night (by its text) is remembered better and counts as fresh; every other that `fades` loses weight. */
-  wake(cameBack: ReadonlySet<string>, fades: (m: Memory) => boolean, strengthen: number, fade: number): { strengthened: number; faded: number } {
+  /** What came back in the night (by its text) is remembered better, and every other that `fades` loses weight; what is `fresh` counts as just recalled. */
+  wake(cameBack: ReadonlySet<string>, fresh: ReadonlySet<string>, fades: (m: Memory) => boolean, strengthen: number, fade: number): { strengthened: number; faded: number } {
     const n = { strengthened: 0, faded: 0 };
     for (const m of this.s.memories) {
       const back = cameBack.has(m.text), was = m.importance;
-      if (back) m.lastAccess = this.s.step;
+      if (fresh.has(m.text)) m.lastAccess = this.s.step;
       m.importance = back ? Math.max(was, Math.min(10, was + strengthen)) : fades(m) ? Math.min(was, Math.max(1, was - fade)) : was;
       if (m.importance > was) n.strengthened++; else if (m.importance < was) n.faded++;
     }

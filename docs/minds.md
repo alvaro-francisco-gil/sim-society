@@ -90,8 +90,8 @@ lasted until morning. Code: `src/agent/sleep.ts`; tests: `tests/sleep.test.ts`. 
 2. **Scenes.** `scenes` times, three fragments run together into a short scene that never happened, one model call each.
 3. **Morning.** One more call asks for at most `insights` insights, true of what was lived. They are stored as a
    reflection's are.
-4. **Weights.** What came back gains `strengthen` and counts as fresh, as if just recalled; every other lived moment loses `fade`.
-   Insights never fade. With `strengthen` and `fade` at 0 what came back is still made fresh: no lever turns that off yet.
+4. **Weights.** What came back gains `strengthen` and counts as fresh, as if just recalled (`freshen`); every other lived moment loses `fade`.
+   Insights never fade.
 
 | Lever | Default | |
 |---|---|---|
@@ -102,6 +102,7 @@ lasted until morning. Code: `src/agent/sleep.ts`; tests: `tests/sleep.test.ts`. 
 | `keep` | `"faint"` | a scene stays as the weakest memory, saying it never happened; or `"nothing"` |
 | `insights` | 3 | 0: none, and no call |
 | `strengthen`, `fade` | 1, 0.5 | importance, which runs from 1 to 10 |
+| `freshen` | `"returned"` | which count as just recalled: what came back; or `"random"`, as many others (the control for which); or `"none"` |
 
 - **The questions carry no word of the theory** (no "dream", no "memory"): models have read it. A test holds this.
 - **Its controls**: `days.reflectionPasses: 3`, the notebook rewritten with as many calls as a default night; and
