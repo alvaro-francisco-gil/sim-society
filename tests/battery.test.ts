@@ -210,5 +210,7 @@ describe("pnpm battery", () => {
     expect(closedShare(0.6, 0.79, 0.8)).toBeUndefined();
     const table = batteryTable([{ key: "a", model: "text openai", total: 1, runs: [{ ...n.battery!, score: 0.6 }] }, { key: "b", model: "text openai", total: 1, runs: [{ ...n.battery!, arm: "floor", score: 0.4 }] }, { key: "c", model: "text openai", total: 1, runs: [{ ...n.battery!, arm: "ceiling", score: 0.8 }] }]);
     expect(table).toMatch(/doctor.*0\.40.*0\.60.*0\.80.*50 %/);
+    const minds = batteryTable([{ key: "a", model: "m", total: 1, runs: [{ ...n.battery!, score: 0.6 }] }, { key: "b", model: "m", total: 1, beside: ["mind.sleep={}"], runs: [{ ...n.battery!, score: 1 }] }]);
+    expect(minds).toMatch(/0\.60[\s\S]*mind\.sleep=.*1\.00/);
   });
 });

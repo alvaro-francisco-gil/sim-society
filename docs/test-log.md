@@ -904,3 +904,33 @@ On the 8B keeping the notebook, 8 colours instead of 4, or a 30 s lesson all gav
 **Insights want something brought back**: asked for without it they seldom held the rule. Replay alone minus insights alone: 8B +0.18 [0.02, 0.35], 4B +0.08 [-0.02, 0.20].
 **Having the rule is not laying it**: of 33 students of the 4B with the rule among their insights after replay alone, 18 began with the right pad.
 **Surprise with sources harmed the 8B at 90 tokens.** Replayed without a model, one recalled memory held the whole rule for 29 of its 36 students, against 35 with nothing at night; on the same lived days `sources` alone brings 35 down to 31 and `surprise` alone changes nothing. Its words take room, but that is not all: of those who did recall the rule 15 of 29 began right, against 30 of 35. Being told that nobody has confirmed what one wrote may make one doubt a right note. Not tested.
+
+## 2 Jan, several rules to keep apart: `streets` shown working, and a night of sleep with something to do (Qwen3-8B; probes/streets-8b.json, streets-sleep-8b.json)
+The battery's new test in the text twin: four streets, each with a level-2 rule its mason says on two visits, then one longer wall in each
+street, alone. Seeds 0 to 11, one learner a run, 48 last walls a row (12 with one street). Chance 0.25. Except in the first row there is no
+notebook and a memory stream with its default room, without reflection. 2027-01-02T03-47-54-509Z.json; last two rows 2027-01-02T04-24-52-982Z.json.
+| | Blocks right, 95 % over runs | Walls right | Laid by another street's rule |
+|---|---|---|---|
+| notebook, notes beside an action | 0.31 [0.25, 0.38] | 1 | 3 |
+| floor: rules not said | 0.22 [0.18, 0.26] | 0 | 0 |
+| blocked visits | 0.77 [0.70, 0.84] | 30 | 12 |
+| ceiling: rule told again | 0.94 [0.90, 0.98] | 40 | 0 |
+| mixed visits | 0.82 [0.76, 0.89] | 31 | 5 |
+| one street | 0.94 [0.86, 1.00] | 9 of 12 | |
+| blocked, a night, no sleep | 0.74 [0.65, 0.83] | 29 | 12 |
+| blocked, a night, sleep | 1.00 | 48 | 0 |
+| the same, replay alone (`scenes`, `insights` 0) | 0.93 [0.85, 0.99] | 43 | 1 |
+| the same, importance untouched (`strengthen`, `fade` 0) | 0.98 [0.94, 1.00] | 47 | 0 |
+
+**The test works**: floor and ceiling are 0.7 apart, and the test falls between. The first two streets learned did worse (0.65) than the
+last two (0.89) with blocked visits.
+**Mixed visits mix up fewer walls** (-0.15 of walls [-0.23, -0.06]); the score is not shown to differ (+0.05 [-0.02, 0.13]).
+**Sleep against the same night without it: +0.26 [0.17, 0.35].** Replay alone gives +0.19 [0.11, 0.26]; scenes and insights add +0.07 [0.01, 0.15].
+All four rules came back in every night, in the masons' words; no insight held a street's sequence with its street, so what was learned was
+not written anew. Nothing a sleeper is given comes from outside what it lived.
+**Why is not shown.** Changing importance is not needed. Each sleep also makes what came back fresh, which fits the older rules being the ones
+lost without it, but no run turned that off. A mind that recalled the rule sentences first for any other reason might do as well.
+**Limits**: one model, one size of memory, 12 sets of rules all used for every row, and sleep at the top of the scale, so its size is a lower bound.
+**The notebook is no use to this model here**: in the first try with a note as an action of its own it wrote none; beside an action it wrote
+remarks with no street or whole rule in them.
+**Done too soon**: in 11 of 96 blocked visits (11 of 24 with one street) the learner used `done` at once on an empty wall, against 1 of 96 when mixed.

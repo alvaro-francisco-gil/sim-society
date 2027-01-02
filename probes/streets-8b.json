@@ -3,14 +3,13 @@
  "seeds": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
  "models": [{ "label": "qwen3-8b", "backend": "openai", "env": { "LLM_BASE_URL": "http://127.0.0.1:8000/v1", "LLM_MODEL": "Qwen/Qwen3-8B-AWQ" } }],
  "variants": {
-  "notebook, floor": { "battery": { "test": "streets", "arm": "floor" } },
-  "notebook": { "battery": { "test": "streets" } },
-  "notebook, ceiling": { "battery": { "test": "streets", "arm": "ceiling" } },
-  "notebook, mixed": { "battery": { "test": "streets", "order": "mixed" } },
+  "notebook, notes beside": { "battery": { "test": "streets" }, "mind.notes": "beside" },
   "stream, floor": { "battery": { "test": "streets", "arm": "floor", "notebook": "none" }, "mind.stream": { "reflection": false } },
   "stream": { "battery": { "test": "streets", "notebook": "none" }, "mind.stream": { "reflection": false } },
   "stream, ceiling": { "battery": { "test": "streets", "arm": "ceiling", "notebook": "none" }, "mind.stream": { "reflection": false } },
   "stream, mixed": { "battery": { "test": "streets", "order": "mixed", "notebook": "none" }, "mind.stream": { "reflection": false } },
-  "stream, one street": { "battery": { "test": "streets", "rules": 1, "notebook": "none" }, "mind.stream": { "reflection": false } }
+  "stream, one street": { "battery": { "test": "streets", "rules": 1, "notebook": "none" }, "mind.stream": { "reflection": false } },
+  "stream, night": { "battery": { "test": "streets", "night": true, "notebook": "none" }, "mind.stream": { "reflection": false } },
+  "stream, night, sleep": { "battery": { "test": "streets", "night": true, "notebook": "none" }, "mind.stream": { "reflection": false }, "mind.sleep": {} }
  }
 }

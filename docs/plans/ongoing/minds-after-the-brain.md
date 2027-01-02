@@ -2,7 +2,7 @@
 
 **Priority:** medium
 **Gate:** none
-**Next:** a task with several rules to keep apart, as one rule leaves sleep nothing to do even with no notebook; forgetting waits for it.
+**Next:** in `streets`, a lever that keeps replay from making a moment fresh, and a night that refreshes the same number of moments at random: is sleep's gain there only the old rules made new again? Then Qwen3-4B, and forgetting.
 
 Approved by Álvaro, 2026-12-29 ("go", to all the picks). What it is and the map: `docs/minds.md`. Tests only until a
 stronger model is in place (AGENTS.md, "Hard stops").

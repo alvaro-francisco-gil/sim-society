@@ -351,7 +351,7 @@ async function main(): Promise<void> {
   await Promise.all([pool(1, minecraft.map(task)), pool(parallel, text.map(task))]);
   save(false);
   const courses = results().map(({ cell, runs }) => ({ key: cell.key, total: runs.length, runs: runs.flatMap((r) => (r.course && !r.error ? [{ seed: r.seed, course: r.course }] : [])) }));
-  const battery = results().map(({ cell, runs }) => ({ key: cell.key, model: `${cell.setting} ${cell.model.label}`, total: runs.length, runs: runs.flatMap((r) => (r.battery && !r.error ? [r.battery] : [])) }));
+  const battery = results().map(({ cell, runs }) => ({ key: cell.key, model: `${cell.setting} ${cell.model.label}`, total: runs.length, beside: cell.set.filter((x) => !x.startsWith("battery")), runs: runs.flatMap((r) => (r.battery && !r.error ? [r.battery] : [])) }));
   console.log("\n" + (battery.some((c) => c.runs.length) ? batteryTable(battery) : courses.some((c) => c.runs.length) ? courseTables(courses) : table(results())));
   if (byJob.some((r) => r.campus)) console.log("\n" + campusTable(results()));
   console.log(`\nsaved: ${out}`);

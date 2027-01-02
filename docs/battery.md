@@ -77,6 +77,8 @@ listed with their defaults by `pnpm battery`. One it does not use is refused, ne
   street's rule, `practice` the walls of the visits, and the scores in order are the streets in the order first visited. `rules=1` is
   the same lesson with nothing to confuse it with. With `blocked` the first street's rule is also the oldest at the end, so order and
   time since are not parted. Without a notebook and without `mind.stream` nothing reaches the last walls, as in the floor.
+  Qwen3-8B writes no usable note here, so for it use `notebook=none` with `mind.stream` (2027-01-02, `docs/test-log.md`). The ceiling
+  is not an upper bound: with the rule told again its other memories still get in the way.
 - **`doctor` counts only the slots where the wrong rule shows**: the rest are right whether or not anyone was cured.
 
 ## A new test
