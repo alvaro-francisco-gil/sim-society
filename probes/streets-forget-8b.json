@@ -1,0 +1,13 @@
+{
+ "scenario": "scenarios/battery.json",
+ "seeds": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+ "models": [{"label": "qwen3-8b", "backend": "openai", "env": {"LLM_BASE_URL": "http://127.0.0.1:8000/v1", "LLM_MODEL": "Qwen/Qwen3-8B-AWQ"}}],
+ "variants": {
+  "mixed, keeps all": {"battery": {"test": "streets", "notebook": "none", "order": "mixed"}, "mind.stream": {"reflection": false, "trace": true, "forget": 0}},
+  "blocked, forget 25": {"battery": {"test": "streets", "notebook": "none", "order": "blocked"}, "mind.stream": {"reflection": false, "trace": true, "forget": 25}},
+  "mixed, forget 25": {"battery": {"test": "streets", "notebook": "none", "order": "mixed"}, "mind.stream": {"reflection": false, "trace": true, "forget": 25}},
+  "blocked, forget 60": {"battery": {"test": "streets", "notebook": "none", "order": "blocked"}, "mind.stream": {"reflection": false, "trace": true, "forget": 60}},
+  "mixed, forget 60": {"battery": {"test": "streets", "notebook": "none", "order": "mixed"}, "mind.stream": {"reflection": false, "trace": true, "forget": 60}},
+  "ceiling, forget 25": {"battery": {"test": "streets", "notebook": "none", "order": "blocked", "arm": "ceiling"}, "mind.stream": {"reflection": false, "trace": true, "forget": 25}}
+ }
+}

@@ -42,6 +42,9 @@ export const StreamConfig = z.object({
   /** What one is told to do for now (a phase's instructions) stands in the prompt alone ("apart"), or is also remembered,
    *  sentence by sentence, as something one was told ("stored"). */
   instructions: z.enum(["apart", "stored"]).default("apart"),
+  /** Steps a memory of middling importance (5) lasts without coming back; more or less in proportion for others, and twice as long for each time it
+   *  came back after being away. Then it is gone. 0: nothing is forgotten by disuse (docs/minds.md "Forgetting"). */
+  forget: z.number().min(0).default(0),
   /** The run's log keeps what came back before each decision (docs/memory.md "What came back"). */
   trace: z.boolean().default(false),
 });
@@ -50,7 +53,9 @@ export type StreamConfig = z.infer<typeof StreamConfig>;
 export type MemoryKind = "heard" | "seen" | "did" | "insight" | "imagined";
 export interface Memory { id: number; step: number; kind: MemoryKind; text: string; importance: number; lastAccess: number;
   /** How many times it was lived, when more than once (`repeats: "once"`). */
-  times?: number }
+  times?: number;
+  /** How many times it came back after at least a step away (`forget`). */
+  returns?: number }
 
 export interface StreamState {
   /** Steps lived (across runs, when the stream is part of a life). */
@@ -185,7 +190,10 @@ export class MemoryStream implements MindPart {
       used += cost;
       out.push(m);
     }
-    for (const m of out) m.lastAccess = this.s.step;
+    for (const m of out) {
+      if (this.c.forget && this.s.step - m.lastAccess > 1) m.returns = (m.returns ?? 0) + 1;
+      m.lastAccess = this.s.step;
+    }
     return out.sort((x, y) => x.id - y.id);
   }
 
@@ -194,6 +202,7 @@ export class MemoryStream implements MindPart {
     if (this.s.pending) this.settle(o.lastResult);
     for (const t of this.s.told ?? []) this.keepTold(t);
     this.s.told = undefined;
+    if (this.c.forget) this.fade();
     const picked = this.cameBack = this.retrieve(queryOf(o));
     for (const c of o.chat) {
       if (c.from === "World") this.add("heard", `World: ${c.text}`, IMPORTANCE.heardWorld);
@@ -202,6 +211,14 @@ export class MemoryStream implements MindPart {
     }
     for (const x of o.seen ?? []) this.add("seen", `I saw ${x}`, IMPORTANCE.seen);
     return picked.length ? [HEADER, ...picked.map((m) => line(m, this.s.step))].join("\n") : undefined;
+  }
+
+  private fade(): void {
+    this.s.memories = this.s.memories.filter((m) => {
+      const held = this.s.step - m.lastAccess <= this.c.forget * (m.importance / 5) * 2 ** (m.returns ?? 0);
+      if (!held) this.toks.delete(m.id);
+      return held;
+    });
   }
 
   briefed(brief: string): void {
