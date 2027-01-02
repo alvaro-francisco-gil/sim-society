@@ -22,6 +22,10 @@ export const ACTS: Record<string, Act> = {
   give: { what: "handing things to others", does: (a) => a.action === "give", seen: /^(\w+) handed /, said: /\b(giv(e|es|ing)|gave|shar(e|es|ed|ing)|hand(s|ed|ing)?)\b/i },
 };
 
+export function refusePeople(runId: string, events: readonly RunEvent[]): void {
+  if (events.some((e) => e.human)) throw new Error(`${runId} has real people in it: no numbers are made about them (AGENTS.md)`);
+}
+
 export interface Met { times: number; by: string[]; last?: string }
 export interface Start {
   runId: string; name: string; day?: number; second: number;
@@ -38,7 +42,7 @@ export function spreadOf(runs: readonly { runId: string; events: readonly RunEve
   const of = (n: string) => { let m = met.get(n); if (!m) met.set(n, (m = { seen: { times: 0, by: [] }, told: { times: 0, by: [] } })); return m; };
   const add = (m: Met, by: string) => { m.times++; m.last = by; if (!m.by.includes(by)) m.by.push(by); };
   for (const { runId, events } of runs) {
-    if (events.some((e) => e.human)) throw new Error(`${runId} has real people in it: no numbers are made about them (AGENTS.md)`);
+    refusePeople(runId, events);
     const until = new Map<string, number>();
     for (const e of events) if (e.type === "observation") until.set(String(e.agent), e.t);
     const said = messagesOf([...events]).filter((m) => act.said.test(m.text));

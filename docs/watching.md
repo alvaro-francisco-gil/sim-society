@@ -74,6 +74,20 @@ copying. Given several villages it pools them, and counts once what copies lived
 - Being told is any message with the words heard by them, whatever it says of the act. A `p` near 1 is the opposite: those who began had met it less.
 - Runs with real people in them are refused.
 
+## Whether an act lasts
+
+    pnpm sim habit cook haiku-two-d few-2-teach-1      # an act, then villages (or run ids)
+
+Who did it (`cook`, `plant`, `store`, `give`) on each day, and whether doing it one day makes the next likelier. What is done more the day after doing it
+is not yet a habit: some people simply do it more, and some days ask it of everyone. So the days done straight after another are counted against the
+same days **shuffled, with each person's total and each day's total left as they were**; more than those is a sign of habit. The days that copies of a village share are read
+once, in the first one named. Code: `src/analysis/habit.ts`; tests: `tests/habit.test.ts`.
+
+- **How sure**: in made-up villages of eight people and ten days where people and days only differ, p was under 0.05 in 2 to 6 % of 400 tries. Where doing it
+  yesterday made today 75 % likely, against some 30 %, it saw it in 75 % of tries with one village and in 99 % with three; with three of five days, in 53 %.
+- A need that lasts some days for one person alone (a store of meat of their own) looks like a habit. A weak habit in few days is missed.
+- Runs with real people in them are refused.
+
 ## Every run at once: the dashboard
 
 `pnpm sim runs` writes `index.html` in the runs folder (`~/.cache/sim-society/runs/`) and prints

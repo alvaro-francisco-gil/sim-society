@@ -1032,3 +1032,18 @@ Putting its own sign in one list with the rest, in place of apart from it (2027-
 cut off, so that was stopped unfinished.
 **Limits**: every queue with a wrong start is the same situation with other names and colours, and Haiku answered it the same way each time, so 14 queues say little more than a few would. The signs passed on
 were always true, and given by the test, not by the people. Talk, where a reason can be left out or got wrong, is not in it.
+
+## 2 Jan, does an act last? A measure read from the villages already lived (Claude Haiku's villages; no new run)
+`pnpm sim habit <act> <village>...` on the 24 villages without real people in them, the days copies share read once. Its floor and ceiling are made-up villages (`docs/watching.md`, "Whether an act
+lasts"): with no habit it says so in 94 to 98 % of tries, and with a strong one it sees it in 99 % with three villages of ten days.
+| Act | Done the day after doing it | After a day without | Days straight after another | The same, shuffled | p |
+|---|---|---|---|---|---|
+| cook | 27 % of 63 | 7 % of 599 | 17 | 14.6 | 0.10 |
+| plant | 20 % of 55 | 7 % of 607 | 11 | 9.7 | 0.33 |
+| store | 49 % of 202 | 26 % of 460 | 98 | 96.9 | 0.43 |
+| give | 51 % of 323 | 43 % of 339 | 166 | 163.1 | 0.27 |
+
+**The measure works**: it separates its made-up floor and ceiling, and reads every real village.
+**Four times likelier the day after is no habit here**: those who cooked one day cooked the next far more often than the others did, and nearly all of it is there too when the days are shuffled. Some
+people cooked more, and some days had more cooking for everyone. No act is shown to become a habit.
+**Limits**: many of these villages add only two to five new days each, where even a strong habit is seen about half the time, so a weak one is not ruled out.
