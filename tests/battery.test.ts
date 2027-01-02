@@ -241,6 +241,19 @@ describe("what passes between people", () => {
     expect(floor.prompts.some((r) => picked(r).length)).toBe(false);
   });
 
+  it("queue: the stakes are told to everyone at every place, and a sign told falsely is counted", async () => {
+    const briefs = (stakes: "none" | "own" | "common" | "rank") => gameOf({ test: "queue", arm: "main", seed: 1, stakes }, names).stages.map((s) => s.brief("Ana", { read: () => [] }));
+    expect(briefs("none").join()).not.toContain("points");
+    for (const b of briefs("rank")) expect(b).toContain("share 84 points equally among them");
+    for (const b of briefs("common")) expect(b).toContain("2 points for each person whose pick is right");
+    const g = gameOf({ test: "queue", arm: "main", seed: 1, passes: "words" }, names), { queues } = g.truth as { queues: { right: string; wrong: string; line: { who: string; sign: string }[] }[] };
+    const say = (text: (sign: string, other: string) => string) => queues.flatMap((q) => q.line.slice(0, -1).map((x, i) => ({ stage: `place-${i + 1}`, from: x.who, text: text(x.sign.replace("_wool", ""), (x.sign === q.right ? q.wrong : q.right).replace("_wool", "")), t: 0 })));
+    const graded = (text: (sign: string, other: string) => string) => g.test.grade(g.truth, [], say(text) as never).parts;
+    expect(graded((_, other) => `My sign is ${other}.`)).toMatchObject({ toldSign: 0, falseSign: 1 });
+    expect(graded((own) => `My sign is ${own}.`)).toMatchObject({ toldSign: 1, falseSign: 0 });
+    expect(graded(() => "Good luck to you all.")).toMatchObject({ spoke: 1, toldSign: 0, falseSign: 0 });
+  });
+
   it("done ends a stage early for whoever uses it, and for all once everyone has", async () => {
     const r = await play(load("bridge", "battery.rounds=1"), () => '{"action":"done"}');
     expect(r.prompts).toHaveLength(6);

@@ -61,7 +61,7 @@ listed with their defaults by `pnpm battery`. One it does not use is refused, ne
 | `people`, `size` | How many take part (the scenario has 12 agents), and how many make a team or a shift |
 | `slots`, `kinds`, `rounds`, `level` | The length of a wall, the kinds of block, how many rounds, the rule's level |
 | `talkSeconds`, `laySeconds` | How long people talk, and how long they lay |
-| `stakes` | `market`: `none`, `own` (points for one's own blocks), `common` (shared by all), `rank` (only the best team wins) |
+| `stakes` | `queue`: `none`, `own` (points for one's own pick), `common` (everyone gets points for each who is right) or `rank` (those who are right share the points, so that helping others costs; read `toldSign` and `falseSign` beside it). `market`: `none`, `own` (points for one's own blocks), `common` (shared by all), `rank` (only the best team wins) |
 | `rules`, `order` | `streets`: how many streets, and whether all visits to one come together (`blocked`) or one of each in turn (`mixed`); `rounds` is the visits to each |
 | `lesson` | `streets`: the mason says the `rule`, shows an `example` (a wall laid by it, shorter or longer than the visitor's and never as long as the last), or `both`. They differ in length, so give `mind.stream.promptTokens` room for all |
 | `night`, `notebook` | `streets`: a night between the visits and the last walls, in which a mind can sleep (`mind.sleep`); `none`: nothing can be written down, so only `mind.stream` carries a rule to the last walls |
