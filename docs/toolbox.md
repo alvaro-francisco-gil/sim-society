@@ -30,6 +30,7 @@ that reads runs or makes minds, switched on by its own command.
 | Spread of knowledge from one holder | measures | `diffusion` | docs/plans/ongoing/engine.md | tests/diffusion.test.ts |
 | Spread of an act: who began it, and what they had seen and heard of it before | measures | - | docs/watching.md | tests/spread.test.ts |
 | Whether an act lasts: who did it each day, and whether one day makes the next likelier | measures | - | docs/watching.md | tests/habit.test.ts |
+| Who is followed: whose doing others take up in the minutes after | measures | - | docs/watching.md | tests/lead.test.ts |
 | Transmission chains | measures | `chain` | docs/chains.md | tests/chain-mood.test.ts |
 | Attention, rhythm and how a population develops | measures | - | docs/plans/ongoing/engine.md | tests/analysis.test.ts |
 | Counterfactual branches of a run | measures | - | docs/branches.md | tests/branch.test.ts |

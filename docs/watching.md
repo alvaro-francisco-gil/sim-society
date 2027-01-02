@@ -88,6 +88,23 @@ once, in the first one named. Code: `src/analysis/habit.ts`; tests: `tests/habit
 - A need that lasts some days for one person alone (a store of meat of their own) looks like a habit. A weak habit in few days is missed.
 - Runs with real people in them are refused.
 
+## Who is followed
+
+    pnpm sim lead give haiku-two-d few-2-teach-3       # an act, then villages (or run ids)
+
+Whose doing (`cook`, `plant`, `store`, `give`) makes others do it. For each person: of the others who saw them do it, how many times they did it
+themselves in the three minutes after, and in the three minutes before. Then the village as a whole: does following lean to some people more than chance would have it?
+Code: `src/analysis/lead.ts`; tests: `tests/lead.test.ts`.
+
+- **Why before as well**: counting only after makes a leader of whoever is most in sight (in made-up villages it named such a person in 51 % of tries with seven days).
+  Being in sight raises before and after alike.
+- **Why against the village's own share**: one who sees another at the chest is often there for having just used it, so before outweighs after for all.
+- **Read the village's `p` first.** With eight people, one of them has a `p` under 0.05 in about a third of villages with no leader. A person's own `p` counts when that person was named
+  beforehand, such as a teacher placed there.
+- **How sure**: with nobody followed the village's `p` was under 0.05 in 5 to 6 % of 300 tries, also with one person most in sight or everyone at one chest. With one person whose act others
+  took up 40 % more often, that person's `p` was under 0.05 in 70 to 79 % of tries over seven days and in 91 to 96 % over fifteen; the village's in 37 to 47 % and 66 to 73 %.
+- It sees quick following only, not a habit taken up the next day. Copies' shared days are read once, and runs with real people in them are refused.
+
 ## Every run at once: the dashboard
 
 `pnpm sim runs` writes `index.html` in the runs folder (`~/.cache/sim-society/runs/`) and prints

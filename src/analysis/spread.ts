@@ -26,6 +26,21 @@ export function refusePeople(runId: string, events: readonly RunEvent[]): void {
   if (events.some((e) => e.human)) throw new Error(`${runId} has real people in it: no numbers are made about them (AGENTS.md)`);
 }
 
+/** Told each event in turn, says whether it is someone having just done the act: an action, then its result when it went well. */
+export function doneNow(act: Act): (e: RunEvent) => boolean {
+  const doing = new Map<unknown, Action>();
+  return (e) => {
+    if (e.type === "action") doing.set(e.agent, e.action as Action);
+    if (e.type !== "result") return false;
+    const a = doing.get(e.agent);
+    doing.delete(e.agent);
+    return !!a && !!e.ok && act.does(a);
+  };
+}
+/** The others an observation shows doing it, once for each time. */
+export const seenDoing = (e: RunEvent, act: Act): string[] =>
+  ((e.observation as { seen?: string[] }).seen ?? []).flatMap((s) => { const by = act.seen.exec(s)?.[1]; return by && by !== e.agent ? [by] : []; });
+
 export interface Met { times: number; by: string[]; last?: string }
 export interface Start {
   runId: string; name: string; day?: number; second: number;
@@ -46,7 +61,7 @@ export function spreadOf(runs: readonly { runId: string; events: readonly RunEve
     const until = new Map<string, number>();
     for (const e of events) if (e.type === "observation") until.set(String(e.agent), e.t);
     const said = messagesOf([...events]).filter((m) => act.said.test(m.text));
-    const doing = new Map<string, Action>();
+    const done = doneNow(act);
     let day: number | undefined, next = 0;
     for (const e of events) {
       for (; next < said.length && said[next].t <= e.t; next++) {
@@ -56,12 +71,8 @@ export function spreadOf(runs: readonly { runId: string; events: readonly RunEve
       if (e.type === "world" && e.wild === "day") day = Number(e.day);
       const n = e.agent as string | undefined;
       if (!n || !until.has(n)) continue;
-      if (e.type === "observation") for (const s of (e.observation as { seen?: string[] }).seen ?? []) { const by = act.seen.exec(s)?.[1]; if (by && by !== n) add(of(n).seen, by); }
-      else if (e.type === "action") doing.set(n, e.action as Action);
-      else if (e.type === "result") {
-        const a = doing.get(n);
-        doing.delete(n);
-        if (!a || !e.ok || begun.has(n) || !act.does(a)) continue;
+      if (e.type === "observation") for (const by of seenDoing(e, act)) add(of(n).seen, by);
+      if (done(e) && !begun.has(n)) {
         const waiting = [...until].filter(([w, t]) => !begun.has(w) && w !== n && t >= e.t).map(([w]) => of(w)), m = of(n);
         starts.push({
           runId, name: n, ...(day === undefined ? {} : { day }), second: Math.round(e.t / 1000), seen: { ...m.seen, by: [...m.seen.by] }, told: { ...m.told, by: [...m.told.by] },
