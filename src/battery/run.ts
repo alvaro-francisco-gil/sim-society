@@ -1,6 +1,7 @@
 /** A test of the battery (src/battery/game.ts) in the text twin: its stages as the run's phases, its walls as pads. */
 import { TextPad, type Point, type TextBody, type TextWorld } from "../world/text/world.js";
 import type { RunLog } from "../sim/log.js";
+import { night } from "../sim/days.js";
 import type { Phase } from "../sim/run.js";
 import { type SeededBattery, gameOf } from "./battery.js";
 import { type Live, type Stage, type Wall, wallLine } from "./game.js";
@@ -49,6 +50,10 @@ export function batteryPhases(b: SeededBattery, world: TextWorld, bodies: TextBo
       name: s.name, seconds: s.seconds, agents: s.agents, keepMemory: s.keepMemory,
       brief: (n) => s.brief(n, live), actions: s.actions, notes: s.notes,
       ...(s.leaves ? { round: { groups: [[s.leaves.by]], question: s.leaves.question } } : {}),
+      ...(s.tells ? { cues: [{ at: 0, run: () => {
+        for (const n of s.agents.filter(here)) body(n).hear({ ...s.tells!, t: world.now() });
+        log.event({ type: "world", battery: "told", stage: s.name, to: s.agents, ...s.tells });
+      } }] } : {}),
       before: async () => {
         const group = new Map(s.groups.flatMap((g, i) => g.map((n) => [n, i] as const)));
         world.groups = new Map(bodies.map((x, i) => [x.name, group.get(x.name) ?? -1 - i]));
@@ -90,5 +95,7 @@ export function batteryPhases(b: SeededBattery, world: TextWorld, bodies: TextBo
       },
     };
   };
-  return stages.map(phase);
+  const nights = stages.filter((s) => s.night).length;
+  let day = 0;
+  return stages.flatMap((s) => (s.night ? [phase(s), night(++day, nights + 1)] : [phase(s)]));
 }

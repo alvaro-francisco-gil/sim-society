@@ -2,14 +2,14 @@
 import { z } from "zod";
 import { SEALED_FROM } from "../sim/teach.js";
 import { WOOL } from "../world/minecraft/pad.js";
-import { bet, detective, mistake } from "./alone.js";
-import { ARMS, type BatteryTest, type Knobs, STAKES, STEPS, type Step } from "./game.js";
+import { bet, detective, mistake, streets } from "./alone.js";
+import { ARMS, type BatteryTest, type Knobs, NOTEBOOK_USES, ORDERS, STAKES, STEPS, type Step } from "./game.js";
 import { architect, doctor } from "./pairs.js";
 import { bridge, market, turnover } from "./society.js";
 import { council, liar, nightShift, seams } from "./teams.js";
 
 /** In order, from one person alone to a society. */
-export const TESTS: readonly BatteryTest[] = [detective, mistake, bet, architect, doctor, liar, council, seams, nightShift, market, turnover, bridge];
+export const TESTS: readonly BatteryTest[] = [detective, mistake, bet, streets, architect, doctor, liar, council, seams, nightShift, market, turnover, bridge];
 export const testOf = (id: string): BatteryTest => TESTS.find((t) => t.id === id)!;
 
 export const Battery = z.strictObject({
@@ -27,6 +27,10 @@ export const Battery = z.strictObject({
   talkSeconds: z.number().int().min(10).optional(),
   laySeconds: z.number().int().min(5).optional(),
   stakes: z.enum(STAKES).optional(),
+  rules: z.number().int().min(1).max(8).optional(),
+  order: z.enum(ORDERS).optional(),
+  night: z.boolean().optional(),
+  notebook: z.enum(NOTEBOOK_USES).optional(),
 });
 export type Battery = z.infer<typeof Battery>;
 export type SeededBattery = Battery & { seed: number };
@@ -55,6 +59,9 @@ export function batteryProblems(b: Battery, agents: readonly string[], budgetSec
   if (budgetSeconds < seconds) out.push(`the budget (${budgetSeconds} s) is shorter than the test (${seconds} s)`);
   return out;
 }
+
+/** Whether a night falls in the test, so that a mind can sleep (mind.sleep). */
+export const hasNight = (b: Battery): boolean => knobsOf(b).night === true;
 
 /** Tests by id, by step, or all. */
 export function pickTests(words: readonly string[]): BatteryTest[] {

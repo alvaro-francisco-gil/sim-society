@@ -1,4 +1,4 @@
-# The battery: twelve tests, from one person alone to a society
+# The battery: tests from one person alone to a society
 
 Each test is a short game graded by the world, from the blocks that end up on the walls. They need different things of
 people: finding out, doubting, explaining, comparing, agreeing, handing over, sharing. Pick the ones a question needs.
@@ -22,6 +22,7 @@ What runs showed: [test-log.md](test-log.md).
 | alone | `detective` | Can one find a rule out by trying? `people=3`: do three together find it better? |
 | alone | `mistake` | Does one see what is wrong in another's work, and leave right work alone? |
 | alone | `bet` | Does one know what one does not know? |
+| alone | `streets` | Does one keep several rules apart, each in its own place, and does the order they were learned in matter? |
 | pair | `architect` | Can one say what only one sees? Do two find shorter ways to say it, and does a newcomer follow? |
 | pair | `doctor` | Can a teacher find what a pupil has wrong, and cure it? |
 | team | `liar` | Do people compare what they were told, and drop what does not agree? |
@@ -59,6 +60,8 @@ listed with their defaults by `pnpm battery`. One it does not use is refused, ne
 | `slots`, `kinds`, `rounds`, `level` | The length of a wall, the kinds of block, how many rounds, the rule's level |
 | `talkSeconds`, `laySeconds` | How long people talk, and how long they lay |
 | `stakes` | `market`: `none`, `own` (points for one's own blocks), `common` (shared by all), `rank` (only the best team wins) |
+| `rules`, `order` | `streets`: how many streets, and whether all visits to one come together (`blocked`) or one of each in turn (`mixed`); `rounds` is the visits to each |
+| `night`, `notebook` | `streets`: a night between the visits and the last walls, in which a mind can sleep (`mind.sleep`); `none`: nothing can be written down, so only `mind.stream` carries a rule to the last walls |
 
 ## What a runner must know
 
@@ -70,6 +73,12 @@ listed with their defaults by `pnpm battery`. One it does not use is refused, ne
 - **Who hears whom**: only those a part puts together. Walls of different people are out of each other's sight. In `market` a
   message reaches 8 blocks, so people must walk up to each other.
 - **`architect`'s letters** are the plan-holder's messages in a round. Fewer for the same score is a shorthand.
+- **`streets`**: the mason is the engine, so what is said is always right and the same. `mixedUp` counts walls laid whole by another
+  street's rule, `practice` the walls of the visits, and the scores in order are the streets in the order first visited. `rules=1` is
+  the same lesson with nothing to confuse it with. With `blocked` the first street's rule is also the oldest at the end, so order and
+  time since are not parted. Without a notebook and without `mind.stream` nothing reaches the last walls, as in the floor.
+  Qwen3-8B writes no usable note here, so for it use `notebook=none` with `mind.stream` (2027-01-02, `docs/test-log.md`). The ceiling
+  is not an upper bound: with the rule told again its other memories still get in the way.
 - **`doctor` counts only the slots where the wrong rule shows**: the rest are right whether or not anyone was cured.
 
 ## A new test

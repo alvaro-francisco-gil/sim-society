@@ -4,7 +4,8 @@ import { ARMS, type Arm } from "../src/battery/game.js";
 import { TESTS } from "../src/battery/battery.js";
 import { align, interval } from "./course-table.js";
 
-export interface BatteryCell { key: string; model: string; total: number; runs: BatteryAnalysis[] }
+/** `beside`: the cell's settings outside the test, such as a mind's; cells that differ in them are never averaged together. */
+export interface BatteryCell { key: string; model: string; total: number; beside?: readonly string[]; runs: BatteryAnalysis[] }
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN);
 const f2 = (x: number) => (Number.isFinite(x) ? x.toFixed(2) : "-");
@@ -16,11 +17,11 @@ export const closedShare = (main: number, floor: number, ceiling: number): numbe
 
 /** One row per test, model and other settings; then the parts of each arm. */
 export function batteryTable(cells: BatteryCell[]): string {
-  const settings = (r: BatteryAnalysis) => JSON.stringify(r.knobs);
+  const settings = (c: BatteryCell, r: BatteryAnalysis) => [JSON.stringify(r.knobs), ...(c.beside ?? [])].join(" ");
   const groups = new Map<string, { test: string; model: string; knobs: string; arms: Partial<Record<Arm, { runs: BatteryAnalysis[]; total: number }>> }>();
   for (const c of cells) for (const r of c.runs) {
-    const key = [r.test, c.model, settings(r)].join("|");
-    const g = groups.get(key) ?? { test: r.test, model: c.model, knobs: settings(r), arms: {} };
+    const key = [r.test, c.model, settings(c, r)].join("|");
+    const g = groups.get(key) ?? { test: r.test, model: c.model, knobs: settings(c, r), arms: {} };
     groups.set(key, g);
     (g.arms[r.arm] ??= { runs: [], total: 0 }).runs.push(r);
     g.arms[r.arm]!.total = Math.max(g.arms[r.arm]!.total, c.total);

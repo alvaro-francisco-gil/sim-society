@@ -81,7 +81,7 @@ Code: `src/agent/memory-stream.ts`; tests: `tests/memory-stream.test.ts`.
 
     "mind": { "stream": {}, "sleep": {} }
 
-Off by default; it works on the memory stream, and needs nights: `days`, or the open world, where it follows a `sleep` that
+Off by default; it works on the memory stream, and needs nights: `days`, a battery test with a `night`, or the open world, where it follows a `sleep` that
 lasted until morning. Code: `src/agent/sleep.ts`; tests: `tests/sleep.test.ts`. In one night, for each agent:
 
 1. **The day comes back.** Up to `episodes` moments heard, seen or done since the last night, the same words once. Salient
@@ -90,7 +90,8 @@ lasted until morning. Code: `src/agent/sleep.ts`; tests: `tests/sleep.test.ts`. 
 2. **Scenes.** `scenes` times, three fragments run together into a short scene that never happened, one model call each.
 3. **Morning.** One more call asks for at most `insights` insights, true of what was lived. They are stored as a
    reflection's are.
-4. **Weights.** What came back gains `strengthen`; every other lived moment loses `fade`. Insights never fade.
+4. **Weights.** What came back gains `strengthen` and counts as fresh, as if just recalled; every other lived moment loses `fade`.
+   Insights never fade. With `strengthen` and `fade` at 0 what came back is still made fresh: no lever turns that off yet.
 
 | Lever | Default | |
 |---|---|---|
@@ -115,7 +116,8 @@ lasted until morning. Code: `src/agent/sleep.ts`; tests: `tests/sleep.test.ts`. 
 
 On Qwen3-4B a night of sleep before the test did slightly better than an empty night, and no better than replay without
 scenes (`docs/test-log.md`, "a night between lesson and test"). With the notebook emptied at night (1 Jan) it showed no gain on
-either model; replay did give insights that held the rule, which insights asked for with nothing brought back seldom did. Set `teach.preTest: false` with teach-skill: the stream
+either model; replay did give insights that held the rule, which insights asked for with nothing brought back seldom did. With four
+rules to keep apart (`streets`, 2 Jan) sleep helped Qwen3-8B clearly, and replay alone did most of it. Set `teach.preTest: false` with teach-skill: the stream
 brings pre-test guesses back, and they win over the lesson.
 
 ### What the reading says against it

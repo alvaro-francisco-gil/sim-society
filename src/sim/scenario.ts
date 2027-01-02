@@ -9,7 +9,7 @@ import { Teach, teachProblems } from "./teach.js";
 import { Diffusion, diffusionProblems } from "./diffusion.js";
 import { Chain, chainProblems } from "./chain.js";
 import { Course, courseProblems } from "./course.js";
-import { Battery, batteryProblems } from "../battery/battery.js";
+import { Battery, batteryProblems, hasNight } from "../battery/battery.js";
 import { Mood, moodProblems } from "./mood.js";
 import { drawPopulation, Population, populationProblems } from "./population.js";
 import { Institution, institutionProblems } from "./institution.js";
@@ -270,7 +270,7 @@ export const Scenario = z.object({
   for (const message of wildProblems(s)) ctx.addIssue({ code: "custom", path: ["wild"], message });
   for (const n of s.mind.think?.agents ?? []) if (!names.includes(n)) ctx.addIssue({ code: "custom", path: ["mind", "think"], message: `${n} is not one of the scenario's agents` });
   if (s.mind.sleep && !s.mind.stream) ctx.addIssue({ code: "custom", path: ["mind", "sleep"], message: "sleep works on the memory stream: it needs mind.stream" });
-  if (s.mind.sleep && !s.days && !s.wild) ctx.addIssue({ code: "custom", path: ["mind", "sleep"], message: "nobody sleeps here: it needs days, or the open world" });
+  if (s.mind.sleep && !s.days && !s.wild && !(s.battery && hasNight(s.battery))) ctx.addIssue({ code: "custom", path: ["mind", "sleep"], message: "nobody sleeps here: it needs days, the open world, or a test of the battery with a night" });
   if (s.lives) for (const message of livesProblems(s.lives, names, s.humans)) ctx.addIssue({ code: "custom", path: ["lives"], message });
   if (s.institution) for (const message of institutionProblems(s.institution, { agents: names, humans: s.humans, zones: s.zones.map((z) => z.name), phased: !!(s.teach || s.diffusion || s.chain || s.course), days: !!s.days, budgetSeconds: s.budget.seconds, rooms: () => scenarioRoomNames(s.buildings) })) ctx.addIssue({ code: "custom", path: ["institution"], message });
   if (s.project) for (const message of projectProblems(s.project, { periods: s.institution?.timetable.map((p) => p.name) ?? [], rooms: () => scenarioRoomNames(s.buildings) })) ctx.addIssue({ code: "custom", path: ["project"], message });

@@ -4,7 +4,7 @@
 different tests andhave a battery of them so we can decide which to use at different momoents, go aehad and build as much as possible").
 **Next:** `market` under its four stakes with Claude Haiku, capped: it is the model that shares, and some of its people refuse to.
 
-Built: twelve tests in four steps, each with a floor and a ceiling (`docs/battery.md`).
+Built: tests in four steps, each with a floor and a ceiling (`docs/battery.md`).
 
 Done 2026-12-26: every test in its three arms with Qwen3-8B, and six of them with Claude Haiku (`docs/test-log.md`, "the battery's first
 full pass"). Eleven leave room between floor and ceiling on the 8B. `bridge` does not: play it with other models only.
