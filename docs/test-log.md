@@ -1123,3 +1123,11 @@ From the Delphi method: the first few pick without seeing anyone's pick, all kno
 **It is a trade**: after a right start those who judged alone could not be put right by the others, and some laid their own wrong sign. After a wrong start nobody did better than by following their own sign alone
 (the floor is 0.71 too): judging alone kept the mistake from spreading and did not mend it for the two who made it, who do not pick again.
 **Limits**: one model, answering nearly the same each time; five signs of seven right, and told so. With signs less often right, three alone may not be enough.
+
+## 2 Jan, on how few people does an act rest? A measure from software teams, read from the villages already lived (Claude Haiku's villages; no new run)
+`pnpm sim keepers <act> <village>...` on the 24 villages without real people in them. Floor and ceiling are made-up villages (`docs/watching.md`, "On whom an act rests").
+**The measure works**: where the work falls to anyone it says so in 97 to 98 % of made-up villages, and it finds two people who do most of it in 95 % with seven days.
+**A hint of trades, no more**: of 76 readings (an act in a village where it was done) 7 had p under 0.05, where chance gives two or three. Clearest in `haiku-two-b`, nine days: Marc, Pau and Vera stored on 7 to 9 of them
+(p 0.003) while Rosa, Vera and Nuria gave on 6 to 8 (p 0.004), and Pau gave on one. In `haiku-3` Vera, Rosa and Ines did most of the storing (p < 0.001).
+**Cooking rests on nobody in particular** in 14 of 15 villages; in the other, two days long, the same four cooked on both.
+**Limits**: four acts in the same villages are not separate evidence, many of the villages are copies of a few, and most add two to five days, where trades are seldom seen.

@@ -29,6 +29,7 @@ import { writeRunsIndex } from "./runs.js";
 import { readdirSync, writeFileSync } from "node:fs";
 import { analyzeRun, readEvents } from "../analysis/index.js";
 import { daysOf, habitLines, onlyNew } from "../analysis/habit.js";
+import { keeperLines } from "../analysis/keepers.js";
 import { leadLines, leadsOf } from "../analysis/lead.js";
 import { recalledLines } from "../analysis/recalled.js";
 import { ACTS, spreadLines, spreadOf } from "../analysis/spread.js";
@@ -57,6 +58,8 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
                                         (docs/watching.md, "Whether an act lasts")
        pnpm sim lead <act> <village|run-id>...
                                         whose doing it is followed by others (docs/watching.md, "Who is followed")
+       pnpm sim keepers <act> <village|run-id>...
+                                        on how few people it rests (docs/watching.md, "On whom an act rests")
        pnpm sim recalled <run-id|last> [<words>...]
                                         in each phase, how much each memory stream brought back, and how often with these
                                         words in it (mind.stream.trace; docs/memory.md, "What came back")
@@ -212,14 +215,14 @@ async function main(): Promise<void> {
     console.log(JSON.stringify(a, null, 2));
     return;
   }
-  if (["spread", "habit", "lead"].includes(positionals[0]) && positionals[2]) {
+  if (["spread", "habit", "lead", "keepers"].includes(positionals[0]) && positionals[2]) {
     const act = ACTS[positionals[1]];
     if (!act) throw new Error(`the acts are ${Object.keys(ACTS).join(", ")}, not ${positionals[1]}`);
     const villages = positionals.slice(2).map((id) => ({ id, runs: (readVillage(id)?.chapters.map((c) => c.runId) ?? [id]).map((r) => { const dir = runDir(r); return { runId: basename(dir), dir }; }) }));
     const read = (runs: { runId: string; dir: string }[]) => runs.map(({ runId, dir }) => ({ runId, events: readEvents(dir) }));
     console.log((positionals[0] === "spread" ? spreadLines(act, villages.map(({ id, runs }) => ({ id, spread: spreadOf(read(runs), act) })))
       : positionals[0] === "lead" ? leadLines(act, onlyNew(villages).map(({ id, runs }) => leadsOf(id, read(runs), act)))
-      : habitLines(act, onlyNew(villages).map(({ id, runs }) => ({ id, days: daysOf(read(runs), act) })))).join("\n"));
+      : (positionals[0] === "keepers" ? keeperLines : habitLines)(act, onlyNew(villages).map(({ id, runs }) => ({ id, days: daysOf(read(runs), act) })))).join("\n"));
     return;
   }
   if (positionals[0] === "recalled" && positionals[1]) {

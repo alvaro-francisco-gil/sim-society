@@ -105,6 +105,18 @@ Code: `src/analysis/lead.ts`; tests: `tests/lead.test.ts`.
   took up 40 % more often, that person's `p` was under 0.05 in 70 to 79 % of tries over seven days and in 91 to 96 % over fifteen; the village's in 37 to 47 % and 66 to 73 %.
 - It sees quick following only, not a habit taken up the next day. Copies' shared days are read once, and runs with real people in them are refused.
 
+## On whom an act rests
+
+    pnpm sim keepers store haiku-two-b haiku-3         # an act, then villages (or run ids)
+
+After the truck factor of software teams: the fewest people who make up half of the days an act (`cook`, `plant`, `store`, `give`) was done. Few means that the village loses it if they leave or die, and, over
+several acts, that people have taken up trades. It is set against the same days with the work of each falling to anyone who was there. Code: `src/analysis/keepers.ts`; tests: `tests/keepers.test.ts`.
+
+- **How sure**: where each day's work falls to anyone, p was under 0.05 in 2 to 3 % of 400 made-up villages. Where two of eight did it on most days and the rest seldom, in 38 % with three days, 95 % with
+  seven and all with fifteen.
+- It counts days, not how much was done in one. Why it rests on them (skill, place, temperament, habit) it does not say: `habit` and `lead` look at two of these.
+- The days copies of a village share are read once, and runs with real people in them are refused.
+
 ## Every run at once: the dashboard
 
 `pnpm sim runs` writes `index.html` in the runs folder (`~/.cache/sim-society/runs/`) and prints
