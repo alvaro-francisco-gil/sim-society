@@ -138,11 +138,11 @@ interface StreetWall { stage: string; street: string; learned: number; right: st
 /** Several rules of one kind, each of its own street, learned one after another: is each still laid in its own street afterwards? */
 export const streets = defineTest<{ kinds: number; rules: Record<string, string>; practice: StreetWall[]; walls: StreetWall[] }>({
   id: "streets", step: "alone",
-  what: "Every street has a rule of its own for walls. A mason of each says it once a visit, or shows a wall laid by it, and a wall is laid there; afterwards one wall is laid in every street, in another order, with nobody to ask.",
+  what: "Every street has a rule of its own for walls. A mason of each says it once a visit, or on the first visit alone, or shows a wall laid by it, and a wall is laid there; afterwards one wall is laid in every street, in another order, with nobody to ask.",
   score: "blocks right afterwards, over the streets",
   arms: { main: "each street's rule is said on every visit", floor: "the masons do not say their rule", ceiling: "the street's rule is told again before its last wall" },
-  defaults: { rules: 4, rounds: 2, order: "blocked", night: false, notebook: "kept", lesson: "rule", slots: 6, kinds: 4, talkSeconds: 30, laySeconds: 30 },
-  problems: (k) => (k.kinds < 4 ? ["the rules need at least 4 kinds"] : []),
+  defaults: { rules: 4, rounds: 2, order: "blocked", night: false, notebook: "kept", lesson: "rule", revisit: "told", slots: 6, kinds: 4, talkSeconds: 30, laySeconds: 30 },
+  problems: (k) => [...(k.kinds < 4 ? ["the rules need at least 4 kinds"] : []), ...(k.revisit === "recall" && k.rounds < 2 ? ["revisit recall needs 2 rounds or more: the rule is told on the first visit"] : [])],
   cast: () => 1,
   game(k, arm, seed, names) {
     const d = stream("streets", seed), long = k.slots + 3, lay = (r: Rule, n: number) => applyRule(r, n, STONE);
@@ -154,9 +154,11 @@ export const streets = defineTest<{ kinds: number; rules: Record<string, string>
     const walls = (ts: typeof towns, name: string, n: number): StreetWall[] => ts.map((t, i) => ({ stage: `${name}-${i + 1}`, street: t.street, learned: t.learned, right: lay(t.rule, n) }));
     const practice = walls(visits, "visit", k.slots), last = walls(d.shuffle(towns), "last", long), kept = k.notebook === "kept";
     const ruleOf = (w: StreetWall) => describeRule(towns[w.learned].rule);
+    const before = (w: StreetWall, i: number) => practice.slice(0, i).filter((x) => x.street === w.street).length;
+    const fromMemory = (w: StreetWall, i: number) => k.revisit === "recall" && before(w, i) > 0;
     /** A wall one slot shorter than the visitor's, then one longer: never the one to lay, nor as long as the last. */
     const taught = (w: StreetWall, i: number) => {
-      const nth = practice.slice(0, i).filter((x) => x.street === w.street).length, n = k.slots + (nth % 2 ? 1 : -1);
+      const n = k.slots + (before(w, i) % 2 ? 1 : -1);
       const shown = `A wall of ${n} slots laid by ${k.lesson === "both" ? "it" : "our rule"}, slot by slot: ${plan(lay(towns[w.learned].rule, n))}.`;
       return k.lesson === "rule" ? `Here in ${w.street} this is the rule for walls. ${ruleOf(w)}` : k.lesson === "both" ? `Here in ${w.street} this is the rule for walls. ${ruleOf(w)} ${shown}` : `Here in ${w.street} we have a rule for walls. ${shown}`;
     };
@@ -169,9 +171,9 @@ export const streets = defineTest<{ kinds: number; rules: Record<string, string>
       stages: [
         ...practice.map((w, i) => ({
           ...base(w, k.talkSeconds),
-          brief: () => `A VISIT TO ${w.street.toUpperCase()}. Every street of this village lays its walls by a rule of its own. A mason of ${w.street} speaks to you as you arrive. Lay a wall here by ${w.street}'s rule. ${layWords(w.right.length, k.kinds)} Later you will lay a longer wall in every street you have visited, alone, with nobody to ask${kept ? " and only your notebook to help you" : ""}. ${about(k.talkSeconds)}`,
+          brief: () => `A VISIT TO ${w.street.toUpperCase()}. Every street of this village lays its walls by a rule of its own. ${fromMemory(w, i) ? `You have been in ${w.street} before, and nobody says anything to you this time. Lay a wall here by ${w.street}'s rule, from what you remember.` : `A mason of ${w.street} speaks to you as you arrive. Lay a wall here by ${w.street}'s rule.`} ${layWords(w.right.length, k.kinds)} Later you will lay a longer wall in every street you have visited, alone, with nobody to ask${kept ? " and only your notebook to help you" : ""}. ${about(k.talkSeconds)}`,
           actions: () => (kept ? [...LAY, "note" as const] : LAY),
-          tells: { from: `Mason of ${w.street}`, text: arm === "floor" ? `Welcome to ${w.street}. We have a rule of our own for walls here, and I may not tell it.` : taught(w, i) },
+          ...(fromMemory(w, i) ? {} : { tells: { from: `Mason of ${w.street}`, text: arm === "floor" ? `Welcome to ${w.street}. We have a rule of our own for walls here, and I may not tell it.` : taught(w, i) } }),
           night: k.night && i === practice.length - 1,
         })),
         ...last.map((w) => ({
@@ -184,6 +186,7 @@ export const streets = defineTest<{ kinds: number; rules: Record<string, string>
   },
   grade(t, laid) {
     const pad = (w: StreetWall) => laid.find((l) => l.stage === w.stage)?.pad, own = (w: StreetWall) => strict(w.right, pad(w));
+    const again = t.practice.filter((w, i) => t.practice.findIndex((x) => x.street === w.street) < i);
     const inOrder = [...t.walls].sort((a, b) => a.learned - b.learned), curve = inOrder.map(own);
     return {
       score: round3(mean(curve)), chance: round3(1 / t.kinds), curve,
@@ -192,6 +195,8 @@ export const streets = defineTest<{ kinds: number; rules: Record<string, string>
         /** Laid whole by the rule of another street. */
         mixedUp: round3(mean(t.walls.map((w) => Number(t.walls.some((x) => x !== w && exact(x.right, pad(w))))))),
         practice: round3(mean(t.practice.map(own))),
+        /** The walls of the visits after a street's first. */
+        ...(again.length ? { again: round3(mean(again.map(own))) } : {}),
       },
     };
   },

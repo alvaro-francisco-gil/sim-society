@@ -1,0 +1,13 @@
+{
+ "scenario": "scenarios/battery.json",
+ "seeds": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+ "models": [{"label": "qwen3-8b", "backend": "openai", "env": {"LLM_BASE_URL": "http://127.0.0.1:8000/v1", "LLM_MODEL": "Qwen/Qwen3-8B-AWQ"}}],
+ "variants": {
+  "once": {"battery": {"test": "streets", "notebook": "none", "order": "mixed", "rounds": 1}, "mind.stream": {"reflection": false, "trace": true, "forget": 0}},
+  "told again": {"battery": {"test": "streets", "notebook": "none", "order": "mixed", "rounds": 3, "revisit": "told"}, "mind.stream": {"reflection": false, "trace": true, "forget": 0}},
+  "from memory": {"battery": {"test": "streets", "notebook": "none", "order": "mixed", "rounds": 3, "revisit": "recall"}, "mind.stream": {"reflection": false, "trace": true, "forget": 0}},
+  "told again, forget 25": {"battery": {"test": "streets", "notebook": "none", "order": "mixed", "rounds": 3, "revisit": "told"}, "mind.stream": {"reflection": false, "trace": true, "forget": 25}},
+  "from memory, forget 25": {"battery": {"test": "streets", "notebook": "none", "order": "mixed", "rounds": 3, "revisit": "recall"}, "mind.stream": {"reflection": false, "trace": true, "forget": 25}},
+  "floor": {"battery": {"test": "streets", "notebook": "none", "order": "mixed", "rounds": 3, "revisit": "told", "arm": "floor"}, "mind.stream": {"reflection": false, "trace": true, "forget": 0}}
+ }
+}
