@@ -153,6 +153,7 @@ function mindsReader(manifest: { lives?: { agents?: Record<string, { life: strin
       }
     } else if (e.type === "memory") {
       const m = of(e.agent), stored = (e.stored as string[] | undefined) ?? [];
+      if (e.kind === "recalled") return;
       if (e.kind === "scene") return say(e.error ? `slept, no usable scene (${e.error})` : `imagined in its sleep: ${stored.join(" ")}`, !e.error);
       if (e.kind === "night") return say(`night ${e.night}: ${count((e.replayed as string[]).length, "moment")} came back, ${e.strengthened} memories stronger, ${e.faded} fainter: ${(e.replayed as string[]).join(" | ")}`);
       m.reflections++;

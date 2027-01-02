@@ -732,6 +732,7 @@ export async function runScenario(o: RunOptions): Promise<AgentSummary[]> {
           continue;
         }
         unanswered = 0;
+        if (a.stream?.c.trace) log.event({ type: "memory", agent: body.name, step: sum.steps, part: "stream", kind: "recalled", held: a.stream.memories.length, texts: a.stream.cameBack.map((m) => m.text) });
         await clock.think(decided.attempts.map((at) => at.latencyMs));
         for (const at of decided.attempts) {
           sum.llmCalls++; sum.llmMs += at.latencyMs; sum.inputTokens += at.inputTokens ?? 0; sum.outputTokens += at.outputTokens ?? 0;

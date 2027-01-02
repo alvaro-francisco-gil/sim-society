@@ -42,6 +42,8 @@ export const StreamConfig = z.object({
   /** What one is told to do for now (a phase's instructions) stands in the prompt alone ("apart"), or is also remembered,
    *  sentence by sentence, as something one was told ("stored"). */
   instructions: z.enum(["apart", "stored"]).default("apart"),
+  /** The run's log keeps what came back before each decision (docs/memory.md "What came back"). */
+  trace: z.boolean().default(false),
 });
 export type StreamConfig = z.infer<typeof StreamConfig>;
 
@@ -111,6 +113,8 @@ export class MemoryStream implements MindPart {
   readonly name = "stream";
   private s: StreamState;
   private toks = new Map<number, string[]>();
+  /** What came back for the current decision, in the order it happened. */
+  cameBack: readonly Memory[] = [];
 
   constructor(readonly c: StreamConfig, from?: StreamState) {
     this.s = from ? structuredClone(from) : { step: 0, nextId: 1, gathered: 0, memories: [] };
@@ -190,7 +194,7 @@ export class MemoryStream implements MindPart {
     if (this.s.pending) this.settle(o.lastResult);
     for (const t of this.s.told ?? []) this.keepTold(t);
     this.s.told = undefined;
-    const picked = this.retrieve(queryOf(o));
+    const picked = this.cameBack = this.retrieve(queryOf(o));
     for (const c of o.chat) {
       if (c.from === "World") this.add("heard", `World: ${c.text}`, IMPORTANCE.heardWorld);
       else if (c.private) this.add("heard", `${c.from} told me privately: "${c.text}"`, IMPORTANCE.heardPrivately);
