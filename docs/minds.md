@@ -23,6 +23,7 @@ can change only by training (`docs/generations.md`).
 | Prediction error | What was not foreseen is kept better | `mind.stream`: `surprise` | [rouhani-2018](knowledge/papers/rouhani-2018-surprising-rewards.md), [song-2026](knowledge/papers/song-2026-d-mem.md) |
 | Habituation | The same again counts for less | `mind.stream`: `repeats` | [xiong-2026](knowledge/papers/xiong-2026-experience-following.md) |
 | Source monitoring | Told, seen, or only my idea? | `mind.stream`: `sources` | [xiong-2026](knowledge/papers/xiong-2026-experience-following.md) |
+| Forgetting | What is not used goes, and what comes back after a while stays longer | `mind.stream`: `forget` | |
 | Gist | What several moments share is brought back once, not each of them | `mind.stream`: `echoes` | |
 | Holding a goal in mind | What one is to do now wins over what one usually does | `mind.stream`: `instructions`; `mind.briefs` | |
 | Reconsolidation, mind-wandering, emotion on memory | | not built | |
@@ -76,6 +77,15 @@ Shown working in `docs/test-log.md` (30 Dec, echoes): it does thin the old guess
 Qwen3-4B after a lesson, where the taught rule had seldom come back.
 
 Code: `src/agent/memory-stream.ts`; tests: `tests/memory-stream.test.ts`.
+
+## Forgetting
+
+    "mind": { "stream": { "forget": 40 } }
+
+Off by default (0): the stream then loses nothing by disuse, only the least important once it is full, and an old memory is just harder to bring back. With `forget`, a memory that has not come back for
+that many steps is gone for good: 40 steps for one of importance 5, in proportion for others (something heard, 4, lasts 32). Each time it comes back after being away it will last twice as long, so that what is met again
+after a while is kept longer than what is met many times in a row (Ebbinghaus; the same rule in spaced-repetition cards). A memory that stays in the prompt turn after turn does not count as coming back. What a
+night makes fresh starts its time anew. Code: `fade` in `src/agent/memory-stream.ts`; tests: `tests/memory-stream.test.ts`.
 
 ## Sleep
 

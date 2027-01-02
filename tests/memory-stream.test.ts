@@ -96,6 +96,29 @@ describe("the memory stream", () => {
     expect(m.memories[1].text).toBe("I saw thing 3");
   });
 
+  it("forgets what has not come back for a while, the weightier later, and by default nothing", () => {
+    const lasts = (importance: number, forget: number) => {
+      const m = new MemoryStream(config({ forget, promptTokens: 1 })); // no room, so nothing comes back
+      m.add("heard", "the copper door is north", importance);
+      for (let i = 1; i <= 100; i++) { m.recall(obs()); if (!m.memories.length) return i - 1; }
+      return Infinity;
+    };
+    expect([lasts(5, 10), lasts(4, 10), lasts(8, 10), lasts(5, 0)]).toEqual([10, 8, 16, Infinity]);
+  });
+
+  it("keeps longer what came back after being away, and not what never left", () => {
+    const m = new MemoryStream(config({ forget: 10 })), fact = () => m.memories[0];
+    m.add("heard", "the copper door is north", 5);
+    for (let i = 0; i < 6; i++) m.recall(obs());
+    expect(fact().returns).toBeUndefined();
+    fact().lastAccess -= 5;
+    m.recall(obs());
+    expect(fact().returns).toBe(1);
+    fact().lastAccess -= 18;
+    m.recall(obs());
+    expect(fact().returns).toBe(2);
+  });
+
   it("goes on from a saved state", () => {
     const a = new MemoryStream(config());
     a.recall(obs({ chat: [{ from: "Ana", text: "remember this", t: 0 }] }));
