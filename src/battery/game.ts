@@ -29,7 +29,7 @@ export const NOTEBOOK_USES = ["kept", "none"] as const;
 export type NotebookUse = (typeof NOTEBOOK_USES)[number];
 
 /** What can be known of a speaker besides what they say: how often they were right, how many say the same, how sought after they are. */
-export const CUES = ["record", "many", "fame"] as const;
+export const CUES = ["record", "many", "fame", "often"] as const;
 export type Cue = (typeof CUES)[number];
 
 /** The settings a test may use. Each test names its own, with their defaults; one it does not use is refused. */

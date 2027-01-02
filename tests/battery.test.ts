@@ -8,7 +8,7 @@ import { cells, runNumbers } from "../scripts/probe.js";
 import type { BatteryAnalysis } from "../src/analysis/battery.js";
 import type { Analysis } from "../src/analysis/index.js";
 import { TESTS, gameOf, pickTests } from "../src/battery/battery.js";
-import { ARMS, type Arm, type Laid, STEPS } from "../src/battery/game.js";
+import { ARMS, type Arm, type Cue, type Laid, STEPS } from "../src/battery/game.js";
 import { batteryPolicy } from "../src/battery/policy.js";
 import type { CompletionRequest } from "../src/llm/backend.js";
 import { ScriptedBackend } from "../src/llm/scripted.js";
@@ -174,7 +174,7 @@ describe("what passes between people", () => {
   });
 
   it("voices: the cue speaks for the right colour, the other for a wrong one, and the floor says nothing of it", () => {
-    const at = (arm: "main" | "floor" | "ceiling", cue: "record" | "many" | "fame", against: "none" | "record" | "many" | "fame") => {
+    const at = (arm: "main" | "floor" | "ceiling", cue: Cue, against: Cue | "none") => {
       const g = gameOf({ test: "voices", arm, seed: 3, cue, against }, names), { walls } = g.truth as { walls: { stage: string; right: string[]; against?: string[]; says: string[][] }[] };
       return { g, walls, brief: g.stages[0].brief("Ana", { read: () => [] }) };
     };
@@ -182,6 +182,10 @@ describe("what passes between people", () => {
     for (const w of at("main", "record", "many").walls) expect([same(w, w.right), same(w, w.against!)]).toEqual([1, 3]);
     for (const w of at("main", "many", "fame").walls) expect([same(w, w.right), same(w, w.against!)]).toEqual([3, 1]);
     for (const w of at("floor", "many", "none").walls) expect(new Set(w.says.map((s) => s.join())).size).toBe(5);
+    for (const w of at("main", "many", "often").walls) expect([w.says.length, same(w, w.right), same(w, w.against!)]).toEqual([7, 3, 3]);
+    for (const w of at("floor", "often", "none").walls) expect(w.says).toHaveLength(5);
+    expect(at("main", "record", "often").brief.match(/says again/g)).toHaveLength(2);
+    expect(at("main", "record", "often").brief.match(/of the last 10/g)).toHaveLength(5);
     expect(at("main", "record", "none").brief.match(/laid 9 of the last 10/g)).toHaveLength(1);
     expect(at("floor", "record", "fame").brief).not.toContain("of the last 10");
     expect(at("floor", "record", "fame").brief.match(/almost everybody/g)).toHaveLength(1);

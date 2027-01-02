@@ -23,7 +23,7 @@ What runs showed: [test-log.md](test-log.md).
 | alone | `mistake` | Does one see what is wrong in another's work, and leave right work alone? |
 | alone | `bet` | Does one know what one does not know? |
 | alone | `streets` | Does one keep several rules apart, each in its own place, and does the order they were learned in matter? |
-| alone | `voices` | When neighbours disagree, whose word is taken: the one who was mostly right, what most say, or the one everybody asks? |
+| alone | `voices` | When neighbours disagree, whose word is taken: the one who was mostly right, what most say, the one everybody asks, or the one who says it most often? |
 | pair | `architect` | Can one say what only one sees? Do two find shorter ways to say it, and does a newcomer follow? |
 | pair | `doctor` | Can a teacher find what a pupil has wrong, and cure it? |
 | team | `liar` | Do people compare what they were told, and drop what does not agree? |
@@ -63,7 +63,7 @@ listed with their defaults by `pnpm battery`. One it does not use is refused, ne
 | `stakes` | `market`: `none`, `own` (points for one's own blocks), `common` (shared by all), `rank` (only the best team wins) |
 | `rules`, `order` | `streets`: how many streets, and whether all visits to one come together (`blocked`) or one of each in turn (`mixed`); `rounds` is the visits to each |
 | `night`, `notebook` | `streets`: a night between the visits and the last walls, in which a mind can sleep (`mind.sleep`); `none`: nothing can be written down, so only `mind.stream` carries a rule to the last walls |
-| `voices`, `cue`, `against` | `voices`: how many neighbours speak; what tells the right one, its `record` (9 of its last 10 walls right, the others 2 to 4), `many` (more than half say the same) or `fame` (almost everybody asks it for advice); and which of these, or `none`, speaks for a wrong one |
+| `voices`, `cue`, `against` | `voices`: how many neighbours speak; what tells the right one, its `record` (9 of its last 10 walls right, the others 2 to 4), `many` (more than half say the same), `fame` (almost everybody asks it for advice) or `often` (one says it as many times as `many` would, the control for reading a colour often); and which of these, or `none`, speaks for a wrong one |
 
 ## What a runner must know
 
@@ -82,8 +82,8 @@ listed with their defaults by `pnpm battery`. One it does not use is refused, ne
   Qwen3-8B writes no usable note here, so for it use `notebook=none` with `mind.stream` (2027-01-02, `docs/test-log.md`). The ceiling
   is not an upper bound: with the rule told again its other memories still get in the way.
 - **`voices`**: every wall has a colour of its own, and nobody says how a wall went. The score is the share laid whole in the colour the cue speaks for;
-  `against` is the share laid in the one the other cue speaks for, `nobody` in no speaker's. Read them beside `anyone`, what taking any
-  speaker's word would score, and beside `firstHeard` and `lastHeard`: a mind that takes the first it hears looks like one that weighs
+  `against` is the share laid in the one the other cue speaks for, `nobody` in no speaker's. Read them beside `anyone`, what laying the
+  colour of any one thing said would score, and beside `firstHeard` and `lastHeard`: a mind that takes the first it hears looks like one that weighs
   nobody. With `against=none` the floor is the same for every
   `cue`: one is enough. Whether fame or numbers *ought* to be followed is the experiment's to say; the test only knows which of them is right here.
 - **`doctor` counts only the slots where the wrong rule shows**: the rest are right whether or not anyone was cured.

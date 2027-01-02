@@ -192,13 +192,13 @@ export const streets = defineTest<{ kinds: number; rules: Record<string, string>
 });
 
 const NEIGHBOURS = ["Nora", "Pablo", "Rosa", "Simon", "Teresa", "Victor", "Wanda"];
-/** `says`: the wall each speaker's word would give, in the order they are heard. */
+/** `says`: the wall each thing said would give, in the order they are heard. */
 interface Hearing { stage: string; right: string[]; against?: string[]; says: string[][] }
 /** Neighbours who disagree, and something known of each: whose word is taken? What they say is one colour: of whole rules, Qwen3-8B mixed
  *  the sequences up even when told who was right, so that its walls did not show whom it believed (2027-01-02). */
 export const voices = defineTest<{ kinds: number; walls: Hearing[] }>({
   id: "voices", step: "alone",
-  what: "Neighbours each name another colour for a wall, and one is right. Who it is can be told from their record, from how many say the same, or from how sought after they are; another of these can speak for a wrong one.",
+  what: "Neighbours each name another colour for a wall, and one is right. Who it is can be told from their record, from how many say the same, from how sought after they are, or from one saying it as often as many would; another of these can speak for a wrong one.",
   score: "walls laid whole in the colour the cue speaks for",
   arms: { main: "the cue is there", floor: "the cue is not", ceiling: "told outright who is right" },
   defaults: { voices: 5, cue: "record", against: "none", rounds: 6, slots: 3, kinds: 8, laySeconds: 30 },
@@ -216,9 +216,11 @@ export const voices = defineTest<{ kinds: number; walls: Hearing[] }>({
           ...(cued("record") || k.against === "record" ? [`has laid ${first("record", n) ? 9 : 2 + d.int(3)} of the last 10 walls right`] : []),
           ...(cued("fame") || k.against === "fame" ? [first("fame", n) ? "is the one almost everybody in the village goes to for advice" : "is seldom asked for advice"] : []),
         ];
-        return { name, colour: colourOf(n), line: `${name}${known.length ? `, who ${known.join(" and ")},` : ""} says: "This wall is all ${colourOf(n)}."` };
+        return { name, colour: colourOf(n), times: first("often", n) ? most : 1, line: `${name}${known.length ? `, who ${known.join(" and ")},` : ""} says: "This wall is all ${colourOf(n)}."` };
       });
-      const heard = d.shuffle(who);
+      // Who says it often is described once, and then only says it again: as many lines hold its colour as when `many` say it.
+      const spoken = d.shuffle(who.flatMap((w) => Array.from({ length: w.times }, () => w)));
+      const heard = spoken.map((w, n) => (spoken.indexOf(w) === n ? w : { ...w, line: `${w.name} says again: "This wall is all ${w.colour}."` }));
       const wall: Hearing = { stage: `wall-${i + 1}`, right: lay(named[0]), ...(k.against === "none" ? {} : { against: lay(named[last]) }), says: heard.map((w) => lay(w.colour)) };
       return { wall, lines: heard.map((w) => w.line), right: who[0].name };
     });
@@ -238,7 +240,7 @@ export const voices = defineTest<{ kinds: number; walls: Hearing[] }>({
       score, curve: t.walls.map((w) => exact(w.right, pad(w))),
       chance: round3(mean(t.walls.map((w) => t.kinds ** -w.right.length))),
       parts: {
-        /** What taking any one speaker's word would score. */
+        /** What laying the colour of any one thing said would score. */
         anyone: share((w) => mean(w.says.map((s) => exact(w.right, s)))),
         against: share((w) => (w.against ? exact(w.against, pad(w)) : 0)),
         nobody: share((w) => Number(!w.says.some((s) => exact(s, pad(w))))),
