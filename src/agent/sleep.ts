@@ -15,8 +15,8 @@ import type { OutOfTurn } from "./mind.js";
 export const SleepConfig = z.object({
   /** Which of the day's moments come back: the salient (failed, rare or weighty), the latest, or any. */
   replay: z.enum(["salient", "recent", "random"]).default("salient"),
-  /** How many come back in a night. */
-  episodes: z.number().int().min(1).max(40).default(12),
+  /** How many come back in a night. With none, and no `older`, the morning's insights are asked for all the same: the control for what replay adds to them. */
+  episodes: z.number().int().min(0).max(40).default(12),
   /** How many moments of earlier days, drawn at random, come back beside them, so the new is learned among the old. */
   older: z.number().int().min(0).max(40).default(3),
   /** Scenes imagined in a night, one model call each. */
@@ -31,7 +31,7 @@ export const SleepConfig = z.object({
    *  keep theirs: only what was lived fades, and an old moment that comes back is spared. */
   strengthen: z.number().min(0).max(5).default(1),
   fade: z.number().min(0).max(5).default(0.5),
-});
+}).refine((c) => !c.scenes || c.episodes > 0, { message: "scenes are made of what comes back: with episodes 0, set scenes to 0", path: ["scenes"] });
 export type SleepConfig = z.infer<typeof SleepConfig>;
 
 /** What one night did, for the log. */
@@ -113,7 +113,7 @@ export function* sleep(stream: MemoryStream, c: SleepConfig, random: () => numbe
   }
   if (c.insights) yield {
     kind: "morning",
-    question: `It is almost morning, and this takes no time. In the night these moments you lived came back to you:\n${list(night.map((m) => m.text))}\n${scenes.length ? `You also imagined these scenes, which never happened:\n${list(scenes)}\n` : ""}What holds in all of it that will help you from tomorrow on, also where things are not the same as they were? Write at most ${c.insights} short insights, each true of what you really lived${scenes.length ? ", never of a scene alone" : ""}.\nReply with one JSON object only: {"insights": ["an insight", "another"]}`,
+    question: `It is almost morning, and this takes no time. ${night.length ? `In the night these moments you lived came back to you:\n${list(night.map((m) => m.text))}\n` : ""}${scenes.length ? `You also imagined these scenes, which never happened:\n${list(scenes)}\n` : ""}What holds in all ${night.length ? "of it" : "you lived"} that will help you from tomorrow on, also where things are not the same as they were? Write at most ${c.insights} short insights, each true of what you really lived${scenes.length ? ", never of a scene alone" : ""}.\nReply with one JSON object only: {"insights": ["an insight", "another"]}`,
     schema: Morning,
     take: (v) => { insights.push(...(v as z.infer<typeof Morning>).insights.slice(0, c.insights).map((t) => `I realised: ${t}`)); return insights; },
   };

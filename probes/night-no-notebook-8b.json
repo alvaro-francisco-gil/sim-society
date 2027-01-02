@@ -1,0 +1,135 @@
+{
+ "scenario": "scenarios/teach-skill-v2.json",
+ "settings": [
+  "text"
+ ],
+ "seeds": [
+  24,
+  25,
+  26,
+  27,
+  28,
+  29,
+  30,
+  31,
+  32,
+  33,
+  34,
+  35
+ ],
+ "seedPaths": [
+  "teach.seed"
+ ],
+ "models": [
+  {
+   "label": "qwen3-8b",
+   "backend": "openai",
+   "env": {
+    "LLM_BASE_URL": "http://127.0.0.1:8000/v1",
+    "LLM_MODEL": "Qwen/Qwen3-8B-AWQ"
+   }
+  }
+ ],
+ "set": [
+  "teach.level=2",
+  "teach.placePattern=true",
+  "teach.testSeconds=20",
+  "teach.teachSeconds=60",
+  "teach.preTest=false"
+ ],
+ "variants": {
+  "nothing at night": {
+   "mind.stream": {
+    "promptTokens": 90,
+    "reflection": false
+   },
+   "days": {
+    "count": 2,
+    "reflection": false,
+    "wipeNotebooks": true
+   }
+  },
+  "insights, nothing back": {
+   "mind.stream": {
+    "promptTokens": 90,
+    "reflection": false
+   },
+   "days": {
+    "count": 2,
+    "reflection": false,
+    "wipeNotebooks": true
+   },
+   "mind.sleep": {
+    "episodes": 0,
+    "older": 0,
+    "scenes": 0
+   }
+  },
+  "replay alone": {
+   "mind.stream": {
+    "promptTokens": 90,
+    "reflection": false
+   },
+   "days": {
+    "count": 2,
+    "reflection": false,
+    "wipeNotebooks": true
+   },
+   "mind.sleep": {
+    "scenes": 0
+   }
+  },
+  "sleep": {
+   "mind.stream": {
+    "promptTokens": 90,
+    "reflection": false
+   },
+   "days": {
+    "count": 2,
+    "reflection": false,
+    "wipeNotebooks": true
+   },
+   "mind.sleep": {}
+  },
+  "surprise and sources": {
+   "mind.stream": {
+    "promptTokens": 90,
+    "reflection": false,
+    "surprise": 3,
+    "sources": "told"
+   },
+   "days": {
+    "count": 2,
+    "reflection": false,
+    "wipeNotebooks": true
+   }
+  },
+  "surprise and sources, sleep": {
+   "mind.stream": {
+    "promptTokens": 90,
+    "reflection": false,
+    "surprise": 3,
+    "sources": "told"
+   },
+   "days": {
+    "count": 2,
+    "reflection": false,
+    "wipeNotebooks": true
+   },
+   "mind.sleep": {}
+  },
+  "told": {
+   "mind.stream": {
+    "promptTokens": 90,
+    "reflection": false
+   },
+   "days": {
+    "count": 2,
+    "reflection": false,
+    "wipeNotebooks": true
+   },
+   "teach.condition": "told",
+   "teach.teacher": null
+  }
+ }
+}

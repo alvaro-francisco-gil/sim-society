@@ -102,6 +102,15 @@ describe("a night's sleep", () => {
     expect(still.memories.map((x) => x.importance)).toEqual(before);
   });
 
+  it("asks for the morning's insights with nothing brought back, as the control for replay", () => {
+    const m = lived(), { night: n, asked } = night(m, cfg({ episodes: 0, older: 0, scenes: 0 }));
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toContain("What holds in all you lived that will help you");
+    expect(asked[0]).not.toContain("came back");
+    expect(n).toMatchObject({ replayed: [], scenes: [], strengthened: 0, insights: ["I realised: torches need coal", "I realised: b", "I realised: c"] });
+    expect(() => cfg({ episodes: 0 })).toThrow("scenes are made of what comes back");
+  });
+
   it("goes on when no reply was usable", () => {
     const m = lived();
     expect(night(m, cfg(), 1, false).night).toMatchObject({ scenes: [], insights: [], night: 1 });

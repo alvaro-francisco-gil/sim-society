@@ -2,7 +2,7 @@
 
 **Priority:** medium
 **Gate:** none
-**Next:** forgetting: moments fade with disuse by day too, not only at night. Leaving echoes out was not enough: one or two copies of an old guess still win when nothing else is known.
+**Next:** a task with several rules to keep apart, as one rule leaves sleep nothing to do even with no notebook; forgetting waits for it.
 
 Approved by Álvaro, 2026-12-29 ("go", to all the picks). What it is and the map: `docs/minds.md`. Tests only until a
 stronger model is in place (AGENTS.md, "Hard stops").
@@ -23,8 +23,9 @@ stronger model is in place (AGENTS.md, "Hard stops").
 
 ## Still to try with sleep
 
-- A harder rule for Qwen3-8B, which has 0.95 with nothing at night.
-- Surprise and sources together with sleep: replay goes by importance, which surprise changes.
+- A task with real room: emptying the notebook and narrowing the stream still left nothing at night at 0.75 (4B) and 0.87 (8B).
+  Several rules to keep apart would load memory more than one rule in less room. Choose its difficulty on 12 rules or more.
+- `sources` marking only a guess nobody has answered, not a note of what was taught: as it is it harmed Qwen3-8B.
 - Scenes from a stronger model: Qwen3-4B's mostly restate the day.
 - Many nights: zhang-2026 predicts a rise and then a decline. A village's chapters give them.
 - A changed task after the night, beside the same one: hoel-2021 predicts scenes help only there.

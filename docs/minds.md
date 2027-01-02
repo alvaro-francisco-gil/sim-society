@@ -39,8 +39,9 @@ Three levers of the memory stream, each off by default and apart from the others
 | `repeats` | `"kept"` | `"once"`: a moment lived again word for word is one memory that says how many times. It never weighs less for it: what is said again is not to be lost |
 | `sources` | `"plain"` | `"told"`: what one laid, wrote or said oneself comes back saying that nobody has confirmed it |
 
-Shown working in `docs/test-log.md` (30 Dec, the old guess): surprise with sources did best on both models, repeats did
-nothing.
+Shown working in `docs/test-log.md`. Where a wrong guess came before the lesson (30 Dec, the old guess) surprise with sources did best
+on both models, and repeats did nothing. Where there was no guess to put down and little room (1 Jan, 90 tokens) it harmed Qwen3-8B:
+`sources` adds words to each memory, and may cast doubt on a right note.
 
 Code: `src/agent/memory-stream.ts`; tests: `tests/memory-stream.test.ts`. Surprise is worked out, not asked for: an agent that
 says what it expects before each act would cost tokens every turn. Sleep brings back by importance, so what surprised comes back first.
@@ -94,7 +95,7 @@ lasted until morning. Code: `src/agent/sleep.ts`; tests: `tests/sleep.test.ts`. 
 | Lever | Default | |
 |---|---|---|
 | `replay` | `"salient"` | or `"recent"`, `"random"` (the control) |
-| `episodes`, `older` | 12, 3 | how many come back |
+| `episodes`, `older` | 12, 3 | how many come back; 0 of both: none |
 | `scenes` | 2 | 0: replay alone |
 | `strangeness` | 0.5 | how likely a further fragment is any moment ever lived, rather than the one most like the first |
 | `keep` | `"faint"` | a scene stays as the weakest memory, saying it never happened; or `"nothing"` |
@@ -102,7 +103,9 @@ lasted until morning. Code: `src/agent/sleep.ts`; tests: `tests/sleep.test.ts`. 
 | `strengthen`, `fade` | 1, 0.5 | importance, which runs from 1 to 10 |
 
 - **The questions carry no word of the theory** (no "dream", no "memory"): models have read it. A test holds this.
-- **Its control** is `days.reflectionPasses: 3`, the notebook rewritten with as many calls as a default night.
+- **Its controls**: `days.reflectionPasses: 3`, the notebook rewritten with as many calls as a default night; and
+  `episodes: 0, older: 0, scenes: 0`, the morning's insights asked for with nothing brought back, which parts what replay does from
+  what a few short insights do. Use the second where little can be recalled (`promptTokens`): there, being short is a help by itself.
 - `days.reflection` is separate and on by default: set it to `false` to have sleep alone.
 - **Logged** as `memory` events with `part: "sleep"`: each `scene`, the `morning`, and the `night` (what came back, how
   many memories got stronger and fainter). The replay page shows them.
@@ -111,7 +114,8 @@ lasted until morning. Code: `src/agent/sleep.ts`; tests: `tests/sleep.test.ts`. 
 ### What the first test showed
 
 On Qwen3-4B a night of sleep before the test did slightly better than an empty night, and no better than replay without
-scenes (`docs/test-log.md`, "a night between lesson and test"). Set `teach.preTest: false` with teach-skill: the stream
+scenes (`docs/test-log.md`, "a night between lesson and test"). With the notebook emptied at night (1 Jan) it showed no gain on
+either model; replay did give insights that held the rule, which insights asked for with nothing brought back seldom did. Set `teach.preTest: false` with teach-skill: the stream
 brings pre-test guesses back, and they win over the lesson.
 
 ### What the reading says against it
