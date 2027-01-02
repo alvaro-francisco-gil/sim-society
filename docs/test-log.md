@@ -1107,3 +1107,19 @@ The same queue with its two wrong signs in front, and now each tells those after
 blue". That was enough to end every wrong start, one place sooner than when the test showed the signs: with two signs against two, the fourth went with its own, often to those words "weigh your own sign".
 **Limits**: one model, and an unusually candid one; the instructions speak of signs, so what to say was close at hand; nobody gains by being followed or loses by being wrong. In a few sentences the signs were
 counted wrong. Whether people who talk freely, with other things to say, pass on why they think so is not tested here.
+
+## 2 Jan, judge alone first, then share: `queue` with `alone` (Claude Haiku; probes/queue-alone-haiku.json)
+From the Delphi method: the first few pick without seeing anyone's pick, all know it, and those after them see every pick. Nobody explains anything. Seeds 0 and 1, 14 queues and 98 picks a row, 784 calls.
+2027-01-02T11-01-09-566Z.json; the first row is from "a wrong start spreads" above.
+| | Right | By place, first to seventh | Queues whose last three were all wrong |
+|---|---|---|---|
+| wrong start, all in turn | 0.00 | all 0 | 14 of 14 |
+| wrong start, 3 alone | 0.71 | 0, 0, 1, 1, 1, 1, 1 | 0 of 14 |
+| wrong start, 4 alone | 0.71 | 0, 0, 1, 1, 1, 1, 1 | 0 of 14 |
+| right start, all in turn | 1.00 | all 1 | 0 of 14 |
+| right start, 4 alone | 0.92 [0.90, 0.94] | 1, 1, 0.50, 0.93, 1, 1, 1 | 0 of 14 |
+
+**The setting works**: who sees what, with not a word passed on, ended every wrong start.
+**It is a trade**: after a right start those who judged alone could not be put right by the others, and some laid their own wrong sign. After a wrong start nobody did better than by following their own sign alone
+(the floor is 0.71 too): judging alone kept the mistake from spreading and did not mend it for the two who made it, who do not pick again.
+**Limits**: one model, answering nearly the same each time; five signs of seven right, and told so. With signs less often right, three alone may not be enough.
