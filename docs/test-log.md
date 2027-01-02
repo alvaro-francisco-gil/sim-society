@@ -1070,6 +1070,25 @@ A mason says its street's rule, shows a wall laid by it, or both; the last wall 
 **The setting works**: every kind of lesson stands well above the floor, also the example alone (+0.28 [0.22, 0.34]), on a wall of a length never shown.
 **With one rule to learn, shown did as well as said** (-0.01 [-0.10, 0.09]). **With four, said did best**, and adding an example to the rule made it worse (-0.23 [-0.34, -0.14]).
 **Much of that is room**: a lesson with both is two thirds longer, so fewer fit in what comes back. With 420 tokens both gained 0.16 [0.10, 0.23] and the example 0.25 [0.15, 0.34]. At that room
-both is still behind the rule alone (-0.18 [-0.28, -0.09]), but there more of the shorter lessons fit too, so what is left is not shown to come from the example itself.
+both is still behind the rule alone (-0.18 [-0.28, -0.09]), but there more of the shorter lessons fit too, so what is left is not shown to come from the example itself (it does not: "what the mind had in front of it", below).
 **For whoever uses it**: compare lessons of different length only with `mind.stream.promptTokens` high enough that all of them fit.
-**Limits**: one model; the example is words in a list, not a wall one sees; what came back each turn is not in the log, so that older lessons did not fit is worked out from their length.
+**Limits**: one model; the example is words in a list, not a wall one sees; what came back each turn was not in the log of these runs.
+
+## 2 Jan, what the mind had in front of it: `mind.stream.trace` in `streets` (Qwen3-8B; probes/streets-recalled-8b.json)
+The log now keeps what came back before each decision. Six rows from the tests above played again with it, seeds 0 to 11, 48 last walls a row. 2027-01-02T09-54-18-245Z.json. "There": the street's own
+rule, in its mason's words, was among the memories at every turn of that wall. It was there at all of a wall's turns or at none.
+| | Score | There | Of those, laid whole | Not there | Of those, laid whole |
+|---|---|---|---|---|---|
+| rule said, room 250 | 0.77 | 36 | 30 | 12 | 0 |
+| rule and example, room 250 | 0.54 | 18 | 13 | 30 | 0 |
+| rule said, room 420 | 0.88 | 47 | 35 | 1 | 0 |
+| rule and example, room 420 | 0.70 | 30 | 21 | 18 | 0 |
+| a night, no sleep | 0.74 | 36 | 29 | 12 | 0 |
+| a night, sleep | 1.00 | 48 | 48 | 0 | |
+
+**The trace works**: it parts two failures the score mixes, a rule that did not come back (never once laid whole, 0 of 73) and one that did and was not followed (39 of 215).
+**What was guessed above holds, now seen.** Rule and example did worse as the rule was less often there: where it was, it was laid whole about as often as when only said (34 of 48 against 65 of 83). That
+was so with more room too, so there is no sign that the example itself gets in the way.
+**Sleep brought the older rules back**: without it the first two streets learned had their rule there on 13 of 24 walls and the last two on 23 of 24; with it, on all 48.
+**It did something more**: with sleep a rule that was there was always followed, without it on 29 of 36 walls. Why is not known.
+**Limits**: one model, the same 12 sets of rules in every row.
