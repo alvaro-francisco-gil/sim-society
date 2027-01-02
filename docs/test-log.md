@@ -995,3 +995,21 @@ walls a row; the first two rows are that test's own runs. 2027-01-02T07-05-41-50
 older rules level with the last one. Scenes and insights did nothing without it; beside it they are not shown to add (0.04 [0.00, 0.10]).
 **Limits**: one model, one size of memory, 12 sets of rules, and a task where the moments worth keeping are the ones picked to come back. A stream that gave
 less weight to how lately a memory was recalled might need no sleep here; that was not run.
+
+## 2 Jan, numbers or repetition: `voices` with one who says it three times (Qwen3-8B; probes/voices-often-8b.json)
+The control the first `voices` test lacked: with the new cue `often`, one neighbour says its colour three times, so as many lines hold it as when three neighbours agree (`many`).
+Same seeds, 72 walls a row; the first two rows are the earlier test's. 2027-01-02T08-10-49-798Z.json.
+| | Walls in the right colour, 95 % over runs | In the other cue's colour | In nobody's |
+|---|---|---|---|
+| many | 0.94 [0.86, 1.00] | | 0.06 |
+| record, and many for a wrong one | 0.13 [0.07, 0.18] | 0.87 [0.82, 0.93] | 0.00 |
+| often | 0.87 [0.79, 0.94] | | 0.11 |
+| record, and often for a wrong one | 0.46 [0.33, 0.58] | 0.33 [0.22, 0.44] | 0.21 |
+| fame, and often for a wrong one | 0.19 [0.11, 0.28] | 0.61 [0.47, 0.75] | 0.19 |
+| many, and often for a wrong one | 0.65 [0.51, 0.78] | 0.21 [0.11, 0.32] | 0.14 |
+
+**Repetition alone moves this model**: with nothing else to go by it took the word of whoever repeated it almost as often as that of three who agreed (many ahead by 0.07 [-0.06, 0.19]),
+and followed it over the one everybody asks for advice.
+**Numbers are more than repetition**: against the same good record, three who agree won 0.54 more of the walls than one who said it three times [0.40, 0.67], and set against each other
+the three won by 0.44 [0.22, 0.65]. So part of what looked like believing the many is reading a colour often, and part is not.
+**Limits**: one model and one wording ("says again"). With `often` five colours are named, with `many` three, so the two differ in that too. 9 of 72 walls were left untouched in the last row.
