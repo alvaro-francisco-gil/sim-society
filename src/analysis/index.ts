@@ -55,8 +55,10 @@ export function analyze(runId: string, events: RunEvent[]): Analysis {
   };
 }
 
+export const readEvents = (runDir: string): RunEvent[] => readFileSync(join(runDir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as RunEvent);
+
 export function analyzeRun(runDir: string): Analysis {
-  const events = readFileSync(join(runDir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as RunEvent);
+  const events = readEvents(runDir);
   const start = events.find((e) => e.type === "run_start");
   return analyze(String(start?.runId ?? runDir), events);
 }

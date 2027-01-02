@@ -56,6 +56,24 @@ This is analysis (`src/analysis/development.ts`), not the judge: no experiment r
 until a judge version takes them in. `analysis.json` keeps the population-level part as
 `development`.
 
+## How an act spreads
+
+    pnpm sim spread cook haiku-two-d few-2-teach-1     # an act, then villages (or run ids)
+
+For each person, the first time they did it (`cook`, `plant`, `store`, `give`), how often before that they had seen another do it and
+been told of it, and by whom. An act of your own is an entry in `ACTS` (`src/analysis/spread.ts`): what counts as doing it, how the
+world shows it to others, and the words that speak of it.
+
+In a small village everyone has soon seen everything, so having seen it first says little. Each first time is therefore set against the
+others **still waiting at that moment**: of them, what share had seen it less often than the one who began? 50 % by chance; more is a sign of
+copying. Given several villages it pools them, and counts once what copies lived before they parted.
+
+- **A sign, never a proof.** Whoever lives beside the furnace both sees more cooking and cooks sooner.
+- **It cries copying a little too often**: in made-up villages where people begin by themselves, p was under 0.05 in 7 to 9 % of 400 tries, as one who acts
+  has just looked around. In villages that copy it saw it in 92 % of tries with three villages and in all with seven.
+- Being told is any message with the words heard by them, whatever it says of the act. A `p` near 1 is the opposite: those who began had met it less.
+- Runs with real people in them are refused.
+
 ## Every run at once: the dashboard
 
 `pnpm sim runs` writes `index.html` in the runs folder (`~/.cache/sim-society/runs/`) and prints

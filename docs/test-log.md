@@ -958,3 +958,21 @@ So the whole-wall score also holds how steadily a choice is kept, and "began" is
 **The first design did not work and is gone** (2027-01-02T05-13-08-701Z.json): each neighbour said a whole rule. Told who was right, the model began right on
 66 of 72 walls and laid 0.19 of them whole, so its walls did not show whom it believed.
 **Limits**: one model, one wording of each cue, one size of each (9 of 10; three of five).
+
+## 2 Jan, how an act spreads: a measure read from the villages already lived (Claude Haiku's villages; no new run)
+`pnpm sim spread <act> <village>...` on the 23 villages without real people in them (`haiku-2`, `-3`, `-4`, `-4b`, `-two`, `-two-b`, `-two-d`, `-monsters`, `-few-1` to `-3`,
+their copies and the six `few-2-*`). Floor and ceiling are made-up villages (`docs/watching.md`, "How an act spreads"): where people begin by
+themselves those who began had seen it more often than 52 % of those waiting, where they copy 81 %.
+| Act | Began | Had seen it | Only been told | Neither | Ahead of those waiting: seen | told |
+|---|---|---|---|---|---|---|
+| cook | 54 | 31 | 23 | 0 | 43 % (p 0.93) | 42 % (p 0.94) |
+| plant | 31 | 6 | 18 | 7 | 46 % (p 0.70) | 49 % (p 0.54) |
+| store | 89 | 54 | 9 | 26 | 61 % (p 0.01) | 62 % (p 0.02) |
+| give | 84 | 61 | 23 | 0 | 55 % (p 0.18) | 48 % (p 0.63) |
+
+**The measure works**: on made-up villages its floor and ceiling separate, and it reads every real one.
+**Everyone who began to cook had seen it or heard of it, and that shows nothing**: those who had not begun had met it as often. So that cooking passed from
+one to another by sight or by word is not shown; hunger, meat in hand and a furnace may set when one begins. That all had heard of it from the start is why
+a count of who was told first would have misled.
+**Storing** is the only act where those who began had met it more often, and with eight comparisons and a measure that cries copying a little too often it is a hint at most.
+**Limits**: villages of one kind and mostly one model, many copied from the same few; an act's first time only, not whether it became a habit.
