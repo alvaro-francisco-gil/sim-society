@@ -102,6 +102,17 @@ describe("a night's sleep", () => {
     expect(still.memories.map((x) => x.importance)).toEqual(before);
   });
 
+  it("makes fresh what came back, as many others, or nothing", () => {
+    const fresh = (freshen: SleepConfig["freshen"]) => {
+      const m = new MemoryStream(StreamConfig.parse({}), { ...lived().state(), step: 50 }), { night: n } = night(m, cfg({ episodes: 2, freshen, scenes: 0, insights: 0 }));
+      const texts = new Set(m.memories.filter((x) => x.lastAccess === 50).map((x) => x.text));
+      return { count: texts.size, returned: n!.replayed.filter((t) => texts.has(t)).length };
+    };
+    expect(fresh("returned")).toEqual({ count: 2, returned: 2 });
+    expect(fresh("random")).toEqual({ count: 2, returned: 0 });
+    expect(fresh("none")).toEqual({ count: 0, returned: 0 });
+  });
+
   it("asks for the morning's insights with nothing brought back, as the control for replay", () => {
     const m = lived(), { night: n, asked } = night(m, cfg({ episodes: 0, older: 0, scenes: 0 }));
     expect(asked).toHaveLength(1);

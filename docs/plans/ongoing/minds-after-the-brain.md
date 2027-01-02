@@ -2,7 +2,7 @@
 
 **Priority:** medium
 **Gate:** none
-**Next:** in `streets`, a lever that keeps replay from making a moment fresh, and a night that refreshes the same number of moments at random: is sleep's gain there only the old rules made new again? Then Qwen3-4B, and forgetting.
+**Next:** in `streets`, a stream that weighs less how lately a memory was recalled (`mind.stream.weights.recency`), with and without sleep: is sleep only undoing that weight? Then Qwen3-4B, and forgetting.
 
 Approved by Álvaro, 2026-12-29 ("go", to all the picks). What it is and the map: `docs/minds.md`. Tests only until a
 stronger model is in place (AGENTS.md, "Hard stops").

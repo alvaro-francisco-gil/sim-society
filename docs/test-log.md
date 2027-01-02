@@ -976,3 +976,22 @@ one to another by sight or by word is not shown; hunger, meat in hand and a furn
 a count of who was told first would have misled.
 **Storing** is the only act where those who began had met it more often, and with eight comparisons and a measure that cries copying a little too often it is a hint at most.
 **Limits**: villages of one kind and mostly one model, many copied from the same few; an act's first time only, not whether it became a habit.
+
+## 2 Jan, why sleep helped in `streets`: what comes back is made fresh (Qwen3-8B; probes/streets-fresh-8b.json)
+The new lever `mind.sleep.freshen` says which memories count in the morning as just recalled. Same test, seeds and model as "several rules to keep apart" above, 48 last
+walls a row; the first two rows are that test's own runs. 2027-01-02T07-05-41-507Z.json. Every night that replayed brought the same number of moments back (12), all four rules among them.
+| The night | Score, 95 % over runs | Walls right | Another street's rule |
+|---|---|---|---|
+| no sleep | 0.74 [0.65, 0.83] | 29 | 12 |
+| sleep, as it comes | 1.00 | 48 | 0 |
+| only made fresh: no scenes, insights or change of importance | 0.96 [0.90, 1.00] | 44 | 0 |
+| the same, as many other moments made fresh, at random | 0.72 [0.62, 0.82] | 28 | 13 |
+| only importance changed, nothing made fresh | 0.75 [0.67, 0.84] | 29 | 11 |
+| all of sleep but making fresh | 0.74 [0.66, 0.83] | 31 | 15 |
+
+**Making fresh what came back is enough for most of the gain, and without it there is none**: alone +0.22 over no sleep [0.12, 0.31]; all the rest of sleep without it +0.00 [-0.08, 0.08].
+**Which moments matters**: fresh ones drawn at random gave nothing (-0.02 [-0.06, 0.00]), 0.24 behind those that came back [0.14, 0.33].
+**So here sleep works through what is recalled, not through anything new it makes**: the stream ranks a memory partly by how lately it was recalled, and the night puts the
+older rules level with the last one. Scenes and insights did nothing without it; beside it they are not shown to add (0.04 [0.00, 0.10]).
+**Limits**: one model, one size of memory, 12 sets of rules, and a task where the moments worth keeping are the ones picked to come back. A stream that gave
+less weight to how lately a memory was recalled might need no sleep here; that was not run.

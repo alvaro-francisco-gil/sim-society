@@ -31,6 +31,9 @@ export const SleepConfig = z.object({
    *  keep theirs: only what was lived fades, and an old moment that comes back is spared. */
   strengthen: z.number().min(0).max(5).default(1),
   fade: z.number().min(0).max(5).default(0.5),
+  /** Which moments count in the morning as just recalled: those that came back, as many others of any day drawn at random (the control for which
+   *  ones), or none. */
+  freshen: z.enum(["returned", "random", "none"]).default("returned"),
 }).refine((c) => !c.scenes || c.episodes > 0, { message: "scenes are made of what comes back: with episodes 0, set scenes to 0", path: ["scenes"] });
 export type SleepConfig = z.infer<typeof SleepConfig>;
 
@@ -117,7 +120,9 @@ export function* sleep(stream: MemoryStream, c: SleepConfig, random: () => numbe
     schema: Morning,
     take: (v) => { insights.push(...(v as z.infer<typeof Morning>).insights.slice(0, c.insights).map((t) => `I realised: ${t}`)); return insights; },
   };
-  const weighed = stream.wake(new Set(night.map((m) => m.text)), isLived, c.strengthen, c.fade);
+  const back = new Set(night.map((m) => m.text));
+  const fresh = c.freshen === "returned" ? back : new Set(c.freshen === "none" ? [] : shuffled(ever.filter((m) => !back.has(m.text)), random).slice(0, back.size).map((m) => m.text));
+  const weighed = stream.wake(back, fresh, isLived, c.strengthen, c.fade);
   if (c.keep === "faint") for (const s of scenes) stream.add("imagined", `I imagined this in my sleep, it never happened: ${s}`, IMPORTANCE.imagined);
   for (const t of insights) stream.add("insight", t, IMPORTANCE.insight);
   stream.slept();
