@@ -98,7 +98,7 @@ describe("the memory stream", () => {
 
   it("forgets what has not come back for a while, the weightier later, and by default nothing", () => {
     const lasts = (importance: number, forget: number) => {
-      const m = new MemoryStream(config({ forget, promptTokens: 1 })); // no room, so nothing comes back
+      const m = new MemoryStream(config({ forget, promptTokens: 20 })); // no room, so nothing comes back
       m.add("heard", "the copper door is north", importance);
       for (let i = 1; i <= 100; i++) { m.recall(obs()); if (!m.memories.length) return i - 1; }
       return Infinity;
