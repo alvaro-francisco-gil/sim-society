@@ -117,6 +117,21 @@ several acts, that people have taken up trades. It is set against the same days 
 - It counts days, not how much was done in one. Why it rests on them (skill, place, temperament, habit) it does not say: `habit` and `lead` look at two of these.
 - The days copies of a village share are read once, and runs with real people in them are refused.
 
+## Who is echoed
+
+    pnpm sim echo haiku-two-d haiku-3                  # villages (or run ids)
+
+After "Echoes of power" (Danescu-Niculescu-Mizil and others, 2012): people slip into the small words (the, but, we) of whom they answer, more so when that person has power over them. An answer is what someone
+says on the turn in which they heard another. Of the small words heard, how many more come back than that person uses in their other answers? Then, do they come back more in answers to some people than to others?
+Code: `src/analysis/echo.ts`; tests: `tests/echo.test.ts`.
+
+- **Chance** pairs each answer with another message the same person answered that day, which keeps their way of speaking and the day's talk. Words in a run of four taken over from the message are left out, as quoting.
+- **Read the village's `leaning` first.** With eight people, one of them has a `p` under 0.05 in a third or more of villages where nobody is echoed more. A person's own `p` counts when they were named beforehand.
+- **How sure**, in 200 made-up villages of eight each: with no echo, `p` under 0.05 in 4 to 8 %, also when one person talks more and is answered more. Where one small word in twenty is taken over it is found in
+  about 30 % with 100 answers, 73 % with 300 and 98 % with 800. Where one person is echoed three times as much as the rest, the lean is found in 7, 21 and 64 %, and by that person's own `p` in 19, 56 and 96 %.
+- It cannot tell taking up someone's words from two people speaking of the same moment, which brings small words of its own. All the minds of a village are one model, which narrows how differently they speak.
+- Copies' shared days are read once, and runs with real people in them are refused.
+
 ## Every run at once: the dashboard
 
 `pnpm sim runs` writes `index.html` in the runs folder (`~/.cache/sim-society/runs/`) and prints
