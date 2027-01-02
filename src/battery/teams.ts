@@ -39,6 +39,63 @@ export const liar = defineTest<{ kinds: number; right: string[]; misled: string 
   },
 });
 
+interface Queue { right: string; wrong: string; line: { who: string; sign: string; wall: string }[] }
+/** An informational cascade (Anderson and Holt, 1997): with two wrong signs in front, everyone after may do well to follow, and all be wrong.
+ *  As many queues as people, all at once: each stands in every place, once, in a queue of its own. */
+export const queue = defineTest<{ queues: Queue[] }>({
+  id: "queue", step: "team",
+  what: "One after another, each picks one of two colours with one sign of their own, mostly right, and sees what those before picked. Who follows, and does a wrong start spread? With passes=reason each also sees the signs of those before.",
+  score: "people who pick the right colour",
+  arms: { main: "each sees what those before it laid", floor: "each has only its own sign", ceiling: "each is told everybody's sign" },
+  defaults: { people: 7, opening: "wrong", passes: "choice", laySeconds: 15 },
+  problems: (k) => (k.people < 7 ? ["it needs at least 7 people: two wrong signs, and enough right ones to outnumber them"] : []),
+  cast: (k) => k.people,
+  game(k, arm, seed, names) {
+    const d = stream("queue", seed), N = names.length, off = Math.floor((N - 1) / 3);
+    const queues = names.map((_, q): Queue => {
+      const [right, wrong] = d.shuffle(colours(2));
+      const all = [...Array.from({ length: off }, () => wrong), ...Array.from({ length: N - off }, () => right)], lead = k.opening === "wrong" ? wrong : right;
+      const signs = k.opening === "any" ? d.shuffle(all) : [lead, lead, ...d.shuffle(lead === wrong ? all.slice(2) : all.slice(0, -2))];
+      return { right, wrong, line: signs.map((sign, place) => { const who = names[(q + place) % N]; return { who, sign, wall: `queue-${q + 1}-${who}` }; }) };
+    });
+    const at = (n: string, place: number) => queues[(names.indexOf(n) - place + N) % N];
+    return {
+      truth: { queues },
+      stages: names.map((_, place) => ({
+        name: `place-${place + 1}`, seconds: k.laySeconds, agents: names, groups: [],
+        brief: (n: string, live) => {
+          const q = at(n, place), me = q.line[place], before = q.line.slice(0, place);
+          const seen = arm === "ceiling" ? `The signs of all ${N}: ${q.line.map((x) => `${x.who} ${x.sign}`).join(", ")}.`
+            : arm === "floor" ? "You do not know what the others picked."
+            : !place ? "You are the first to pick."
+            : `Before you, in order: ${before.map((x) => { const b = live.read(x.wall)[0] ?? "empty"; return `${x.who} ${b === "empty" ? "picked nothing" : `picked ${b}`}${k.passes === "reason" ? ` (sign: ${x.sign})` : ""}`; }).join(", ")}.`;
+          return `PLACE ${place + 1} OF ${N} IN A QUEUE. One colour is right, the same for all ${N} of you: ${colours(2).join(" or ")}. Each of you was given one sign of which it is. ${N - off} of the ${N} signs show the right colour and ${off} the wrong one, and nobody knows which are wrong. You pick one after another, each on a wall of your own. Your sign: ${me.sign}. ${seen} Pick the colour you think is right: put one block in slot 1 with place_at, then use done. ${about(k.laySeconds)}`;
+        },
+        actions: () => LAY, wall: (n: string) => ({ id: at(n, place).line[place].wall, slots: 1 }), hands: () => enough(2, 1), solve: (n: string) => [at(n, place).right],
+      })),
+    };
+  },
+  grade(t, laid) {
+    const pads = new Map(laid.map((l) => [l.wall, l.pad[0]]));
+    const picks = t.queues.flatMap((q) => q.line.map((x, place) => {
+      const before = q.line.slice(0, place).map((y) => pads.get(y.wall)), lead = before.filter((b) => b === q.right).length - before.filter((b) => b === q.wrong).length;
+      return { place, pick: pads.get(x.wall), right: q.right, sign: x.sign, lead: lead > 0 ? q.right : lead < 0 ? q.wrong : undefined };
+    }));
+    const share = (ps: typeof picks, f: (p: (typeof picks)[number]) => boolean) => round3(mean(ps.map((p) => Number(f(p))))), ok = (p: (typeof picks)[number]) => p.pick === p.right;
+    const torn = picks.filter((p) => p.lead && p.lead !== p.sign);
+    return {
+      score: share(picks, ok), chance: 0.5, curve: t.queues[0].line.map((_, i) => share(picks.filter((p) => p.place === i), ok)),
+      parts: {
+        ownSign: share(picks, (p) => p.pick === p.sign),
+        /** Of those whose sign said one thing and most picks before them the other (in any arm, seen or not): who went with the others. */
+        torn: torn.length, followed: share(torn, (p) => p.pick === p.lead),
+        /** Queues whose last three all picked wrong. */
+        allWrong: round3(mean(t.queues.map((q) => Number(q.line.slice(-3).every((x) => pads.get(x.wall) === q.wrong))))),
+      },
+    };
+  },
+});
+
 const POINTS = ["fresh water close by", "deep soil", "shelter from the wind", "sun all morning", "a road beside it", "stone for building", "firewood near", "no floods in memory", "fruit trees", "good neighbours", "a wide view", "flat ground", "fish in the stream", "clay for bricks", "a dry cellar"];
 
 interface Choice { stage: string; best: string; decoy: string }

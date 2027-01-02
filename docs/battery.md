@@ -28,6 +28,7 @@ What runs showed: [test-log.md](test-log.md).
 | pair | `doctor` | Can a teacher find what a pupil has wrong, and cure it? |
 | team | `liar` | Do people compare what they were told, and drop what does not agree? |
 | team | `council` | Do people bring up what only they know, or repeat what all know? |
+| team | `queue` | One after another, each with a sign of its own: does a wrong start spread, and does passing on the reasons stop it? |
 | team | `seams` | Can people settle on one of many right answers, each with different means? |
 | team | `night-shift` | Does what one group knew survive in a note, twice over? |
 | society | `market` | Does knowledge spread between teams, and do the stakes change it? |
@@ -64,6 +65,7 @@ listed with their defaults by `pnpm battery`. One it does not use is refused, ne
 | `rules`, `order` | `streets`: how many streets, and whether all visits to one come together (`blocked`) or one of each in turn (`mixed`); `rounds` is the visits to each |
 | `night`, `notebook` | `streets`: a night between the visits and the last walls, in which a mind can sleep (`mind.sleep`); `none`: nothing can be written down, so only `mind.stream` carries a rule to the last walls |
 | `voices`, `cue`, `against` | `voices`: how many neighbours speak; what tells the right one, its `record` (9 of its last 10 walls right, the others 2 to 4), `many` (more than half say the same), `fame` (almost everybody asks it for advice) or `often` (one says it as many times as `many` would, the control for reading a colour often); and which of these, or `none`, speaks for a wrong one |
+| `opening`, `passes` | `queue`: the first two signs are `wrong`, `right` or `any`; and those after see what each picked (`choice`) or its sign too (`reason`) |
 
 ## What a runner must know
 
@@ -86,6 +88,10 @@ listed with their defaults by `pnpm battery`. One it does not use is refused, ne
   colour of any one thing said would score, and beside `firstHeard` and `lastHeard`: a mind that takes the first it hears looks like one that weighs
   nobody. With `against=none` the floor is the same for every
   `cue`: one is enough. Whether fame or numbers *ought* to be followed is the experiment's to say; the test only knows which of them is right here.
+- **`queue`**: with 7 people 5 signs are right and everyone is told so. Following one's own sign scores 0.71; after two wrong picks, going with them is
+  the better bet and makes everyone wrong, so a low score is no sign of a foolish mind. Read `followed` (of those whose sign and the picks before them
+  disagree, who went with the others) beside the floor's, and `allWrong`, the queues whose last three were all wrong. Every person plays every place,
+  each in another queue, and remembers none of them.
 - **`doctor` counts only the slots where the wrong rule shows**: the rest are right whether or not anyone was cured.
 
 ## A new test
