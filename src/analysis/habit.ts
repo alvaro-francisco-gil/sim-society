@@ -4,10 +4,9 @@
  * Doing it often is not yet a habit: some people simply do it more, and some days ask it of everyone (meat in hand, a full chest). So the days
  * are set against the same days shuffled, with what each person did in all and how many did it each day left as they were.
  */
-import type { Action } from "../agent/actions.js";
 import type { RunEvent } from "../sim/log.js";
 import { rng } from "../sim/teach.js";
-import { type Act, refusePeople } from "./spread.js";
+import { type Act, doneNow, refusePeople } from "./spread.js";
 
 /** One village: who was there each day, and whether they did it. `null`: not there. */
 export interface Days { days: number[]; people: { name: string; did: (boolean | null)[] }[] }
@@ -19,7 +18,7 @@ export function daysOf(runs: readonly Run[], act: Act): Days {
   let day = 0;
   for (const { runId, events } of runs) {
     refusePeople(runId, events);
-    const doing = new Map<string, Action>();
+    const done = doneNow(act);
     for (const e of events) {
       if (e.type === "world" && e.wild === "day") day = Number(e.day);
       const n = e.agent as string | undefined;
@@ -28,12 +27,7 @@ export function daysOf(runs: readonly Run[], act: Act): Days {
         if (!at.has(day)) at.set(day, new Map());
         at.get(day)!.set(n, at.get(day)!.get(n) ?? false);
       }
-      else if (e.type === "action") doing.set(n, e.action as Action);
-      else if (e.type === "result") {
-        const a = doing.get(n);
-        doing.delete(n);
-        if (a && e.ok && act.does(a)) at.get(day)?.set(n, true);
-      }
+      if (done(e)) at.get(day)?.set(n, true);
     }
   }
   const days = [...at.keys()].sort((a, b) => a - b), names = [...new Set([...at.values()].flatMap((m) => [...m.keys()]))];

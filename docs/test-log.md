@@ -1047,3 +1047,12 @@ lasts"): with no habit it says so in 94 to 98 % of tries, and with a strong one 
 **Four times likelier the day after is no habit here**: those who cooked one day cooked the next far more often than the others did, and nearly all of it is there too when the days are shuffled. Some
 people cooked more, and some days had more cooking for everyone. No act is shown to become a habit.
 **Limits**: many of these villages add only two to five new days each, where even a strong habit is seen about half the time, so a weak one is not ruled out.
+
+## 2 Jan, who is followed? A measure read from the villages already lived (Claude Haiku's villages; no new run)
+`pnpm sim lead <act> <village>...` on the 24 villages without real people in them, each village by itself. Floor and ceiling are made-up villages (`docs/watching.md`, "Who is followed").
+**The measure works**: on made-up villages it cries a leader in 5 to 6 % of tries with none, and finds a strong one, named beforehand, in 70 to 79 % over seven days and 91 to 96 % over fifteen.
+**Two earlier versions did not and are gone.** Counting only who came after whom made a leader of whoever was most in sight. Taking the minutes before as well put that right, and the real villages
+then showed what made-up ones had not: for storing, others did it 240 times before and 150 after, as one sees the chest used mostly when there to use it. Each person is now set against the village's own share.
+**No leader is shown**: of 48 readings (an act in a village where it could be read) three had p under 0.05 (storing in `haiku-monsters`, 0.003; giving in `few-2-teach-3`, 0.012; cooking in `few-2-cook-2`, 0.020),
+and chance alone gives two or three.
+**Limits**: most of these villages add few days, where even a strong leader is often missed.
