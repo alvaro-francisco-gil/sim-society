@@ -6,6 +6,9 @@
   "example": {"battery": {"test": "streets", "notebook": "none", "lesson": "example"}, "mind.stream": {"reflection": false}},
   "both": {"battery": {"test": "streets", "notebook": "none", "lesson": "both"}, "mind.stream": {"reflection": false}},
   "one street, example": {"battery": {"test": "streets", "notebook": "none", "lesson": "example", "rules": 1}, "mind.stream": {"reflection": false}},
-  "one street, both": {"battery": {"test": "streets", "notebook": "none", "lesson": "both", "rules": 1}, "mind.stream": {"reflection": false}}
+  "one street, both": {"battery": {"test": "streets", "notebook": "none", "lesson": "both", "rules": 1}, "mind.stream": {"reflection": false}},
+  "rule, more room": {"battery": {"test": "streets", "notebook": "none", "lesson": "rule"}, "mind.stream": {"reflection": false, "promptTokens": 420}},
+  "example, more room": {"battery": {"test": "streets", "notebook": "none", "lesson": "example"}, "mind.stream": {"reflection": false, "promptTokens": 420}},
+  "both, more room": {"battery": {"test": "streets", "notebook": "none", "lesson": "both"}, "mind.stream": {"reflection": false, "promptTokens": 420}}
  }
 }
