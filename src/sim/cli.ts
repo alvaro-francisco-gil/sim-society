@@ -27,12 +27,12 @@ import { judgeRun } from "../judge/metrics.js";
 import { writeView } from "./view.js";
 import { writeRunsIndex } from "./runs.js";
 import { readdirSync, writeFileSync } from "node:fs";
-import { analyzeRun } from "../analysis/index.js";
-import { join } from "node:path";
+import { analyzeRun, readEvents } from "../analysis/index.js";
+import { ACTS, spreadLines, spreadOf } from "../analysis/spread.js";
+import { basename, join } from "node:path";
 import { readFileSync } from "node:fs";
 import { runBranches } from "./branch-run.js";
 import { firstMessageAt } from "./branch.js";
-import type { RunEvent } from "./log.js";
 import { adapterRecord } from "../generations/lineage.js";
 import { wholeNumber } from "./args.js";
 
@@ -46,6 +46,9 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
                                         every run on one page, sortable, linking each replay (index.html in the runs
                                         folder); names given open its series panel on those runs
        pnpm sim analyze <run-id|last>   attention, rhythm and the spread of a skill (analysis.json; not the judge)
+       pnpm sim spread <act> <village|run-id>...
+                                        who began an act (cook, plant, store, give), and whether those who had seen it or been
+                                        told of it began sooner than the others (docs/watching.md, "How an act spreads")
        pnpm sim unbuild <run-id|last>   put back the blocks a killed run's buildings and zone fences changed (docs/buildings.md)
        pnpm sim arrivals <run-id|last>  who reached each period's room, and when (a wayfinding check, not the judge); meals and hunger
        pnpm sim rooms <file.schem>      the rooms map of a schematic, <file>.rooms.json beside it (docs/buildings.md)
@@ -198,6 +201,13 @@ async function main(): Promise<void> {
     console.log(JSON.stringify(a, null, 2));
     return;
   }
+  if (positionals[0] === "spread" && positionals[2]) {
+    const act = ACTS[positionals[1]];
+    if (!act) throw new Error(`the acts are ${Object.keys(ACTS).join(", ")}, not ${positionals[1]}`);
+    const villages = positionals.slice(2).map((id) => ({ id, spread: spreadOf((readVillage(id)?.chapters.map((c) => c.runId) ?? [id]).map((r) => { const dir = runDir(r); return { runId: basename(dir), events: readEvents(dir) }; }), act) }));
+    console.log(spreadLines(act, villages).join("\n"));
+    return;
+  }
   if (positionals[0] === "unbuild" && positionals[1]) {
     const undo = readFileSync(join(runDir(positionals[1]), UNDO_FILE), "utf8").trim().split("\n");
     rcon("simkit exam off"); // people at an exam's pads go back before the pads do
@@ -228,7 +238,7 @@ async function main(): Promise<void> {
     let atSeconds = Number(values.at);
     const fm = /^first-message:(\w+)$/.exec(values.at);
     if (fm) {
-      const events = readFileSync(join(parentDir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as RunEvent);
+      const events = readEvents(parentDir);
       const t = firstMessageAt(events, fm[1]);
       if (t === undefined) throw new Error(`${fm[1]} never said or whispered anything in that run`);
       atSeconds = t;
