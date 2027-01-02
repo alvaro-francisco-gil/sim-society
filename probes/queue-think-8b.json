@@ -1,0 +1,11 @@
+{
+ "scenario": "scenarios/battery.json",
+ "seeds": [0, 1, 2, 3, 4, 5],
+ "models": [{"label": "qwen3-8b", "backend": "openai", "env": {"LLM_BASE_URL": "http://127.0.0.1:8000/v1", "LLM_MODEL": "Qwen/Qwen3-8B-AWQ"}}],
+ "variants": {
+  "floor": {"battery": {"test": "queue", "arm": "floor"}, "mind.think": {"tokens": 2000}},
+  "wrong start": {"battery": {"test": "queue"}, "mind.think": {"tokens": 2000}},
+  "wrong start, reasons": {"battery": {"test": "queue", "passes": "reason"}, "mind.think": {"tokens": 2000}},
+  "ceiling": {"battery": {"test": "queue", "arm": "ceiling"}, "mind.think": {"tokens": 2000}}
+ }
+}
