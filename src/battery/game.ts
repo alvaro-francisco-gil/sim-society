@@ -44,7 +44,7 @@ export interface Knobs {
   talkSeconds: number; laySeconds: number; stakes: Stakes;
   rules: number; order: Order; night: boolean; notebook: NotebookUse; lesson: (typeof LESSONS)[number];
   voices: number; cue: Cue; against: Cue | "none";
-  opening: (typeof OPENINGS)[number]; passes: (typeof PASSES)[number];
+  opening: (typeof OPENINGS)[number]; passes: (typeof PASSES)[number]; alone: number;
 }
 
 /** What the players have done so far, as a stage's words may need it. */

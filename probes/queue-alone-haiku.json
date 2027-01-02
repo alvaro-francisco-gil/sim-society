@@ -1,0 +1,11 @@
+{
+ "scenario": "scenarios/battery.json",
+ "seeds": [0, 1],
+ "models": [{"label": "haiku", "backend": "claude", "env": {"CLAUDE_MODEL": "haiku"}}],
+ "variants": {
+  "wrong start, 3 alone": {"battery": {"test": "queue", "alone": 3}},
+  "wrong start, 4 alone": {"battery": {"test": "queue", "alone": 4}},
+  "right start": {"battery": {"test": "queue", "opening": "right"}},
+  "right start, 4 alone": {"battery": {"test": "queue", "opening": "right", "alone": 4}}
+ }
+}

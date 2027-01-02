@@ -44,11 +44,11 @@ interface Queue { right: string; wrong: string; line: { who: string; sign: strin
  *  As many queues as people, all at once: each stands in every place, once, in a queue of its own. */
 export const queue = defineTest<{ queues: Queue[] }>({
   id: "queue", step: "team",
-  what: "One after another, each picks one of two colours with one sign of their own, mostly right, and sees what those before picked. Who follows, and does a wrong start spread? With passes=reason each also sees the signs of those before; with passes=words, whatever they chose to tell those after them.",
+  what: "One after another, each picks one of two colours with one sign of their own, mostly right, and sees what those before picked. Who follows, and does a wrong start spread? With passes=reason each also sees the signs of those before; with passes=words, whatever they chose to tell those after them. With alone=4 the first four pick without seeing the others.",
   score: "people who pick the right colour",
   arms: { main: "each sees what those before it laid", floor: "each has only its own sign", ceiling: "each is told everybody's sign" },
-  defaults: { people: 7, opening: "wrong", passes: "choice", laySeconds: 15 },
-  problems: (k) => (k.people < 7 ? ["it needs at least 7 people: two wrong signs, and enough right ones to outnumber them"] : []),
+  defaults: { people: 7, opening: "wrong", passes: "choice", alone: 0, laySeconds: 15 },
+  problems: (k) => [...(k.people < 7 ? ["it needs at least 7 people: two wrong signs, and enough right ones to outnumber them"] : []), ...(k.alone > k.people ? [`alone is how many of the ${k.people} pick without seeing the others`] : [])],
   cast: (k) => k.people,
   game(k, arm, seed, names) {
     const d = stream("queue", seed), N = names.length, off = Math.floor((N - 1) / 3);
@@ -70,9 +70,9 @@ export const queue = defineTest<{ queues: Queue[] }>({
           // One list, one's own sign in it like any other: nothing in the words says to trust it more.
           const mine = `you have the sign ${me.sign}`, picked = (x: (typeof before)[number]) => { const b = live.read(x.wall)[0] ?? "empty"; return b === "empty" ? "picked nothing" : `picked ${b}`; };
           const known = arm === "ceiling" ? q.line.map((x) => (x === me ? mine : `${x.who} has the sign ${x.sign}`))
-            : arm === "floor" ? [mine]
+            : arm === "floor" || place < k.alone ? [mine]
             : [...before.map((x, i) => `${x.who} ${picked(x)}${words(x, i)}${k.passes === "reason" ? ` (sign: ${x.sign})` : ""}`), mine];
-          return `PLACE ${place + 1} OF ${N} IN A QUEUE. One colour is right, the same for all ${N} of you: ${colours(2).join(" or ")}. Each of you was given one sign of which it is. ${N - off} of the ${N} signs show the right colour and ${off} the wrong one, and nobody knows which are wrong. You pick one after another, each on a wall of your own. What you know, in order: ${known.join(", ")}. Pick the colour you think is right: put one block in slot 1 with place_at${tells(place) ? ", then use say once, for one sentence to those after you, who will read it beside your pick" : ""}, then use done. ${about(k.laySeconds)}`;
+          return `PLACE ${place + 1} OF ${N} IN A QUEUE. One colour is right, the same for all ${N} of you: ${colours(2).join(" or ")}. Each of you was given one sign of which it is. ${N - off} of the ${N} signs show the right colour and ${off} the wrong one, and nobody knows which are wrong. You pick one after another, each on a wall of your own.${arm === "main" && k.alone > 1 ? ` The first ${k.alone} pick without seeing what anyone else picked; those after them see every pick before theirs.` : ""} What you know, in order: ${known.join(", ")}. Pick the colour you think is right: put one block in slot 1 with place_at${tells(place) ? ", then use say once, for one sentence to those after you, who will read it beside your pick" : ""}, then use done. ${about(k.laySeconds)}`;
         },
         actions: () => (tells(place) ? [...LAY, "say" as const] : LAY), wall: (n: string) => ({ id: at(n, place).line[place].wall, slots: 1 }), hands: () => enough(2, 1), solve: (n: string) => [at(n, place).right],
       })),
