@@ -81,8 +81,8 @@ listed with their defaults by `pnpm battery`. One it does not use is refused, ne
   time since are not parted. Without a notebook and without `mind.stream` nothing reaches the last walls, as in the floor.
   Qwen3-8B writes no usable note here, so for it use `notebook=none` with `mind.stream` (2027-01-02, `docs/test-log.md`). The ceiling
   is not an upper bound: with the rule told again its other memories still get in the way.
-- **`voices`**: every wall is a new rule, and nobody says how a wall went. The score is the share laid whole by the rule the cue speaks for;
-  `against` is the share laid by the one the other cue speaks for, `nobody` by no speaker's. Read them beside `anyone`, what taking any
+- **`voices`**: every wall has a colour of its own, and nobody says how a wall went. The score is the share laid whole in the colour the cue speaks for;
+  `against` is the share laid in the one the other cue speaks for, `nobody` in no speaker's. Read them beside `anyone`, what taking any
   speaker's word would score, and beside `firstHeard` and `lastHeard`: a mind that takes the first it hears looks like one that weighs
   nobody. Whether fame or numbers *ought* to be followed is the experiment's to say; the test only knows which of them is right here.
 - **`doctor` counts only the slots where the wrong rule shows**: the rest are right whether or not anyone was cured.

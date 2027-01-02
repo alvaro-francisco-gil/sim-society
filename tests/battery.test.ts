@@ -173,7 +173,7 @@ describe("what passes between people", () => {
     expect(r.prompts.some((p) => p.system.includes('"action":"note"'))).toBe(false);
   });
 
-  it("voices: the cue speaks for the right rule, the other for a wrong one, and the floor says nothing of it", () => {
+  it("voices: the cue speaks for the right colour, the other for a wrong one, and the floor says nothing of it", () => {
     const at = (arm: "main" | "floor" | "ceiling", cue: "record" | "many" | "fame", against: "none" | "record" | "many" | "fame") => {
       const g = gameOf({ test: "voices", arm, seed: 3, cue, against }, names), { walls } = g.truth as { walls: { stage: string; right: string[]; against?: string[]; says: string[][] }[] };
       return { g, walls, brief: g.stages[0].brief("Ana", { read: () => [] }) };
