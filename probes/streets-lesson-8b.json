@@ -1,0 +1,14 @@
+{
+ "scenario": "scenarios/battery.json",
+ "seeds": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+ "models": [{"label": "qwen3-8b", "backend": "openai", "env": {"LLM_BASE_URL": "http://127.0.0.1:8000/v1", "LLM_MODEL": "Qwen/Qwen3-8B-AWQ"}}],
+ "variants": {
+  "example": {"battery": {"test": "streets", "notebook": "none", "lesson": "example"}, "mind.stream": {"reflection": false}},
+  "both": {"battery": {"test": "streets", "notebook": "none", "lesson": "both"}, "mind.stream": {"reflection": false}},
+  "one street, example": {"battery": {"test": "streets", "notebook": "none", "lesson": "example", "rules": 1}, "mind.stream": {"reflection": false}},
+  "one street, both": {"battery": {"test": "streets", "notebook": "none", "lesson": "both", "rules": 1}, "mind.stream": {"reflection": false}},
+  "rule, more room": {"battery": {"test": "streets", "notebook": "none", "lesson": "rule"}, "mind.stream": {"reflection": false, "promptTokens": 420}},
+  "example, more room": {"battery": {"test": "streets", "notebook": "none", "lesson": "example"}, "mind.stream": {"reflection": false, "promptTokens": 420}},
+  "both, more room": {"battery": {"test": "streets", "notebook": "none", "lesson": "both"}, "mind.stream": {"reflection": false, "promptTokens": 420}}
+ }
+}

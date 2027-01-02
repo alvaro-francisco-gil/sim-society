@@ -1056,3 +1056,20 @@ then showed what made-up ones had not: for storing, others did it 240 times befo
 **No leader is shown**: of 48 readings (an act in a village where it could be read) three had p under 0.05 (storing in `haiku-monsters`, 0.003; giving in `few-2-teach-3`, 0.012; cooking in `few-2-cook-2`, 0.020),
 and chance alone gives two or three.
 **Limits**: most of these villages add few days, where even a strong leader is often missed.
+
+## 2 Jan, a rule said, shown or both: the new `lesson` of `streets` (Qwen3-8B; probes/streets-lesson-8b.json)
+A mason says its street's rule, shows a wall laid by it, or both; the last wall is longer than any shown. Memory stream, no notebook, blocked visits, seeds 0 to 11. The first runs are
+2027-01-02T09-17-20-163Z.json, those with more room 2027-01-02T09-31-47-386Z.json; "rule" and the floor are from "several rules to keep apart" above. Room: the tokens of memory that come back each turn.
+| | Four streets, room 250 | Another street's rule | Four streets, room 420 | Another street's rule | One street, room 250 |
+|---|---|---|---|---|---|
+| floor: no lesson | 0.22 [0.18, 0.26] | 0 of 48 | | | |
+| rule | 0.77 [0.70, 0.84] | 12 | 0.88 [0.81, 0.94] | 1 | 0.94 [0.86, 1.00] |
+| example | 0.50 [0.43, 0.56] | 0 | 0.74 [0.67, 0.80] | 0 | 0.93 [0.87, 0.97] |
+| both | 0.54 [0.49, 0.59] | 24 | 0.70 [0.64, 0.77] | 17 | 1.00 |
+
+**The setting works**: every kind of lesson stands well above the floor, also the example alone (+0.28 [0.22, 0.34]), on a wall of a length never shown.
+**With one rule to learn, shown did as well as said** (-0.01 [-0.10, 0.09]). **With four, said did best**, and adding an example to the rule made it worse (-0.23 [-0.34, -0.14]).
+**Much of that is room**: a lesson with both is two thirds longer, so fewer fit in what comes back. With 420 tokens both gained 0.16 [0.10, 0.23] and the example 0.25 [0.15, 0.34]. At that room
+both is still behind the rule alone (-0.18 [-0.28, -0.09]), but there more of the shorter lessons fit too, so what is left is not shown to come from the example itself.
+**For whoever uses it**: compare lessons of different length only with `mind.stream.promptTokens` high enough that all of them fit.
+**Limits**: one model; the example is words in a list, not a wall one sees; what came back each turn is not in the log, so that older lessons did not fit is worked out from their length.

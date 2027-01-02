@@ -2,7 +2,7 @@
 
 **Status:** ongoing (Álvaro, 2026-12-26: "i would like to include teams and whole sociaty. we should be able to test
 different tests andhave a battery of them so we can decide which to use at different momoents, go aehad and build as much as possible").
-**Next:** `market` under its four stakes with Claude Haiku, capped: it is the model that shares, and some of its people refuse to. In `queue`, people who say for themselves what they pass on, in place of the test saying it.
+**Next:** `market` under its four stakes with Claude Haiku, capped: it is the model that shares, and some of its people refuse to. In `queue`, people who say for themselves what they pass on, in place of the test saying it. In `streets`, the three lessons with room for every one of them.
 
 Built: tests in four steps, each with a floor and a ceiling (`docs/battery.md`).
 

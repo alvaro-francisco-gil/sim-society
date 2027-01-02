@@ -157,6 +157,16 @@ describe("what passes between people", () => {
     expect(visited("mixed")).toEqual([0, 1, 2, 0, 1, 2]);
   });
 
+  it("streets: a mason can show a wall laid by the rule, never the one to lay nor as long as the last", () => {
+    const told = (lesson: "rule" | "example" | "both") => gameOf({ test: "streets", arm: "main", seed: 2, lesson }, names).stages.flatMap((s) => (s.tells ? [s.tells.text] : []));
+    expect(told("rule").join()).not.toContain("slot by slot");
+    expect(told("example").join()).not.toContain("repeat the sequence");
+    expect(told("example").map((t) => Number(/A wall of (\d+) slots laid by our rule/.exec(t)![1]))).toEqual([5, 7, 5, 7, 5, 7, 5, 7]);
+    told("both").forEach((t, i) => { expect(t).toContain(told("rule")[i]); expect(t).toContain("slots laid by it, slot by slot: 1: "); });
+    const floor = gameOf({ test: "streets", arm: "floor", seed: 2, lesson: "both" }, names).stages[0].tells!.text;
+    expect(floor).toContain("I may not tell it");
+  });
+
   it("streets: a wall laid by another street's rule is counted as mixed up", () => {
     const g = gameOf({ test: "streets", arm: "main", seed: 1 }, names), { walls } = g.truth as { walls: { stage: string; right: string[] }[] };
     const laid = walls.map((w, i): Laid => ({ stage: w.stage, wall: w.stage, who: ["Ana"], pad: walls[(i + 1) % walls.length].right }));
