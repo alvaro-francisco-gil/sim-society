@@ -1150,3 +1150,12 @@ learned to last).
 **It did not make spaced practice pay**, which is what the doubling was for. Mixed practice did bring rules back after a gap (0.73 times a street before the last walls, against 0.06 in blocked), yet with forgetting
 it scored the same as blocked: -0.02 [-0.11, 0.07] at 25, 0.00 [-0.12, 0.11] at 60. Fewer than one return a street is little to build on; more rounds of practice would give the rule more to work with.
 **Limits**: one model; "blocked, keeps all" was played in an earlier run; the intervals are wide enough to hide a small gain from mixing.
+
+## 2 Jan, who is echoed? A measure from the study of power in talk, read from the villages already lived (Claude Haiku's villages; no new run)
+`pnpm sim echo <village>...` on the 24 villages without real people in them; 22 have days of their own to read. Floor and ceiling are made-up villages (`docs/watching.md`, "Who is echoed").
+**The measure works**: with no echo it says there is some in 4 to 8 % of made-up villages, and with 800 answers it finds one word in twenty taken over in 98 %. Whom it leans to takes many more answers than whether it is there.
+**Answers echo**: in 21 of 22 villages small words came back more often than when the same answers are paired with other messages of that day, by one and a half to six words in a hundred heard. Part of it may be
+that both speak of the same moment.
+**To whom it leans, a hint at most**: 3 of 22 villages lean to some people with p under 0.05, where chance gives one: `haiku-two-d` (Teo, p < 0.001), `haiku-3` (Nuria) and `haiku-3-clara5` (Pau).
+**Clara, the cook or teacher who arrives in some of them**, is the one person to look at beforehand, and shows no steady sign: echoed more in one village (`few-2-cook-1`, p 0.010), less in two (`few-2-teach-1`, 0.972; `haiku-3-clara5`, 0.996).
+**Limits**: one model speaks for everybody; many villages are copies of a few.
