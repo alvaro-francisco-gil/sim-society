@@ -65,11 +65,12 @@ export const queue = defineTest<{ queues: Queue[] }>({
         name: `place-${place + 1}`, seconds: k.laySeconds, agents: names, groups: [],
         brief: (n: string, live) => {
           const q = at(n, place), me = q.line[place], before = q.line.slice(0, place);
-          const seen = arm === "ceiling" ? `The signs of all ${N}: ${q.line.map((x) => `${x.who} ${x.sign}`).join(", ")}.`
-            : arm === "floor" ? "You do not know what the others picked."
-            : !place ? "You are the first to pick."
-            : `Before you, in order: ${before.map((x) => { const b = live.read(x.wall)[0] ?? "empty"; return `${x.who} ${b === "empty" ? "picked nothing" : `picked ${b}`}${k.passes === "reason" ? ` (sign: ${x.sign})` : ""}`; }).join(", ")}.`;
-          return `PLACE ${place + 1} OF ${N} IN A QUEUE. One colour is right, the same for all ${N} of you: ${colours(2).join(" or ")}. Each of you was given one sign of which it is. ${N - off} of the ${N} signs show the right colour and ${off} the wrong one, and nobody knows which are wrong. You pick one after another, each on a wall of your own. Your sign: ${me.sign}. ${seen} Pick the colour you think is right: put one block in slot 1 with place_at, then use done. ${about(k.laySeconds)}`;
+          // One list, one's own sign in it like any other: set apart from the rest, Qwen3-8B followed it always, even told all seven (2027-01-02).
+          const mine = `you have the sign ${me.sign}`, picked = (x: (typeof before)[number]) => { const b = live.read(x.wall)[0] ?? "empty"; return b === "empty" ? "picked nothing" : `picked ${b}`; };
+          const known = arm === "ceiling" ? q.line.map((x) => (x === me ? mine : `${x.who} has the sign ${x.sign}`))
+            : arm === "floor" ? [mine]
+            : [...before.map((x) => `${x.who} ${picked(x)}${k.passes === "reason" ? ` (sign: ${x.sign})` : ""}`), mine];
+          return `PLACE ${place + 1} OF ${N} IN A QUEUE. One colour is right, the same for all ${N} of you: ${colours(2).join(" or ")}. Each of you was given one sign of which it is. ${N - off} of the ${N} signs show the right colour and ${off} the wrong one, and nobody knows which are wrong. You pick one after another, each on a wall of your own. What you know, in order: ${known.join(", ")}. Pick the colour you think is right: put one block in slot 1 with place_at, then use done. ${about(k.laySeconds)}`;
         },
         actions: () => LAY, wall: (n: string) => ({ id: at(n, place).line[place].wall, slots: 1 }), hands: () => enough(2, 1), solve: (n: string) => [at(n, place).right],
       })),

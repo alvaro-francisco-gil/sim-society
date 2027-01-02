@@ -207,7 +207,7 @@ describe("what passes between people", () => {
       }
       for (let place = 0; place < 7; place++) expect(new Set(queues.map((q) => q.line[place].who)).size).toBe(7);
     }
-    const sign = (r: CompletionRequest) => /Your sign: (\w+)\./.exec(r.system)![1], picked = (r: CompletionRequest) => [...r.system.matchAll(/ picked (\w+_wool)/g)].map((m) => m[1]);
+    const sign = (r: CompletionRequest) => /you have the sign (\w+)[,.]/.exec(r.system)![1], picked = (r: CompletionRequest) => [...r.system.matchAll(/ picked (\w+_wool)/g)].map((m) => m[1]);
     const lay = (r: CompletionRequest, block: string) => (/slot 1 empty/.test(r.messages.at(-1)!.content) ? JSON.stringify({ action: "place_at", block, slot: 1 }) : '{"action":"done"}');
     const own = await play(load("queue"), (r) => lay(r, sign(r)));
     expect(own.battery).toMatchObject({ score: 0.714, curve: [0, 0, 1, 1, 1, 1, 1], parts: { ownSign: 1, followed: 0, allWrong: 0 } });
