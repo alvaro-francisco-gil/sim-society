@@ -118,7 +118,7 @@ lasted until morning. Code: `src/agent/sleep.ts`; tests: `tests/sleep.test.ts`. 
 On Qwen3-4B a night of sleep before the test did slightly better than an empty night, and no better than replay without
 scenes (`docs/test-log.md`, "a night between lesson and test"). With the notebook emptied at night (1 Jan) it showed no gain on
 either model; replay did give insights that held the rule, which insights asked for with nothing brought back seldom did. With four
-rules to keep apart (`streets`, 2 Jan) sleep helped Qwen3-8B clearly, and only by making what came back fresh: with `freshen: "none"` the gain was gone. Set `teach.preTest: false` with teach-skill: the stream
+rules to keep apart (`streets`, 2 Jan) sleep helped Qwen3-8B clearly, and only by making what came back fresh: with `freshen: "none"` the gain was gone. The log shows it (`mind.stream.trace`): the older rules did not come back at the test without sleep, and did with it. Set `teach.preTest: false` with teach-skill: the stream
 brings pre-test guesses back, and they win over the lesson.
 
 ### What the reading says against it

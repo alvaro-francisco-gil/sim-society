@@ -30,6 +30,7 @@ import { readdirSync, writeFileSync } from "node:fs";
 import { analyzeRun, readEvents } from "../analysis/index.js";
 import { daysOf, habitLines, onlyNew } from "../analysis/habit.js";
 import { leadLines, leadsOf } from "../analysis/lead.js";
+import { recalledLines } from "../analysis/recalled.js";
 import { ACTS, spreadLines, spreadOf } from "../analysis/spread.js";
 import { basename, join } from "node:path";
 import { readFileSync } from "node:fs";
@@ -56,6 +57,9 @@ const USAGE = `usage: pnpm sim stage <scenario.json> <snapshot-name> [--world <s
                                         (docs/watching.md, "Whether an act lasts")
        pnpm sim lead <act> <village|run-id>...
                                         whose doing it is followed by others (docs/watching.md, "Who is followed")
+       pnpm sim recalled <run-id|last> [<words>...]
+                                        in each phase, how much each memory stream brought back, and how often with these
+                                        words in it (mind.stream.trace; docs/memory.md, "What came back")
        pnpm sim unbuild <run-id|last>   put back the blocks a killed run's buildings and zone fences changed (docs/buildings.md)
        pnpm sim arrivals <run-id|last>  who reached each period's room, and when (a wayfinding check, not the judge); meals and hunger
        pnpm sim rooms <file.schem>      the rooms map of a schematic, <file>.rooms.json beside it (docs/buildings.md)
@@ -216,6 +220,10 @@ async function main(): Promise<void> {
     console.log((positionals[0] === "spread" ? spreadLines(act, villages.map(({ id, runs }) => ({ id, spread: spreadOf(read(runs), act) })))
       : positionals[0] === "lead" ? leadLines(act, onlyNew(villages).map(({ id, runs }) => leadsOf(id, read(runs), act)))
       : habitLines(act, onlyNew(villages).map(({ id, runs }) => ({ id, days: daysOf(read(runs), act) })))).join("\n"));
+    return;
+  }
+  if (positionals[0] === "recalled" && positionals[1]) {
+    console.log(recalledLines(readEvents(runDir(positionals[1])), positionals.slice(2)).join("\n"));
     return;
   }
   if (positionals[0] === "unbuild" && positionals[1]) {

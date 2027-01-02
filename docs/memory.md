@@ -126,6 +126,14 @@ Off by default. With it, the mind keeps a stream of memories and recalls some of
 - **Bounded.** Past `maxMemories` (2,000) the least important memory, oldest first, is forgotten.
 - **With a life**, the stream is kept with it, and its step count goes on across runs.
 
+### What came back
+
+    "mind": { "stream": { "trace": true } }
+    pnpm sim recalled last "Mason of Mill Street"      # how often a memory with these words came back, phase by phase
+
+With `trace` the log keeps what came back before each decision (`memory` events, `kind: "recalled"`: the `texts`, and how many memories were `held`). Nothing changes for the agent. It tells a mind
+that did not have the memory in front of it from one that had it and did not use it. Code: `src/analysis/recalled.ts`; tests: `tests/recalled.test.ts`.
+
 ### Why these choices
 
 - **Importance from a table, not the model.** The paper asks the model to rate every memory: one more call per
