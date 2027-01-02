@@ -39,8 +39,9 @@ Three levers of the memory stream, each off by default and apart from the others
 | `repeats` | `"kept"` | `"once"`: a moment lived again word for word is one memory that says how many times. It never weighs less for it: what is said again is not to be lost |
 | `sources` | `"plain"` | `"told"`: what one laid, wrote or said oneself comes back saying that nobody has confirmed it |
 
-Shown working in `docs/test-log.md` (30 Dec, the old guess): surprise with sources did best on both models, repeats did
-nothing.
+Shown working in `docs/test-log.md`. Where a wrong guess came before the lesson (30 Dec, the old guess) surprise with sources did best
+on both models, and repeats did nothing. Where there was no guess to put down and little room (1 Jan, 90 tokens) it harmed Qwen3-8B:
+`sources` adds words to each memory, and may cast doubt on a right note.
 
 Code: `src/agent/memory-stream.ts`; tests: `tests/memory-stream.test.ts`. Surprise is worked out, not asked for: an agent that
 says what it expects before each act would cost tokens every turn. Sleep brings back by importance, so what surprised comes back first.
@@ -113,7 +114,8 @@ lasted until morning. Code: `src/agent/sleep.ts`; tests: `tests/sleep.test.ts`. 
 ### What the first test showed
 
 On Qwen3-4B a night of sleep before the test did slightly better than an empty night, and no better than replay without
-scenes (`docs/test-log.md`, "a night between lesson and test"). Set `teach.preTest: false` with teach-skill: the stream
+scenes (`docs/test-log.md`, "a night between lesson and test"). With the notebook emptied at night (1 Jan) it showed no gain on
+either model; replay did give insights that held the rule, which insights asked for with nothing brought back seldom did. Set `teach.preTest: false` with teach-skill: the stream
 brings pre-test guesses back, and they win over the lesson.
 
 ### What the reading says against it

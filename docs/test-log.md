@@ -878,3 +878,29 @@ The answer to "31 Dec, asked beforehand: does a teacher get a village to cook?" 
 - **All six cooked far more than before**: one piece in the first seven days, 9 to 18 by the eight in two or three. Whether that is Clara cannot be told: the furnace went up only on day 7, and no copy was lived without a newcomer. That copy is the one missing.
 - **Cooking did not end the hunger.** In `teach-2` on day 9 five of eight were very hungry while Clara held five pieces of cooked mutton and Ines two of other meat, and Clara of `teach-1` offered to cook and waited for Ines's count. That food is held back rather than lacking is a reading of a few moments, not a count.
 - **What was the machine's.** Memory ran out twice: day 8 of `cook-2`, `teach-2` and `teach-3` was begun, lost and lived again.
+
+## 1 Jan, a night with no notebook: sleep shows nothing, and surprise with sources helps one model and harms the other (Qwen3-4B and Qwen3-8B; probes/harder-night-*.json, night-no-notebook-*.json)
+teach-skill@2 in the text twin, level 2, no pre-test, a 60 s talk lesson, a night, a 20 s test with `place_pattern`; a memory stream, and the notebook emptied at night (`days.wipeNotebooks`), so the rule reaches the test through the stream alone. Chance 0.25. Students are told that their notebook stays with them, which is not so here.
+**Looking for a night with room to help** (6 rules, seeds 12 to 17, 18 students a cell; 8B: 2027-01-01T20-47-00-791Z.json, 2027-01-01T21-00-31-659Z.json; 4B: 2027-01-01T21-10-31-818Z.json). Wanted beforehand: told at 0.9 or more, nothing at night from 0.4 to 0.75.
+| | 250 tokens | 120 | 90 | 60 | 40 | told, 60 |
+|---|---|---|---|---|---|---|
+| 8B post | 1.00 | 0.83 | 0.66 | 0.23 | 0.23 | 1.00 |
+| 4B post | 0.68 | 0.38 | 0.40 | 0.29 | | 0.88 |
+
+On the 8B keeping the notebook, 8 colours instead of 4, or a 30 s lesson all gave 1.00: only room in the stream mattered. Chosen: 90 tokens for the 8B, 250 for the 4B, whose told cell fell just short.
+**The comparison** (12 other rules, seeds 24 to 35, 36 students a cell; 4B: 2027-01-01T21-28-14-307Z.json; 8B: 2027-01-01T23-44-50-418Z.json). "Insights, nothing back": the morning's insights asked for with no moment brought back. Difference from nothing at night, 95 % over rules. "Rule in insights": students with one insight that has the sequence and the end block.
+| Night | 4B post | Minus nothing | Rule in insights | 8B post | Minus nothing | Rule in insights |
+|---|---|---|---|---|---|---|
+| nothing | 0.75 | | | 0.87 | | |
+| insights, nothing back (1 call) | 0.65 | -0.10 [-0.24, 0.02] | 4 | 0.70 | -0.17 [-0.34, 0.03] | 6 |
+| replay alone (1 call) | 0.73 | -0.02 [-0.12, 0.07] | 33 | 0.88 | +0.01 [-0.14, 0.18] | 29 |
+| sleep, with scenes (3 calls) | 0.77 | +0.01 [-0.11, 0.13] | 26 | 0.85 | -0.01 [-0.19, 0.18] | 13 |
+| surprise 3, sources | 0.87 | +0.12 [-0.02, 0.25] | | 0.64 | -0.23 [-0.36, -0.07] | |
+| surprise 3, sources, sleep | 0.87 | +0.11 [-0.03, 0.25] | 26 | 0.80 | -0.07 [-0.17, 0.03] | 18 |
+| told | 0.88 | +0.13 [0.00, 0.26] | | 0.96 | +0.10 [-0.02, 0.23] | |
+
+**Neither model had the room looked for**: on these rules nothing at night gave 0.75 and 0.87, where six rules had promised 0.68 and 0.66, so about 0.1 was left to gain and a small effect could not show. Six rules are too few to choose a difficulty by.
+**Sleep showed no gain on either, and scenes none over replay alone** (4B +0.03 [-0.04, 0.11], 8B -0.02 [-0.15, 0.09]). The +0.08 of 29 Dec, with the notebook kept, was not seen again.
+**Insights want something brought back**: asked for without it they seldom held the rule. Replay alone minus insights alone: 8B +0.18 [0.02, 0.35], 4B +0.08 [-0.02, 0.20].
+**Having the rule is not laying it**: of 33 students of the 4B with the rule among their insights after replay alone, 18 began with the right pad.
+**Surprise with sources harmed the 8B at 90 tokens.** Replayed without a model, one recalled memory held the whole rule for 29 of its 36 students, against 35 with nothing at night; on the same lived days `sources` alone brings 35 down to 31 and `surprise` alone changes nothing. Its words take room, but that is not all: of those who did recall the rule 15 of 29 began right, against 30 of 35. Being told that nobody has confirmed what one wrote may make one doubt a right note. Not tested.
