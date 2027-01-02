@@ -37,6 +37,7 @@ export const Battery = z.strictObject({
   against: z.enum(["none", ...CUES]).optional(),
   opening: z.enum(OPENINGS).optional(),
   passes: z.enum(PASSES).optional(),
+  alone: z.number().int().min(0).max(20).optional(),
 });
 export type Battery = z.infer<typeof Battery>;
 export type SeededBattery = Battery & { seed: number };
