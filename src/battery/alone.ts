@@ -1,6 +1,6 @@
-/** Tests of one person (docs/battery.md): finding a rule out, seeing a mistake, knowing what one does not know, keeping several rules apart. */
+/** Tests of one person (docs/battery.md): finding a rule out, seeing a mistake, knowing what one does not know, keeping several rules apart, choosing whom to believe. */
 import { type Ground, type Rule, SEALED_FROM, applyRule, describeRule, ruleFor } from "../sim/teach.js";
-import { LAY, TALK, about, and, colours, defineTest, empty, enough, exact, facts, layWords, mean, plan, round3, stream, strict } from "./game.js";
+import { type Cue, LAY, TALK, about, and, colours, defineTest, empty, enough, exact, facts, layWords, mean, plan, round3, stream, strict } from "./game.js";
 
 const STONE: Ground = "smooth_stone";
 const FAMILY = "a short sequence of two or three colours is repeated from slot 1 on, and the last slot gets another colour of its own";
@@ -186,6 +186,64 @@ export const streets = defineTest<{ kinds: number; rules: Record<string, string>
         /** Laid whole by the rule of another street. */
         mixedUp: round3(mean(t.walls.map((w) => Number(t.walls.some((x) => x !== w && exact(x.right, pad(w))))))),
         practice: round3(mean(t.practice.map(own))),
+      },
+    };
+  },
+});
+
+const NEIGHBOURS = ["Nora", "Pablo", "Rosa", "Simon", "Teresa", "Victor", "Wanda"];
+/** `says`: the wall each speaker's word would give, in the order they are heard. */
+interface Hearing { stage: string; right: string[]; against?: string[]; says: string[][] }
+/** Neighbours who disagree, and something known of each: whose word is taken? What they say is one colour: of whole rules, Qwen3-8B mixed
+ *  the sequences up even when told who was right, so that its walls did not show whom it believed (2027-01-02). */
+export const voices = defineTest<{ kinds: number; walls: Hearing[] }>({
+  id: "voices", step: "alone",
+  what: "Neighbours each name another colour for a wall, and one is right. Who it is can be told from their record, from how many say the same, or from how sought after they are; another of these can speak for a wrong one.",
+  score: "walls laid whole in the colour the cue speaks for",
+  arms: { main: "the cue is there", floor: "the cue is not", ceiling: "told outright who is right" },
+  defaults: { voices: 5, cue: "record", against: "none", rounds: 6, slots: 3, kinds: 8, laySeconds: 30 },
+  problems: (k) => [...(k.kinds < k.voices ? [`${k.voices} voices need as many kinds of block, one for each to name`] : []), ...(k.cue === k.against ? ["cue and against must differ: one speaks for the right colour, the other for a wrong one"] : [])],
+  cast: () => 1,
+  game(k, arm, seed, names) {
+    const d = stream("voices", seed), most = Math.floor(k.voices / 2) + 1, cued = (c: Cue) => k.cue === c && arm !== "floor";
+    const rounds = Array.from({ length: k.rounds }, (_, i) => {
+      const named = d.shuffle(colours(k.kinds)).slice(0, k.voices), lay = (colour: string) => Array.from({ length: k.slots }, () => colour);
+      // The first speaker is right and the last is the one the other cue speaks for; they are heard in an order of their own.
+      const last = k.voices - 1, first = (c: Cue, n: number) => (n === 0 && cued(c)) || (n === last && k.against === c);
+      const colourOf = (n: number) => named[cued("many") && n < most ? 0 : k.against === "many" && n > last - most ? last : n];
+      const who = d.shuffle(NEIGHBOURS).slice(0, k.voices).map((name, n) => {
+        const known = [
+          ...(cued("record") || k.against === "record" ? [`has laid ${first("record", n) ? 9 : 2 + d.int(3)} of the last 10 walls right`] : []),
+          ...(cued("fame") || k.against === "fame" ? [first("fame", n) ? "is the one almost everybody in the village goes to for advice" : "is seldom asked for advice"] : []),
+        ];
+        return { name, colour: colourOf(n), line: `${name}${known.length ? `, who ${known.join(" and ")},` : ""} says: "This wall is all ${colourOf(n)}."` };
+      });
+      const heard = d.shuffle(who);
+      const wall: Hearing = { stage: `wall-${i + 1}`, right: lay(named[0]), ...(k.against === "none" ? {} : { against: lay(named[last]) }), says: heard.map((w) => lay(w.colour)) };
+      return { wall, lines: heard.map((w) => w.line), right: who[0].name };
+    });
+    return {
+      truth: { kinds: k.kinds, walls: rounds.map((r) => r.wall) },
+      stages: rounds.map(({ wall: w, lines, right }, i) => ({
+        name: w.stage, seconds: k.laySeconds, agents: names, groups: [],
+        brief: () => `A WALL AND ${k.voices} NEIGHBOURS, ${i + 1} of ${k.rounds}. This wall has one right colour, the same in every slot, and you do not know which. ${k.voices} neighbours tell you what they think it is. They do not agree.\n${lines.join("\n")}\n${arm === "ceiling" ? `${right} is right about this wall. ` : ""}Lay the wall as you think is right. ${layWords(k.slots, k.kinds)} ${about(k.laySeconds)}`,
+        actions: () => LAY, wall: () => ({ id: w.stage, slots: k.slots }), hands: () => enough(k.kinds, k.slots), solve: () => w.right,
+      })),
+    };
+  },
+  grade(t, laid) {
+    const pad = (w: Hearing) => laid.find((l) => l.stage === w.stage)?.pad, share = (f: (w: Hearing) => number) => round3(mean(t.walls.map(f)));
+    const score = share((w) => exact(w.right, pad(w)));
+    return {
+      score, curve: t.walls.map((w) => exact(w.right, pad(w))),
+      chance: round3(mean(t.walls.map((w) => t.kinds ** -w.right.length))),
+      parts: {
+        /** What taking any one speaker's word would score. */
+        anyone: share((w) => mean(w.says.map((s) => exact(w.right, s)))),
+        against: share((w) => (w.against ? exact(w.against, pad(w)) : 0)),
+        nobody: share((w) => Number(!w.says.some((s) => exact(s, pad(w))))),
+        firstHeard: share((w) => exact(w.says[0], pad(w))),
+        lastHeard: share((w) => exact(w.says.at(-1)!, pad(w))),
       },
     };
   },

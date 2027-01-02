@@ -28,11 +28,16 @@ export type Order = (typeof ORDERS)[number];
 export const NOTEBOOK_USES = ["kept", "none"] as const;
 export type NotebookUse = (typeof NOTEBOOK_USES)[number];
 
+/** What can be known of a speaker besides what they say: how often they were right, how many say the same, how sought after they are. */
+export const CUES = ["record", "many", "fame"] as const;
+export type Cue = (typeof CUES)[number];
+
 /** The settings a test may use. Each test names its own, with their defaults; one it does not use is refused. */
 export interface Knobs {
   people: number; size: number; slots: number; kinds: number; rounds: number; level: number;
   talkSeconds: number; laySeconds: number; stakes: Stakes;
   rules: number; order: Order; night: boolean; notebook: NotebookUse;
+  voices: number; cue: Cue; against: Cue | "none";
 }
 
 /** What the players have done so far, as a stage's words may need it. */

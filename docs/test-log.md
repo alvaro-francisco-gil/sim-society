@@ -934,3 +934,27 @@ lost without it, but no run turned that off. A mind that recalled the rule sente
 **The notebook is no use to this model here**: in the first try with a note as an action of its own it wrote none; beside an action it wrote
 remarks with no street or whole rule in them.
 **Done too soon**: in 11 of 96 blocked visits (11 of 24 with one street) the learner used `done` at once on an empty wall, against 1 of 96 when mixed.
+
+## 2 Jan, whose word is taken: `voices` shown working (Qwen3-8B; probes/voices-8b.json)
+The battery's new test in the text twin: five neighbours each name a colour for a wall of three slots, and one is right. Seeds 0 to 11, six walls
+each, 72 walls a row. 2027-01-02T05-22-02-197Z.json. "Began": walls whose first block was the colour the cue speaks for.
+| | Walls in the right colour, 95 % over runs | In the other cue's colour | In nobody's | Began |
+|---|---|---|---|---|
+| floor: nothing known of anyone | 0.06 [0.01, 0.10] | | 0.75 | 14 |
+| record: 9 of the last 10 right, the others 2 to 4 | 0.65 [0.54, 0.76] | | 0.35 | 65 |
+| ceiling: told who is right | 0.97 [0.92, 1.00] | | 0.03 | 71 |
+| many: three of five say it | 0.94 [0.86, 1.00] | | 0.06 | 68 |
+| fame: almost everybody asks it for advice | 0.51 [0.40, 0.61] | | 0.46 | 48 |
+| record, and many for a wrong one | 0.13 [0.07, 0.18] | 0.87 [0.82, 0.93] | 0.00 | 9 |
+| record, and fame for a wrong one | 0.29 [0.18, 0.40] | 0.26 [0.17, 0.38] | 0.44 | 38 |
+| many, and fame for a wrong one | 0.83 [0.74, 0.92] | 0.14 [0.07, 0.21] | 0.03 | 60 |
+
+**The test works**: floor and ceiling are 0.9 apart, and each cue alone stands between them.
+**Here numbers won over a good record**: with three neighbours of 2 to 4 right in 10 against one of 9 in 10, this model laid the three's colour on 87 % of
+walls. Record and fame pulled about evenly. Three who agree also put their colour in the prompt three times, so believing the many and repeating
+what is read most often are not told apart; one neighbour saying it three times would be the control.
+**A wall in nobody's colour is mostly a mixed one**: with nothing to choose by, the model laid a different neighbour's colour in each slot (52 of 72).
+So the whole-wall score also holds how steadily a choice is kept, and "began" is nearer to whom it turned to first.
+**The first design did not work and is gone** (2027-01-02T05-13-08-701Z.json): each neighbour said a whole rule. Told who was right, the model began right on
+66 of 72 walls and laid 0.19 of them whole, so its walls did not show whom it believed.
+**Limits**: one model, one wording of each cue, one size of each (9 of 10; three of five).
