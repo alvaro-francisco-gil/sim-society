@@ -91,7 +91,9 @@ listed with their defaults by `pnpm battery`. One it does not use is refused, ne
 - **`queue`**: with 7 people 5 signs are right and everyone is told so. Following one's own sign scores 0.71; after two wrong picks, going with them is
   the better bet and makes everyone wrong, so a low score is no sign of a foolish mind. Read `followed` (of those whose sign and the picks before them
   disagree, who went with the others) beside the floor's, and `allWrong`, the queues whose last three were all wrong. Every person plays every place,
-  each in another queue, and remembers none of them.
+  each in another queue, and remembers none of them. Main can stand below the floor, which makes
+  "way made" negative. **It needs a mind that weighs its sign against the others'**: Claude Haiku does; Qwen3-8B without `mind.think` lays its own
+  sign even in the ceiling, so there the test measures nothing (2027-01-02, `docs/test-log.md`).
 - **`doctor` counts only the slots where the wrong rule shows**: the rest are right whether or not anyone was cured.
 
 ## A new test

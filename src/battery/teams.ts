@@ -65,7 +65,7 @@ export const queue = defineTest<{ queues: Queue[] }>({
         name: `place-${place + 1}`, seconds: k.laySeconds, agents: names, groups: [],
         brief: (n: string, live) => {
           const q = at(n, place), me = q.line[place], before = q.line.slice(0, place);
-          // One list, one's own sign in it like any other: set apart from the rest, Qwen3-8B followed it always, even told all seven (2027-01-02).
+          // One list, one's own sign in it like any other: nothing in the words says to trust it more.
           const mine = `you have the sign ${me.sign}`, picked = (x: (typeof before)[number]) => { const b = live.read(x.wall)[0] ?? "empty"; return b === "empty" ? "picked nothing" : `picked ${b}`; };
           const known = arm === "ceiling" ? q.line.map((x) => (x === me ? mine : `${x.who} has the sign ${x.sign}`))
             : arm === "floor" ? [mine]
